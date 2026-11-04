@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "288236133235",
+    "project_id": "gaegul-library",
+    "storage_bucket": "gaegul-library.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:288236133235:android:f18102681ac666445b0306",
+        "android_client_info": {
+          "package_name": "com.example.frogbookstore"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "288236133235-1k58asq0cqasme0p8o0pelqr10l6i3or.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOrt7KU-a0il2xD_8tfUbwVOZctZ2m3cw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "288236133235-1k58asq0cqasme0p8o0pelqr10l6i3or.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

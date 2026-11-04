@@ -1,0 +1,159 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'book_cover.dart';
+import 'kakao_book_api.dart';
+import 'reference_recommendation_data.dart';
+
+const _paper = Color(0xFFF8F6EF);
+const _green = Color(0xFF596D42);
+const _ink = Color(0xFF433D31);
+
+Future<ShelfBook?> showRecommendationReferencePicker(BuildContext context, {
+  required String uid, required List<ReferenceShelfEntry> shelf, ShelfBook? selected,
+}) => showModalBottomSheet<ShelfBook>(context: context, isScrollControlled: true,
+  useSafeArea: true, backgroundColor: _paper,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+  builder: (_) => _ReferencePicker(uid: uid, shelf: shelf, selected: selected));
+
+class _ReferencePicker extends StatefulWidget {
+  const _ReferencePicker({required this.uid, required this.shelf, this.selected});
+  final String uid;
+  final List<ReferenceShelfEntry> shelf;
+  final ShelfBook? selected;
+  @override State<_ReferencePicker> createState() => _ReferencePickerState();
+}
+
+class _ReferencePickerState extends State<_ReferencePicker> {
+  final _api = KakaoBookApi();
+  final _query = TextEditingController();
+  final _scroll = ScrollController();
+  Timer? _debounce;
+  late ShelfBook? _selected = widget.selected;
+  List<ShelfBook> _results = [];
+  bool _searchTab = false, _busy = false, _isEnd = true;
+  int _request = 0, _page = 0;
+  String? _error;
+  String _submitted = '';
+
+  @override void dispose() {
+    _request++; _debounce?.cancel(); _query.dispose(); _scroll.dispose(); _api.close(); super.dispose();
+  }
+  bool get _owner => FirebaseAuth.instance.currentUser?.uid == widget.uid;
+  void _changed(String _) {
+    _debounce?.cancel(); _request++;
+    setState(() { _busy = false; _error = null; _results = []; _isEnd = true; _submitted = ''; });
+    _debounce = Timer(const Duration(milliseconds: 450), () => _search());
+  }
+  Future<void> _search({bool more = false}) async {
+    _debounce?.cancel();
+    final query = _query.text.trim();
+    if (!_owner) { setState(() => _error = '다시 로그인한 후 책을 골라 주세요.'); return; }
+    if (query.isEmpty) return;
+    if (more && (_busy || _isEnd || query != _submitted)) return;
+    final request = ++_request;
+    final page = more ? _page + 1 : 1;
+    setState(() { _busy = true; _error = null; if (!more) _results = []; });
+    try {
+      final result = await _api.search(query, page: page);
+      if (!mounted || request != _request || !_owner) return;
+      final books = more ? [..._results] : <ShelfBook>[];
+      for (final book in result.books) {
+        if (!books.any((item) => sameReferenceBook(item, book))) books.add(book);
+      }
+      setState(() { _results = books; _page = page; _isEnd = result.isEnd; _submitted = query; });
+    } catch (error) {
+      if (mounted && request == _request) setState(() => _error = error is BookSearchException
+        ? error.message : '책을 검색하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (mounted && request == _request) setState(() => _busy = false);
+    }
+  }
+
+  Widget _book(ShelfBook book) {
+    final selected = _selected != null && sameReferenceBook(_selected!, book);
+    final stored = widget.shelf.where((entry) => sameReferenceBook(entry.book, book)).toList();
+    return Semantics(selected: selected, button: true, label: '${book.title}, ${book.author}, 추천 기준으로 선택',
+      child: InkWell(onTap: () => setState(() => _selected = book), borderRadius: BorderRadius.circular(10),
+        child: Padding(padding: const EdgeInsets.all(6), child: Column(children: [
+          Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? _green : Colors.transparent, width: 2)),
+            child: Stack(children: [
+              BookCover(title: book.title, url: book.cover, width: 62),
+              if (selected) const Positioned(top: 0, right: 0,
+                child: Icon(Icons.check_circle, size: 18, color: _green)),
+            ])),
+          const SizedBox(height: 7),
+          Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: _ink)),
+          const SizedBox(height: 4),
+          Text(book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10, color: Color(0xFF8A877D))),
+          if (stored.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
+            child: Text(stored.first.completed ? '다 읽은 책' : '읽는 중', style: const TextStyle(fontSize: 10, color: _green))),
+        ]))));
+  }
+
+  @override Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final available = math.max(0.0, media.size.height - media.viewInsets.bottom - media.padding.top - 24);
+    final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+    final books = _searchTab ? _results : widget.shelf.map((entry) => entry.book).toList();
+    return Padding(padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: SizedBox(height: math.min(media.size.height * .80, available),
+        child: SafeArea(top: false, child: Column(children: [
+          Expanded(child: CustomScrollView(controller: _scroll, slivers: [
+            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(22, 12, 16, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(
+                  color: const Color(0xFFD5D1C7), borderRadius: BorderRadius.circular(4)))),
+                const SizedBox(height: 12),
+                Row(children: [const Expanded(child: Text('어떤 책으로 추천받을까?',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _ink))),
+                  IconButton(tooltip: '닫기', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20))]),
+                const Text('예전에 읽은 책도, 아직 안 읽은 책도 괜찮아.', style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF8A877D))),
+                const SizedBox(height: 16),
+                Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(
+                  color: const Color(0xFFECE9DE), borderRadius: BorderRadius.circular(24)),
+                  child: Row(children: [for (final search in [false, true]) Expanded(child: Semantics(
+                    selected: _searchTab == search, child: TextButton(
+                      style: TextButton.styleFrom(backgroundColor: _searchTab == search ? Colors.white : Colors.transparent,
+                        foregroundColor: _ink, minimumSize: const Size(0, 40)),
+                      onPressed: () => setState(() => _searchTab = search), child: Text(search ? '책 검색' : '내 책장'))))])),
+                if (_searchTab) ...[
+                  const SizedBox(height: 14),
+                  TextField(controller: _query, maxLength: 100, onChanged: _changed,
+                    onSubmitted: (_) => _search(), textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(hintText: '책 제목이나 작가를 검색해 봐', counterText: '',
+                      filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      suffixIcon: IconButton(tooltip: '검색', onPressed: () => _search(), icon: const Icon(Icons.search, color: _green)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFDED6C7))))),
+                ],
+              ]))),
+            if (_error != null) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(20),
+              child: Column(children: [Text(_error!, style: const TextStyle(color: _ink)),
+                TextButton(onPressed: () => _search(more: _page > 0 && _results.isNotEmpty), child: const Text('다시 검색'))]))),
+            if (books.isEmpty && !_busy && _error == null) SliverToBoxAdapter(child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 35), child: Text(_searchTab
+                ? _submitted.isEmpty ? '기준으로 삼고 싶은 책을 찾아봐.' : '검색한 책을 찾지 못했어. 다른 제목으로 찾아볼까?'
+                : '아직 책장이 비어 있어. 책 검색에서 기준 책을 골라줘.',
+                textAlign: TextAlign.center, style: const TextStyle(color: _ink, height: 1.7)))),
+            SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverGrid(
+              delegate: SliverChildBuilderDelegate((_, index) => _book(books[index]), childCount: books.length),
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 130,
+                mainAxisExtent: 115 + 100 * textScale, crossAxisSpacing: 6, mainAxisSpacing: 8))),
+            if (_busy) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator(color: _green, strokeWidth: 2)))),
+            if (_searchTab && !_busy && !_isEnd && _error == null) SliverToBoxAdapter(child: TextButton(
+              onPressed: () => _search(more: true), child: const Text('검색 결과 더 보기'))),
+            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+          ])),
+          Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 18), child: SizedBox(width: double.infinity,
+            child: FilledButton(onPressed: _selected == null || !_owner ? null : () {
+              FocusScope.of(context).unfocus(); Navigator.pop(context, _selected);
+            }, style: FilledButton.styleFrom(backgroundColor: _green, minimumSize: const Size.fromHeight(48)),
+              child: const Text('이 책으로 추천받기')))),
+        ]))));
+  }
+}
