@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_ai/firebase_ai.dart';
+import 'core/config/ai_config.dart';
 import 'book_conversation_context.dart';
 import 'conversation_turn.dart';
 
@@ -209,7 +210,7 @@ Future<Map<String, dynamic>> requestConversationReply({required List<Map<String,
   final oppositeRequired = _oppositeRequired(plan, messages, userAsked);
   final oppositeAllowed = oppositeRequired || _oppositeAllowed(plan, messages, userAsked);
   final model = FirebaseAI.googleAI().generativeModel(
-      model: 'gemini-3.5-flash-lite',
+      model: geminiModel,
       systemInstruction: Content.system(
           _conversationInstruction + _toneInstruction(tone) +
               _turnInstruction(plan, freeConversation, userAsked, oppositeAllowed, oppositeRequired)),

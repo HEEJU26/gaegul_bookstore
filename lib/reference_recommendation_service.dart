@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
+import 'core/config/ai_config.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'kakao_book_api.dart';
 import 'reading_history.dart';
@@ -172,7 +173,7 @@ class ReferenceRecommendationService {
 
   static Future<String> _writeReasons(Map<String, dynamic> input) async {
     final model = FirebaseAI.googleAI().generativeModel(
-      model: const String.fromEnvironment('BOOK_REASON_AI_MODEL', defaultValue: 'gemini-3.5-flash-lite'),
+      model: const String.fromEnvironment('BOOK_REASON_AI_MODEL', defaultValue: geminiModel),
       systemInstruction: Content.system(
         '너는 독서 친구 개굴이야. 이미 확정된 도서 목록의 추천 이유만 작성한다. '
         '책을 고르거나 순서를 바꾸거나 새로운 도서, 제목, 저자, 분야를 만들지 않는다. '

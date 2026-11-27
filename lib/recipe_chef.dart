@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
+import 'core/config/ai_config.dart';
 import 'kakao_book_api.dart';
 
 /// ─────────────────────────────────────────────
@@ -171,7 +172,7 @@ class RecipeChef {
 
     // ── ② Gemini에게 고르게 하기 ──
     final model = FirebaseAI.googleAI().generativeModel(
-      model: 'gemini-3.5-flash-lite',
+      model: geminiModel,
       systemInstruction: Content.system(_chefRules),
       generationConfig: GenerationConfig(maxOutputTokens: 2000,
         responseMimeType: 'application/json', responseSchema: Schema.object(properties: {
