@@ -6,23 +6,55 @@ import '../auth/account_deletion.dart';
 import 'profile_photo.dart';
 import 'profile_edit_page.dart';
 
-const _paper = Color(0xFFF8F5EE);
-const _ink = Color(0xFF493D2D);
-const _green = Color(0xFF566B3F);
-const _line = Color(0xFFE5DCCB);
-const _muted = Color(0xFF927F64);
-const _sage = Color(0xFF96A77B);
-const _danger = Color(0xFFE34B40);
+/// 작성: 기존 개발팀
+/// 변수: _paper, _ink, _green, _line, _muted, _sage, _danger
+/// 목적: 마이페이지 색.
+const _paper = Color(0xFFF8F5EE); // 바탕
+const _ink = Color(0xFF493D2D); // 기본 글자
+const _green = Color(0xFF566B3F); // 강조 글자(친밀도 단계 이름)
+const _line = Color(0xFFE5DCCB); // 카드 테두리
+const _muted = Color(0xFF927F64); // 보조 글자
+const _sage = Color(0xFF96A77B); // 진행 막대·아이콘
+const _danger = Color(0xFFE34B40); // 탈퇴 같은 위험 동작
 
+/// 작성: 기존 개발팀
+/// 클래스: MyBookStory
+/// 목적: 마이페이지에 넘기는 이야기 한 편(책 제목·표지·누르면 할 일).
+///       `MyPage`가 받기만 하고 화면에 쓰지 않는다.
 class MyBookStory {
+  /// 작성: 기존 개발팀
+  /// 함수: MyBookStory
+  /// 목적: 이야기 한 편 값을 만든다.
+  /// 인자: title — 책 제목
+  ///       coverUrl — 표지 주소. 없으면 null
+  ///       onTap — 누르면 할 일. 없으면 null
   const MyBookStory({required this.title, this.coverUrl, this.onTap});
   final String title;
   final String? coverUrl;
   final VoidCallback? onTap;
 }
 
-/// 하단 메뉴는 기존 LibraryShell이 담당합니다.
+/// 작성: 기존 개발팀
+/// 클래스: MyPage
+/// 목적: 마이페이지 화면. 친밀도 카드(프로필 사진·닉네임·단계 막대),
+///       통계(함께한 날·남긴 이야기·다 읽은 책), 설정(내 정보 수정·로그아웃·
+///       회원탈퇴)을 보여 준다. 하단 탭은 `LibraryShell`이 그린다.
 class MyPage extends StatefulWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: MyPage
+  /// 목적: 마이페이지를 만든다.
+  /// 인자: `onBack`, `onRecommendations`, `friendship`, `stories`,
+  ///       `readingMinutes`, `storiesLoading`, `recommendationsLoading` — 받기만
+  ///       하고 화면에 쓰지 않는 값
+  ///       onLogin — 로그아웃 상태에서 로그인 메뉴를 누르면 부른다
+  ///       onLogout — 로그아웃할 때 부른다
+  ///       onAllStories — "남긴 이야기" 통계를 누르면 부른다
+  ///       onDeleteAccount — 탈퇴 처리 함수. null이면
+  ///       `AccountDeletion.deleteCurrentAccount`
+  ///       completedBooks — 다 읽은 책 수. 불러오기 전이면 null
+  ///       reviewCount — 남긴 이야기 수. 불러오기 전이면 null
+  ///       recordsError — 기록 읽기 오류 문구. 없으면 null
+  ///       avatarAsset — 프로필 사진이 없을 때 보일 기본 그림 경로
   const MyPage({super.key, required this.onBack, required this.onLogin,
     required this.onLogout, required this.onAllStories, this.onRecommendations,
     this.onDeleteAccount, this.friendship, this.stories = const [],
@@ -32,7 +64,6 @@ class MyPage extends StatefulWidget {
   final VoidCallback onBack, onAllStories;
   final VoidCallback? onRecommendations;
   final Future<void> Function() onLogin, onLogout;
-  // 기존에 계정+데이터 삭제 처리가 연결된 경우에만 전달합니다.
   final Future<void> Function()? onDeleteAccount;
   final double? friendship;
   final List<MyBookStory> stories;
@@ -40,30 +71,59 @@ class MyPage extends StatefulWidget {
   final bool storiesLoading, recommendationsLoading;
   final String? recordsError;
   final String avatarAsset;
+
+  /// 작성: 기존 개발팀
+  /// 함수: createState
+  /// 목적: 로그인 상태 구독을 가진 `_MyPageState`를 만든다.
   @override
   State<MyPage> createState() => _MyPageState();
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _MyPageState
+/// 목적: 로그인 사용자 정보를 구독하고 로그아웃·탈퇴 진행 상태를 관리한다.
 class _MyPageState extends State<MyPage> {
+  /// 사용자 정보 변경(닉네임 수정 포함) 구독
   late final Stream<User?> _users = FirebaseAuth.instance.userChanges();
+
+  /// 로그아웃·탈퇴 처리 중이면 true. 메뉴를 막는다
   bool _busy = false;
 
+  /// 작성: 기존 개발팀
+  /// 함수: _frog
+  /// 목적: 기본 프로필 그림. 파일이 없으면 아이콘으로 대신한다.
+  /// 인자: size — 그림 크기(논리 픽셀)
   Widget _frog(double size) => Image.asset(widget.avatarAsset, width: size, height: size,
     fit: BoxFit.contain, errorBuilder: (_, _, _) =>
       Icon(Icons.pets_outlined, size: size * .65, color: _sage));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _message
+  /// 목적: 화면 아래 짧은 안내를 띄운다.
+  /// 인자: message — 안내 문구
   void _message(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _editName
+  /// 목적: 내 정보 수정 화면을 열고, 저장하고 돌아오면 안내를 띄운다.
+  /// 인자: user — 로그인 사용자
   Future<void> _editName(User user) async {
     if (_busy) return;
+    // → 로직 이동: ProfileEditPage()
     final saved = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
       builder: (_) => ProfileEditPage(user: user, avatarAsset: widget.avatarAsset)));
     if (saved == true && mounted) _message('프로필을 수정했어요.');
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _accountAction
+  /// 목적: 로그아웃 또는 회원탈퇴를 확인 창을 거쳐 실행한다. 탈퇴는 끝날
+  ///       때까지 닫을 수 없는 진행 창을 띄운다.
+  /// 인자: delete — 탈퇴면 true, 로그아웃이면 false
+  /// 반환: 없음. 결과는 화면 아래 안내로 알린다
   Future<void> _accountAction({required bool delete}) async {
     if (_busy) return;
     final action = delete
@@ -91,6 +151,7 @@ class _MyPageState extends State<MyPage> {
         ])))) : null;
     if (progress != null) navigator.push<void>(progress);
     try {
+      // → 로직 이동: AccountDeletion.deleteCurrentAccount() 또는 SocialAuth.signOut()
       await action();
       _message(delete ? '탈퇴가 완료되었어요.' : '로그아웃했어요.');
     } on AccountDeletionException catch (e) {
@@ -108,17 +169,28 @@ class _MyPageState extends State<MyPage> {
     }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _daysTogether
+  /// 목적: 가입한 날부터 오늘까지 며칠째인지 센다(가입한 날이 1일째).
+  /// 인자: user — 로그인 사용자. null이면 null
+  /// 반환: 1 이상의 날 수. 가입 시각을 모르면 null
   int? _daysTogether(User? user) {
     final joined = user?.metadata.creationTime?.toLocal();
     if (joined == null) return null;
     final now = DateTime.now();
-    // Compare calendar dates, so crossing midnight counts as a new day.
-    // UTC date-only values avoid daylight-saving offsets on other devices.
+    // 달력 날짜로 비교해 자정을 넘기면 하루가 늘어난다.
+    // 날짜만 UTC로 만들어 다른 기기의 서머타임 차이를 피한다.
     final days = DateTime.utc(now.year, now.month, now.day)
       .difference(DateTime.utc(joined.year, joined.month, joined.day)).inDays + 1;
     return days < 1 ? 1 : days;
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _relationshipCard
+  /// 목적: 친밀도 카드(프로필 사진, 단계 이름, 닉네임 수정 단추, 단계 막대,
+  ///       다음 단계까지 남은 권수 안내)를 그린다.
+  /// 인자: user — 로그인 사용자. null이면 로그인 안내
+  ///       name — 보여 줄 닉네임
   Widget _relationshipCard(User? user, String name) {
     final count = user == null ? null : widget.completedBooks;
     final ready = count != null;
@@ -130,6 +202,7 @@ class _MyPageState extends State<MyPage> {
       decoration: BoxDecoration(color: const Color(0xFFFFFEFA),
         borderRadius: BorderRadius.circular(24), border: Border.all(color: _line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // 위: 프로필 사진과 단계 이름·닉네임
         Row(children: [
           Container(width: 72, height: 72, padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFEAEAD8),
@@ -143,6 +216,7 @@ class _MyPageState extends State<MyPage> {
             Semantics(liveRegion: true, child: Text(label, key: const ValueKey('friendship-label'),
               style: const TextStyle(fontSize: 24, height: 1.2, color: _green))),
             const SizedBox(height: 3),
+            // 닉네임을 누르면 내 정보 수정으로 간다
             Semantics(button: user != null, label: user == null ? name : '닉네임 수정',
               child: InkWell(onTap: user == null || _busy ? null : () => _editName(user),
                 borderRadius: BorderRadius.circular(6),
@@ -159,6 +233,7 @@ class _MyPageState extends State<MyPage> {
         const SizedBox(height: 14),
         _relationshipTrack(level, ready: ready || user == null),
         const SizedBox(height: 13),
+        // 아래: 다음 단계 안내 말풍선
         Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(color: const Color(0xFFEEF3E7), borderRadius: BorderRadius.circular(12)),
           child: Text.rich(TextSpan(children: user == null
@@ -178,6 +253,12 @@ class _MyPageState extends State<MyPage> {
       ]));
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _relationshipTrack
+  /// 목적: 다섯 단계를 점과 막대로 그리고 지금 단계를 크게 표시한다. 글자가
+  ///       커서 좁으면 가로로 스크롤한다.
+  /// 인자: level — 지금 친밀도 단계
+  ///       ready — 책 수를 불러왔으면 true(아니면 단계를 표시하지 않는다)
   Widget _relationshipTrack(FriendshipLevel level, {required bool ready}) {
     const labels = ['첫 만남', '알아가는', '친한 사이', '절친', '베프'];
     return LayoutBuilder(builder: (context, bounds) {
@@ -187,6 +268,7 @@ class _MyPageState extends State<MyPage> {
       final index = ready ? level.level - 1 : -1;
       return SingleChildScrollView(scrollDirection: Axis.horizontal,
         child: SizedBox(width: width, child: Column(children: [
+          // 위: 단계 점과 진행 막대
           SizedBox(height: 30, child: Stack(alignment: Alignment.center, children: [
             Positioned(left: cell / 2, right: cell / 2, top: 13,
               child: Container(height: 4, color: const Color(0xFFE5E0CF))),
@@ -205,6 +287,7 @@ class _MyPageState extends State<MyPage> {
                       border: index == i ? Border.all(color: const Color(0xFFE1E8D6), width: 4) : null))))),
           ])),
           const SizedBox(height: 4),
+          // 아래: 단계 이름. 길게 누르면 필요한 권수를 보여 준다
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (var i = 0; i < labels.length; i++) Expanded(child: Tooltip(
               message: '${FriendshipLevel.names[i]} · ${FriendshipLevel.thresholds[i]}권부터',
@@ -218,6 +301,13 @@ class _MyPageState extends State<MyPage> {
     });
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _stat
+  /// 목적: 통계 한 칸(숫자·단위·이름)을 그린다.
+  /// 인자: value — 숫자. 모르면 "—"
+  ///       unit — 단위(일·장·권)
+  ///       label — 칸 이름
+  ///       onTap — 누르면 할 일. 없으면 눌리지 않는다
   Widget _stat(int? value, String unit, String label, {VoidCallback? onTap}) {
     final content = Padding(padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -232,6 +322,10 @@ class _MyPageState extends State<MyPage> {
       borderRadius: BorderRadius.circular(10), child: content);
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _stats
+  /// 목적: 통계 세 칸을 가로로 그린다. 좁거나 글자가 크면 세로로 쌓는다.
+  /// 인자: user — 로그인 사용자. null이면 숫자를 비운다
   Widget _stats(User? user) => Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15),
     decoration: BoxDecoration(color: const Color(0xFFFFFEFA),
       borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
@@ -253,6 +347,14 @@ class _MyPageState extends State<MyPage> {
       ]]);
     }));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _setting
+  /// 목적: 설정 메뉴 한 줄을 그린다.
+  /// 인자: title — 메뉴 이름
+  ///       icon — 앞 아이콘
+  ///       action — 누르면 할 일. null이면 눌리지 않는다
+  ///       danger — 탈퇴처럼 위험한 동작이면 true(빨간색)
+  ///       arrow — 다른 화면으로 가면 true(뒤에 화살표)
   Widget _setting(String title, IconData icon, VoidCallback? action, {bool danger = false, bool arrow = false}) =>
     ListTile(contentPadding: EdgeInsets.zero, minLeadingWidth: 18, horizontalTitleGap: 10,
       leading: Icon(icon, size: 19, color: danger ? _danger : _ink),
@@ -260,6 +362,9 @@ class _MyPageState extends State<MyPage> {
       trailing: arrow ? const Icon(Icons.chevron_right, size: 16, color: _muted) : null,
       onTap: action);
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
   @override
   Widget build(BuildContext context) => ColoredBox(color: _paper, child: SafeArea(bottom: false,
     child: StreamBuilder<User?>(stream: _users, initialData: FirebaseAuth.instance.currentUser,
@@ -278,6 +383,7 @@ class _MyPageState extends State<MyPage> {
               const SizedBox(height: 20),
               const Text('설정', style: TextStyle(fontSize: 12, color: _muted)),
               const SizedBox(height: 4),
+              // 설정 메뉴: 로그아웃 상태면 로그인, 로그인 상태면 수정·로그아웃·탈퇴
               if (user == null) _setting('로그인', Icons.login, widget.onLogin)
               else ...[
                 _setting('내 정보 수정', Icons.edit_outlined, _busy ? null : () => _editName(user), arrow: true),

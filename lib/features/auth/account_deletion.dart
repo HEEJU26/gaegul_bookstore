@@ -4,40 +4,76 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'social_auth.dart';
 
+/// 작성: 기존 개발팀
+/// 클래스: AccountDeletionException
+/// 목적: 탈퇴 실패를 사용자에게 보여 줄 문구와 함께 알리는 예외.
 class AccountDeletionException implements Exception {
+  /// 작성: 기존 개발팀
+  /// 함수: AccountDeletionException
+  /// 목적: 예외를 만든다.
+  /// 인자: message — 화면에 그대로 보여 줄 안내 문구
   const AccountDeletionException(this.message);
   final String message;
+
+  /// 작성: 기존 개발팀
+  /// 함수: toString
+  /// 목적: 예외를 문자열로 바꾸면 안내 문구가 나오게 한다.
   @override
   String toString() => message;
 }
 
-/// 현재 앱이 사용하는 books / reviews / readingProfiles를 삭제합니다.
-/// Firestore와 Authentication은 하나의 트랜잭션이 아니므로 Auth는 마지막에 삭제합니다.
+/// 작성: 기존 개발팀
+/// 클래스: AccountDeletion
+/// 목적: 회원탈퇴. 지금 앱이 쓰는 Firestore 기록을 모두 지우고 마지막에
+///       로그인 계정(Authentication)을 지운다.
+///       Firestore와 Authentication은 한 트랜잭션으로 묶을 수 없어 계정을
+///       마지막에 지운다.
+/// 근거: 기획 — 최종기획서 3장 "회원탈퇴: 재인증 후 전체 데이터 삭제"
 class AccountDeletion {
+  /// 탈퇴 처리 중이면 true. 버튼을 두 번 눌러도 한 번만 진행한다
   static bool _running = false;
 
+  /// 작성: 기존 개발팀
+  /// 함수: deleteCurrentAccount
+  /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다.
+  ///       1. Google로 본인을 다시 확인한다. 취소하거나 다른 계정을 고르면
+  ///          아무것도 지우지 않는다
+  ///       2. 서버에서 문서를 한 번씩 읽어 권한·연결을 확인한다
+  ///       3. `readingUsers/{uid}`의 `books`, `reviews`, `bookNotes`
+  ///          (`predictions`, `sessions` 포함), `savedQuotes`를 묶음으로 지운다
+  ///       4. `readingProfiles/{uid}`와 `readingUsers/{uid}`를 지운다
+  ///       5. 다른 기기가 새로 쓴 기록이 없을 때만 로그인 계정을 지운다
+  ///       6. 기기에 남은 검색 기록·가입 진행 값을 지우고 로그아웃한다
+  ///       단계마다 로그인 계정이 바뀌지 않았는지 확인한다.
+  /// 반환: 없음. 실패하면 단계와 이미 지운 기록이 있는지를 담은
+  ///       `AccountDeletionException`
+  /// 근거: 미확인 — 묶음 크기(`savedQuotes` 20개, 그 밖 200개)와 반복 상한
+  ///       1000번
   static Future<void> deleteCurrentAccount() async {
     if (_running) throw const AccountDeletionException('이미 탈퇴를 처리하고 있어요.');
     final auth = FirebaseAuth.instance;
     final user = auth.currentUser;
     if (user == null) throw const AccountDeletionException('로그인한 뒤 다시 시도해 주세요.');
     final uid = user.uid;
+    // 삭제를 시작한 뒤 실패하면 "일부 기록이 이미 삭제됐을 수 있다"고 알린다
     var deletionStarted = false;
     _running = true;
+    // 로그인 계정이 바뀌면 바로 멈춘다
     void checkUser() {
       if (auth.currentUser?.uid != uid) {
         throw const AccountDeletionException('로그인 계정이 변경되어 중단했어요. 원래 계정으로 다시 시도해 주세요.');
       }
     }
     try {
-      // 인증 취소/다른 계정 선택 시에는 데이터 삭제를 시작하지 않습니다.
+      // 본인 확인을 취소하거나 다른 계정을 고르면 데이터 삭제를 시작하지 않는다
+      // → 로직 이동: SocialAuth.reauthenticateForDeletion()
       await SocialAuth.reauthenticateForDeletion(user);
       checkUser();
       await user.getIdToken(true);
       final db = FirebaseFirestore.instance;
       final root = db.collection('readingUsers').doc(uid);
       final profile = db.collection('readingProfiles').doc(uid);
-      // 캐시가 아니라 서버에서 읽습니다. 인증/읽기 실패는 삭제 전에 중단합니다.
+      // 캐시가 아니라 서버에서 읽는다. 인증·읽기 실패는 삭제 전에 멈춘다
       await root.get(const GetOptions(source: Source.server));
       await profile.get(const GetOptions(source: Source.server));
       for (final name in ['books', 'reviews', 'bookNotes', 'savedQuotes']) {
@@ -45,7 +81,7 @@ class AccountDeletion {
       }
       checkUser();
       deletionStarted = true;
-      // 매번 남아 있는 첫 묶음을 읽으므로 일부 삭제 후 재시도해도 안전합니다.
+      // 매번 남아 있는 첫 묶음을 읽으므로 일부만 지운 뒤 다시 시도해도 안전하다
       for (final name in ['books', 'reviews', 'bookNotes', 'savedQuotes']) {
         var batches = 0;
         while (true) {
@@ -59,6 +95,7 @@ class AccountDeletion {
           checkUser();
           final batch = db.batch();
           for (final row in rows.docs) {
+            // 책 노트는 아래 모음(예측·대화 세션)을 먼저 지운다
             if (name == 'bookNotes') {
               for (final child in ['predictions', 'sessions']) {
                 while (true) {
@@ -81,7 +118,7 @@ class AccountDeletion {
       batch.delete(profile);
       batch.delete(root);
       await batch.commit();
-      // 다른 기기의 쓰기가 관찰되면 계정을 먼저 지우지 않습니다.
+      // 다른 기기의 새 기록이 보이면 계정을 먼저 지우지 않는다
       for (final name in ['books', 'reviews', 'bookNotes', 'savedQuotes']) {
         final left = await root.collection(name).limit(1)
           .get(const GetOptions(source: Source.server));
@@ -90,8 +127,9 @@ class AccountDeletion {
         }
       }
       checkUser();
+      // → 외부 API: Firebase Authentication(계정 삭제)
       await user.delete();
-      // 계정 삭제 성공 뒤 로컬 정리 실패를 탈퇴 실패로 표시하지 않습니다.
+      // 계정 삭제가 끝난 뒤의 기기 정리 실패는 탈퇴 실패로 보이지 않게 한다
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('kakao_book_search_history_$uid');
