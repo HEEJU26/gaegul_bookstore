@@ -12,6 +12,8 @@ git에 올린(staged) 변경이 주석·공백만 바꿨는지 검사한다(lib/
 주석과 공백을 뺀 코드 조각을 HEAD와 비교해, 다르면 위치를 보여 주고 1로 끝난다.
 
   --worktree          올린 변경 대신 작업 폴더의 변경을 HEAD와 비교한다
+  --base <커밋>       HEAD 대신 이 커밋과 비교한다. 단계 전체를 한 번에 검사할 때
+                      쓴다(예: --base stage/01-cleanup)
   --allow-test-names  test(), testWidgets(), group()의 첫 문자열(테스트 이름)
                       변경은 허용한다
   --allow-deleted     파일 삭제를 허용한다
@@ -34,9 +36,11 @@ const _checkedFolders = ['lib/', 'test/', 'android/'];
 const _testCalls = {'test', 'testWidgets', 'group'};
 
 /// 작성: 2026-11-27 16:02 · 박건준
+/// 수정: 2026-11-27 16:41 · 박건준
 /// 함수: main
 /// 목적: 변경된 파일마다 주석을 뺀 코드 조각이 HEAD와 같은지 검사한다.
-///       1. `git diff --name-status`로 바뀐 파일을 모은다(이름 변경 포함)
+///       1. `git diff --name-status`로 기준 커밋(기본 HEAD) 이후 바뀐 파일을
+///          모은다(이름 변경 포함)
 ///       2. 추가된 파일은 코드 추가로 보고 실패 처리한다
 ///       3. 삭제는 `--allow-deleted`일 때만 허용한다
 ///       4. 수정·이름 변경 파일은 조각 목록을 비교해 첫 차이를 출력한다
@@ -44,7 +48,14 @@ const _testCalls = {'test', 'testWidgets', 'group'};
 /// 반환: 없음. 차이가 있으면 종료 코드 1, 없으면 0으로 끝낸다
 void main(List<String> args) {
   const known = {'--worktree', '--allow-test-names', '--allow-deleted'};
-  if (args.any((arg) => !known.contains(arg))) {
+  final baseAt = args.indexOf('--base');
+  final base = baseAt >= 0 && baseAt + 1 < args.length ? args[baseAt + 1] : 'HEAD';
+  final options = [
+    for (var i = 0; i < args.length; i++)
+      if (i != baseAt && i != baseAt + 1) args[i],
+  ];
+  if ((baseAt >= 0 && base == 'HEAD') ||
+      options.any((arg) => !known.contains(arg))) {
     stderr.write(_usage);
     exit(2);
   }
@@ -53,7 +64,7 @@ void main(List<String> args) {
   final allowDeleted = args.contains('--allow-deleted');
 
   final status = runGit([
-    'diff', '--name-status', '-M', if (!worktree) '--cached', 'HEAD',
+    'diff', '--name-status', '-M', if (!worktree) '--cached', base,
   ]);
   var checked = 0;
   final problems = <String>[];
@@ -75,7 +86,7 @@ void main(List<String> args) {
       continue;
     }
     checked++;
-    final before = runGit(['show', 'HEAD:$oldPath']);
+    final before = runGit(['show', '$base:$oldPath']);
     final after = worktree
         ? File(newPath).readAsStringSync()
         : runGit(['show', ':$newPath']);
