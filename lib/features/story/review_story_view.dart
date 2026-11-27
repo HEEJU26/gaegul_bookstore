@@ -202,9 +202,11 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     var marks = widget.highlights;
     final range = _dragRange;
     if (range != null && !range.isCollapsed) {
-      // 제한을 넘으면 미리 칠하지 않는다. 손을 놓을 때 `_paint`가 안내를 띄운다
       try { marks = StoryHighlight.paint(marks, widget.body,
-        range.start, range.end, _tool < 0 ? null : _tool); } on StateError { }
+        range.start, range.end, _tool < 0 ? null : _tool); } on StateError {
+        // 제한을 넘으면 미리 칠하지 않는다. 손을 놓을 때 `_paint`가 안내를
+        // 띄운다
+      }
     }
     return GestureDetector(behavior: HitTestBehavior.opaque,
       onPanDown: _blocked ? null : (d) { _dragStart = _offset(d.globalPosition); },
