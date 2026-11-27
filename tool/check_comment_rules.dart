@@ -425,7 +425,8 @@ void _classify(List<Token> tokens, int start, int end, bool inClass,
       return;
     }
     if (text == '(') {
-      if (k > i && tokens[k - 1].text == 'Function') {
+      // 레코드 타입 필드(`({String a, int b})? _x;`)의 괄호는 타입이다
+      if (k == i || (k > i && tokens[k - 1].text == 'Function')) {
         k = _skipGroup(tokens, k);
         continue;
       }

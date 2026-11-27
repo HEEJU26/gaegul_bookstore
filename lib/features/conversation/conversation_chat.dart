@@ -8,15 +8,53 @@ import 'frog_pose_controller.dart';
 import 'conversation_turn.dart';
 export 'conversation_turn.dart' show conversationQuestionRequest;
 
-const conversationPaper = Color(0xFFF8F6F0);
-const _ink = Color(0xFF393B34);
-const _green = Color(0xFF658751);
-const _muted = Color(0xFF898A80);
-const _line = Color(0xFFDFDDD4);
+/// 작성: 기존 개발팀
+/// 변수: conversationPaper, _ink, _green, _muted, _line
+/// 목적: 대화 화면 색.
+const conversationPaper = Color(0xFFF8F6F0); // 바탕(대화 작업 화면에서도 쓴다)
+const _ink = Color(0xFF393B34); // 기본 글자
+const _green = Color(0xFF658751); // 강조(개굴이·버튼)
+const _muted = Color(0xFF898A80); // 보조 글자
+const _line = Color(0xFFDFDDD4); // 테두리
 
+/// 작성: 기존 개발팀
+/// 함수: hasConversationReply
+/// 목적: 대화에 실제 감상이 하나라도 있는지 알려 준다.
+/// 인자: messages — 대화 메시지
 bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversationMaterial);
 
+/// 작성: 기존 개발팀
+/// 클래스: ConversationChat
+/// 목적: 개굴이 대화 화면. 책 머리말, 대화 기록(개굴이 첫 인사 연출, 말풍선,
+///       반대편 표시, 인용 강조), 선택지 칩, 다른 질문·이야기 만들기 버튼,
+///       입력창을 그린다. 데이터 저장은 부르는 쪽(`ReviewWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: ConversationChat
+  /// 목적: 대화 화면을 만든다.
+  /// 인자: messages — 저장된 대화 메시지
+  ///       controller — 입력창 글
+  ///       reveal — 마지막 개굴이 답을 글자씩 보여 주는 제어기
+  ///       poses — 답마다 개굴이 그림을 고르는 고르개
+  ///       blocked — 요청 처리 중이면 true(입력·버튼을 막는다)
+  ///       thinking — 개굴이 답을 기다리는 중이면 true
+  ///       onSend — 보내기를 누르면 부른다
+  ///       onTopic — "다른 질문"을 누르면 부른다
+  ///       onDraft — "이야기 만들기"를 누르면 부른다
+  ///       onChoice — 선택지 칩을 누르면 그 순번으로 부른다
+  ///       onContinue — 이야기 제안 뒤 "조금 더 이야기할래"를 누르면 부른다
+  ///       onRetryBook — 책 소개를 다시 확인할 때 부른다
+  ///       onRetry — 실패한 답을 다시 보낼 때 부른다
+  ///       freeConversation — 책 없는 대화면 true. 최종기획서에서 삭제
+  ///       결정(03단계 제거 예정)
+  ///       `bookCompleted`, `registeredAt`, `completedAt`,
+  ///       `conversationStartedAt` —
+  ///       받기만 하고 화면에 쓰지 않는 값
+  ///       `bookTitle`, `author`, `publisher`, `coverUrl` — 책 머리말 정보
+  ///       pendingText — 보냈지만 아직 저장되지 않은 사용자 말
+  ///       failed — 마지막 요청이 실패했으면 true
+  ///       bookNotice — 책 소개가 부족할 때의 안내
+  ///       failureText — 실패 안내 문구
   const ConversationChat({super.key, required this.messages, required this.controller,
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
@@ -35,18 +73,49 @@ class ConversationChat extends StatefulWidget {
   final VoidCallback onSend, onTopic, onDraft;
   final ValueChanged<int>? onChoice;
   final VoidCallback? onContinue, onRetryBook, onRetry;
+
+  /// 작성: 기존 개발팀
+  /// 함수: createState
+  /// 목적: 스크롤·연출 상태를 가진 `_ConversationChatState`를 만든다.
   @override State<ConversationChat> createState() => _ConversationChatState();
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _ConversationChatState
+/// 목적: 대화 기록 스크롤(맨 아래 따라가기), 첫 인사 연출, 생각 중 표시,
+///       선택지·보내기 가능 여부를 관리한다.
 class _ConversationChatState extends State<ConversationChat> {
+  /// 대화 기록 스크롤
   final _scroll = ScrollController();
+
+  /// 입력창 초점
   final _focus = FocusNode();
+
+  /// 첫 인사를 글자씩 보여 주는 제어기
   final _greeting = ReplyRevealController();
+
+  /// `_openingTimer`: 첫 인사 뒤 첫 질문을 띄우는 시계(0.5초).
+  /// `_thinkingTimer`: 8초 넘게 기다리면 "조금만 기다려 줘"로 바꾸는 시계
   Timer? _openingTimer, _thinkingTimer;
+
+  /// `_follow`: 맨 아래를 따라가면 true. `_scrollScheduled`: 맨 아래 이동을
+  /// 예약했다. `_openingReady`: 첫 질문까지 보였다. `_slow`: 답이 늦다
   bool _follow = true, _scrollScheduled = false, _openingReady = true, _slow = false;
+
+  /// 작성: 기존 개발팀
+  /// 함수: _canAppend
+  /// 목적: 대화를 한 차례 더 저장할 수 있는지 알려 준다(41메시지 제한).
   bool get _canAppend => canAppendConversationTurn(widget.messages);
+
+  /// 작성: 기존 개발팀
+  /// 함수: _opening
+  /// 목적: 아직 개굴이 첫 메시지만 있는 처음 상태인지 알려 준다.
   bool get _opening => widget.messages.length == 1 && widget.messages.first['kind'] == 'opening';
 
+  /// 작성: 기존 개발팀
+  /// 함수: initState
+  /// 목적: 제어기를 듣기 시작하고, 개굴이 그림 목록을 읽고, 처음 상태면 첫
+  ///       프레임 뒤 첫 인사 연출을 시작한다.
   @override void initState() {
     super.initState();
     widget.reveal.addListener(_revealChanged);
@@ -57,16 +126,28 @@ class _ConversationChatState extends State<ConversationChat> {
     if (_opening) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _startOpening(); });
     _bottom();
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: didChangeDependencies
+  /// 목적: 움직임 줄이기 설정을 첫 인사 연출에 반영한다.
   @override void didChangeDependencies() {
     super.didChangeDependencies();
     _greeting.setReducedMotion(MediaQuery.disableAnimationsOf(context));
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _startOpening
+  /// 목적: 첫 인사를 글자씩 보여 주기 시작한다.
   void _startOpening() {
     if (!_opening) return;
     widget.reveal.finish();
     _greeting.show(id: 'greeting', text: widget.messages.first['greeting'] as String? ?? '', animate: true);
     _greetingChanged();
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _greetingChanged
+  /// 목적: 첫 인사가 다 보이면 0.5초 뒤 첫 질문을 글자씩 보여 준다.
   void _greetingChanged() {
     if (_follow) _bottom();
     if (_greeting.isRevealing || _openingReady || _openingTimer != null) return;
@@ -80,12 +161,21 @@ class _ConversationChatState extends State<ConversationChat> {
       _bottom();
     });
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _assets
+  /// 목적: 앱에 든 그림 목록을 읽어 개굴이 그림 후보를 정한다. 실패하면 기본
+  ///       그림으로 대화를 이어 간다.
   Future<void> _assets() async {
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       if (mounted) setState(() => widget.poses.useAvailableAssets(manifest.listAssets()));
-    } catch (_) { /* Existing fallback keeps the conversation usable. */ }
+    } catch (_) { /* 기본 그림으로 대화를 이어 간다 */ }
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _syncThinking
+  /// 목적: 생각 중이면 8초 시계를 걸어 늦을 때 안내를 바꾼다.
   void _syncThinking() {
     _thinkingTimer?.cancel();
     _slow = false;
@@ -95,10 +185,19 @@ class _ConversationChatState extends State<ConversationChat> {
     });
     }
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _revealChanged
+  /// 목적: 답이 글자씩 늘 때마다 맨 아래를 따라가고 다시 그린다.
   void _revealChanged() {
     if (_follow) _bottom();
     if (mounted) setState(() {});
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _bottom
+  /// 목적: 다음 프레임에 대화 기록을 맨 아래로 내린다(따라가기 중일 때만, 한
+  ///       프레임에 한 번).
   void _bottom() {
     if (_scrollScheduled) return;
     _scrollScheduled = true;
@@ -108,6 +207,12 @@ class _ConversationChatState extends State<ConversationChat> {
       _scroll.jumpTo(_scroll.position.maxScrollExtent);
     });
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: didUpdateWidget
+  /// 목적: 제어기·생각 중 상태가 바뀌면 다시 연결하고, 메시지가 늘면 맨
+  ///       아래로 내린다.
+  /// 인자: old — 이전 위젯
   @override void didUpdateWidget(covariant ConversationChat old) {
     super.didUpdateWidget(old);
     if (old.reveal != widget.reveal) {
@@ -121,6 +226,10 @@ class _ConversationChatState extends State<ConversationChat> {
       _bottom();
     }
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: dispose
+  /// 목적: 시계·제어기·스크롤·초점을 정리한다.
   @override void dispose() {
     _openingTimer?.cancel(); _thinkingTimer?.cancel();
     widget.reveal.removeListener(_revealChanged);
@@ -128,10 +237,21 @@ class _ConversationChatState extends State<ConversationChat> {
     _scroll.dispose(); _focus.dispose();
     super.dispose();
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _send
+  /// 목적: 입력한 답을 보낸다. 막혀 있거나 첫 질문 전이거나 글이 비면 무시한다.
   void _send() {
     if (widget.blocked || !_canAppend || !_openingReady || widget.controller.text.trim().isEmpty) return;
     _follow = true; widget.onSend(); _bottom();
-  } // chat 대화
+  }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _choose
+  /// 목적: 선택지 칩을 누른 것을 처리한다. "직접 이야기할게"는 입력창으로
+  ///       옮기고, 입력 중인 글이 있으면 먼저 보내라고 안내한다.
+  /// 인자: index — 칩 순번
+  ///       choice — 누른 칩
   void _choose(int index, ConversationChoice choice) {
     if (widget.blocked || !_canAppend) return;
     if (choice.kind == 'compose') { _focus.requestFocus(); return; }
@@ -143,6 +263,10 @@ class _ConversationChatState extends State<ConversationChat> {
     _follow = true; _focus.unfocus(); widget.onChoice?.call(index); _bottom();
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 대화 화면 전체를 그린다. 화면이 작거나 글자가 크면 전체를 스크롤로
+  ///       감싸 버튼까지 닿게 한다.
   @override Widget build(BuildContext context) {
     final lastAi = widget.messages.lastIndexWhere((m) => m['role'] == 'assistant');
     final last = lastAi < 0 ? const <String, dynamic>{} : widget.messages[lastAi];
@@ -155,6 +279,7 @@ class _ConversationChatState extends State<ConversationChat> {
     return ColoredBox(color: conversationPaper, child: LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxHeight < 340;
       final content = Column(children: [
+        // 책 머리말과 책 소개 안내
         _bookHeading(),
         if (widget.bookNotice.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
           child: Row(children: [
@@ -162,6 +287,7 @@ class _ConversationChatState extends State<ConversationChat> {
             if (widget.onRetryBook != null) TextButton(onPressed: widget.blocked ? null : widget.onRetryBook,
               child: const Text('다시 확인', style: TextStyle(fontSize: 11))),
           ])),
+        // 대화 기록: 사용자가 위로 스크롤하면 맨 아래 따라가기를 멈춘다
         Expanded(child: NotificationListener<ScrollMetricsNotification>(
           onNotification: (_) { if (_follow) _bottom(); return false; },
           child: NotificationListener<ScrollNotification>(onNotification: (notification) {
@@ -171,8 +297,8 @@ class _ConversationChatState extends State<ConversationChat> {
             key: const ValueKey('conversation-transcript-scroll'),
             controller: _scroll, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            // Only set a minimum. Wrapped chips and SelectableText must be laid
-            // out at their real height, never a sliver's intrinsic-height guess.
+            // 최소 높이만 정한다. 줄바꿈된 칩과 SelectableText는 실제 높이로 그려야
+            // 하며 sliver의 높이 추정에 맡기지 않는다.
             child: ConstrainedBox(constraints: BoxConstraints(
               minHeight: math.max(0.0, transcript.maxHeight - 22)),
               child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end,
@@ -188,6 +314,7 @@ class _ConversationChatState extends State<ConversationChat> {
                   else if (widget.messages[i]['role'] == 'assistant' || widget.messages[i]['role'] == 'user')
                     _bubble(i, lastAi, transcript.maxWidth - 32),
                 ],
+                // 보냈지만 아직 저장되지 않은 말과 실패 안내
                 if (widget.pendingText != null) ...[
                   _user(widget.pendingText!, pending: true),
                   if (widget.failed) _assistant(widget.messages.length, transcript.maxWidth - 32,
@@ -202,6 +329,7 @@ class _ConversationChatState extends State<ConversationChat> {
                 if (widget.thinking) Padding(padding: const EdgeInsets.only(left: 44, bottom: 14),
                   child: Semantics(liveRegion: true, child: Text(_slow ? '조금만 기다려 줘. 네 말을 천천히 읽고 있어…' : '개굴이가 생각 중이야…',
                     style: const TextStyle(fontSize: 12, color: _green, height: 1.5)))),
+                // 선택지 칩
                 if (choices.isNotEmpty && widget.onChoice != null && !recommend && _openingReady &&
                     widget.pendingText == null)
                   Align(alignment: Alignment.centerRight, child: Wrap(alignment: WrapAlignment.end, spacing: 7, runSpacing: 7,
@@ -219,10 +347,12 @@ class _ConversationChatState extends State<ConversationChat> {
         )),
         if (!_canAppend && materials == 0) const Padding(padding: EdgeInsets.symmetric(horizontal: 18),
           child: Text('아직 남길 감상이 없어. 홈에서 새 이야기를 시작해 줘.', style: TextStyle(fontSize: 12, color: _muted))),
+        // 이야기 만들기를 권할 때의 표시
         if (recommend && !widget.thinking && !widget.failed) const Align(alignment: Alignment.centerRight,
           child: Padding(padding: EdgeInsets.only(right: 26, top: 4),
             child: Text('🐸 개굴이 추천', key: ValueKey('conversation-story-recommendation'),
               style: TextStyle(fontSize: 11, color: _green, fontWeight: FontWeight.w600)))),
+        // 아래 버튼: 다른 질문(또는 조금 더 이야기), 이야기 만들기
         Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 7), child: Row(children: [
           Expanded(flex: 2, child: OutlinedButton(
             onPressed: widget.blocked || !_canAppend || !_openingReady ? null : () {
@@ -250,6 +380,7 @@ class _ConversationChatState extends State<ConversationChat> {
                 : '📝 이야기 만들기 · 재료 ${materials.clamp(0, conversationRecommendedTurns)}/$conversationRecommendedTurns', textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600))))),
         ])),
+        // 입력창과 보내기 버튼
         Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Container(
           padding: const EdgeInsets.fromLTRB(15, 3, 5, 3),
           decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _line), borderRadius: BorderRadius.circular(25)),
@@ -273,7 +404,7 @@ class _ConversationChatState extends State<ConversationChat> {
             }),
           ]))),
       ]);
-      // Keep controls reachable on a small screen with the keyboard or large text.
+      // 작은 화면에서 키보드나 큰 글자에도 버튼까지 닿게 한다
       final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.8);
       final minimum = 390.0 * scale;
       return bounds.maxHeight >= minimum ? content
@@ -281,7 +412,15 @@ class _ConversationChatState extends State<ConversationChat> {
     }));
   }
 
+  /// 작성: 기존 개발팀
+  /// 변수: _messageStyle
+  /// 목적: 말풍선 글자 모양.
   static const _messageStyle = TextStyle(fontSize: 14, height: 1.6, color: _ink);
+
+  /// 작성: 기존 개발팀
+  /// 함수: _bookHeading
+  /// 목적: 대화 위 책 머리말(표지·제목·저자·출판사)을 그린다. 책 없는 대화면
+  ///       말풍선 아이콘과 안내를 그린다.
   Widget _bookHeading() => Container(margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFEAE6DC)),
@@ -300,6 +439,10 @@ class _ConversationChatState extends State<ConversationChat> {
       ])),
     ]));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _avatar
+  /// 목적: 개굴이 답 옆 동그란 그림을 그린다.
+  /// 인자: index — 메시지 순번(그림 고르기에 쓴다)
   Widget _avatar(int index) {
     final appearance = widget.poses.forReply('chat-$index');
     return Container(width: 32, height: 32, padding: const EdgeInsets.all(3),
@@ -309,6 +452,15 @@ class _ConversationChatState extends State<ConversationChat> {
         filterQuality: FilterQuality.high,
         errorBuilder: (_, _, _) => const Icon(Icons.pets, color: _green, size: 23)));
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _assistant
+  /// 목적: 개굴이 말풍선(왼쪽)을 그린다. 반대편이면 "🔄 반대편 개굴이" 표시와
+  ///       다른 색을 쓴다.
+  /// 인자: index — 메시지 순번
+  ///       width — 대화 기록 너비
+  ///       child — 말풍선 안 내용
+  ///       opposite — 반대편 개굴이 답이면 true
   Widget _assistant(int index, double width, Widget child, {bool opposite = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _avatar(index), const SizedBox(width: 9),
@@ -324,6 +476,12 @@ class _ConversationChatState extends State<ConversationChat> {
                 bottomLeft: Radius.circular(18), bottomRight: Radius.circular(18))), child: child),
         ]))),
     ]));
+
+  /// 작성: 기존 개발팀
+  /// 함수: _user
+  /// 목적: 사용자 말풍선(오른쪽)을 그린다.
+  /// 인자: text — 사용자 말
+  ///       pending — 아직 저장되지 않았으면 true(흐리게)
   Widget _user(String text, {bool pending = false}) => Padding(padding: const EdgeInsets.only(left: 50, bottom: 16),
     child: Align(alignment: Alignment.centerRight, child: Opacity(opacity: pending ? .7 : 1,
       child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -331,6 +489,14 @@ class _ConversationChatState extends State<ConversationChat> {
           borderRadius: const BorderRadius.only(topLeft: Radius.circular(18), topRight: Radius.circular(3),
             bottomLeft: Radius.circular(18), bottomRight: Radius.circular(18))),
         child: SelectableText(text, style: _messageStyle)))));
+
+  /// 작성: 기존 개발팀
+  /// 함수: _bubble
+  /// 목적: 메시지 하나를 말풍선으로 그린다. "다른 질문" 요청은 작은 안내로,
+  ///       마지막 개굴이 답은 글자씩 보여 준다.
+  /// 인자: index — 메시지 순번
+  ///       lastAi — 마지막 개굴이 메시지 순번
+  ///       width — 대화 기록 너비
   Widget _bubble(int index, int lastAi, double width) {
     final message = widget.messages[index], text = message['content'] as String? ?? '';
     if (message['role'] == 'user') {
@@ -341,18 +507,38 @@ class _ConversationChatState extends State<ConversationChat> {
       return _user(text);
     }
     final quote = message['quote'] as String? ?? '';
-    // The full reply is the conversation; a verified phrase is only an inline accent.
-    // Old separate quote blocks are deliberately not repeated above the bubble.
+    // 답 전체가 대화다. 확인된 인용 구절은 문장 안 강조로만 보인다.
+    // 예전의 따로 떨어진 인용 블록은 말풍선 위에 다시 보이지 않게 한다.
     return _assistant(index, width, _InlineConversationReply(text: text, quote: quote,
       reveal: index == lastAi ? widget.reveal : null), opposite: message['perspective'] == 'opposite');
   }
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _InlineConversationReply
+/// 목적: 개굴이 답 글. 인용 구절은 연분홍으로 강조하고, 마지막 답은 글자씩
+///       보여 준다.
 class _InlineConversationReply extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: _InlineConversationReply
+  /// 목적: 답 글 위젯을 만든다.
+  /// 인자: text — 답 전체
+  ///       quote — 강조할 인용 구절. 없으면 빈 문자열
+  ///       reveal — 글자씩 보여 줄 제어기. 마지막 답이 아니면 null
   const _InlineConversationReply({required this.text, required this.quote, this.reveal});
   final String text, quote;
   final ReplyRevealController? reveal;
+
+  /// 작성: 기존 개발팀
+  /// 변수: style
+  /// 목적: 답 글자 모양.
   static const style = TextStyle(fontSize: 14, height: 1.6, color: _ink);
+
+  /// 작성: 기존 개발팀
+  /// 함수: _span
+  /// 목적: 글에서 인용 구절의 첫 위치를 찾아 강조 조각으로 나눈다.
+  /// 인자: value — 지금 보이는 글
+  /// 반환: 글 조각. 인용이 없으면 글 하나
   TextSpan _span(String value) {
     final start = quote.isEmpty ? -1 : value.indexOf(quote);
     if (start < 0) return TextSpan(text: value);
@@ -363,6 +549,10 @@ class _InlineConversationReply extends StatelessWidget {
     ]);
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 보여 주는 중이면 누르면 전체를 보이는 겹친 글, 아니면 선택할 수
+  ///       있는 글로 그린다.
   @override Widget build(BuildContext context) {
     final controller = reveal;
     if (controller == null) return SelectableText.rich(_span(text), style: style);

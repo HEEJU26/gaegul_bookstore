@@ -2,11 +2,18 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/widgets/book_cover.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: conversationLastTalkLabel
+/// 목적: 마지막으로 이야기한 날을 "오늘·어제·N일 전·M월 D일 이야기함"으로
+///       바꾼다.
+/// 인자: lastTalkAt — 마지막 대화 시각. 없으면 빈 문자열
+///       now — 기준 시각. 테스트에서만 넘긴다
+/// 반환: 날짜 문구. 미래 시각이면 빈 문자열
 String conversationLastTalkLabel(DateTime? lastTalkAt, {DateTime? now}) {
   if (lastTalkAt == null) return '';
   final today = (now ?? DateTime.now()).toLocal();
   final last = lastTalkAt.toLocal();
-  // Compare calendar dates, not elapsed 24-hour blocks or DST offsets.
+  // 24시간 단위나 서머타임 차이가 아니라 달력 날짜로 비교한다
   final days = DateTime.utc(today.year, today.month, today.day)
       .difference(DateTime.utc(last.year, last.month, last.day)).inDays;
   if (days < 0) return '';
@@ -17,9 +24,22 @@ String conversationLastTalkLabel(DateTime? lastTalkAt, {DateTime? now}) {
   return '$year${last.month}월 ${last.day}일 이야기함';
 }
 
-/// A separate visual step before creating the chat widget. The caller owns
-/// navigation and data; this view cannot send a message or create a review.
+/// 작성: 기존 개발팀
+/// 클래스: ConversationEntry
+/// 목적: 대화 화면을 만들기 전 따로 보여 주는 책 이야기 입구. 책 표지·제목,
+///       읽음 상태와 마지막 대화 날, "개굴이랑 이야기하러 가기" 버튼을
+///       보여 준다. 화면 이동과 데이터는 부르는 쪽이 맡고, 이 화면은 메시지를
+///       보내거나 이야기를 만들지 않는다.
 class ConversationEntry extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: ConversationEntry
+  /// 목적: 입구 화면을 만든다.
+  /// 인자: bookTitle — 책 제목
+  ///       onEnter — 버튼을 누르면 부른다
+  ///       coverUrl — 표지 주소
+  ///       readingStatus — 서재 책 상태(`reading`, `completed`). 모르면 빈 문자열
+  ///       lastTalkAt — 마지막 대화 시각. 없으면 null
+  ///       blocked — 준비 중이면 true(버튼을 막는다)
   const ConversationEntry({super.key, required this.bookTitle, required this.onEnter,
     this.coverUrl = '', this.readingStatus = '', this.lastTalkAt, this.blocked = false});
   final String bookTitle, coverUrl, readingStatus;
@@ -27,6 +47,9 @@ class ConversationEntry extends StatelessWidget {
   final bool blocked;
   final VoidCallback onEnter;
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 책 카드와 입장 버튼을 화면 가운데(최대 너비 480)에 그린다.
   @override Widget build(BuildContext context) {
     final reading = readingStatus == 'completed' ? '다 읽음'
         : readingStatus == 'reading' ? '읽는 중' : '함께 이야기할 책';
@@ -39,6 +62,7 @@ class ConversationEntry extends StatelessWidget {
         minHeight: math.max(0.0, bounds.maxHeight - 48)),
         child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // 책 카드: 표지, 제목, 읽음 상태·마지막 대화 날
             Container(key: const ValueKey('conversation-entry-book'),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: Colors.white,
@@ -58,6 +82,7 @@ class ConversationEntry extends StatelessWidget {
                   ])),
               ])),
             const SizedBox(height: 13),
+            // 대화로 들어가는 버튼
             ConstrainedBox(constraints: const BoxConstraints(minHeight: 48),
               child: FilledButton(key: const ValueKey('conversation-enter-chat'),
                 onPressed: blocked ? null : onEnter,
