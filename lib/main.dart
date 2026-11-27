@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'signup_preferences.dart';
-import 'signup_flow.dart';
+import 'features/auth/signup_preferences.dart';
+import 'features/auth/signup_flow.dart';
 import 'firebase_options.dart';
-import 'social_auth.dart';
-import 'library_flow.dart';
+import 'features/auth/social_auth.dart';
+import 'features/library/library_flow.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 
