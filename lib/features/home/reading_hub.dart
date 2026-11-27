@@ -13,7 +13,6 @@ import '../profile/profile_photo.dart';
 import 'first_book_home.dart';
 import '../conversation/conversation_kind.dart';
 import '../conversation/conversation_turn.dart';
-import '../minigame/pond_strip.dart';
 import '../recipe/recipe_pot_page.dart';
 
 /// 작성: 기존 개발팀
@@ -92,10 +91,11 @@ void _review(BuildContext c, String uid, String id, String cover, {String? bookI
     MaterialPageRoute<void>(builder: (_) => ReviewWorkspace(uid: uid, reviewId: id, initialCoverUrl: cover, bookId: bookId, previousConversationAt: previousConversationAt)));
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:22 · 박건준
 /// 클래스: ReadingHub
 /// 목적: 홈 탭과 기록 보관소 탭 화면. 같은 서재·이야기 구독으로 홈의 지금
 ///       읽는 책·내 책장과 보관소의 개수·책장을 함께 그린다.
-///       - 홈: 인사말, 지금 읽는 책 카드, 도서 추천 카드, 내 책장, 미니게임 띠
+///       - 홈: 인사말, 지금 읽는 책 카드, 도서 추천 카드, 내 책장
 ///       - 서재가 비면 첫 책 안내(`FirstBookHome`)
 ///       - 보관소: `ArchiveDashboard`
 class ReadingHub extends StatefulWidget {
@@ -199,10 +199,11 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:22 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 인사말, 지금 읽는 책
-  ///       (읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서 추천, 내 책장,
-  ///       미니게임 띠를 차례로 그린다.
+  ///       (읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서 추천, 내 책장을
+  ///       차례로 그린다.
   /// 인자: books — 서재 책(최근순)
   ///       reviews — 이야기(최근순)
   Widget _home(List<HubDoc> books, List<HubDoc> reviews) {
@@ -278,8 +279,6 @@ class _ReadingHubState extends State<ReadingHub> {
             child: const Text('전체 보기 ›', style: TextStyle(fontSize: 12))),
       ]),
       _homeShelf(books),
-      const SizedBox(height: 20),
-      const PondStrip(), // 홈 하단 미니게임 띠. 03단계에서 마이페이지로 옮긴다
     ]);
   }
 
