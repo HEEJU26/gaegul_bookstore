@@ -1,5 +1,4 @@
 import 'conversation_chat.dart';
-import 'conversation_kind.dart';
 import 'conversation_entry.dart';
 import 'conversation_turn.dart';
 import 'book_conversation_context.dart';
@@ -72,12 +71,6 @@ class ReviewWorkspace extends StatefulWidget {
 /// 목적: 이야기 문서, 입력·편집 글, 보낼 요청, 화면 단계(입구·대화·보기·
 ///       편집), 성격을 관리한다.
 class _ReviewWorkspaceState extends State<ReviewWorkspace> {
-  /// 작성: 기존 개발팀
-  /// 함수: _freeConversation
-  /// 목적: 책 없는 대화인지 알려 준다. 최종기획서에서 삭제 결정(03단계 제거
-  ///       예정).
-  bool get _freeConversation => isFreeConversation(widget.reviewId);
-
   /// 마지막 개굴이 답을 글자씩 보여 주는 제어기
   final _reveal = ReplyRevealController();
 
@@ -89,10 +82,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   bool _loadedOnce = false, _enteredChat = false;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _showConversationEntry
   /// 목적: 책 이야기 입구를 보여 줄지 알려 준다(책 대화이고 아직 들어오기 전,
   ///       보기·편집 중이 아닐 때).
-  bool get _showConversationEntry => !_freeConversation && !_enteredChat && !_editing && !_viewing;
+  bool get _showConversationEntry => !_enteredChat && !_editing && !_viewing;
 
   /// 대화 입력칸
   final _answer = TextEditingController();
@@ -236,15 +230,14 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _celebrateSave
-  /// 목적: 처음 저장(완성)이면 축하 이벤트를 앱 셸의 대기열에 넣는다. 책 없는
-  ///       대화는 넣지 않는다.
+  /// 목적: 처음 저장(완성)이면 축하 이벤트를 앱 셸의 대기열에 넣는다.
   /// 인자: before — 저장 전 문서
   ///       after — 저장 후 문서
   ///       request — 보낸 요청
   void _celebrateSave(Map<String, dynamic> before, Map<String, dynamic> after,
       Map<String, dynamic> request) {
-    if (_freeConversation) return;
     // → 로직 이동: isFirstBookmarkSave()
     if (!isFirstBookmarkSave(before: before, after: after, request: request)) return;
     LibraryNavigationScope.maybeOf(context)?.completions?.add(BookmarkCompletion(
@@ -253,6 +246,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _load
   /// 목적: 서버에서 `readingUsers/{uid}/reviews/{reviewId}`를 읽어 화면을
   ///       맞춘다. 대화 중이면 책 배경 자료도 준비하고, 저장된 이야기면 카드
@@ -267,13 +261,13 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       if (!mounted) return;
       final loaded = snap.data()!;
-      if (!_freeConversation && loaded['status'] == 'chat') {
+      if (loaded['status'] == 'chat') {
         // → 로직 이동: ReadingApi.prepareConversation()
         _conversationContext = await ReadingApi.prepareConversation(uid: widget.uid,
             reviewId: widget.reviewId, review: loaded, bookId: widget.bookId);
         if (!mounted) return;
       }
-      _showReply(loaded, animate: (_freeConversation || _enteredChat) && !_loadedOnce && (loaded['messages'] as List).length == 1 &&
+      _showReply(loaded, animate: _enteredChat && !_loadedOnce && (loaded['messages'] as List).length == 1 &&
           loaded['status'] == 'chat');
       _loadedOnce = true;
       setState(() {
@@ -283,9 +277,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
         _viewing = _doc!['status'] != 'chat' && _body.text.trim().isNotEmpty;
         _dirty = false;
       });
-      if (_freeConversation && _doc!['status'] == 'chat') {
-        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _maybePickTone(); });
-      }
     } catch (e) { if (mounted) setState(() => _error = ReadingApi.error(e)); }
     finally { if (mounted) setState(() => _busy = false); }
   }
@@ -511,6 +502,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _save
   /// 목적: 이야기 저장을 요청한다(제목·본문·형광펜·카드 설정·카드 정보).
   /// 인자: completed — 책갈피로 저장(완성)이면 true, 초안이면 false
@@ -518,8 +510,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   void _save(bool completed, {bool goHome = false}) {
     if (_busy || _pending != null) return;
     if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
-      setState(() => _error = _freeConversation
-          ? '이야기 제목과 본문을 입력해 주세요.' : '독후감 제목과 본문을 입력해 주세요.'); return;
+      setState(() => _error = '독후감 제목과 본문을 입력해 주세요.'); return;
     }
     _homeAfterSave = completed && goHome;
     FocusScope.of(context).unfocus();
@@ -553,6 +544,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _deleteReview
   /// 목적: 이야기와 그 대화를 삭제한다. 확인 창을 거치고, 문서 버전이 같을
   ///       때만 지운다. 서재 책은 남긴다. 지우면 기록 보관소로 간다.
@@ -567,10 +559,8 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     }
     final accepted = await showDialog<bool>(context: context, builder: (dialogContext) =>
         AlertDialog(backgroundColor: _cream,
-            title: Text(_freeConversation ? '이 이야기를 삭제할까요?' : '이 독후감을 삭제할까요?'),
-            content: Text(_freeConversation
-                ? '이야기와 이 기록의 대화가 함께 삭제돼요.\n\n삭제한 기록은 되돌릴 수 없어요.'
-                : '독후감과 이 기록의 대화가 함께 삭제돼요.\n'
+            title: const Text('이 독후감을 삭제할까요?'),
+            content: const Text('독후감과 이 기록의 대화가 함께 삭제돼요.\n'
                 '서재에 등록한 책은 남아 있어요.\n\n삭제한 기록은 되돌릴 수 없어요.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('취소')),
@@ -591,8 +581,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       _dirty = false;
       _answer.clear();
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_freeConversation
-              ? '이야기를 삭제했어요.' : '독후감을 삭제했어요. 서재의 책은 그대로 있어요.')));
+          const SnackBar(content: Text('독후감을 삭제했어요. 서재의 책은 그대로 있어요.')));
     } catch (e) {
       if (mounted) setState(() => _error = ReadingApi.error(e));
     } finally {
@@ -617,6 +606,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: build
   /// 목적: 앱 바(뒤로, 제목, 기록 메뉴)와 지금 단계의 화면을 그린다. 초안 만드는
   ///       중·카드 보기·편집 중에는 하단 탭을 숨긴다. 뒤로 가기는 `_leave`로
@@ -644,7 +634,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
                   toolbarHeight: _editing || _viewing ? 60 * cardScale : 54,
                   shape: _showConversationEntry || _editing || _viewing ? null : const Border(bottom: BorderSide(color: Color(0xFFE6DFCE))),
                   title: !_editing && !_viewing
-                      ? Text(_showConversationEntry ? '책 이야기' : _freeConversation ? '개굴이와 대화' : '이야기 나누기',
+                      ? Text(_showConversationEntry ? '책 이야기' : '이야기 나누기',
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF393B34)))
                       : Text('나의 이야기', style: TextStyle(fontSize: 15 * cardScale, color: const Color(0xFF87925F))),
                   actions: [
@@ -657,8 +647,8 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
                           if (!_editing && !_viewing) PopupMenuItem(value: 'tone', child: Text('${_tone.emoji} 개굴이 바꾸기')),
                           if (_editing || _viewing) const PopupMenuItem(value: 'history', child: Text('이전 대화 보기')),
                           PopupMenuItem(value: 'delete',
-                              child: Text(_freeConversation ? '이야기 삭제' : '독후감 삭제',
-                                  style: const TextStyle(color: Color(0xFFB45745))))]),
+                              child: const Text('독후감 삭제',
+                                  style: TextStyle(color: Color(0xFFB45745))))]),
                   ]),
               // 문서를 읽기 전: 준비 중 또는 다시 불러오기
               body: _doc == null
@@ -729,6 +719,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _chat
   /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다.
   /// 인자: blocked — 요청 처리 중이면 true
@@ -743,7 +734,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
             _toneBar(blocked),
             // → 로직 이동: ConversationChat()
             Expanded(child: ConversationChat(messages: messages, controller: _answer, reveal: _reveal, poses: _poses,
-                blocked: blocked, thinking: _busy && _pending?['action'] == 'chat', freeConversation: _freeConversation,
+                blocked: blocked, thinking: _busy && _pending?['action'] == 'chat',
                 pendingText: _pending?['action'] == 'chat' ? _pending!['message'] as String? : null,
                 failed: _error != null && !_busy,
                 failureText: _error ?? '',
@@ -793,13 +784,14 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       : value is DateTime ? value.toLocal() : null;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _bookInfo
   /// 목적: 이 이야기와 연결된 서재 책 문서를 읽는다. 첫 메시지의
   ///       `bookDocumentId`(또는 넘겨받은 `bookId`)로 찾고, 없으면 책 문서의
   ///       `reviewId`로 찾는다. 10초 안에 읽지 못하면 빈 값이다.
-  /// 반환: 책 문서 필드. 책 없는 대화·실패면 빈 맵
+  /// 반환: 책 문서 필드. 읽지 못하면 빈 맵
   Future<Map<String, dynamic>> _bookInfo() async {
-    if (_freeConversation || FirebaseAuth.instance.currentUser?.uid != widget.uid) return {};
+    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return {};
     try {
       final books = FirebaseFirestore.instance.collection('readingUsers').doc(widget.uid).collection('books');
       Map<String, dynamic>? data;
@@ -823,10 +815,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _refreshBookContext
   /// 목적: 책 소개를 다시 확인한다(기억한 배경 자료를 버리고 다시 찾는다).
   Future<void> _refreshBookContext() async {
-    if (_busy || _doc == null || _freeConversation || _pending != null) return;
+    if (_busy || _doc == null || _pending != null) return;
     setState(() => _busy = true);
     try {
       // → 로직 이동: ReadingApi.prepareConversation()
@@ -897,11 +890,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       }, onBack: _cancelEdit, onDone: _finishEdit);
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _savedCover
   /// 목적: 카드에 쓸 표지 주소를 정한다(넘겨받은 주소 → 서재 책 표지).
-  /// 반환: 표지 주소. 책 없는 대화·로그인 변경이면 빈 문자열
+  /// 반환: 표지 주소. 로그인 계정이 바뀌었으면 빈 문자열
   Future<String> _savedCover() async {
-    if (_freeConversation) return '';
     if (widget.initialCoverUrl.isNotEmpty) return widget.initialCoverUrl;
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return '';
     final book = await (_bookInfoFuture ??= _bookInfo());

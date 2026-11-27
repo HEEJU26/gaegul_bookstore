@@ -229,18 +229,17 @@ class ConversationTurnPlan {
   final bool gentleChoices, allowQuote, opposite, suggestStory;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:23 · 박건준
   /// 함수: ConversationTurnPlan.forMessages
   /// 목적: 대화 메시지로 이번 차례 계획을 정한다. 이야기 제안이 반대편보다
-  ///       먼저다. 책 없는 대화는 반대편을 꺼내지 않는다.
+  ///       먼저다.
   /// 인자: messages — 대화 메시지
-  ///       freeConversation — 책 없는 대화면 true. 최종기획서에서 삭제
-  ///       결정(03단계 제거 예정)
   ///       recommendedTurns — 이야기 제안 기준 감상 수
   /// 반환: 진행 계획
   factory ConversationTurnPlan.forMessages(List<Map> messages,
-      {bool freeConversation = false, int recommendedTurns = conversationRecommendedTurns}) {
+      {int recommendedTurns = conversationRecommendedTurns}) {
     final suggest = shouldSuggestConversationStory(messages, recommendedTurns: recommendedTurns);
-    final opposite = !suggest && !freeConversation && canOfferOppositePerspective(messages);
+    final opposite = !suggest && canOfferOppositePerspective(messages);
     final last = messages.isEmpty ? const <String, dynamic>{} : messages.last;
     final gentle = needsGentleConversationChoices(messages);
     final phase = suggest ? 'wrap' : opposite ? 'opposite'

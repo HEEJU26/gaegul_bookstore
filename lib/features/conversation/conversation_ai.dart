@@ -247,28 +247,26 @@ String _moveFor(ConversationTurnPlan plan, bool userAsked) {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:23 · 박건준
 /// 함수: _turnInstruction
 /// 목적: 이번 차례 계획을 프롬프트로 바꾼다.
 ///       - 계획 값(phase, 감상 수, 인용·반대편 허락 등)을 JSON으로
-///       - 책 대화 / 책 없는 대화 안내
+///       - 등록된 책에 관한 대화라는 안내
 ///       - 반대편 필수·허락·금지 지시
 ///       - 반응 종류(`_moveFor`), 쉬운 선택지, 이야기 제안 여부
 /// 인자: plan — 이번 차례 계획
-///       freeConversation — 책 없는 대화면 true. 최종기획서에서 삭제
-///       결정(03단계 제거 예정)
 ///       userAsked — 사용자가 질문했으면 true
 ///       oppositeAllowed — 반대편을 허락하면 true
 ///       oppositeRequired — 반대편이 필수면 true
 /// 반환: 프롬프트에 붙일 글
-String _turnInstruction(ConversationTurnPlan plan, bool freeConversation,
+String _turnInstruction(ConversationTurnPlan plan,
     bool userAsked, bool oppositeAllowed, bool oppositeRequired) =>
     '\n현재 앱이 정한 차례: ${jsonEncode({
       'phase': plan.phase, 'actualReflections': plan.materials,
       'gentleChoices': plan.gentleChoices, 'allowQuote': plan.allowQuote,
       'userAsked': userAsked, 'oppositeAllowed': oppositeAllowed, 'oppositeRequired': oppositeRequired,
-    })}\n' +
-        (freeConversation ? '책 없는 자유 대화야. 독서했다고 가정하거나 책의 장면을 요구하지 마.'
-            : '등록된 책에 관한 대화야. 책 배경 자료와 지금까지의 말을 참고해.') +
+    })}\n'
+        '등록된 책에 관한 대화야. 책 배경 자료와 지금까지의 말을 참고해.' +
         (oppositeRequired
             ? '\n이번이 반대편 개굴이 마지막 기회야. 꼭 "나는 반대로 생각해 봤어"로 시작해서 다른 관점을 하나 제안하고 perspective=opposite로 써.'
             : oppositeAllowed
@@ -281,7 +279,7 @@ String _turnInstruction(ConversationTurnPlan plan, bool freeConversation,
             : '\n이번에는 정리나 이야기 만들기를 권하지 마.');
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 15:17 · 박건준
+/// 수정: 2026-11-27 21:23 · 박건준
 /// 함수: requestConversationReply
 /// 목적: 지금까지의 대화로 개굴이의 다음 답을 Gemini에 요청한다.
 ///       1. 이번 차례 계획과 반대편 허락·필수를 정한다
@@ -290,9 +288,7 @@ String _turnInstruction(ConversationTurnPlan plan, bool freeConversation,
 ///       3. 답 형식이 틀리면 한 번만 형식 확인을 붙여 다시 요청한다
 ///       전체 대기 시간은 45초이며 다시 요청한 시간도 포함한다.
 /// 인자: messages — 대화 메시지(방금 사용자 말 포함)
-///       freeConversation — 책 없는 대화면 true. 최종기획서에서 삭제
-///       결정(03단계 제거 예정)
-///       context — 책 배경 자료. 책 없는 대화면 null
+///       context — 책 배경 자료. 준비하지 못했으면 null
 ///       tone — 성격 id
 /// 반환: 저장할 개굴이 메시지(`parseConversationReply` 결과). 시간이 넘으면
 ///       `TimeoutException`, 두 번 다 형식이 틀리면
@@ -300,8 +296,8 @@ String _turnInstruction(ConversationTurnPlan plan, bool freeConversation,
 /// 근거: 기획 — 최종기획서 3장 "AI 호출: 앱에서 직접 → 서버 경유". 07단계에서
 ///       서버(`chatTurn`)로 옮긴다
 Future<Map<String, dynamic>> requestConversationReply({required List<Map<String, dynamic>> messages,
-  required bool freeConversation, BookConversationContext? context, String tone = 'basic'}) async {
-  final plan = ConversationTurnPlan.forMessages(messages, freeConversation: freeConversation);
+  BookConversationContext? context, String tone = 'basic'}) async {
+  final plan = ConversationTurnPlan.forMessages(messages);
   final userAsked = _lastUserAsked(messages);
   final oppositeRequired = _oppositeRequired(plan, messages, userAsked);
   final oppositeAllowed = oppositeRequired || _oppositeAllowed(plan, messages, userAsked);
@@ -310,7 +306,7 @@ Future<Map<String, dynamic>> requestConversationReply({required List<Map<String,
       model: geminiModel,
       systemInstruction: Content.system(
           _conversationInstruction + _toneInstruction(tone) +
-              _turnInstruction(plan, freeConversation, userAsked, oppositeAllowed, oppositeRequired)),
+              _turnInstruction(plan, userAsked, oppositeAllowed, oppositeRequired)),
       generationConfig: GenerationConfig(maxOutputTokens: 1000,
           responseMimeType: 'application/json', responseSchema: Schema.object(properties: {
             'reply': Schema.string(), 'quote': Schema.string(),
@@ -319,8 +315,7 @@ Future<Map<String, dynamic>> requestConversationReply({required List<Map<String,
                 : oppositeAllowed ? ['normal', 'opposite'] : ['normal']),
           })));
   final history = <Content>[
-    Content.text(freeConversation ? '책 없이 나누는 자유 대화.'
-        : '책 배경 자료(JSON, 참고용. 네가 확실히 아는 책 내용도 함께 써도 돼): ${context?.modelData ?? '{}'}'),
+    Content.text('책 배경 자료(JSON, 참고용. 네가 확실히 아는 책 내용도 함께 써도 돼): ${context?.modelData ?? '{}'}'),
     for (final message in messages)
       Content(message['role'] == 'assistant' ? 'model' : 'user', [TextPart(
           message['role'] == 'user' ? jsonEncode({

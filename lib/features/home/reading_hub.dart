@@ -11,7 +11,6 @@ import '../conversation/reading_pages.dart';
 import '../library/shelf_repository.dart';
 import '../profile/profile_photo.dart';
 import 'first_book_home.dart';
-import '../conversation/conversation_kind.dart';
 import '../conversation/conversation_turn.dart';
 import '../recipe/recipe_pot_page.dart';
 
@@ -83,7 +82,7 @@ void _notice(BuildContext c, Object e) => ScaffoldMessenger.of(c).showSnackBar(S
 ///       uid — 사용자 id
 ///       id — 이야기(`reviews` 문서) id
 ///       cover — 표지 주소
-///       bookId — 서재 책 문서 id. 책 없는 대화면 null
+///       bookId — 서재 책 문서 id. 모르면 null
 ///       previousConversationAt — 마지막으로 감상을 나눈 시각. 이어서 할 때
 ///       인사말에 쓴다
 void _review(BuildContext c, String uid, String id, String cover, {String? bookId, DateTime? previousConversationAt}) => Navigator.push(c,
@@ -127,17 +126,12 @@ class ReadingHub extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:25 · 박건준
 /// 클래스: _ReadingHubState
-/// 목적: 서재·이야기 구독과 책 없는 대화 여는 상태를 관리한다.
+/// 목적: 서재·이야기 구독을 관리한다.
 class _ReadingHubState extends State<ReadingHub> {
   /// `readingUsers/{uid}`의 `books`, `reviews` 실시간 구독. 로그아웃이면 null
   Stream<QuerySnapshot<Map<String, dynamic>>>? booksStream, reviewsStream;
-
-  /// 책 없는 대화를 여는 중이면 true
-  bool _openingFreeChat = false;
-
-  /// 시작 확인을 받지 못한 책 없는 대화 id. 다시 시도할 때 같은 id를 쓴다
-  String? _pendingFreeChatId;
 
   /// 작성: 기존 개발팀
   /// 함수: initState
@@ -151,13 +145,11 @@ class _ReadingHubState extends State<ReadingHub> {
   @override void didUpdateWidget(covariant ReadingHub old) { super.didUpdateWidget(old); if (old.uid != widget.uid) _subscribe(); }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:25 · 박건준
   /// 함수: _subscribe
-  /// 목적: `readingUsers/{uid}/books`와 `reviews` 구독을 만들고 책 없는 대화
-  ///       상태를 비운다.
+  /// 목적: `readingUsers/{uid}/books`와 `reviews` 구독을 만든다.
   void _subscribe() {
     final uid = widget.uid;
-    _openingFreeChat = false;
-    _pendingFreeChatId = null;
     if (uid == null) { booksStream = null; reviewsStream = null; return; }
     final root = FirebaseFirestore.instance.collection('readingUsers').doc(uid);
     booksStream = root.collection('books').snapshots(); reviewsStream = root.collection('reviews').snapshots();
@@ -199,7 +191,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:22 · 박건준
+  /// 수정: 2026-11-27 21:25 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 인사말, 지금 읽는 책
   ///       (읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서 추천, 내 책장을
@@ -211,11 +203,9 @@ class _ReadingHubState extends State<ReadingHub> {
       // → 로직 이동: FirstBookHome()
       return FirstBookHome(
       name: FirebaseAuth.instance.currentUser?.displayName ?? '', today: DateTime.now(),
-      openingChat: _openingFreeChat,
       onRegister: widget.onFirstRegister ?? widget.onRegister,
       // → 로직 이동: openRecipePot()
       onRecommend: () => openRecipePot(context, uid: widget.uid!),
-      onChat: () => _openFreeChat(reviews),
     );
     }
     final reading = books.where((b) => b.data()['status'] == 'reading').toList();
@@ -324,42 +314,6 @@ class _ReadingHubState extends State<ReadingHub> {
                   borderRadius: BorderRadius.circular(2), boxShadow: const [
                     BoxShadow(color: Color(0x22000000), offset: Offset(0, 3), blurRadius: 2)])))),
     ]);
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _openFreeChat
-  /// 목적: 책 없는 대화를 연다. 진행 중인 책 없는 대화가 있으면 그것을 잇고,
-  ///       없으면 새 id로 시작을 요청한 뒤 대화 화면을 연다.
-  ///       최종기획서에서 삭제 결정(03단계 제거 예정).
-  /// 인자: reviews — 이야기 목록
-  /// 반환: 없음. 실패하면 화면 아래 안내를 띄운다
-  Future<void> _openFreeChat(List<HubDoc> reviews) async {
-    if (_openingFreeChat) return;
-    final uid = widget.uid;
-    if (uid == null) { widget.onLogin(); return; }
-    setState(() => _openingFreeChat = true);
-    try {
-      if (FirebaseAuth.instance.currentUser?.uid != uid) {
-        throw StateError('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.');
-      }
-      final ongoing = reviews.where((review) =>
-      isFreeConversation(review.id) && review.data()['status'] == 'chat');
-      // 시작 확인을 받지 못했으면 같은 id로 다시 요청해 대화가 둘로 늘지 않게 한다
-      final id = ongoing.isNotEmpty ? ongoing.first.id
-          : (_pendingFreeChatId ??= '$freeConversationIdPrefix${ReadingApi.id()}');
-      // → 로직 이동: ReadingApi.call()
-      await ReadingApi.call({'action': 'start', 'reviewId': id, 'requestId': id,
-        'bookTitle': freeConversationTitle, 'author': ''});
-      if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
-      _pendingFreeChatId = null;
-      // → 로직 이동: ReviewWorkspace()
-      await Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) =>
-          ReviewWorkspace(uid: uid, reviewId: id)));
-    } catch (e) {
-      if (mounted && FirebaseAuth.instance.currentUser?.uid == uid) _notice(context, e);
-    } finally {
-      if (mounted && widget.uid == uid) setState(() => _openingFreeChat = false);
-    }
   }
 
   /// 작성: 기존 개발팀

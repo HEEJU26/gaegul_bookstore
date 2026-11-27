@@ -147,7 +147,7 @@ void main() {
     expect(plan().suggestStory, isTrue);
   });
 
-  test('책 없는 대화, 건너뛰기, 잘 모르겠어는 새 반대편이나 마무리를 부르지 않는다', () {
+  test('건너뛰기와 잘 모르겠어는 새 반대편이나 마무리를 부르지 않는다', () {
     final messages = <Map>[for (var i = 0; i < 5; i++) user('내 생각은 $i 이야')];
     messages.add(user(conversationQuestionRequest, kind: 'skip'));
     expect(ConversationTurnPlan.forMessages(messages).phase, 'skip');
@@ -155,7 +155,6 @@ void main() {
     messages.add(user('모르겠어', kind: 'unsure'));
     expect(ConversationTurnPlan.forMessages(messages).opposite, isFalse);
     expect(ConversationTurnPlan.forMessages(messages).suggestStory, isFalse);
-    expect(ConversationTurnPlan.forMessages(messages.take(2).toList(), freeConversation: true).opposite, isFalse);
   });
 
   test('문장 안 인용은 선택이며 마지막 답에서만, 연달아 하지 않는다', () {

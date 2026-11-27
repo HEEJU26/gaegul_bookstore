@@ -53,12 +53,12 @@ void main() {
     expect(groups.singleWhere((g) => g.stories.single.id == 'second').book!.id, 'two');
     expect(groups.singleWhere((g) => g.stories.single.id == 'unknown').book, isNull);
   });
-  test('책을 지워도 이야기는 보이고, 책 없는 대화는 이름이 같은 책에 붙지 않는다', () {
-    final groups = groupArchiveStories(books: [book('real', '개굴이와 자유 대화', 'book_story')],
-      reviews: [story('free_chat', '개굴이와 자유 대화', 1, 1), story('orphan', '삭제한 책', 2, 2)]);
-    expect(groups.length, 2);
-    expect(groups.every((g) => g.book == null), isTrue);
-    expect(groups.singleWhere((g) => g.freeConversation).readingBook, isFalse);
+  test('책을 지워도 그 책의 이야기는 보인다', () {
+    final groups = groupArchiveStories(books: [book('real', '다른 책', 'book_story')],
+      reviews: [story('orphan', '삭제한 책', 2, 2)]);
+    expect(groups.length, 1);
+    expect(groups.single.book, isNull);
+    expect(groups.single.readingBook, isFalse);
   });
   test('다 읽은 책은 초안을 더 최근에 고쳤어도 저장한 이야기를 대표로 고른다', () {
     final groups = groupArchiveStories(books: [book('book', '책', 'saved', status: 'completed')], reviews: [

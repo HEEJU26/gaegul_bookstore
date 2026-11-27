@@ -30,6 +30,7 @@ bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversation
 ///       입력창을 그린다. 데이터 저장은 부르는 쪽(`ReviewWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:25 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -45,8 +46,6 @@ class ConversationChat extends StatefulWidget {
   ///       onContinue — 이야기 제안 뒤 "조금 더 이야기할래"를 누르면 부른다
   ///       onRetryBook — 책 소개를 다시 확인할 때 부른다
   ///       onRetry — 실패한 답을 다시 보낼 때 부른다
-  ///       freeConversation — 책 없는 대화면 true. 최종기획서에서 삭제
-  ///       결정(03단계 제거 예정)
   ///       `bookCompleted`, `registeredAt`, `completedAt`,
   ///       `conversationStartedAt` —
   ///       받기만 하고 화면에 쓰지 않는 값
@@ -59,14 +58,14 @@ class ConversationChat extends StatefulWidget {
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
     this.onChoice, this.onContinue, this.onRetryBook, this.onRetry,
-    this.freeConversation = false, this.bookCompleted = false, this.bookTitle = '', this.author = '',
+    this.bookCompleted = false, this.bookTitle = '', this.author = '',
     this.publisher = '', this.coverUrl = '', this.registeredAt, this.completedAt,
     this.conversationStartedAt, this.pendingText, this.failed = false, this.bookNotice = '', this.failureText = ''});
   final List<Map> messages;
   final TextEditingController controller;
   final ReplyRevealController reveal;
   final FrogPoseController poses;
-  final bool blocked, thinking, freeConversation, bookCompleted, failed;
+  final bool blocked, thinking, bookCompleted, failed;
   final String bookTitle, author, publisher, coverUrl, bookNotice, failureText;
   final String? pendingText;
   final DateTime? registeredAt, completedAt, conversationStartedAt;
@@ -418,23 +417,21 @@ class _ConversationChatState extends State<ConversationChat> {
   static const _messageStyle = TextStyle(fontSize: 14, height: 1.6, color: _ink);
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:25 · 박건준
   /// 함수: _bookHeading
-  /// 목적: 대화 위 책 머리말(표지·제목·저자·출판사)을 그린다. 책 없는 대화면
-  ///       말풍선 아이콘과 안내를 그린다.
+  /// 목적: 대화 위 책 머리말(표지·제목·저자·출판사)을 그린다.
   Widget _bookHeading() => Container(margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFEAE6DC)),
       borderRadius: BorderRadius.circular(17)),
     child: Row(children: [
-      if (widget.freeConversation) const Icon(Icons.chat_bubble_outline, size: 32, color: _green)
-      else BookCover(title: widget.bookTitle, url: widget.coverUrl, width: 34),
+      BookCover(title: widget.bookTitle, url: widget.coverUrl, width: 34),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.freeConversation ? '개굴이와 자유 이야기' : widget.bookTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+        Text(widget.bookTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 13, height: 1.4, color: _ink, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
-        Text(widget.freeConversation ? '오늘 떠오른 생각을 편하게 들려줘'
-          : [widget.author, widget.publisher].where((s) => s.trim().isNotEmpty).join(' · '),
+        Text([widget.author, widget.publisher].where((s) => s.trim().isNotEmpty).join(' · '),
           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: _muted)),
       ])),
     ]));

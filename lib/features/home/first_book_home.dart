@@ -9,34 +9,31 @@ const _green = Color(0xFF566B3F); // 강조(카드·버튼)
 const _ink = Color(0xFF493D2D); // 글자
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:25 · 박건준
 /// 클래스: FirstBookHome
 /// 목적: 서재에 책이 하나도 없을 때의 홈. 빈 책장 그림과 첫 책 꽂기 버튼,
-///       책 골라 주기·책 없이 이야기하기 링크를 보여 준다. 로그인한 사용자의
-///       서재 구독이 빈 결과를 받은 뒤에만 보인다. 책 등록과 대화는 기존 화면
-///       흐름을 그대로 쓴다.
+///       책 골라 주기 링크를 보여 준다. 로그인한 사용자의 서재 구독이 빈
+///       결과를 받은 뒤에만 보인다. 책 등록은 기존 화면 흐름을 그대로 쓴다.
 class FirstBookHome extends StatelessWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:25 · 박건준
   /// 함수: FirstBookHome
   /// 목적: 첫 책 안내 화면을 만든다.
   /// 인자: name — 닉네임. 비면 "독서 친구"
   ///       today — 오늘 날짜(인사말에 쓴다)
   ///       onRegister — 첫 책 꽂기를 누르면 부른다
   ///       onRecommend — "골라 줄게"를 누르면 부른다
-  ///       onChat — "책 없이 이야기하기"를 누르면 부른다. 최종기획서에서 삭제
-  ///       결정(03단계 제거 예정)
-  ///       openingChat — 책 없는 대화를 여는 중이면 true(버튼을 막는다)
   const FirstBookHome({super.key, required this.name, required this.today,
-    required this.onRegister, required this.onRecommend, required this.onChat,
-    this.openingChat = false});
+    required this.onRegister, required this.onRecommend});
 
   final String name;
   final DateTime today;
-  final VoidCallback onRegister, onRecommend, onChat;
-  final bool openingChat;
+  final VoidCallback onRegister, onRecommend;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:25 · 박건준
   /// 함수: build
-  /// 목적: 날짜·인사말, 빈 책장 그림, 첫 책 꽂기 카드, 아래 링크 두 개를
+  /// 목적: 날짜·인사말, 빈 책장 그림, 첫 책 꽂기 카드, 책 골라 주기 링크를
   ///       그린다. 가로 폭은 400까지만 쓴다.
   @override
   Widget build(BuildContext context) {
@@ -87,7 +84,7 @@ class FirstBookHome extends StatelessWidget {
                     style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFF4F1D9))),
                   const SizedBox(height: 14),
                   SizedBox(width: double.infinity, child: FilledButton.icon(
-                    onPressed: openingChat ? null : onRegister,
+                    onPressed: onRegister,
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFFFAF7E5), foregroundColor: _green,
                       disabledBackgroundColor: const Color(0xFFE0E1CD),
@@ -101,27 +98,13 @@ class FirstBookHome extends StatelessWidget {
                 ]),
               ),
               const SizedBox(height: 12),
-              // 아래 링크: 책 골라 주기, 책 없이 이야기하기
-              Row(children: [
-                Expanded(flex: 6, child: TextButton(
-                  onPressed: openingChat ? null : onRecommend,
-                  style: TextButton.styleFrom(foregroundColor: _green,
-                    minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
-                  child: const Text('읽을 책이 없어? 골라 줄게 ›', textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600)))),
-                Container(width: 1, height: 12, color: const Color(0xFFE4DCCB)),
-                Expanded(flex: 4, child: TextButton(
-                  onPressed: openingChat ? null : onChat,
-                  style: TextButton.styleFrom(foregroundColor: const Color(0xFF8E7D66),
-                    minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
-                  child: Text(openingChat ? '대화 여는 중…' : '책 없이 이야기하기',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12, height: 1.5,
-                      decoration: TextDecoration.underline)))),
-              ]),
-              if (openingChat) Semantics(liveRegion: true,
-                label: '개굴이와 대화를 준비하고 있어요',
-                child: const LinearProgressIndicator(minHeight: 2, color: _green)),
+              // 아래 링크: 책 골라 주기
+              Center(child: TextButton(
+                onPressed: onRecommend,
+                style: TextButton.styleFrom(foregroundColor: _green,
+                  minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                child: const Text('읽을 책이 없어? 골라 줄게 ›', textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600)))),
             ]),
           )),
         );

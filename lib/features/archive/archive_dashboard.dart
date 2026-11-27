@@ -402,6 +402,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:23 · 박건준
   /// 함수: _storyCard
   /// 목적: 책별 이야기 묶음 카드(표지, 제목, 상태, 대표 이야기 제목·미리보기,
   ///       장 수). 두 장 이상이면 뒤에 종이를 한 장 더 겹쳐 그린다. 누르면 읽기
@@ -411,7 +412,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     final story = group.representative;
     final complete = group.completedBook;
     final color = archiveBookColor(bookId: group.book?.id ?? group.key, reviewId: group.colorSeed);
-    final status = group.freeConversation ? '자유 이야기' : complete ? '다 읽음' : group.readingBook ? '읽는 중' : '남겨 둔 기록';
+    final status = complete ? '다 읽음' : group.readingBook ? '읽는 중' : '남겨 둔 기록';
     return Padding(padding: const EdgeInsets.only(bottom: 16, top: 5), child: Stack(clipBehavior: Clip.none, children: [
       if (group.stories.length > 1) Positioned(left: 10, right: 10, top: -6, bottom: 6,
         child: DecoratedBox(decoration: BoxDecoration(color: const Color(0xFFF0ECE1),

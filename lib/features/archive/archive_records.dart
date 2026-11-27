@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../conversation/conversation_kind.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: archiveText
@@ -59,29 +58,26 @@ class ArchiveDocument {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:23 · 박건준
 /// 클래스: ArchiveStoryGroup
-/// 목적: 같은 책(또는 연결되지 않은 같은 제목·저자, 책 없는 대화)의 이야기
-///       묶음.
+/// 목적: 같은 책(또는 연결되지 않은 같은 제목·저자)의 이야기 묶음.
 class ArchiveStoryGroup {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:23 · 박건준
   /// 함수: ArchiveStoryGroup
   /// 목적: 이야기 묶음을 만든다.
-  /// 인자: key — 묶음 열쇠(`book:{id}`, `unlinked:제목|저자`,
-  ///       `free-conversations`)
+  /// 인자: key — 묶음 열쇠(`book:{id}`, `unlinked:제목|저자`)
   ///       title — 묶음 제목
   ///       author — 저자
   ///       stories — 이야기(기록한 순서)
   ///       book — 연결된 서재 책. 없으면 null
-  ///       freeConversation — 책 없는 대화 묶음이면 true. 최종기획서에서 삭제
-  ///       결정(03단계 제거 예정)
   const ArchiveStoryGroup({required this.key, required this.title, required this.author,
-    required this.stories, this.book, this.freeConversation = false});
+    required this.stories, this.book});
   final String key, title, author;
   final ArchiveDocument? book;
 
   /// 기록한 순서. 예전 이야기를 고쳐도 그 장의 순서는 바뀌지 않는다
   final List<ArchiveDocument> stories;
-  final bool freeConversation;
 
   /// 작성: 기존 개발팀
   /// 함수: completedBook
@@ -131,11 +127,11 @@ int _recent(DateTime? a, DateTime? b) =>
   (b?.millisecondsSinceEpoch ?? 0).compareTo(a?.millisecondsSinceEpoch ?? 0);
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:23 · 박건준
 /// 함수: groupArchiveStories
 /// 목적: 이야기를 책별 묶음으로 나눈다.
 ///       1. 책 문서의 `reviewId`가 이 이야기를 가리키는 책이 하나면 그 책
 ///       2. 없으면 제목·저자가 정확히 같은 책이 하나일 때만 그 책
-///       3. 책 없는 대화는 한 묶음으로 모은다
 ///       기록 보관소를 보여 주는 데 `bookNotes/sessions` 읽기는 필요 없다.
 /// 인자: books — 서재 책 문서
 ///       reviews — 이야기 문서
@@ -145,19 +141,16 @@ List<ArchiveStoryGroup> groupArchiveStories({required List<ArchiveDocument> book
   final groups = <String, List<ArchiveDocument>>{};
   final bookLinks = <String, ArchiveDocument?>{};
   for (final story in reviews) {
-    final free = isFreeConversation(story.id);
     ArchiveDocument? book;
-    if (!free) {
-      final direct = books.where((b) => b.text('reviewId') == story.id).toList();
-      if (direct.length == 1) {
-        book = direct.single;
-      } else if (direct.isEmpty && story.text('bookTitle').isNotEmpty) {
-        final exact = books.where((b) => _key(b.text('title')) == _key(story.text('bookTitle')) &&
-          _key(b.text('author')) == _key(story.text('author'))).toList();
-        if (exact.length == 1) book = exact.single;
-      }
+    final direct = books.where((b) => b.text('reviewId') == story.id).toList();
+    if (direct.length == 1) {
+      book = direct.single;
+    } else if (direct.isEmpty && story.text('bookTitle').isNotEmpty) {
+      final exact = books.where((b) => _key(b.text('title')) == _key(story.text('bookTitle')) &&
+        _key(b.text('author')) == _key(story.text('author'))).toList();
+      if (exact.length == 1) book = exact.single;
     }
-    final groupKey = free ? 'free-conversations' : book != null ? 'book:${book.id}'
+    final groupKey = book != null ? 'book:${book.id}'
       : 'unlinked:${_key(story.text('bookTitle'))}|${_key(story.text('author'))}';
     groups.putIfAbsent(groupKey, () => []).add(story);
     bookLinks[groupKey] = book;
@@ -170,12 +163,11 @@ List<ArchiveStoryGroup> groupArchiveStories({required List<ArchiveDocument> book
       return order == 0 ? a.id.compareTo(b.id) : order;
     });
     final book = bookLinks[entry.key];
-    final free = entry.key == 'free-conversations';
     final title = book?.text('title') ?? stories.first.text('bookTitle');
     result.add(ArchiveStoryGroup(key: entry.key, book: book,
-      title: free ? '개굴이와 자유 이야기' : title.isEmpty ? '책 이름 없는 이야기' : title,
+      title: title.isEmpty ? '책 이름 없는 이야기' : title,
       author: book?.text('author') ?? stories.first.text('author'),
-      stories: List.unmodifiable(stories), freeConversation: free));
+      stories: List.unmodifiable(stories)));
   }
   result.sort((a, b) {
     final order = _recent(a.latestAt, b.latestAt);
