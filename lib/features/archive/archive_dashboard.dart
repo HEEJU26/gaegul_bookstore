@@ -5,9 +5,6 @@ import 'package:flutter/material.dart';
 import 'archive_book_style.dart';
 import 'archive_records.dart';
 import 'archive_story_reader.dart';
-import '../monthly_story/monthly_story_card.dart';
-import '../monthly_story/monthly_story_data.dart';
-import '../monthly_story/monthly_story_page.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: _paper, _ink, _green, _line, _white
@@ -59,9 +56,10 @@ bool _contains(String value, String query) => value.toLowerCase().replaceAll(Reg
   .contains(query.toLowerCase().replaceAll(RegExp(r'\s+'), ''));
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:21 · 박건준
 /// 클래스: ArchiveDashboard
-/// 목적: 기록 보관소 탭. 책장 탭(읽는 중·완독 월별 선반)과 이야기 탭(이달의
-///       이야기 배너, 필터, 책별 이야기 묶음)을 그리고, 검색을 제공한다.
+/// 목적: 기록 보관소 탭. 책장 탭(읽는 중·완독 월별 선반)과 이야기 탭(필터,
+///       책별 이야기 묶음)을 그리고, 검색을 제공한다.
 ///       홈이 이미 가진 본인 구독 결과를 받으며 `savedQuotes`·`bookNotes` 읽기
 ///       권한은 필요 없다.
 /// 근거: 기획 — 최종기획서 3장 "기록 보관소: 책장 탭, 이야기 탭"
@@ -110,8 +108,8 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   /// 필터(`all`·`reading`·`completed`). `_query`: 검색어
   String _sort = 'recent', _filter = 'all', _query = '';
 
-  /// 검색창을 열었는지, 이야기 읽기·이달의 이야기 화면을 여는 중인지
-  bool _searchOpen = false, _openingGroup = false, _openingMonth = false;
+  /// 검색창을 열었는지, 이야기 읽기 화면을 여는 중인지
+  bool _searchOpen = false, _openingGroup = false;
 
   /// 검색어 입력칸
   final _search = TextEditingController();
@@ -163,21 +161,6 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
         widget.onOpenBook(book.id);
       }
     } finally { _openingGroup = false; }
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _openMonth
-  /// 목적: 이달의 이야기 화면을 연다. 최종기획서에서 삭제 결정(03단계 제거
-  ///       예정).
-  /// 인자: month — 열 달
-  Future<void> _openMonth(DateTime month) async {
-    if (_openingMonth || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
-    _openingMonth = true;
-    try {
-      // → 로직 이동: MonthlyStoryPage()
-      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
-        MonthlyStoryPage(uid: widget.uid, initialMonth: month)));
-    } finally { _openingMonth = false; }
   }
 
   /// 작성: 기존 개발팀
@@ -395,17 +378,10 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     ])));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:21 · 박건준
   /// 함수: _stories
-  /// 목적: 이야기 탭. 이달의 이야기 배너, 필터 칩, 책별 이야기 묶음을 그린다.
-  ///       이달의 이야기 배너는 최종기획서에서 삭제 결정(03단계 제거 예정).
+  /// 목적: 이야기 탭. 필터 칩과 책별 이야기 묶음을 그린다.
   Widget _stories() {
-    // 이달의 낱말은 이 사용자의 저장한 이야기 전체로 센다. 검색이나 책 상태
-    // 필터를 바꿔도 달마다 센 낱말 수가 바뀌지 않게 한다.
-    final monthly = MonthlyStoryCollection.fromDocuments(
-      books: widget.books.map((doc) => ArchiveDocument(doc.id, doc.data())).toList(),
-      reviews: widget.reviews.map((doc) => ArchiveDocument(doc.id, doc.data())).toList(),
-      now: DateTime.now());
-    final summary = monthly.month(monthly.bannerMonth);
     final groups = _groups.where((group) {
       if (_filter == 'reading' && !group.readingBook) return false;
       if (_filter == 'completed' && !group.completedBook) return false;
@@ -415,9 +391,6 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     return ListView(key: PageStorageKey('archive-story-groups-$_filter'),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
-        // → 로직 이동: MonthlyStoryBanner()
-        MonthlyStoryBanner(summary: summary, onTap: () => _openMonth(summary.month)),
-        const SizedBox(height: 16),
         Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 7, runSpacing: 6, children: [
           _filterChip('전체', 'all'), _filterChip('읽는 중', 'reading'), _filterChip('다 읽음', 'completed'),
         ])),
