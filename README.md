@@ -61,6 +61,15 @@ docs/              기획서, 개발 로드맵, 단계별 보고서
 
 ## 브랜치
 
-- `main`: 단계가 끝날 때마다 합칩니다.
-- `stage/NN-이름`: 단계별 작업 브랜치입니다.
+- `stage/NN-이름`: 단계별 작업 브랜치입니다. 각 단계는 직전 단계 브랜치에서 새 브랜치를 만듭니다. main에는 병합하지 않습니다.
+- `main`: 넘겨받은 원본 커밋 그대로입니다.
 - `archive/original`: 넘겨받은 원본 보관용입니다. 수정하지 않습니다.
+
+## 주석 검사
+
+코드 주석은 [`docs/dev/주석_규칙.md`](docs/dev/주석_규칙.md)를 따릅니다. 검사 도구는 `tool/`에 있습니다.
+
+```sh
+dart run tool/check_comment_only_diff.dart   # git에 올린 변경이 주석·공백만 바꿨는지
+dart run tool/check_comment_rules.dart       # 주석 형식과 라벨 블록 누락
+```

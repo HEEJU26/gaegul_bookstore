@@ -12,7 +12,7 @@
 | 단계별 프롬프트 | `docs/dev/NN_단계이름.md` |
 | 단계별 결과 보고서 | `docs/dev/reports/NN_결과.md` |
 
-예전 기획서(`개굴책방_기획서_v1.md`, `개굴책방_기획서_rev2.md`)와 발표 자료는 참고용이다. 기준은 최종 기획서다.
+예전 기획서(`개굴책방_기획서_rev2.md`)는 참고용이다. 기준은 최종 기획서다.
 
 ## 폴더 구조
 
@@ -41,6 +41,7 @@ lib/
     profile/            마이페이지·프로필 수정·친밀도
     minigame/           개굴 점프 게임과 홈의 게임 띠(pond_strip)
 test/                   lib/와 같은 구조
+tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
 config/                 실행 설정(dev.json은 gitignore 대상, dev.example.json이 예시)
 assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다)
 ```
@@ -60,17 +61,37 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다.
 
+주석을 달거나 고친 뒤에는 아래 두 검사를 돌린다.
+
+```sh
+git add -A lib test
+dart run tool/check_comment_only_diff.dart   # 올린 변경이 주석·공백만 바꿨는지(코드 변경 금지 단계에서)
+dart run tool/check_comment_rules.dart       # 80자, 해요체·영어, TODO 형식, 라벨 블록 누락
+```
+
+`check_comment_only_diff`는 테스트 이름 변경을 허용하려면 `--allow-test-names`, 파일 삭제를 허용하려면 `--allow-deleted`를 붙인다.
+
 ## 공통 규칙
 
-(`docs/dev/00_개발_로드맵.md`의 "공통 규칙"과 같다)
+(`docs/dev/00_개발_로드맵.md`의 "공통 규칙"을 옮겼다. 브랜치 규칙만 02단계 지시에 따라 바꿨다)
 
 - 작업 전 `CLAUDE.md`, 이 로드맵, `docs/dev/주석_규칙.md`, 기획서 해당 부분을 읽는다.
 - 새로 쓰거나 고친 코드에는 주석 규칙을 적용한다. 작성자는 `박건준`, 넘겨받은 코드는 `기존 개발팀`.
-- 브랜치: `stage/NN-이름`에서 작업하고 단계 끝에 main으로 합친다.
+- 브랜치: 각 단계는 직전 단계 브랜치에서 `stage/NN-이름` 브랜치를 새로 만든다. main에는 병합하지 않는다.
 - 작은 단위로 커밋한다. 커밋 메시지·보고서·테스트 이름 등 기록은 모두 한국어로 쓴다(형식은 주석 규칙 9장).
 - 단계 범위 밖의 일은 하지 않고 보고서의 "다음 단계 메모"에 적는다.
 - 끝나면 `flutter analyze`, `flutter test`(+ functions 테스트)를 돌리고 `docs/dev/reports/NN_결과.md`를 쓴다.
 - 키·비밀값은 저장소에 넣지 않는다.
+
+## 주석 규칙
+
+- 코드를 쓰거나 고치기 전에 `docs/dev/주석_규칙.md`를 다시 읽는다.
+- 작성자 표기
+  - 넘겨받을 때부터 있던 코드: `작성: 기존 개발팀`
+  - 새로 만든 코드: `작성: YYYY-MM-DD HH:MM · 박건준`
+  - 기존 코드를 고친 경우: `작성: 기존 개발팀` 아래에 `수정: YYYY-MM-DD HH:MM · 박건준`(최신 1줄만)
+  - 주석만 달거나 파일만 옮긴 경우에는 `수정:`을 달지 않는다.
+- 자동 생성 파일(`lib/firebase_options.dart`)에는 주석을 달지 않는다.
 
 ## 지켜야 할 원칙
 
