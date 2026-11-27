@@ -27,7 +27,7 @@ String signupError(Object error) => error is StateError ? error.message.toString
 ///       1. 닉네임 입력
 ///       2. 책의 의미 고르기(최대 3개)
 ///       3. 관심 분야 고르기(최대 3개) → 저장 후 첫 추천 화면으로 이동
-/// 근거: 기획 — 최종기획서 3장 "가입 후 첫 추천". 11단계에서 약관·연구 보관
+/// 근거: 기획 — 최종기획서 3장 "가입 후 첫 추천". 12단계에서 약관·연구 보관
 ///       동의·성별·연령대·튜토리얼이 추가된다
 class SignupFlow extends StatefulWidget {
   /// 작성: 기존 개발팀
