@@ -5,9 +5,12 @@ import 'package:gaegul_bookshop/features/conversation/conversation_turn.dart';
 import 'package:gaegul_bookshop/features/conversation/frog_pose_controller.dart';
 import 'package:gaegul_bookshop/features/conversation/reply_reveal.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 긴 대화와 큰 글자에서 대화 화면이 넘치지 않는지 확인한다.
 void main() {
   for (final scale in [1.0, 1.8]) {
-    testWidgets('long transcript and wrapped chips scroll without overflow at text scale $scale', (tester) async {
+    testWidgets('긴 대화와 줄바꿈된 칩이 글자 배율 $scale에서도 넘치지 않고 스크롤된다', (tester) async {
       tester.view.physicalSize = const Size(360, 740);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -54,7 +57,7 @@ void main() {
     });
   }
 
-  testWidgets('short conversation sits above the controls without requiring scroll', (tester) async {
+  testWidgets('짧은 대화는 스크롤 없이 버튼 위에 놓인다', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

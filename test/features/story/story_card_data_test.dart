@@ -4,12 +4,16 @@ import 'package:gaegul_bookshop/core/design/story_card_style.dart';
 import 'package:gaegul_bookshop/features/story/story_details.dart';
 import 'package:gaegul_bookshop/features/story/story_highlight.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 이야기 카드 정보·보기 설정 저장과 달라진 생각 검사를 확인한다.
 void main() {
+  // 달라진 생각까지 있는 카드 정보
   const details = StoryDetails(summary: '참는 것도 선택이라고 생각해.',
     comment: '다른 시선도 생각해 봤구나.', frogIndex: 4,
     thoughtBefore: '그냥 답답했어', thoughtAfter: '참는 데에도 이유가 있겠네');
 
-  test('saved appearance and edited words survive a JSON round trip without moving highlights', () {
+  test('저장한 보기 설정과 고친 내 말이 JSON 왕복 뒤에도 남고 형광펜은 움직이지 않는다', () {
     const body = '내 말 🐸\n\n참는 데에도 이유가 있겠네.';
     final marks = StoryHighlight.paint([], body, body.indexOf('참는'), body.length, 2);
     final record = jsonDecode(jsonEncode({
@@ -30,7 +34,7 @@ void main() {
     expect(body.substring(highlight.start, highlight.end), '참는 데에도 이유가 있겠네.');
   });
 
-  test('legacy stories keep defaults and malformed style is rejected', () {
+  test('예전 이야기는 기본 설정을 쓰고 형식이 틀린 설정은 거절한다', () {
     expect(StoryCardStyle.read(null).background, 0);
     final legacy = details.toMap()..remove('thoughtBefore')..remove('thoughtAfter');
     expect(StoryDetails.read(legacy)!.hasChangedThought, isFalse);
@@ -57,12 +61,12 @@ void main() {
     {'role': 'user', 'content': '이 질문은 건너뛸게. 다른 질문을 해 줘.', 'kind': 'skip'},
     {'role': 'user', 'content': '지금은 참는 데에도 이유가 있겠네 싶어.'},
   ];
-  test('changed thoughts use ordered actual user excerpts', () {
+  test('달라진 생각은 시간 순서대로 사용자가 실제로 한 말에서만 뽑는다', () {
     final story = parseGeneratedStory(jsonEncode(generated('그냥 답답했어', '참는 데에도 이유가 있겠네')),
       frogIndex: 0, messages: messages);
     expect(story.details.hasChangedThought, isTrue);
   });
-  test('AI opinion, invented text, reversed time and control messages are excluded', () {
+  test('AI 의견, 지어낸 글, 거꾸로 된 시간 순서, 조작 메시지는 뺀다', () {
     for (final pair in [
       ['그냥 답답했어', '용감한 선택'],
       ['그냥 답답했어', '나도 그런 경험을 했어'],

@@ -8,18 +8,38 @@ import 'package:gaegul_bookshop/features/recommendation/reference_recommendation
 import 'package:gaegul_bookshop/features/recommendation/reference_recommendation_service.dart';
 import 'package:gaegul_bookshop/features/recommendation/recommendation_edition_filter.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: book
+/// 목적: 테스트용 책 정보를 만든다.
+/// 인자: id — 책 id
+///       title — 제목
+///       author — 저자
+///       contents — 책 소개(분야 추정에 쓴다)
 ShelfBook book(String id, String title, {String author = '기준 작가', String contents = '한국 장편소설'}) =>
   ShelfBook(id: id, title: title, author: author, cover: '', publisher: '출판사', contents: contents);
 
+/// 작성: 기존 개발팀
+/// 함수: response
+/// 목적: 카카오 책 검색 응답을 흉내 낸다.
+/// 인자: books — 돌려줄 책
+///       isEnd — 마지막 쪽이면 true
 http.Response response(List<ShelfBook> books, {bool isEnd = true}) => http.Response.bytes(
   utf8.encode(jsonEncode({'meta': {'is_end': isEnd, 'total_count': books.length},
     'documents': books.map((book) => {'isbn': book.id, 'title': book.title, 'authors': [book.author],
       'publisher': book.publisher, 'contents': book.contents, 'thumbnail': ''}).toList()})), 200);
 
+/// 작성: 기존 개발팀
+/// 함수: echoReasons
+/// 목적: AI 이유 작성을 흉내 낸다. 확인된 이유를 그대로 돌려준다.
+/// 인자: input — 이유 작성 자료
 Future<String> echoReasons(Map<String, dynamic> input) async => jsonEncode({
   'reasons': (input['books'] as List).map((row) => {'id': row['id'], 'reason': row['verified_reason']}).toList(),
 });
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 취향 저격 추천(기준 책, 같은 작가·비슷한 장르, 판본 거르기, AI 이유)을
+///       확인한다.
 void main() {
   test('최근 세 권은 완독 날짜만 사용하고 등록 순서, 중복 판본, 읽는 중인 책은 제외한다', () {
     final recent = recentRecommendationBooks([

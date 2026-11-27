@@ -3,16 +3,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegul_bookshop/features/conversation/conversation_turn.dart';
 import 'package:gaegul_bookshop/features/story/story_details.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 대화 진행 규칙(감상 세기, 인용, 반대편, 이야기 제안, 답 형식 검사)을
+///       확인한다.
 void main() {
+  /// 작성: 기존 개발팀
+  /// 함수: user
+  /// 목적: 사용자 메시지를 만든다.
+  /// 인자: text — 말
+  ///       kind — 입력 종류
   Map<String, dynamic> user(String text, {String kind = 'answer'}) =>
       {'role': 'user', 'content': text, 'kind': kind};
+
+  /// 작성: 기존 개발팀
+  /// 함수: reply
+  /// 목적: AI 답 JSON을 만든다(선택지 두 개 포함).
+  /// 인자: quote — 인용
+  ///       perspective — `normal` 또는 `opposite`
+  ///       text — 답 글
   String reply({String quote = '', String perspective = 'normal',
       String text = '그 선택이 다른 사람에게는 어떤 의미였을까?'}) => jsonEncode({
     'reply': text, 'quote': quote,
     'choices': ['도움을 받은 기분일 것 같아', '조금 부담스러웠을 것 같아'], 'perspective': perspective,
   });
 
-  test('topic / skip / unsure / continue do not create a story without reflection', () {
+  test('주제·건너뛰기·잘 모르겠어·더 이야기하기만으로는 이야기를 만들지 않는다', () {
     final messages = <Map>[
       ...conversationOpening('테스트 책'),
       user(conversationOpeningChoices.first.value, kind: 'topic'),
@@ -25,23 +41,23 @@ void main() {
     expect(shouldSuggestConversationStory(messages), isFalse);
   });
 
-  test('a selected answer and typed reflection both survive as the user\'s actual words', () {
+  test('고른 답과 직접 쓴 감상은 모두 사용자가 실제로 한 말로 남는다', () {
     final messages = <Map>[user('나는 그 선택이 아쉬웠어'), user('그래도 친구를 도운 건 좋았어')];
     expect(conversationMaterialCount(messages), 2);
     expect(storyUserWords(messages), ['나는 그 선택이 아쉬웠어', '그래도 친구를 도운 건 좋았어']);
   });
 
-  test('new opening choices and book link survive Firestore-compatible JSON round trip', () {
+  test('새 첫 선택지와 책 연결이 Firestore 호환 JSON 왕복 뒤에도 남는다', () {
     final messages = jsonDecode(jsonEncode(conversationOpening('서로 다른 생각', bookDocumentId: 'book_1'))) as List;
     final first = messages.first as Map;
     expect(first['bookDocumentId'], 'book_1');
     expect(first['greeting'], contains('서로 다른 생각'));
     expect(conversationChoices(first).length, 3);
     expect(conversationChoices(first).every((choice) => choice.kind == 'topic'), isTrue);
-    expect(messages.length, 1); // Leaves exactly twenty user/reply pairs in the existing 41-message limit.
+    expect(messages.length, 1); // 기존 41메시지 제한 안에 사용자 말·답 20쌍이 들어갈 자리를 남긴다
   });
 
-  test('forged quotes are discarded; exact user words are retained', () {
+  test('지어낸 인용은 버리고 사용자가 한 말 그대로의 인용만 남긴다', () {
     final messages = <Map>[user('친구를 도운 장면이 좋았어')];
     final good = parseConversationReply(reply(quote: '친구를 도운 장면',
       text: '친구를 도운 장면이 특히 남았네. 도움받은 친구는 어떤 기분이었을까?'), messages,
@@ -53,7 +69,7 @@ void main() {
     expect(conversationChoices(good).last.kind, 'unsure');
   });
 
-  test('one alternative perspective follows real thoughts, not just topic taps', () {
+  test('반대편 개굴이는 주제 칩이 아니라 실제 생각 뒤에 한 번 나온다', () {
     final messages = <Map>[user('인물 이야기', kind: 'topic'), user('안타까웠어')];
     expect(canOfferOppositePerspective(messages), isFalse);
     messages.add(user('도와줄 친구가 있었으면 좋겠어'));
@@ -64,7 +80,7 @@ void main() {
     expect(canOfferOppositePerspective(messages), isFalse);
   });
 
-  test('story is offered at five real reflections and continuing postpones the next offer', () {
+  test('실제 감상 5개에서 이야기를 제안하고 더 이야기하면 다음 제안을 미룬다', () {
     final messages = <Map>[for (var i = 0; i < 4; i++) user('내 생각 $i')];
     messages.add(user('잘 모르겠어', kind: 'unsure'));
     expect(shouldSuggestConversationStory(messages, recommendedTurns: 5), isFalse);
@@ -77,7 +93,7 @@ void main() {
     expect(shouldSuggestConversationStory(messages, recommendedTurns: 5), isTrue);
   });
 
-  test('malformed AI replies cannot be written into the conversation', () {
+  test('형식이 틀린 AI 답은 대화에 저장되지 않는다', () {
     for (final raw in ['[]', 'not json', '{"reply":""}', jsonEncode({
       'reply': '이야기하자', 'quote': '', 'choices': ['a\nb'], 'perspective': 'normal',
     })]) {
@@ -86,13 +102,13 @@ void main() {
     }
   });
 
-  test('the existing rules limit is honored before adding a whole user/assistant pair', () {
+  test('사용자 말과 개굴이 답 한 쌍을 더하기 전에 기존 메시지 제한을 지킨다', () {
     expect(canAppendConversationTurn(List<Map>.filled(39, {'role': 'assistant'})), isTrue);
     expect(canAppendConversationTurn(List<Map>.filled(40, {'role': 'assistant'})), isFalse);
     expect(canAppendConversationTurn(List<Map>.filled(41, {'role': 'assistant'})), isFalse);
   });
 
-  test('short uncertainty gets choices and acknowledgements alone cannot produce a story', () {
+  test('짧고 확신 없는 답에는 선택지를 주고 맞장구만으로는 이야기를 만들지 않는다', () {
     final messages = <Map>[
       ...conversationOpening('모순'), user('응'), user('ㅋㅋ'), user('잘 모르겠어ㅠㅠ'),
     ];
@@ -104,7 +120,7 @@ void main() {
     expect(ConversationTurnPlan.forMessages(messages).gentleChoices, isTrue);
   });
 
-  test('demo flow offers one opposite at two reflections and a story at three', () {
+  test('시연 흐름은 감상 2개에서 반대편을 한 번, 3개에서 이야기를 제안한다', () {
     final messages = <Map>[...conversationOpening('모순'),
       user(conversationOpeningChoices.first.value, kind: 'topic')];
     ConversationTurnPlan plan() => ConversationTurnPlan.forMessages(messages, recommendedTurns: 3);
@@ -131,7 +147,7 @@ void main() {
     expect(plan().suggestStory, isTrue);
   });
 
-  test('free chat, skip and unsure do not trigger a new opposite or wrap', () {
+  test('책 없는 대화, 건너뛰기, 잘 모르겠어는 새 반대편이나 마무리를 부르지 않는다', () {
     final messages = <Map>[for (var i = 0; i < 5; i++) user('내 생각은 $i 이야')];
     messages.add(user(conversationQuestionRequest, kind: 'skip'));
     expect(ConversationTurnPlan.forMessages(messages).phase, 'skip');
@@ -142,7 +158,7 @@ void main() {
     expect(ConversationTurnPlan.forMessages(messages.take(2).toList(), freeConversation: true).opposite, isFalse);
   });
 
-  test('inline quote is optional, from the last answer, and never consecutive', () {
+  test('문장 안 인용은 선택이며 마지막 답에서만, 연달아 하지 않는다', () {
     final messages = <Map>[user('친구가 끝까지 기다려 주는 장면이 좋았어')];
     const quote = '끝까지 기다려 주는';
     const text = '끝까지 기다려 주는 마음이 남았네. 기다림을 받은 친구는 어떤 기분이었을까?';
@@ -166,7 +182,7 @@ void main() {
     expect(stale['quote'], isEmpty);
   });
 
-  test('multi-question, repeated-question and overlong replies require repair', () {
+  test('질문이 여럿이거나 되풀이되거나 너무 긴 답은 다시 요청한다', () {
     final messages = <Map>[{'role': 'assistant', 'content': '어떤 기분이 들었어?'}, user('기뻤어')];
     for (final text in ['왜 기뻤어? 어떤 장면이었어?', '기뻤구나. 어떤 기분이 들었어?',
       '하나야. 둘이야. 셋이야. 넷이야.', List.filled(361, '가').join()]) {

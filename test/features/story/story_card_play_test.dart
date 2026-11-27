@@ -7,17 +7,28 @@ import 'package:gaegul_bookshop/features/story/story_card.dart';
 import 'package:gaegul_bookshop/core/design/story_card_style.dart';
 import 'package:gaegul_bookshop/features/story/story_details.dart';
 
+/// 작성: 기존 개발팀
+/// 변수: details
+/// 목적: 달라진 생각까지 있는 테스트용 카드 정보.
 const details = StoryDetails(summary: '참는 것도 하나의 선택이라고 느꼈다.',
   comment: '네 생각을 오래 간직해 보자.', frogIndex: 0,
   thoughtBefore: '답답했어', thoughtAfter: '여러 이유가 있었겠네');
 
+/// 작성: 기존 개발팀
+/// 함수: frame
+/// 목적: 글자 배율을 정한 앱 틀 안에 위젯을 띄운다.
+/// 인자: child — 띄울 위젯
+///       scale — 글자 배율
 Widget frame(Widget child, {double scale = 1}) => MaterialApp(
   builder: (context, child) => MediaQuery(data: MediaQuery.of(context)
     .copyWith(textScaler: TextScaler.linear(scale)), child: child!),
   home: Scaffold(body: child));
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 이야기 카드 보기·편집·이미지 내보내기 동작을 확인한다.
 void main() {
-  testWidgets('style and optional sections change the card; saved banner opens stories', (tester) async {
+  testWidgets('보기 설정과 섹션 표시가 카드를 바꾸고 저장 안내가 이야기 탭을 연다', (tester) async {
     tester.view.physicalSize = const Size(380, 820);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -56,7 +67,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('long story and large text on a short screen do not overflow', (tester) async {
+  testWidgets('짧은 화면에서 긴 이야기와 큰 글자가 넘치지 않는다', (tester) async {
     tester.view.physicalSize = const Size(320, 420);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -71,7 +82,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('editing my words preserves Korean composition across rebuilds', (tester) async {
+  testWidgets('내 말을 고칠 때 다시 그려도 한글 조합 중인 글자가 유지된다', (tester) async {
     final controllers = List.generate(5, (_) => TextEditingController());
     for (final controller in controllers) { addTearDown(controller.dispose); }
     var done = 0;
@@ -93,7 +104,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('export boundary includes the full card beyond the viewport', (tester) async {
+  testWidgets('이미지 내보내기 영역에 화면 밖까지 카드 전체가 들어간다', (tester) async {
     final key = GlobalKey();
     await tester.pumpWidget(frame(Stack(children: [
       Positioned.fill(child: OverflowBox(alignment: Alignment.topCenter,

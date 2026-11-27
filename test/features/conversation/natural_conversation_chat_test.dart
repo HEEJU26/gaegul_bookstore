@@ -5,12 +5,24 @@ import 'package:gaegul_bookshop/features/conversation/conversation_turn.dart';
 import 'package:gaegul_bookshop/features/conversation/frog_pose_controller.dart';
 import 'package:gaegul_bookshop/features/conversation/reply_reveal.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 자연스러운 대화 화면(짧은 답, 인용, 반대편 표시, 다시 보내기, 늦은
+///       답)을 확인한다.
 void main() {
   late TextEditingController input;
   late ReplyRevealController reveal;
   setUp(() { input = TextEditingController(); reveal = ReplyRevealController(); });
   tearDown(() { input.dispose(); reveal.dispose(); });
 
+  /// 작성: 기존 개발팀
+  /// 함수: show
+  /// 목적: 360×740 화면에 대화 화면을 띄운다. 마지막 개굴이 답은 바로 다 보인다.
+  /// 인자: tester — 위젯 테스트 도구
+  ///       messages — 대화 메시지
+  ///       `blocked`, `thinking`, `failed` — 화면 상태
+  ///       pending — 보냈지만 저장 전인 말
+  ///       `send`, `retry`, `draft`, `more` — 버튼을 누르면 부를 함수
   Future<void> show(WidgetTester tester, List<Map> messages, {
       bool blocked = false, bool thinking = false, bool failed = false,
       String? pending, VoidCallback? send, VoidCallback? retry,
@@ -30,7 +42,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a short real answer can be typed, but controls alone cannot make a story', (tester) async {
+  testWidgets('짧은 실제 답은 쓸 수 있지만 조작만으로는 이야기를 만들 수 없다', (tester) async {
     var sent = 0;
     await show(tester, [
       {'role': 'assistant', 'content': '어떤 느낌이 들었어?'},
@@ -48,11 +60,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip('답변 보내기'));
     expect(sent, 1);
-    expect(input.text, '슬펐어'); // Only acknowledged persistence clears the draft in ReviewWorkspace.
+    expect(input.text, '슬펐어'); // 저장이 확인돼야 `ReviewWorkspace`가 입력 글을 지운다
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('quote is inline once and the opposite badge is visible', (tester) async {
+  testWidgets('인용은 문장 안에 한 번 보이고 반대편 표시가 보인다', (tester) async {
     const body = '끝까지 기다려 주는 마음도, 혼자 있고 싶은 친구에게는 부담일 수 있지 않을까?';
     await show(tester, [
       {'role': 'user', 'content': '끝까지 기다려 주는 마음이 좋았어'},
@@ -70,7 +82,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a recommended story still lets the reader continue talking', (tester) async {
+  testWidgets('이야기를 권한 뒤에도 대화를 더 이어 갈 수 있다', (tester) async {
     var drafts = 0, continued = 0;
     await show(tester, [
       for (var i = 0; i < 5; i++) {'role': 'user', 'content': '내 생각은 $i 이야'},
@@ -86,7 +98,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('failure keeps the answer and offers exactly one retry action', (tester) async {
+  testWidgets('실패해도 답을 남기고 다시 보내기 버튼을 하나만 보인다', (tester) async {
     input.text = '그래도 친구를 기다려 줄 것 같아';
     var retries = 0;
     final messages = <Map>[{'role': 'assistant', 'content': '너라면 어떤 선택을 했을까?'}];
@@ -105,7 +117,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a slow response changes the waiting message without losing the answer', (tester) async {
+  testWidgets('답이 늦으면 기다림 문구가 바뀌고 쓴 답은 남는다', (tester) async {
     input.text = '기다려 주는 친구가 있으면 든든할 것 같아';
     await show(tester, [{'role': 'assistant', 'content': '어떤 느낌이 들었어?'}],
       blocked: true, thinking: true, pending: input.text);

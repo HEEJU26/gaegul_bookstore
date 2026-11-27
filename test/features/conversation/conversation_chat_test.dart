@@ -5,8 +5,11 @@ import 'package:gaegul_bookshop/features/conversation/conversation_turn.dart';
 import 'package:gaegul_bookshop/features/conversation/frog_pose_controller.dart';
 import 'package:gaegul_bookshop/features/conversation/reply_reveal.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 대화 화면의 칩·입력·버튼 동작과 작은 화면 배치를 확인한다.
 void main() {
-  testWidgets('topic chips and free typing both remain usable; empty story stays disabled', (tester) async {
+  testWidgets('주제 칩과 직접 입력을 모두 쓸 수 있고 감상이 없으면 이야기 만들기가 꺼져 있다', (tester) async {
     final input = TextEditingController();
     final reveal = ReplyRevealController();
     final messages = conversationOpening('테스트 책');
@@ -33,7 +36,7 @@ void main() {
     input.dispose(); reveal.dispose();
   });
 
-  testWidgets('a chip cannot silently discard text that the user is still writing', (tester) async {
+  testWidgets('칩을 눌러도 쓰고 있던 글이 몰래 사라지지 않는다', (tester) async {
     final input = TextEditingController(text: '작성하던 감상');
     final reveal = ReplyRevealController();
     final messages = <Map>[{'role': 'assistant', 'content': '어떤 마음이었어?',
@@ -52,7 +55,7 @@ void main() {
     input.dispose(); reveal.dispose();
   });
 
-  testWidgets('small keyboard viewport and large text keep all controls reachable', (tester) async {
+  testWidgets('키보드가 올라온 작은 화면과 큰 글자에서도 모든 버튼에 닿는다', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

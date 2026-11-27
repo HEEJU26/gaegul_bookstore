@@ -5,24 +5,28 @@ import 'package:http/testing.dart';
 import 'package:gaegul_bookshop/features/conversation/book_conversation_context.dart';
 import 'package:gaegul_bookshop/features/library/kakao_book_api.dart';
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 대화할 책의 판본 고르기와 책 배경 자료를 확인한다.
 void main() {
+  // 등록한 판본과 제목만 같은 다른 판본
   const edition = ShelfBook(id: '9781234567890', title: '같은 제목', author: '작가 가', cover: '',
     publisher: '출판사 가', contents: '작가가 삶을 돌아보는 글이다.');
   const other = ShelfBook(id: '9781234567891', title: '같은 제목', author: '작가 나', cover: '', publisher: '출판사 나');
 
-  test('ISBN identifies the registered edition instead of a same-title book', () {
+  test('ISBN으로 등록한 판본을 찾고 제목만 같은 책을 고르지 않는다', () {
     final selected = matchConversationBook(edition.toMap(), [other, edition]);
     expect(selected?.id, edition.id);
   });
 
-  test('title without author is insufficient and ambiguous editions are not guessed', () {
+  test('저자 없이 제목만으로는 고르지 않고 판본이 여럿이면 추측하지 않는다', () {
     expect(matchConversationBook({'title': '같은 제목'}, [other, edition]), isNull);
     expect(matchConversationBook({'title': '같은 제목', 'author': '작가 다'}, [other, edition]), isNull);
     const reprint = ShelfBook(id: 'different', title: '같은 제목', author: '작가 가', cover: '', publisher: '다른 출판사');
     expect(matchConversationBook({'title': '같은 제목', 'author': '작가 가'}, [edition, reprint]), isNull);
   });
 
-  test('verified book introduction is supplied as data, never as full text or page mapping', () async {
+  test('확인된 책 소개는 자료로만 넘기고 책 전문이나 쪽 정보가 있다고 하지 않는다', () async {
     final client = MockClient((request) async {
       expect(request.url.queryParameters['target'], 'isbn');
       expect(request.url.queryParameters['query'], edition.id);
@@ -42,7 +46,7 @@ void main() {
     client.close();
   });
 
-  test('catalog failures leave an honest notice and never substitute an invented synopsis', () async {
+  test('책 검색이 실패하면 사실대로 안내하고 지어낸 소개로 바꾸지 않는다', () async {
     final client = MockClient((_) async => http.Response('', 503));
     final context = await BookConversationContextLoader(api: KakaoBookApi(
       client: client, restApiKey: 'test-key')).load(edition.toMap());

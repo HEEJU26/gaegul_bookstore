@@ -4,10 +4,18 @@ import 'package:gaegul_bookshop/app/library_navigation.dart';
 import 'package:gaegul_bookshop/features/story/review_story_view.dart';
 import 'package:gaegul_bookshop/features/story/story_details.dart';
 
+/// 작성: 기존 개발팀
+/// 변수: details
+/// 목적: 달라진 생각까지 있는 테스트용 카드 정보.
 const details = StoryDetails(summary: '같은 장면도 다르게 볼 수 있다는 생각이 들었다.',
   comment: '네 생각을 오래 간직해 보자.', frogIndex: 0,
   thoughtBefore: '답답했어', thoughtAfter: '여러 이유가 있었겠네');
 
+/// 작성: 기존 개발팀
+/// 함수: phone
+/// 목적: 테스트 화면 크기를 정하고 끝나면 되돌린다.
+/// 인자: tester — 위젯 테스트 도구
+///       size — 화면 크기(논리 픽셀)
 void phone(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -15,8 +23,12 @@ void phone(WidgetTester tester, Size size) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+/// 작성: 기존 개발팀
+/// 함수: main
+/// 목적: 이야기 카드 저장 안내, 전체 화면 모드, 큰 글자·짧은 화면 배치를
+///       확인한다.
 void main() {
-  testWidgets('save feedback waits for acknowledgement and its link opens stories', (tester) async {
+  testWidgets('저장 안내는 저장 확인을 기다리고 그 링크가 이야기 탭을 연다', (tester) async {
     phone(tester, const Size(350, 770));
     var saved = false, dirty = false;
     var sequence = 0, requests = 0;
@@ -60,7 +72,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('full-page story mode restores the bottom navigation on exit', (tester) async {
+  testWidgets('전체 화면 이야기에서 나오면 하단 탭이 돌아온다', (tester) async {
     final presentation = StoryPresentationController();
     addTearDown(presentation.dispose);
     var active = false, attached = true;
@@ -83,7 +95,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('large text and a long story scroll without overflowing a short screen', (tester) async {
+  testWidgets('큰 글자와 긴 이야기가 짧은 화면에서 넘치지 않고 스크롤된다', (tester) async {
     phone(tester, const Size(320, 420));
     await tester.pumpWidget(MaterialApp(builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)), child: child!),
@@ -98,7 +110,7 @@ void main() {
   });
 
   for (final width in [360.0, 412.0]) {
-    testWidgets('paper and reading text keep the same proportions at width $width', (tester) async {
+    testWidgets('너비 $width에서도 종이와 본문 글자 비율이 같다', (tester) async {
       phone(tester, Size(width, 920));
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReviewStoryView(
         bookTitle: '신데렐라', author: '샤를 페로', title: '다시 생각한 선택',
@@ -121,7 +133,7 @@ void main() {
     });
   }
 
-  testWidgets('a short old story has no tall blank paper or viewport-sized action gap', (tester) async {
+  testWidgets('짧은 예전 이야기에 키 큰 빈 종이나 화면 높이만 한 버튼 간격이 없다', (tester) async {
     phone(tester, const Size(360, 1100));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReviewStoryView(
       bookTitle: '나의 책', author: '저자', title: '나의 이야기', body: '마지막 장면이 기억에 남았다.',
