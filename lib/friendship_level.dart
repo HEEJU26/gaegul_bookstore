@@ -15,16 +15,3 @@ class FriendshipLevel {
   String get hint => level == 5 ? '개굴이와 베프가 되었어요! 앞으로도 함께 읽어요.'
     : '$nextLabel까지 ${nextThreshold! - count}권 남았어요.';
 }
-
-/// 앱 실행 중 사용자별로 마지막 친밀도 카드 위치를 기억합니다.
-/// 홈에서 처음 본 수를 기준으로 두어, 작성 후 마이페이지에 와도 걸어갑니다.
-class FriendshipVisitMemory {
-  FriendshipVisitMemory._();
-  static final Map<String, int> _cardCounts = {};
-  static void seed(String uid, int count) { _cardCounts.putIfAbsent(uid, () => count); }
-  static int previousAndRemember(String uid, int count) {
-    final previous = _cardCounts[uid] ?? count;
-    _cardCounts[uid] = count;
-    return previous;
-  }
-}
