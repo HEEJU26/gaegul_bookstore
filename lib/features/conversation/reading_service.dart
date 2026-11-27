@@ -16,20 +16,75 @@ import 'conversation_ai.dart';
 import 'book_conversation_context.dart';
 
 
+/// 작성: 기존 개발팀
+/// 클래스: ReadingApi
+/// 목적: 대화·이야기 요청 처리. 앱 안에서 Firestore와 Gemini를 직접 부른다.
+///       - start: 이야기 문서를 만들고 첫 메시지를 넣는다
+///       - chat: 사용자 말을 넣고 개굴이 답을 받아 저장한다
+///       - draft: 대화로 이야기 초안을 만든다
+///       - save: 이야기 제목·본문·형광펜·카드 설정을 저장한다
+///       같은 요청 id는 한 번만 처리하고, 생성 결과는 저장에 실패해도 이번
+///       실행 동안 기억해 다시 생성하지 않는다.
+/// 근거: 기획 — 최종기획서 3장 "AI 호출: 서버 경유". 07단계에서 서버로 옮긴다
 class ReadingApi {
+  /// 작성: 기존 개발팀
+  /// 함수: reviews
+  /// 목적: 사용자의 이야기 모음 위치를 돌려준다.
+  /// 인자: uid — 사용자 id
+  /// 반환: `readingUsers/{uid}/reviews` 모음
   static CollectionReference<Map<String, dynamic>> reviews(String uid) => FirebaseFirestore.instance.collection('readingUsers').doc(uid).collection('reviews');
+
+  /// 작성: 기존 개발팀
+  /// 함수: id
+  /// 목적: Firestore 자동 id 하나를 만든다(문서는 만들지 않는다).
   static String id() => FirebaseFirestore.instance.collection('_ids').doc().id;
+
+  /// 작성: 기존 개발팀
+  /// 변수: _running
+  /// 목적: 처리 중인 요청(사용자/이야기/요청 id). 같은 요청이 겹치면 같은 작업을
+  ///       기다린다.
   static final Map<String, Future<void>> _running = {};
-  // Keep generated results across a failed Firestore write during this app session.
+
+  /// 작성: 기존 개발팀
+  /// 변수: _generated
+  /// 목적: 이번 실행에서 만든 AI 결과(요청별, 최대 20개). Firestore 저장이
+  ///       실패해도 다시 시도할 때 같은 결과를 쓴다.
   static final Map<String, Map<String, dynamic>> _generated = {};
+
+  /// 작성: 기존 개발팀
+  /// 함수: clearReviewCache
+  /// 목적: 이야기 하나의 생성 결과와 책 배경 자료 기억을 지운다.
+  /// 인자: uid — 사용자 id
+  ///       reviewId — 이야기 id
   static void clearReviewCache(String uid, String reviewId) {
     final prefix = '$uid/$reviewId/';
     _generated.removeWhere((key, _) => key.startsWith(prefix));
     _contexts.remove('$uid/$reviewId');
   }
+
+  /// 작성: 기존 개발팀
+  /// 변수: _contexts
+  /// 목적: 이야기별 책 배경 자료 기억(최대 20개).
   static final Map<String, BookConversationContext> _contexts = {};
+
+  /// 작성: 기존 개발팀
+  /// 변수: _contextLoads
+  /// 목적: 불러오는 중인 책 배경 자료. 같은 이야기 요청이 겹치면 함께 기다린다.
   static final Map<String, Future<BookConversationContext>> _contextLoads = {};
 
+  /// 작성: 기존 개발팀
+  /// 함수: prepareConversation
+  /// 목적: 이야기의 책 배경 자료를 준비한다.
+  ///       1. 연결된 서재 책을 찾는다(첫 메시지의 `bookDocumentId` 또는 책 문서의
+  ///          `reviewId`). 제목·저자가 이야기와 같을 때만 쓴다
+  ///       2. 책을 못 찾거나 8초 안에 읽지 못해도 대화는 그대로 이어 간다
+  ///       3. 카카오 검색으로 판본과 소개를 찾는다
+  /// 인자: uid — 사용자 id
+  ///       reviewId — 이야기 id
+  ///       review — 이야기 문서 필드
+  ///       bookId — 서재 책 문서 id. 모르면 null
+  ///       refresh — 기억한 자료를 버리고 다시 찾으면 true
+  /// 반환: 책 배경 자료. 로그인 계정이 바뀌면 `StateError('signed out')`
   static Future<BookConversationContext> prepareConversation({required String uid,
     required String reviewId, required Map<String, dynamic> review, String? bookId,
     bool refresh = false}) async {
@@ -59,11 +114,12 @@ class ReadingApi {
           source.addAll(book);
         }
       } on FirebaseException {
-        // A missing/deleted shelf book must not erase a saved conversation.
+      // 서재 책이 없거나 지워졌어도 저장된 대화를 지우지 않는다
       } on TimeoutException {
-        // Exact title + author matching remains available for legacy records.
+      // 예전 기록은 제목·저자가 정확히 같을 때 계속 연결된다
       }
       if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
+      // → 로직 이동: BookConversationContextLoader.load()
       final result = await BookConversationContextLoader().load(source);
       if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
       if (_contexts.length >= 20) _contexts.remove(_contexts.keys.first);
@@ -75,6 +131,14 @@ class ReadingApi {
     try { return await work; } finally { _contextLoads.remove(key); }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: call
+  /// 목적: 대화·이야기 요청 하나를 처리한다. 이야기·요청 id 형식을 확인하고,
+  ///       같은 요청이 처리 중이면 그 작업을 함께 기다린다.
+  /// 인자: input — 요청(`action`, `reviewId`, `requestId`와 동작별 값)
+  ///       onDraftProgress — 초안 만들기 진행 단계를 알려 줄 함수
+  /// 반환: 없음. 실패하면 예외를 그대로 던진다(개발 빌드에서는 가린 기록을
+  ///       남긴다)
   static Future<void> call(Map<String, dynamic> input,
       {void Function(StoryDraftStage)? onDraftProgress}) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -91,11 +155,39 @@ class ReadingApi {
     try {
       await work;
     } catch (e) {
-      // 개발 모드에서만 기록합니다. 키, 토큰, 사용자 입력은 아래에서 가립니다.
+      // 개발 빌드에서만 기록한다. 키·토큰·사용자 입력은 `_logFailure`에서 가린다
       _logFailure(e, data);
       rethrow;
     } finally { _running.remove(key); }
   }
+
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 15:17 · 박건준
+  /// 함수: _call
+  /// 목적: 요청 동작별로 이야기 문서를 바꾼다.
+  ///       - start: 문서가 이미 있으면 아무것도 하지 않는다. 없으면 책 문서를
+  ///         확인하고 첫 메시지와 함께 트랜잭션으로 만든다. 책 대화면
+  ///         `bookNotes/{bookId}/sessions/{reviewId}` 연결도 쓴다
+  ///       - 그 밖: 문서 버전(`revision`·`createdAt`)이 요청과 같은지 확인하고,
+  ///         같은 요청 id면 건너뛴다. 저장을 마친 이야기는 save만 받는다
+  ///       - save: 제목(150자)·본문(12,000자)·상태·형광펜·카드 설정·내 말을
+  ///         검사해 쓴다
+  ///       - chat: 사용자 말(1,500자)과 고른 선택지를 검사해 넣고, 책 배경
+  ///         자료·성격으로 개굴이 답을 받아 붙인다
+  ///       - draft: 실제 감상만으로 이야기 초안을 만든다
+  ///       마지막에 트랜잭션으로 버전을 다시 확인하고 `revision`을 1 올려 쓴다.
+  ///       초안 프롬프트 규칙:
+  ///       - 사용자가 실제로 말한 감상만 1인칭 글로 잇는다. 개굴이의 질문·
+  ///         해석·반대 의견, 고르지 않은 선택지는 사용자 생각으로 쓰지 않는다
+  ///       - 말하지 않은 감정·경험·사건·교훈을 더하지 않는다
+  ///       - 제목(150자), 요약(1~2문장, 500자), 본문(문단), 개굴이 한마디(45자),
+  ///         달라진 생각(같은 주제에서 생각을 바꾼 원문 인용, 160자) JSON
+  /// 인자: uid — 사용자 id
+  ///       key — 요청 열쇠(사용자/이야기/요청 id)
+  ///       p — 요청
+  ///       onDraftProgress — 초안 진행 단계를 알려 줄 함수
+  /// 반환: 없음. 검사 실패는 `StateError`, 버전 충돌은 `ReviewVersion` 예외
+  /// 근거: 기획 — 최종기획서 4-2 작성 원칙 "사용자가 실제로 한 말만 사용"
   static Future<void> _call(String uid, String key, Map<String, dynamic> p,
       void Function(StoryDraftStage)? onDraftProgress) async {
     if (p['action'] == 'draft') onDraftProgress?.call(StoryDraftStage.collecting);
@@ -106,7 +198,7 @@ class ReadingApi {
     _trace('FIRESTORE_READ_OK');
     final old = snap.data(); final action = p['action'];
     if (action == 'start') {
-      // Retrying the same start must never reset an existing conversation.
+      // 같은 시작 요청을 다시 보내도 진행 중인 대화를 처음으로 되돌리지 않는다
       if (old != null) {
         if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
         return;
@@ -136,6 +228,7 @@ class ReadingApi {
       final linkedBookRef = bookRef;
       final notes = linkedBookRef == null ? null
           : FirebaseFirestore.instance.collection('readingUsers').doc(uid).collection('bookNotes').doc(bookId);
+      // 이야기 문서와 책별 대화 연결을 한 트랜잭션으로 만든다
       await FirebaseFirestore.instance.runTransaction((tx) async {
         final current = await tx.get(ref);
         if (current.exists) return;
@@ -204,11 +297,12 @@ class ReadingApi {
         messages.add({'role': 'user', 'content': text, 'kind': kind});
         final context = freeConversation ? null : await prepareConversation(
             uid: uid, reviewId: ref.id, review: old);
-        final tone = await GaegulTone.load(); // 사용자가 고른 개굴이 타입
+        final tone = await GaegulTone.load(); // 사용자가 고른 개굴이 성격(기기 저장)
+        // → 로직 이동: requestConversationReply()
         final reply = await requestConversationReply(messages: messages,
             freeConversation: freeConversation, context: context, tone: tone.id);
         if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
-        reply['tone'] = tone.id; // 말풍선마다 어떤 개굴이가 말했는지 기록 (이름표용)
+        reply['tone'] = tone.id; // 말풍선마다 어떤 개굴이가 말했는지 남긴다
         messages.add(reply);
         changes = {'messages': messages, 'status': 'chat'};
         if (_generated.length >= 20) _generated.remove(_generated.keys.first);
@@ -275,6 +369,7 @@ class ReadingApi {
                 }) : conversationModelText(message))]),
           Content.text('useAsReflection=true인 내 말만으로 제목, 요약, 본문, 개굴이의 한줄평을 JSON으로 만들어 줘.')];
         onDraftProgress?.call(StoryDraftStage.writing);
+        // → 외부 API: Gemini
         final response = await model.generateContent(history).timeout(const Duration(seconds: 45));
         final story = parseGeneratedStory(response.text?.trim() ?? '', frogIndex: pickStoryFrogIndex(
             previous: StoryDetails.read(old['storyDetails'])?.frogIndex), messages: messages);
@@ -287,6 +382,7 @@ class ReadingApi {
     if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요.');
     if (action == 'draft') onDraftProgress?.call(StoryDraftStage.saving);
     _trace('FIRESTORE_WRITE_BEGIN');
+    // 저장 직전에 버전을 다시 확인하고 한 번만 쓴다
     await FirebaseFirestore.instance.runTransaction((tx) async {
       final current = (await tx.get(ref)).data();
       if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요.');
@@ -301,14 +397,24 @@ class ReadingApi {
     _generated.remove(key);
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _trace
+  /// 목적: 개발 빌드에서 요청 처리 단계를 기록한다.
+  /// 인자: stage — 단계 이름
   static void _trace(String stage) {
     if (kDebugMode) debugPrint('[READING_AI] $stage');
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _logFailure
+  /// 목적: 개발 빌드에서 실패 내용을 기록한다. 이번 요청의 책 정보·본문,
+  ///       API 키·토큰·주소처럼 보이는 글은 가린다(최대 1,200자).
+  /// 인자: error — 받은 오류
+  ///       request — 보낸 요청
   static void _logFailure(Object error, Map<String, dynamic> request) {
     if (!kDebugMode) return;
     var detail = error.toString();
-    // 이번 요청에 들어 있는 책 정보와 본문은 로그에서 가립니다.
+    // 이번 요청에 들어 있는 책 정보와 본문은 기록에서 가린다
     for (final field in ['message', 'bookTitle', 'author', 'title', 'body']) {
       final value = request[field];
       if (value is String && value.isNotEmpty) detail = detail.replaceAll(value, '[input hidden]');
@@ -326,9 +432,20 @@ class ReadingApi {
     debugPrint('[READING_AI] $detail');
   }
 
-  // 입력/기록 충돌은 같은 요청 재전송으로 해결되지 않으므로 입력 잠금을 해제합니다.
+  /// 작성: 기존 개발팀
+  /// 함수: canRetry
+  /// 목적: 같은 요청을 다시 보내면 해결될 수 있는 오류인지 판단한다. 입력·기록
+  ///       충돌(`StateError`)은 다시 보내도 같으므로 입력 잠금을 푼다.
+  /// 인자: e — 받은 오류
+  /// 반환: 다시 보낼 만하면 true
   static bool canRetry(Object e) => e is! StateError;
 
+  /// 작성: 기존 개발팀
+  /// 함수: conversationError
+  /// 목적: 대화 중 오류를 개굴이 말투(반말) 안내로 바꾼다. 사용자가 쓴 말은
+  ///       화면에 남아 있다고 알린다.
+  /// 인자: e — 받은 오류
+  /// 반환: 안내 문구
   static String conversationError(Object e) {
     if (e is StateError) {
       if (e.message == 'signed out') return '로그인이 바뀌었어. 홈에서 다시 열어 줘.';
@@ -343,6 +460,12 @@ class ReadingApi {
     return '앗, 연결이 잠깐 끊겼어. 네 말은 이 화면에 그대로 있어.';
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: error
+  /// 목적: 요청 오류를 화면 안내 문구로 바꾼다. App Check·권한·연결·API
+  ///       설정·지역·사용 한도·모델 없음·안전 차단 등을 글자로 구분한다.
+  /// 인자: e — 받은 오류
+  /// 반환: 안내 문구
   static String error(Object e) {
     if (e is ConversationReplyFormatException) return '답변을 제대로 정리하지 못했어. 네 말은 남아 있으니 다시 보내기를 눌러 줘.';
     if (e is FormatException) return '요약·독후감·한줄평을 완성하지 못했어요. 같은 요청을 다시 시도해 주세요.';
@@ -353,7 +476,7 @@ class ReadingApi {
     }
     if (e is TimeoutException) return 'AI 답변이 늦어지고 있어요. 잠시 후 같은 요청을 다시 시도해 주세요.';
     final text = e.toString().toLowerCase();
-    // App Check 거절도 permission-denied일 수 있으므로 먼저 분류합니다.
+    // App Check 거절도 permission-denied로 올 수 있어 먼저 가른다
     if (text.contains('app check') || text.contains('appcheck')) return 'App Check 인증이 필요해요. Firebase에 이 기기의 디버그 토큰을 등록해 주세요.';
     if (e is FirebaseException) {
       if (e.code == 'unauthenticated') return '로그인이 만료됐어요. 다시 로그인해 주세요.';

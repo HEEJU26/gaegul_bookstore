@@ -48,10 +48,10 @@ const _classKeywords = {'class', 'enum', 'mixin', 'extension'};
 
 /// 작성: 2026-11-27 16:10 · 박건준
 /// 변수: _politeEnding
-/// 목적: 해요체·합쇼체 문장 끝을 찾는다. `필요`, `중요`처럼 `요`로 끝나는
-///       낱말은 앞 글자로 걸러 낸다.
+/// 목적: 해요체·합쇼체 문장 끝을 찾는다. `필요`, `강요`처럼 `요`로 끝나는
+///       낱말과 평서형 `아니다`는 앞 글자로 걸러 낸다.
 final _politeEnding = RegExp(
-    r'(?<![필중주개불소수])요(?=[.!?…)\]]*(\s|$))|니다(?=[.!?…)\]]*(\s|$))');
+    r'(?<![필중주개불소수강])요(?=[.!?…)\]]*(\s|$))|(?<!아)니다(?=[.!?…)\]]*(\s|$))');
 
 /// 작성: 2026-11-27 16:10 · 박건준
 /// 변수: _englishSentence
@@ -189,7 +189,8 @@ List<Violation> _checkCommentText(String path, DartSource source) {
       if (_politeEnding.hasMatch(plain)) {
         found.add(Violation(path, line, '해요체·합쇼체 주석: $text'));
       }
-      if (_isEnglishSentence(plain)) {
+      final nameLabel = RegExp(r'^(함수|클래스|변수): ').hasMatch(plain);
+      if (!nameLabel && _isEnglishSentence(plain)) {
         found.add(Violation(path, line, '영어 서술 주석: $text'));
       }
       if (plain.startsWith('TODO') && !_todoFormat.hasMatch(plain)) {
@@ -259,6 +260,7 @@ class _Declaration {
 /// 함수: _checkDeclarations
 /// 목적: 최상위 선언과 클래스 멤버마다 바로 위 문서 주석을 검사한다.
 ///       - 함수·클래스·생성자·최상위 변수·`static const`는 라벨 블록 필수
+///       - 상수 묶음은 첫 항목의 라벨 블록 뒤로 한 줄 주석만 단 항목을 허용
 ///       - 인스턴스 필드에 `변수:` 라벨이 있으면 위반
 ///       - 라벨 순서, 첫 라벨, `목적:` 누락을 확인한다
 /// 인자: path — 파일 경로(보고용)
@@ -268,6 +270,8 @@ List<Violation> _checkDeclarations(String path, DartSource source) {
   final found = <Violation>[];
   final declarations = <_Declaration>[];
   _splitDeclarations(source.tokens, 0, source.tokens.length, false, declarations);
+  // 바로 앞 선언이 라벨 블록을 가진 변수(또는 그 묶음 항목)였는가
+  var inVariableGroup = false;
   for (final declaration in declarations) {
     final previousEnd = declaration.start == 0
         ? 0
@@ -287,14 +291,25 @@ List<Violation> _checkDeclarations(String path, DartSource source) {
     }
     final line = source.lineOf(startOffset);
     final where = '${declaration.kind} `${declaration.name}`';
+    if (declaration.kind != '변수') inVariableGroup = false;
     if (declaration.kind == '필드') {
       if (labels.isNotEmpty) found.add(Violation(path, line, '$where: 인스턴스 필드에 라벨'));
       continue;
     }
     if (labels.isEmpty) {
-      if (declaration.needsLabel) found.add(Violation(path, line, '$where: 라벨 블록 없음'));
+      // 규칙 3-1: 상수 묶음의 항목은 같은 줄이나 바로 윗줄의 한 줄 주석으로 충분하다
+      final groupItem = declaration.kind == '변수' && inVariableGroup &&
+          source.comments.any((c) {
+            final commentLine = source.lineOf(c.start);
+            return !c.doc && (commentLine == line || commentLine == line - 1);
+          });
+      if (declaration.needsLabel && !groupItem) {
+        found.add(Violation(path, line, '$where: 라벨 블록 없음'));
+      }
+      inVariableGroup = groupItem;
       continue;
     }
+    inVariableGroup = declaration.kind == '변수';
     if (labels.first != '작성') {
       found.add(Violation(path, line, '$where: 첫 줄이 작성:이 아니다'));
     }

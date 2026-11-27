@@ -5,6 +5,24 @@ import '../../core/config/ai_config.dart';
 import 'book_conversation_context.dart';
 import 'conversation_turn.dart';
 
+/// 작성: 기존 개발팀
+/// 변수: _conversationInstruction
+/// 목적: 개굴이 대화의 기본 규칙(시스템 프롬프트).
+///       - 같은 책을 읽은 친구처럼 편한 반말, 마지막 말을 받아 한 걸음씩 잇기
+///       - 사용자가 물으면 무엇보다 먼저 책 내용을 넣어 구체적으로 답하기
+///       - 입말 말투, 빈 칭찬·인터넷 말투·이모지 금지
+///       - 2~3문장(최대 300자, 책 내용 질문은 360자), 질문·물음표 하나
+///       - 선택지 두 개(각 30자 이내). '잘 모르겠어'는 앱이 붙인다
+///       - 인용은 마지막 실제 답에서 2~28자를 그대로, 답 문장 안에 넣기
+///       - 반대편 개굴이: 대화마다 한 번, 질문 차례 금지, 세 조건(사용자
+///         해석·책 속 근거·억지 아님), 생각 변화 강요 금지
+///       - phase=wrap(다섯 번째 답 뒤)에 이야기 만들기 제안
+///       - 책 내용은 확실한 것만, 지어내지 않기, 결말은 사용자가 먼저 꺼낼
+///         때만
+///       - 출력은 reply·quote·choices·perspective JSON
+/// 근거: 기획 — 최종기획서 4-1(질문엔 먼저 답변, 반대편 개굴이). 기획은
+///       근거가 없으면 반대편을 꺼내지 않지만 이 규칙은 대화마다 한 번은 꼭
+///       꺼낸다. 07단계 대화 서버 이전에서 다시 정한다
 const _conversationInstruction = '''
 너는 개굴이야. 같은 책을 읽은 친한 친구처럼 편한 반말로 수다 떨듯 말해.
 면접관, 선생님, 상담사가 아니야. 설명하거나 정리하는 말투 대신, 카페에서 책 얘기하는 친구처럼 말해.
@@ -100,8 +118,16 @@ const _conversationInstruction = '''
 출력은 reply, quote, choices, perspective 네 필드의 JSON뿐이야. 마크다운과 항목 나열은 쓰지 마.
 ''';
 
-// ── 개굴이 타입 4종 ──
-// 기본 규칙(질문엔 먼저 답하기, 반대편, 5개 재료, 길이)은 그대로 두고 '말투와 대화 방식'만 바꿔요.
+/// 작성: 기존 개발팀
+/// 변수: _toneRules
+/// 목적: 개굴이 성격별 말투 규칙. 기본 규칙(질문엔 먼저 답하기, 반대편,
+///       감상 5개, 길이)은 그대로 두고 말투와 대화 방식만 바꾼다.
+///       - basic: 호기심 많은 수다쟁이, "만약 ~했다면?"
+///       - soft: 짧게 공감, 질문은 가끔
+///       - fact: 결론부터, 근거 한두 개
+///       - mirror: 책 이야기를 사용자 경험으로 잇기. 최종기획서에서 삭제
+///         결정(03단계 제거 예정)
+/// 근거: 기획 — 최종기획서 4-1 "개굴이 성격 3종"
 const _toneRules = {
   'basic': '''
 [오늘의 개굴이: 🐸 개굴이 (기본)]
@@ -133,40 +159,77 @@ const _toneRules = {
 - 상담사처럼 분석하거나 조언하지 마. 친구처럼 같이 생각해.''',
 };
 
+/// 작성: 기존 개발팀
+/// 함수: _toneInstruction
+/// 목적: 고른 성격의 말투 규칙을 붙이고, 그 말투가 기본 [말투] 규칙보다
+///       우선한다고 지시한다(질문 먼저 답하기·반대편·책 기준·출력 형식은
+///       유지).
+/// 인자: tone — 성격 id. 모르는 값이면 기본
+/// 반환: 프롬프트에 붙일 글
 String _toneInstruction(String tone) => '\n' + (_toneRules[tone] ?? _toneRules['basic']!) +
     '\n이 개굴이의 말투와 대화 방식은 위 [말투] 규칙보다 우선해. 단, 질문엔 먼저 답하기·반대편·책 내용 기준·출력 형식 규칙은 그대로 지켜.';
 
-// 마지막 사용자 말이 '질문'인지 앱이 판단한다. 질문이면 반대편보다 답이 먼저다.
+/// 작성: 기존 개발팀
+/// 함수: _lastUserAsked
+/// 목적: 마지막 사용자 말이 개굴이에게 묻는 질문인지 앱이 판단한다. 질문이면
+///       반대편보다 답이 먼저다. 칩·건너뛰기 같은 조작은 질문으로 보지 않는다.
+/// 인자: messages — 대화 메시지
+/// 반환: 물음표로 끝나거나 "알아·기억나·왜·넌·어떻게 생각" 같은 표현이
+///       있으면 true
 bool _lastUserAsked(List<Map<String, dynamic>> messages) {
   final last = messages.lastWhere((m) => m['role'] == 'user', orElse: () => const {});
-  if ((last['kind'] ?? 'answer') != 'answer') return false; // 칩·건너뛰기 등은 제외
+  if ((last['kind'] ?? 'answer') != 'answer') return false; // 칩·건너뛰기 등은 질문이 아니다
   final text = (last['content'] ?? '').toString().trim();
   if (text.isEmpty) return false;
   if (text.endsWith('?')) return true;
   return RegExp(r'(알아|기억나|어때|일까|을까|니\s*$|냐\s*$|왜(?!냐)|넌|너는|네 생각|어떻게 생각)').hasMatch(text);
 }
 
-// 이미 반대편 개굴이가 나왔는지 확인한다. (대화당 한 번만)
-// ※ 저장된 메시지에 perspective를 담는 키 이름이 다르면 여기만 바꿔 주세요.
+/// 작성: 기존 개발팀
+/// 함수: _oppositeUsed
+/// 목적: 이 대화에 반대편 개굴이가 이미 나왔는지 확인한다(대화당 한 번만).
+///       저장된 메시지의 `perspective` 키 이름이 바뀌면 이 함수만 고친다.
+/// 인자: messages — 대화 메시지
 bool _oppositeUsed(List<Map<String, dynamic>> messages) =>
     messages.any((m) => m['role'] == 'assistant' && m['perspective'] == 'opposite');
 
-// 반대편을 '꺼내도 되는' 구간. 꺼낼지 말지는 모델이 논리적으로 판단한다.
-// - 실제 감상이 2개 이상 모인 뒤 ~ 4번째까지 (2,3,4번째 차례)
-// - 사용자가 질문한 차례는 제외 (질문에 먼저 답해야 하니까)
-// - 이미 한 번 나왔으면 제외
+/// 작성: 기존 개발팀
+/// 함수: _oppositeAllowed
+/// 목적: 반대편을 꺼내도 되는 차례인지 정한다. 꺼낼지 말지는 모델이 판단한다.
+///       - 실제 감상 2~4개 구간
+///       - 사용자가 질문한 차례, 쉬운 선택지 차례, 이야기 제안 차례는 제외
+///       - 이미 한 번 나왔으면 제외
+/// 인자: plan — 이번 차례 계획
+///       messages — 대화 메시지
+///       userAsked — 사용자가 질문했으면 true
+/// 근거: 미확인 — 감상 2~4개 구간
 bool _oppositeAllowed(ConversationTurnPlan plan, List<Map<String, dynamic>> messages, bool userAsked) =>
     !userAsked && !plan.suggestStory && !plan.gentleChoices &&
         plan.materials >= 2 && plan.materials <= 4 && !_oppositeUsed(messages);
 
-// 4번째 감상 차례까지 반대편이 안 나왔으면 '꼭' 나오게 한다.
-// - 질문 차례면 이번엔 건너뛰고 다음 차례로 미룸
-// - 짧은 답('잘 모르겠어')이어도 나옴 (다른 인물 입장으로 제안)
-// - 이야기 만들기 제안 차례는 제외
+/// 작성: 기존 개발팀
+/// 함수: _oppositeRequired
+/// 목적: 감상 4개째까지 반대편이 나오지 않았으면 이번에 꼭 꺼내게 한다.
+///       - 질문 차례면 다음 차례로 미룬다
+///       - 짧은 답('잘 모르겠어')이어도 다른 인물 입장 제안으로 꺼낸다
+///       - 이야기 제안 차례는 제외
+/// 인자: plan — 이번 차례 계획
+///       messages — 대화 메시지
+///       userAsked — 사용자가 질문했으면 true
+/// 근거: 기획 — 최종기획서 4-1은 근거가 없으면 반대편을 꺼내지 않는다. 이
+///       함수는 근거와 상관없이 꺼내게 하므로 기획과 다르다
 bool _oppositeRequired(ConversationTurnPlan plan, List<Map<String, dynamic>> messages, bool userAsked) =>
     !userAsked && !plan.suggestStory && plan.materials >= 4 && !_oppositeUsed(messages);
 
-// 앱이 차례마다 반응 종류를 정해 줘서, '내 생각'이 실제로 나오게 한다.
+/// 작성: 기존 개발팀
+/// 함수: _moveFor
+/// 목적: 앱이 차례마다 반응 종류를 정해 '내 생각'이 실제로 나오게 한다.
+///       - 질문 차례: 먼저 책 내용으로 답하기
+///       - 그 밖: 공감 → 내 생각 → 파고들기 → 다른 취향 → 연결을 감상 수에
+///         따라 돌아가며 고른다
+/// 인자: plan — 이번 차례 계획
+///       userAsked — 사용자가 질문했으면 true
+/// 반환: 프롬프트에 붙일 글. 이야기 제안·쉬운 선택지 차례면 빈 문자열
 String _moveFor(ConversationTurnPlan plan, bool userAsked) {
   if (userAsked) {
     return '\n이번 차례: 사용자가 너에게 물었어. 질문으로 되받지 말고 먼저 책 내용을 넣어 구체적으로 답해. '
@@ -183,6 +246,20 @@ String _moveFor(ConversationTurnPlan plan, bool userAsked) {
   return '\n이번 반응(반대편을 하지 않을 때): ${moves[plan.materials % moves.length]}';
 }
 
+/// 작성: 기존 개발팀
+/// 함수: _turnInstruction
+/// 목적: 이번 차례 계획을 프롬프트로 바꾼다.
+///       - 계획 값(phase, 감상 수, 인용·반대편 허락 등)을 JSON으로
+///       - 책 대화 / 책 없는 대화 안내
+///       - 반대편 필수·허락·금지 지시
+///       - 반응 종류(`_moveFor`), 쉬운 선택지, 이야기 제안 여부
+/// 인자: plan — 이번 차례 계획
+///       freeConversation — 책 없는 대화면 true. 최종기획서에서 삭제
+///       결정(03단계 제거 예정)
+///       userAsked — 사용자가 질문했으면 true
+///       oppositeAllowed — 반대편을 허락하면 true
+///       oppositeRequired — 반대편이 필수면 true
+/// 반환: 프롬프트에 붙일 글
 String _turnInstruction(ConversationTurnPlan plan, bool freeConversation,
     bool userAsked, bool oppositeAllowed, bool oppositeRequired) =>
     '\n현재 앱이 정한 차례: ${jsonEncode({
@@ -203,12 +280,32 @@ String _turnInstruction(ConversationTurnPlan plan, bool freeConversation,
         (plan.suggestStory ? '\n한 장의 이야기로 남길지 제안해. 사용자가 질문했다면 먼저 답한 뒤 제안해. 앱이 만들기/더 이야기 버튼을 보여 줄 거야.'
             : '\n이번에는 정리나 이야기 만들기를 권하지 마.');
 
+/// 작성: 기존 개발팀
+/// 수정: 2026-11-27 15:17 · 박건준
+/// 함수: requestConversationReply
+/// 목적: 지금까지의 대화로 개굴이의 다음 답을 Gemini에 요청한다.
+///       1. 이번 차례 계획과 반대편 허락·필수를 정한다
+///       2. 기본 규칙 + 성격 말투 + 차례 지시를 시스템 프롬프트로, 책 배경
+///          자료와 대화를 기록으로 넘긴다
+///       3. 답 형식이 틀리면 한 번만 형식 확인을 붙여 다시 요청한다
+///       전체 대기 시간은 45초이며 다시 요청한 시간도 포함한다.
+/// 인자: messages — 대화 메시지(방금 사용자 말 포함)
+///       freeConversation — 책 없는 대화면 true. 최종기획서에서 삭제
+///       결정(03단계 제거 예정)
+///       context — 책 배경 자료. 책 없는 대화면 null
+///       tone — 성격 id
+/// 반환: 저장할 개굴이 메시지(`parseConversationReply` 결과). 시간이 넘으면
+///       `TimeoutException`, 두 번 다 형식이 틀리면
+///       `ConversationReplyFormatException`
+/// 근거: 기획 — 최종기획서 3장 "AI 호출: 앱에서 직접 → 서버 경유". 07단계에서
+///       서버(`chatTurn`)로 옮긴다
 Future<Map<String, dynamic>> requestConversationReply({required List<Map<String, dynamic>> messages,
   required bool freeConversation, BookConversationContext? context, String tone = 'basic'}) async {
   final plan = ConversationTurnPlan.forMessages(messages, freeConversation: freeConversation);
   final userAsked = _lastUserAsked(messages);
   final oppositeRequired = _oppositeRequired(plan, messages, userAsked);
   final oppositeAllowed = oppositeRequired || _oppositeAllowed(plan, messages, userAsked);
+  // → 외부 API: Gemini
   final model = FirebaseAI.googleAI().generativeModel(
       model: geminiModel,
       systemInstruction: Content.system(
@@ -236,6 +333,7 @@ Future<Map<String, dynamic>> requestConversationReply({required List<Map<String,
     for (var attempt = 0; attempt < 2; attempt++) {
       final remaining = deadline.difference(DateTime.now());
       if (remaining <= Duration.zero) throw TimeoutException('conversation deadline');
+      // → 외부 API: Gemini
       final response = await model.generateContent(history).timeout(remaining);
       final raw = response.text?.trim() ?? '';
       try {
@@ -243,8 +341,8 @@ Future<Map<String, dynamic>> requestConversationReply({required List<Map<String,
             allowOpposite: oppositeAllowed, suggestStory: plan.suggestStory);
       } on ConversationReplyFormatException {
         if (attempt == 1) rethrow;
-        // Retry only malformed output, once, before any transcript write.
-        // Never add the repair instruction to the user's saved conversation.
+        // 형식이 틀린 답만, 한 번만, 대화를 저장하기 전에 다시 요청한다.
+        // 형식 확인 지시는 사용자의 저장된 대화에 넣지 않는다.
         history.add(Content.text('출력 형식을 다시 확인해 줘. 마지막 사용자 말에 대한 자연스러운 2~3문장'
             '(질문이었으면 먼저 답하기), 최대 300자, 편한 친구 반말, 질문 하나, 앞에서 했던 질문 반복 금지야. '
             'reply/quote/choices/perspective JSON으로 답하고, '
@@ -253,6 +351,6 @@ Future<Map<String, dynamic>> requestConversationReply({required List<Map<String,
     }
     throw const ConversationReplyFormatException();
   }
-  // One deadline covers the original response and the optional format repair.
+  // 첫 요청과 형식 확인 재요청을 한 대기 시간 안에서 처리한다
   return generate();
 }
