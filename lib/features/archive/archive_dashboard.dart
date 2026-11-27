@@ -9,23 +9,74 @@ import '../monthly_story/monthly_story_card.dart';
 import '../monthly_story/monthly_story_data.dart';
 import '../monthly_story/monthly_story_page.dart';
 
-const _paper = Color(0xFFF8F5ED);
-const _ink = Color(0xFF493D2D);
-const _green = Color(0xFF617348);
-const _line = Color(0xFFE4DAC5);
-const _white = Color(0xFFFFFEFA);
+/// 작성: 기존 개발팀
+/// 변수: _paper, _ink, _green, _line, _white
+/// 목적: 기록 보관소 화면 색.
+const _paper = Color(0xFFF8F5ED); // 바탕
+const _ink = Color(0xFF493D2D); // 글자
+const _green = Color(0xFF617348); // 강조
+const _line = Color(0xFFE4DAC5); // 테두리
+const _white = Color(0xFFFFFEFA); // 카드 바탕
+
+/// 작성: 기존 개발팀
+/// 클래스: _Doc
+/// 목적: Firestore 문서 한 건의 짧은 이름.
 typedef _Doc = QueryDocumentSnapshot<Map<String, dynamic>>;
+
+/// 작성: 기존 개발팀
+/// 함수: _text
+/// 목적: 문서 필드를 문자열로 읽는다.
+/// 인자: d — 문서 필드
+///       key — 필드 이름
 String _text(Map<String, dynamic> d, String key) => archiveText(d[key]);
+
+/// 작성: 기존 개발팀
+/// 함수: _monthKey
+/// 목적: 완독 월 묶음 열쇠(`연-월`, 없으면 `unknown`).
+/// 인자: date — 완독 시각
 String _monthKey(DateTime? date) => date == null ? 'unknown' : '${date.year}-${date.month}';
+
+/// 작성: 기존 개발팀
+/// 함수: _month
+/// 목적: 완독 월 이름(올해면 "N월", 아니면 "YYYY년 N월").
+/// 인자: date — 완독 시각. 없으면 "완독일 미등록"
 String _month(DateTime? date) => date == null ? '완독일 미등록'
   : '${date.year == DateTime.now().year ? '' : '${date.year}년 '}${date.month}월';
+
+/// 작성: 기존 개발팀
+/// 함수: _recent
+/// 목적: 최근 시각이 앞에 오도록 정렬 비교값을 돌려준다.
+/// 인자: a — 앞 항목 시각
+///       b — 뒤 항목 시각
 int _recent(DateTime? a, DateTime? b) => (b?.millisecondsSinceEpoch ?? 0).compareTo(a?.millisecondsSinceEpoch ?? 0);
+
+/// 작성: 기존 개발팀
+/// 함수: _contains
+/// 목적: 공백과 대소문자를 무시하고 검색어가 들어 있는지 본다.
+/// 인자: value — 찾을 곳
+///       query — 검색어
 bool _contains(String value, String query) => value.toLowerCase().replaceAll(RegExp(r'\s+'), '')
   .contains(query.toLowerCase().replaceAll(RegExp(r'\s+'), ''));
 
-/// Home supplies the existing owner-scoped subscriptions. The two-tab archive
-/// does not depend on savedQuotes or bookNotes read permissions.
+/// 작성: 기존 개발팀
+/// 클래스: ArchiveDashboard
+/// 목적: 기록 보관소 탭. 책장 탭(읽는 중·완독 월별 선반)과 이야기 탭(이달의
+///       이야기 배너, 필터, 책별 이야기 묶음)을 그리고, 검색을 제공한다.
+///       홈이 이미 가진 본인 구독 결과를 받으며 `savedQuotes`·`bookNotes` 읽기
+///       권한은 필요 없다.
+/// 근거: 기획 — 최종기획서 3장 "기록 보관소: 책장 탭, 이야기 탭"
 class ArchiveDashboard extends StatefulWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: ArchiveDashboard
+  /// 목적: 기록 보관소를 만든다.
+  /// 인자: uid — 사용자 id
+  ///       books — 서재 책 문서(최근순)
+  ///       reviews — 이야기 문서(최근순)
+  ///       onOpenBook — 책등을 누르면 책 문서 id로 부른다
+  ///       onOpenReview — 이야기를 열 때 부른다(지금은 부르는 곳이 없다)
+  ///       onRegister — `ReadingHub`와 맞추려고 남긴 값. 책 등록은 홈에서만 한다
+  ///       onTalkBook — 읽기 화면에서 "이 책으로 이야기하기"를 고르면 부른다
+  ///       initialStories — 이야기 탭으로 열면 true
   const ArchiveDashboard({super.key, required this.uid, required this.books,
     required this.reviews, required this.onOpenBook, required this.onOpenReview,
     required this.onRegister, this.onTalkBook, this.initialStories = false});
@@ -35,32 +86,69 @@ class ArchiveDashboard extends StatefulWidget {
   final ValueChanged<String> onOpenBook;
   final void Function(String reviewId, String cover, String? bookId) onOpenReview;
   final void Function(String bookId, Map<String, dynamic> data)? onTalkBook;
-  // Kept for compatibility with ReadingHub; registration is only shown on home.
   final VoidCallback onRegister;
+
+  /// 작성: 기존 개발팀
+  /// 함수: createState
+  /// 목적: 탭·검색·정렬 상태를 가진 `_ArchiveDashboardState`를 만든다.
   @override State<ArchiveDashboard> createState() => _ArchiveDashboardState();
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _ArchiveDashboardState
+/// 목적: 탭, 정렬·필터, 검색어, 화면 여는 중 여부를 관리한다.
 class _ArchiveDashboardState extends State<ArchiveDashboard> {
+  /// 지금 탭(0 책장, 1 이야기)
   late int _tab;
+
+  /// 작성: 기존 개발팀
+  /// 함수: initState
+  /// 목적: 처음 탭을 정한다.
   @override void initState() { super.initState(); _tab = widget.initialStories ? 1 : 0; }
+
+  /// `_sort`: 책장 정렬(`recent`·`registered`·`title`). `_filter`: 이야기
+  /// 필터(`all`·`reading`·`completed`). `_query`: 검색어
   String _sort = 'recent', _filter = 'all', _query = '';
+
+  /// 검색창을 열었는지, 이야기 읽기·이달의 이야기 화면을 여는 중인지
   bool _searchOpen = false, _openingGroup = false, _openingMonth = false;
+
+  /// 검색어 입력칸
   final _search = TextEditingController();
+
+  /// 작성: 기존 개발팀
+  /// 함수: dispose
+  /// 목적: 검색 입력칸을 정리한다.
   @override void dispose() { _search.dispose(); super.dispose(); }
+
+  /// 작성: 기존 개발팀
+  /// 함수: didUpdateWidget
+  /// 목적: 사용자가 바뀌면 검색·필터·탭을 처음으로 되돌린다.
+  /// 인자: old — 이전 위젯
   @override void didUpdateWidget(covariant ArchiveDashboard old) {
     super.didUpdateWidget(old);
     if (old.uid != widget.uid) {
       _search.clear(); _query = ''; _searchOpen = false; _filter = 'all'; _tab = widget.initialStories ? 1 : 0;
     }
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _groups
+  /// 목적: 서재·이야기 문서로 책별 이야기 묶음을 만든다.
   List<ArchiveStoryGroup> get _groups => groupArchiveStories(
     books: widget.books.map((d) => ArchiveDocument(d.id, d.data())).toList(),
     reviews: widget.reviews.map((d) => ArchiveDocument(d.id, d.data())).toList());
 
+  /// 작성: 기존 개발팀
+  /// 함수: _openGroup
+  /// 목적: 이야기 읽기 화면을 열고, "이 책으로 이야기하기"를 고르고 돌아오면
+  ///       그 책으로 이야기를 시작한다(없으면 책 상세를 연다).
+  /// 인자: group — 열 이야기 묶음
   Future<void> _openGroup(ArchiveStoryGroup group) async {
     if (_openingGroup || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
     _openingGroup = true;
     try {
+      // → 로직 이동: ArchiveStoryReader()
       final action = await Navigator.of(context).push<ArchiveReaderAction>(
         MaterialPageRoute(builder: (_) => ArchiveStoryReader(uid: widget.uid, initialGroup: group)));
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid || action != ArchiveReaderAction.talk) return;
@@ -68,22 +156,34 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
       if (books.isEmpty) return;
       final book = books.first;
       if (widget.onTalkBook != null) {
+        // → 로직 이동: showStoryLauncher()
         widget.onTalkBook!(book.id, book.data());
       } else {
+        // → 로직 이동: HubBookDetail()
         widget.onOpenBook(book.id);
       }
     } finally { _openingGroup = false; }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _openMonth
+  /// 목적: 이달의 이야기 화면을 연다. 최종기획서에서 삭제 결정(03단계 제거
+  ///       예정).
+  /// 인자: month — 열 달
   Future<void> _openMonth(DateTime month) async {
     if (_openingMonth || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
     _openingMonth = true;
     try {
+      // → 로직 이동: MonthlyStoryPage()
       await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
         MonthlyStoryPage(uid: widget.uid, initialMonth: month)));
     } finally { _openingMonth = false; }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 제목·검색 버튼, 두 탭 전환, 검색창, 지금 탭 내용을 그린다. 화면이
+  ///       낮으면 전체를 스크롤한다.
   @override Widget build(BuildContext context) {
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
       return const Center(child: Text('로그인 후 기록을 확인해 주세요.'));
@@ -98,6 +198,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
             icon: Icon(_searchOpen ? Icons.close : Icons.search, size: 20)),
         ]),
         const SizedBox(height: 14),
+        // 책장 / 이야기 탭 전환
         Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(
           color: const Color(0xFFEDE8DC), borderRadius: BorderRadius.circular(26)),
           child: Row(children: [for (var i = 0; i < 2; i++) Expanded(child: Semantics(
@@ -110,6 +211,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
                 child: Text(i == 0 ? '책장' : '이야기 ${widget.reviews.length}', textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: _ink, fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w400)),
               ))))])),
+        // 검색창(열렸을 때) 또는 검색어 칩
         if (_searchOpen) ...[
           const SizedBox(height: 12),
           TextField(controller: _search, autofocus: true,
@@ -125,6 +227,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
             _search.clear(); setState(() => _query = '');
           })),
       ])),
+      // 탭 내용과 아래쪽 흐림 효과
       Expanded(child: Stack(children: [
         Positioned.fill(child: _tab == 0 ? _bookshelf() : _stories()),
         Positioned(left: 0, right: 0, bottom: 0, height: _tab == 0 ? 56 : 32,
@@ -140,6 +243,12 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
         : SingleChildScrollView(child: SizedBox(height: minimum, child: content));
     }));
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _filterChip
+  /// 목적: 이야기 필터 칩을 그린다.
+  /// 인자: label — 칩 이름
+  ///       value — 필터 값
   Widget _filterChip(String label, String value) => ChoiceChip(
     label: Text(label, style: TextStyle(fontSize: 12, color: _filter == value ? Colors.white : _ink)),
     selected: _filter == value, onSelected: (_) => setState(() => _filter = value),
@@ -147,11 +256,20 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     side: BorderSide(color: _filter == value ? const Color(0xFF39352C) : _line),
     shape: const StadiumBorder(), materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
+
+  /// 작성: 기존 개발팀
+  /// 함수: _empty
+  /// 목적: 비었을 때의 안내 카드를 그린다.
+  /// 인자: message — 안내 문구
   Widget _empty(String message) => Container(width: double.infinity, padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(color: _white, border: Border.all(color: _line), borderRadius: BorderRadius.circular(20)),
     child: Text(message, textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 13, height: 1.7, color: _green)));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _bookshelf
+  /// 목적: 책장 탭. 검색·정렬한 책을 읽는 중 선반과 완독 월별 선반에 꽂는다.
+  ///       제목·탭·개수 줄은 고정하고 나무 책장만 스크롤한다.
   Widget _bookshelf() {
     final books = widget.books.where((b) => _contains('${_text(b.data(), 'title')} ${_text(b.data(), 'author')}', _query)).toList();
     books.sort((a, b) {
@@ -180,8 +298,8 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
             child: Text('${{'recent': '최근 읽은 순', 'registered': '최근 등록 순', 'title': '제목 순'}[_sort]} ⌄',
               style: const TextStyle(fontSize: 11, color: _ink)))),
       ])),
-      // Keep the title, tabs and count/sort row fixed. Only the full-height
-      // wooden cabinet scrolls, so every completed month remains reachable.
+      // 제목·탭·개수·정렬 줄은 고정하고 전체 높이 나무 책장만 스크롤해, 모든 완독
+      // 월에 닿을 수 있게 한다.
       Expanded(child: LayoutBuilder(builder: (context, viewport) {
         return SingleChildScrollView(
           key: PageStorageKey('archive-month-shelves-${widget.uid}'),
@@ -195,8 +313,8 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
                   child: Image.asset('assets/images/frog_peek.png', width: 96, height: 55,
                     fit: BoxFit.contain, excludeFromSemantics: true))),
                 Padding(padding: const EdgeInsets.only(top: 46), child: Container(
-                  // Fill the viewport even with just one month. Do not invent
-                  // empty months; additional real months extend this cabinet.
+                  // 한 달뿐이어도 화면을 채운다. 빈 달은 지어내지 않고, 실제 달이 늘면 책장이
+                  // 길어진다.
                   constraints: BoxConstraints(minHeight: math.max(0.0, viewport.maxHeight - 46)),
                   padding: const EdgeInsets.fromLTRB(11, 15, 11, 13),
                   decoration: BoxDecoration(color: const Color(0xFFD6C2A0),
@@ -219,6 +337,13 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
       })),
     ]);
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _shelfRow
+  /// 목적: 선반 한 칸(이름표와 책등). 너비에 들어가는 만큼(최대 7권) 꽂고 남은
+  ///       책은 "+N" 버튼으로 모아 보여 준다.
+  /// 인자: label — 선반 이름표
+  ///       books — 꽂을 책
   Widget _shelfRow(String label, List<_Doc> books) => LayoutBuilder(builder: (context, bounds) {
     final scale = (MediaQuery.textScalerOf(context).scale(10) / 10).clamp(1.0, 2.0).toDouble();
     final spineWidth = (34 * scale).clamp(34.0, 52.0).toDouble();
@@ -239,6 +364,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
             child: ArchiveBookSpine(title: _text(book.data(), 'title'), width: spineWidth,
               height: (98.0 + archiveBookColorIndex(bookId: book.id, reviewId: _text(book.data(), 'reviewId')) % 3 * 5) * scale,
               color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId')),
+              // → 로직 이동: HubBookDetail()
               onTap: () => widget.onOpenBook(book.id))),
           if (count < books.length) Padding(padding: const EdgeInsets.only(bottom: 36),
             child: Semantics(label: '이 칸의 책 ${books.length}권 모두 보기', button: true,
@@ -249,6 +375,12 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
         ]),
       ]));
   });
+
+  /// 작성: 기존 개발팀
+  /// 함수: _showShelfBooks
+  /// 목적: 선반의 책 전체를 아래 창 목록으로 보여 준다.
+  /// 인자: title — 선반 이름표
+  ///       books — 선반의 책
   void _showShelfBooks(String title, List<_Doc> books) => showModalBottomSheet<void>(
     context: context, showDragHandle: true, backgroundColor: _paper,
     builder: (c) => SafeArea(child: Column(children: [
@@ -257,13 +389,18 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
         leading: ArchiveBookCover(title: _text(book.data(), 'title'), url: _text(book.data(), 'cover'), width: 34,
           color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId'))),
         title: Text(_text(book.data(), 'title')), subtitle: Text(_text(book.data(), 'author')),
+        // → 로직 이동: HubBookDetail()
         onTap: () { Navigator.pop(c); widget.onOpenBook(book.id); },
       )])),
     ])));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _stories
+  /// 목적: 이야기 탭. 이달의 이야기 배너, 필터 칩, 책별 이야기 묶음을 그린다.
+  ///       이달의 이야기 배너는 최종기획서에서 삭제 결정(03단계 제거 예정).
   Widget _stories() {
-    // Monthly words always use all of this owner's saved stories. Searching or
-    // changing a book-status filter must not alter a month's word counts.
+    // 이달의 낱말은 이 사용자의 저장한 이야기 전체로 센다. 검색이나 책 상태
+    // 필터를 바꿔도 달마다 센 낱말 수가 바뀌지 않게 한다.
     final monthly = MonthlyStoryCollection.fromDocuments(
       books: widget.books.map((doc) => ArchiveDocument(doc.id, doc.data())).toList(),
       reviews: widget.reviews.map((doc) => ArchiveDocument(doc.id, doc.data())).toList(),
@@ -278,6 +415,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     return ListView(key: PageStorageKey('archive-story-groups-$_filter'),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
+        // → 로직 이동: MonthlyStoryBanner()
         MonthlyStoryBanner(summary: summary, onTap: () => _openMonth(summary.month)),
         const SizedBox(height: 16),
         Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 7, runSpacing: 6, children: [
@@ -289,6 +427,13 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
         else for (final group in groups) _storyCard(group),
       ]);
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _storyCard
+  /// 목적: 책별 이야기 묶음 카드(표지, 제목, 상태, 대표 이야기 제목·미리보기,
+  ///       장 수). 두 장 이상이면 뒤에 종이를 한 장 더 겹쳐 그린다. 누르면 읽기
+  ///       화면을 연다.
+  /// 인자: group — 이야기 묶음
   Widget _storyCard(ArchiveStoryGroup group) {
     final story = group.representative;
     final complete = group.completedBook;

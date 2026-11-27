@@ -9,7 +9,33 @@ import 'story_highlight.dart';
 import 'story_image_export.dart';
 export 'story_card.dart' show storyBackground, storyLayoutScale;
 
+/// 작성: 기존 개발팀
+/// 클래스: ReviewStoryView
+/// 목적: 이야기 카드 보기 화면. 카드 미리보기, 형광펜·배경 도구, 섹션 표시
+///       켜고 끄기, 수정하기·책갈피로 저장 버튼, 저장 안내, 이미지 저장을
+///       그린다.
 class ReviewStoryView extends StatefulWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: ReviewStoryView
+  /// 목적: 카드 보기 화면을 만든다.
+  /// 인자: `bookTitle`, `author`, `coverUrl` — 책 정보
+  ///       `title`, `body` — 이야기 제목·본문
+  ///       completed — 책갈피로 저장을 마쳤으면 true
+  ///       blocked — 요청 처리 중이면 true
+  ///       onEdit — 수정하기를 누르면 부른다
+  ///       onSave — 책갈피로 저장을 누르면 부른다
+  ///       onRecords — 저장 안내의 "보러 가기"를 누르면 부른다
+  ///       highlights — 형광펜
+  ///       onHighlightsChanged — 형광펜이 바뀌면 부른다
+  ///       style — 보기 설정
+  ///       onStyleChanged — 보기 설정이 바뀌면 부른다
+  ///       onExportingChanged — 이미지 저장 시작·끝에 부른다
+  ///       hasUnsavedHighlights — 저장하지 않은 수정이 있으면 true
+  ///       saveSequence — 저장 성공 번호. 늘면 저장 안내를 띄운다
+  ///       `storyId`, `storyDetails`, `messages` — 카드 정보
+  ///       `onChat`, `onSaveAndHome`, `onHome`, `onDelete` — 예전 호출 코드와
+  ///       맞추려고
+  ///       남긴 값. 이 화면에서는 쓰지 않는다
   const ReviewStoryView({super.key, required this.bookTitle, required this.author,
     required this.title, required this.body, required this.completed,
     required this.blocked, this.coverUrl = '', required this.onEdit,
@@ -30,19 +56,38 @@ class ReviewStoryView extends StatefulWidget {
   final ValueChanged<StoryCardStyle>? onStyleChanged;
   final ValueChanged<bool>? onExportingChanged;
   final VoidCallback onEdit, onSave, onRecords;
-  // Retained so existing callers can update this file without signature errors.
   final VoidCallback? onChat, onSaveAndHome, onHome, onDelete;
+
+  /// 작성: 기존 개발팀
+  /// 함수: createState
+  /// 목적: 도구·저장 안내 상태를 가진 `_ReviewStoryViewState`를 만든다.
   @override State<ReviewStoryView> createState() => _ReviewStoryViewState();
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _ReviewStoryViewState
+/// 목적: 형광펜 도구·선택·드래그, 이미지 저장 중 여부, 저장 안내를 관리한다.
 class _ReviewStoryViewState extends State<ReviewStoryView> {
+  /// `_exporting`: 이미지 저장 중. `_showSavedToast`: 저장 안내를 띄우는 중
   bool _exporting = false, _showSavedToast = false;
+
+  /// 저장 안내를 2.4초 뒤 끄는 시계
   Timer? _toastTimer;
+
+  /// 버튼 영역 위치(저장 뒤 그 영역이 보이게 스크롤한다)
   final _saveFooterKey = GlobalKey();
+
+  /// 작성: 기존 개발팀
+  /// 함수: initState
+  /// 목적: 저장을 마친 상태로 열리면 저장 안내를 띄운다.
   @override void initState() {
     super.initState();
     if (widget.saveSequence > 0 && _saved) _showAcknowledgedSave();
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _showAcknowledgedSave
+  /// 목적: 저장 안내를 2.4초 띄우고, 다음 프레임에 버튼 영역이 보이게 스크롤한다.
   void _showAcknowledgedSave() {
     _toastTimer?.cancel();
     _showSavedToast = true;
@@ -57,29 +102,76 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         curve: Curves.easeOutCubic);
     });
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: dispose
+  /// 목적: 안내 시계를 정리한다.
   @override void dispose() { _toastTimer?.cancel(); super.dispose(); }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _blocked
+  /// 목적: 요청 처리 중이거나 이미지 저장 중인지 알려 준다.
   bool get _blocked => widget.blocked || _exporting;
+
+  /// 작성: 기존 개발팀
+  /// 함수: _saved
+  /// 목적: 저장을 마쳤고 저장하지 않은 수정이 없는지 알려 준다.
   bool get _saved => widget.completed && !widget.hasUnsavedHighlights;
+
+  /// 작성: 기존 개발팀
+  /// 변수: colors
+  /// 목적: 형광펜 색(`storyHighlightColors`).
   static const colors = storyHighlightColors;
+
+  /// 작성: 기존 개발팀
+  /// 변수: names
+  /// 목적: 형광펜 색 이름(도구 설명과 메뉴에 쓴다).
   static const names = ['연두', '파랑', '분홍', '노랑'];
+
+  /// 본문에서 길게 눌러 고른 구간
   TextSelection? _selection;
+
+  /// 본문 선택을 비울 때 늘리는 번호
   int _selectionKey = 0;
   int _tool = -2; // -2 읽기, -1 지우개, 0~3 형광펜
+
+  /// 드래그 위치를 글 위치로 바꿀 때 쓰는 본문 열쇠
   final _paragraphKey = GlobalKey();
+
+  /// 드래그를 시작한 글 위치
   int? _dragStart;
+
+  /// 드래그 중인 구간(손을 떼면 칠한다)
   TextSelection? _dragRange;
+
+  /// 작성: 기존 개발팀
+  /// 함수: _chooseTool
+  /// 목적: 도구를 고른다. 같은 도구를 다시 누르면 읽기로 돌아간다.
+  /// 인자: tool — 도구 번호(-1 지우개, 0~3 형광펜)
   void _chooseTool(int tool) {
     setState(() {
       _tool = _tool == tool ? -2 : tool;
       _dragStart = null; _dragRange = null; _selection = null; _selectionKey++;
     });
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _offset
+  /// 목적: 화면 위치를 본문 글 위치로 바꾼다.
+  /// 인자: global — 화면 위치
+  /// 반환: 글 위치. 본문을 아직 그리지 않았으면 null
   int? _offset(Offset global) {
     final render = _paragraphKey.currentContext?.findRenderObject();
     if (render is! RenderParagraph || !render.hasSize) return null;
     return render.getPositionForOffset(render.globalToLocal(global)).offset
       .clamp(0, widget.body.length).toInt();
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _dragTo
+  /// 목적: 드래그 중인 구간을 갱신한다. 이모지 같은 서로게이트 쌍을 가르지
+  ///       않게 경계를 넓힌다.
+  /// 인자: global — 지금 손가락 화면 위치
   void _dragTo(Offset global) {
     final end = _offset(global), start = _dragStart;
     if (start == null || end == null || _blocked) return;
@@ -91,17 +183,28 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     if (insidePair(hi)) hi++;
     setState(() => _dragRange = TextSelection(baseOffset: lo, extentOffset: hi));
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _finishDrag
+  /// 목적: 손을 떼면 드래그 구간에 지금 도구(형광펜 색 또는 지우개)를 칠한다.
   void _finishDrag() {
     final range = _dragRange;
     setState(() { _dragStart = null; _dragRange = null; });
     if (range != null && !range.isCollapsed) _paint(_tool < 0 ? null : _tool, range);
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _dragBody
+  /// 목적: 형광펜·지우개 도구일 때의 본문. 드래그로 구간을 고르며, 드래그 중인
+  ///       구간을 미리 칠해 보여 준다.
+  /// 인자: bodyStyle — 본문 글자 모양
   Widget _dragBody(TextStyle bodyStyle) {
     var marks = widget.highlights;
     final range = _dragRange;
     if (range != null && !range.isCollapsed) {
+      // 제한을 넘으면 미리 칠하지 않는다. 손을 놓을 때 `_paint`가 안내를 띄운다
       try { marks = StoryHighlight.paint(marks, widget.body,
-        range.start, range.end, _tool < 0 ? null : _tool); } on StateError { /* 손을 놓으면 제한 안내 표시 */ }
+        range.start, range.end, _tool < 0 ? null : _tool); } on StateError { }
     }
     return GestureDetector(behavior: HitTestBehavior.opaque,
       onPanDown: _blocked ? null : (d) { _dragStart = _offset(d.globalPosition); },
@@ -115,12 +218,25 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         text: TextSpan(style: bodyStyle,
           children: _spans(marks))));
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: didUpdateWidget
+  /// 목적: 저장 상태가 바뀌면 저장 안내를 끄거나 띄우고, 본문이 바뀌면 선택을
+  ///       비운다.
+  /// 인자: oldWidget — 이전 위젯
   @override void didUpdateWidget(covariant ReviewStoryView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_saved) { _toastTimer?.cancel(); _showSavedToast = false; }
     else if (widget.saveSequence > oldWidget.saveSequence) { _showAcknowledgedSave(); }
     if (widget.body != oldWidget.body) { _selection = null; _dragStart = null; _dragRange = null; _selectionKey++; }
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _paint
+  /// 목적: 고른 구간에 색을 칠하거나 지우고 부르는 쪽에 알린다. 고른 구간이
+  ///       없거나 제한을 넘으면 안내를 띄운다.
+  /// 인자: color — 색 번호. null이면 지우기
+  ///       selection — 칠할 구간. 없으면 길게 눌러 고른 구간
   void _paint(int? color, [TextSelection? selection]) {
     if (_blocked) return;
     final range = selection ?? _selection;
@@ -137,6 +253,11 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message.toString())));
     }
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: _spans
+  /// 목적: 본문을 형광펜 구간으로 나눈 글 조각을 만든다.
+  /// 인자: marks — 형광펜. 없으면 저장된 형광펜
   List<TextSpan> _spans([List<StoryHighlight>? marks]) {
     final spans = <TextSpan>[];
     var at = 0;
@@ -151,6 +272,10 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
 
+  /// 작성: 기존 개발팀
+  /// 함수: _body
+  /// 목적: 카드 본문. 읽기 모드에서는 길게 눌러 고르고 메뉴에서 색을 칠하며,
+  ///       도구 모드에서는 드래그로 칠한다.
   Widget _body() => Builder(builder: (context) => _tool != -2
     ? _dragBody(DefaultTextStyle.of(context).style) : SelectableText.rich(
     TextSpan(children: _spans()), key: ValueKey('highlight-body-$_selectionKey'),
@@ -172,18 +297,27 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         ...editable.contextMenuButtonItems,
       ])));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _card
+  /// 목적: 이 화면의 값으로 이야기 카드를 만든다.
+  /// 인자: interactive — 형광펜 편집 본문을 쓰면 true(이미지 저장은 false)
   StoryCard _card({bool interactive = true}) => StoryCard(
     bookTitle: widget.bookTitle, author: widget.author, title: widget.title,
     body: widget.body, storyId: widget.storyId, coverUrl: widget.coverUrl,
     details: widget.storyDetails, messages: widget.messages, style: widget.style,
     highlights: widget.highlights, bodyWidget: interactive ? _body() : null);
 
+  /// 작성: 기존 개발팀
+  /// 함수: _saveImage
+  /// 목적: 카드를 이미지로 휴대폰 사진에 저장하고 결과를 안내한다. 저장 중에는
+  ///       다른 동작을 막는다.
   Future<void> _saveImage() async {
     if (_blocked) return;
     FocusScope.of(context).unfocus();
     setState(() { _exporting = true; _selection = null; _selectionKey++; });
     widget.onExportingChanged?.call(true);
     try {
+      // → 로직 이동: StoryImageExport.save()
       await StoryImageExport.save(context, card: _card(interactive: false),
         coverUrl: widget.coverUrl, frogAsset: widget.storyDetails?.frogAsset ??
           storyFrogAssets[legacyStoryFrogIndex(widget.storyId)]);
@@ -201,12 +335,25 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _toolButton
+  /// 목적: 도구 단추 하나를 그린다(설명·화면 읽기 이름 포함).
+  /// 인자: scale — 카드 배율
+  ///       label — 도구 이름
+  ///       child — 단추 그림
+  ///       onTap — 누르면 할 일
+  ///       selected — 고른 도구면 true
+  ///       key — 테스트용 열쇠
   Widget _toolButton({required double scale, required String label, required Widget child,
       required VoidCallback? onTap, bool selected = false, Key? key}) =>
     Semantics(label: label, button: true, selected: selected, child: Tooltip(message: label,
       child: InkWell(key: key, onTap: onTap, borderRadius: BorderRadius.circular(20 * scale),
         child: SizedBox(width: 32 * scale, height: 36 * scale, child: Center(child: child)))));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _toolbar
+  /// 목적: 도구 띠(지우개, 형광펜 네 색, 배경 세 색)를 그린다.
+  /// 인자: scale — 카드 배율
   Widget _toolbar(double scale) => Center(child: Container(
     key: const ValueKey('story-card-toolbar'),
     padding: EdgeInsets.symmetric(horizontal: 5 * scale),
@@ -240,6 +387,14 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
               width: (widget.style.background == i ? 1.6 : .8) * scale)))),
     ])));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _toggle
+  /// 목적: 카드 섹션 켜고 끄기 칩을 그린다.
+  /// 인자: scale — 카드 배율
+  ///       label — 칩 이름
+  ///       selected — 켜져 있으면 true
+  ///       action — 누르면 할 일
+  ///       keyName — 테스트용 열쇠 이름
   Widget _toggle(double scale, String label, bool selected, VoidCallback action, String keyName) =>
     FilterChip(key: ValueKey(keyName), selected: selected, showCheckmark: false,
       avatar: selected ? Icon(Icons.check, size: 14 * scale, color: const Color(0xFF667849)) : null,
@@ -252,6 +407,10 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       side: BorderSide(color: selected ? const Color(0xFF96A771) : const Color(0xFFD9D6CA)),
       shape: const StadiumBorder());
 
+  /// 작성: 기존 개발팀
+  /// 함수: _saveToast
+  /// 목적: "📌 기록 보관소에 꽂았어" 저장 안내를 그린다.
+  /// 인자: scale — 카드 배율
   Widget _saveToast(double scale) => Semantics(liveRegion: true,
     child: Container(key: const ValueKey('story-save-toast'),
       constraints: BoxConstraints(maxWidth: 280 * scale),
@@ -260,6 +419,11 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       child: Text('📌 기록 보관소에 꽂았어', textAlign: TextAlign.center,
         style: TextStyle(fontSize: 11 * scale, height: 1.4, color: Colors.white, fontWeight: FontWeight.w600))));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _footer
+  /// 목적: 수정하기·책갈피로 저장 버튼, 저장 안내, 보관소 바로 가기, 이미지
+  ///       저장 버튼을 그린다. 글자가 크면 안내를 버튼 위 줄에 따로 둔다.
+  /// 인자: scale — 카드 배율
   Widget _footer(double scale) {
     final buttons = StoryActionPair(key: const ValueKey('story-action-buttons'), scale: scale,
       leftLabel: '✏️ 이야기 수정하기',
@@ -276,6 +440,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
           if (!largeText && _showSavedToast) Positioned(top: -28 * scale, left: 0, right: 0,
             child: IgnorePointer(child: Center(child: _saveToast(scale)))),
         ]),
+        // → 로직 이동: ReviewWorkspace._navigateTo()(기록 보관소 이야기 탭)
         if (_saved) Semantics(liveRegion: true, child: TextButton(
           key: const ValueKey('story-saved-banner'), onPressed: _blocked ? null : widget.onRecords,
           style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
@@ -294,6 +459,10 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       ]));
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 카드, 도구 띠, 섹션 칩, 도구 안내, 아래 버튼을 가운데(최대 너비
+  ///       450)에 세로로 그린다.
   @override Widget build(BuildContext context) => ColoredBox(color: storyBackground,
     child: LayoutBuilder(builder: (context, bounds) {
       final width = math.min(bounds.maxWidth, storyPageMaxWidth);
@@ -306,6 +475,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Center(child: SizedBox(width: storyCardDesignWidth * scale, child: _card())),
             _toolbar(scale), SizedBox(height: 10 * scale),
+            // 섹션 켜고 끄기: 달라진 생각(대화에서 확인됐을 때만), 개굴이 한마디
             Wrap(key: const ValueKey('story-option-toggles'),
               alignment: WrapAlignment.center, spacing: 6 * scale, runSpacing: 6 * scale, children: [
               _toggle(scale, '달라진 생각', widget.style.showChangedThought && hasThought, () {
@@ -329,7 +499,21 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     }));
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: ReviewStoryEditor
+/// 목적: 이야기 편집 화면. 내 말·제목·본문·달라진 생각(처음·지금)을 고치고
+///       취소·수정 완료를 누른다. 저장은 카드에서 따로 한다.
 class ReviewStoryEditor extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: ReviewStoryEditor
+  /// 목적: 편집 화면을 만든다.
+  /// 인자: `bookTitle`, `author` — 책 정보
+  ///       `titleController`, `bodyController`, `summaryController`,
+  ///       `beforeController`, `afterController` — 각 입력칸 글
+  ///       blocked — 요청 처리 중이면 true
+  ///       onChanged — 글이 바뀌면 부른다
+  ///       onBack — 취소를 누르면 부른다
+  ///       onDone — 수정 완료를 누르면 부른다
   const ReviewStoryEditor({super.key, required this.bookTitle, required this.author,
     required this.titleController, required this.bodyController,
     required this.summaryController, required this.beforeController, required this.afterController,
@@ -338,6 +522,15 @@ class ReviewStoryEditor extends StatelessWidget {
   final TextEditingController titleController, bodyController, summaryController, beforeController, afterController;
   final bool blocked;
   final VoidCallback onChanged, onBack, onDone;
+
+  /// 작성: 기존 개발팀
+  /// 함수: _field
+  /// 목적: 입력칸 하나를 그린다.
+  /// 인자: label — 칸 이름
+  ///       controller — 칸 글
+  ///       limit — 최대 글자 수
+  ///       lines — 처음 보일 줄 수
+  ///       keyName — 테스트용 열쇠 이름
   Widget _field(String label, TextEditingController controller, int limit, int lines, String keyName) =>
     Padding(padding: const EdgeInsets.only(bottom: 16), child: TextField(
       key: ValueKey(keyName), controller: controller, enabled: !blocked,
@@ -347,6 +540,10 @@ class ReviewStoryEditor extends StatelessWidget {
       decoration: InputDecoration(labelText: label, alignLabelWithHint: true,
         filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
       onChanged: (_) => onChanged()));
+
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 책 정보와 입력칸들, 취소·수정 완료 버튼을 그린다.
   @override Widget build(BuildContext context) => ColoredBox(color: storyBackground,
     child: ListView(padding: const EdgeInsets.all(20),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
@@ -368,12 +565,27 @@ class ReviewStoryEditor extends StatelessWidget {
     ]));
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: StoryActionPair
+/// 목적: 나란한 버튼 두 개(왼쪽 테두리, 오른쪽 채움). 좁으면 세로로 쌓는다.
 class StoryActionPair extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: StoryActionPair
+  /// 목적: 버튼 쌍을 만든다.
+  /// 인자: leftLabel — 왼쪽 버튼 글
+  ///       rightLabel — 오른쪽 버튼 글
+  ///       left — 왼쪽을 누르면 할 일. null이면 막힌다
+  ///       right — 오른쪽을 누르면 할 일. null이면 막힌다
+  ///       scale — 카드 배율
   const StoryActionPair({super.key, required this.leftLabel, required this.rightLabel,
     required this.left, required this.right, this.scale = 1});
   final String leftLabel, rightLabel;
   final VoidCallback? left, right;
   final double scale;
+
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 너비에 따라 버튼을 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {
     final outline = OutlinedButton(onPressed: left,
       style: OutlinedButton.styleFrom(foregroundColor: storyInk, backgroundColor: Colors.white,

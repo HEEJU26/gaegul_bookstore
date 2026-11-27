@@ -5,22 +5,49 @@ import '../../core/design/story_card_style.dart';
 import 'story_details.dart';
 import 'story_highlight.dart';
 
-const storyBackground = Color(0xFFF8F6F0);
-const storyInk = Color(0xFF414237);
-const storyMuted = Color(0xFF8C8D7C);
-const storyGreen = Color(0xFF9FAE82);
+/// 작성: 기존 개발팀
+/// 변수: storyBackground, storyInk, storyMuted, storyGreen
+/// 목적: 이야기 화면·카드 색.
+const storyBackground = Color(0xFFF8F6F0); // 화면 바탕
+const storyInk = Color(0xFF414237); // 기본 글자
+const storyMuted = Color(0xFF8C8D7C); // 보조 글자
+const storyGreen = Color(0xFF9FAE82); // 강조(버튼·새싹)
+
+/// 작성: 기존 개발팀
+/// 변수: storyHighlightColors
+/// 목적: 형광펜 네 가지 색(연두·파랑·분홍·노랑).
 const storyHighlightColors = [Color(0xFFEEF4CE), Color(0xFFDDE7FF),
   Color(0xFFF6D9DA), Color(0xFFFAFAC6)];
+
+/// 작성: 기존 개발팀
+/// 변수: storyFrameColors
+/// 목적: 카드 배경 세 가지 색(크림·연두·분홍).
 const storyFrameColors = [Color(0xFFF3F0E7), Color(0xFFE7EDD9), Color(0xFFF1E5E8)];
 
-// Scale paper, typography and controls together; keep system text scaling.
-const storyDesignWidth = 360.0;
-const storyCardDesignWidth = 280.0;
-const storyPageMaxWidth = 450.0;
+/// 작성: 기존 개발팀
+/// 변수: storyDesignWidth, storyCardDesignWidth, storyPageMaxWidth
+/// 목적: 카드 화면 크기 기준. 종이·글자·버튼을 함께 키우고 줄이며, 시스템
+///       글자 크기 설정은 그대로 따른다.
+const storyDesignWidth = 360.0; // 화면 기준 너비
+const storyCardDesignWidth = 280.0; // 카드 기준 너비
+const storyPageMaxWidth = 450.0; // 화면 최대 너비
+
+/// 작성: 기존 개발팀
+/// 함수: storyLayoutScale
+/// 목적: 화면 너비로 카드 화면 배율을 계산한다.
+/// 인자: width — 화면 너비
+/// 반환: 0.85~1.25 배율
+/// 식: 배율 = 너비 / 360
 double storyLayoutScale(double width) =>
   ((width.isFinite && width > 0 ? width : storyDesignWidth) / storyDesignWidth)
     .clamp(.85, 1.25).toDouble();
 
+/// 작성: 기존 개발팀
+/// 함수: storyBodySpans
+/// 목적: 본문을 형광펜 구간으로 나눠 색을 입힌 글 조각을 만든다.
+/// 인자: body — 본문
+///       marks — 형광펜(시작 위치순)
+/// 반환: 글 조각 목록
 List<TextSpan> storyBodySpans(String body, List<StoryHighlight> marks) {
   final spans = <TextSpan>[];
   var at = 0;
@@ -34,8 +61,26 @@ List<TextSpan> storyBodySpans(String body, List<StoryHighlight> marks) {
   return spans;
 }
 
-/// Shared by the preview, archive and full-resolution PNG export.
+/// 작성: 기존 개발팀
+/// 클래스: StoryCard
+/// 목적: 이야기 카드. 미리보기, 기록 보관소, 이미지 내보내기가 함께 쓴다.
+///       책 정보, 내 말, 본문(형광펜), 달라진 생각, 개굴이 한마디를 그린다.
 class StoryCard extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: StoryCard
+  /// 목적: 카드를 만든다.
+  /// 인자: bookTitle — 책 제목
+  ///       author — 저자
+  ///       title — 이야기 제목(지금 카드에는 그리지 않는다)
+  ///       body — 본문
+  ///       storyId — 이야기 id(예전 기록의 그림·한마디 고르기에 쓴다)
+  ///       coverUrl — 표지 주소
+  ///       details — 카드 정보. 예전 기록이면 null(대화에서 내 말을 뽑는다)
+  ///       messages — 대화 메시지
+  ///       style — 보기 설정
+  ///       highlights — 형광펜
+  ///       bodyWidget — 본문 대신 그릴 위젯(형광펜 편집용). 없으면 기본 본문
+  ///       cardCaption — 책 정보 아래 작은 글
   const StoryCard({super.key, required this.bookTitle, required this.author,
     required this.title, required this.body, required this.storyId,
     this.coverUrl = '', this.details, this.messages = const [],
@@ -49,6 +94,9 @@ class StoryCard extends StatelessWidget {
   final List<StoryHighlight> highlights;
   final Widget? bodyWidget;
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
   @override Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
     final scale = bounds.hasBoundedWidth
       ? (bounds.maxWidth / storyCardDesignWidth).clamp(.85, 1.25).toDouble() : 1.0;
@@ -66,6 +114,7 @@ class StoryCard extends StatelessWidget {
               BoxShadow(color: const Color(0x17625845), blurRadius: 15 * scale,
                 offset: Offset(0, 5 * scale))]),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // 흰 종이: 책 정보, 내 말, 본문, 달라진 생각, 개굴이 한마디
             Container(key: const ValueKey('story-card-paper'), width: double.infinity,
               padding: EdgeInsets.all(13 * scale),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16 * scale),
@@ -85,6 +134,7 @@ class StoryCard extends StatelessWidget {
                     ])),
                   ]),
                   Divider(height: 20 * scale, color: const Color(0xFFE8E5DD)),
+                  // 내 말(사용자가 실제로 한 말의 요약)
                   if (summary.isNotEmpty) Container(
                     key: const ValueKey('story-my-words'),
                     margin: EdgeInsets.only(bottom: 10 * scale),
@@ -96,7 +146,7 @@ class StoryCard extends StatelessWidget {
                     Text.rich(TextSpan(children: storyBodySpans(body, highlights)), style: bodyStyle)),
                   if (hasThought) Padding(padding: EdgeInsets.only(top: 12 * scale),
                     child: _ChangedThought(details!, scale: scale)),
-                  // Bounded spacing instead of a fixed-height empty paper.
+                  // 종이 높이를 고정하지 않고 위 내용과의 간격만 둔다
                   if (style.showFrogComment) Padding(
                     padding: EdgeInsets.only(top: (hasThought ? 60 : 24) * scale),
                     child: Row(key: const ValueKey('story-frog-comment'), children: [
@@ -118,21 +168,40 @@ class StoryCard extends StatelessWidget {
             Text('🐸 개굴책방에서 나눈 이야기', textAlign: TextAlign.center,
               style: TextStyle(fontSize: 9 * scale, height: 1.4, color: storyMuted)),
           ])),
+        // 카드 위 새싹 장식
         Positioned(top: -18 * scale, right: 26 * scale, width: 34 * scale, height: 34 * scale,
           child: const IgnorePointer(child: CustomPaint(painter: _SproutPainter()))),
       ]));
   });
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _ChangedThought
+/// 목적: 카드의 "대화하면서 달라진 생각" 영역(처음의 나 → 지금의 나).
 class _ChangedThought extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: _ChangedThought
+  /// 목적: 영역을 만든다.
+  /// 인자: details — 카드 정보
+  ///       scale — 카드 배율
   const _ChangedThought(this.details, {required this.scale});
   final StoryDetails details;
   final double scale;
+
+  /// 작성: 기존 개발팀
+  /// 함수: _part
+  /// 목적: 이름과 생각 한 칸을 그린다.
+  /// 인자: label — 칸 이름
+  ///       text — 생각
   Widget _part(String label, String text) => Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: TextStyle(fontSize: 8.5 * scale, color: storyMuted, height: 1.4)),
       Text(text, style: TextStyle(fontSize: 10 * scale, color: storyInk, height: 1.4)),
     ]);
+
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 두 칸을 가로(→)로 놓고, 좁으면 세로(↓)로 쌓는다.
   @override Widget build(BuildContext context) => Container(
     key: const ValueKey('story-changed-thought'), width: double.infinity,
     padding: EdgeInsets.all(9 * scale), decoration: BoxDecoration(
@@ -157,8 +226,20 @@ class _ChangedThought extends StatelessWidget {
     ]));
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _SproutPainter
+/// 목적: 카드 위 새싹 장식을 직접 그린다.
 class _SproutPainter extends CustomPainter {
+  /// 작성: 기존 개발팀
+  /// 함수: _SproutPainter
+  /// 목적: 새싹 그리개를 만든다.
   const _SproutPainter();
+
+  /// 작성: 기존 개발팀
+  /// 함수: paint
+  /// 목적: 34×34 기준 좌표로 줄기와 잎 두 장을 그리고 크기에 맞게 늘린다.
+  /// 인자: canvas — 그릴 곳
+  ///       size — 실제 크기
   @override void paint(Canvas canvas, Size size) {
     canvas.save(); canvas.scale(math.min(size.width / 34, size.height / 34));
     final line = Paint()..color = const Color(0xFF7C9155)
@@ -174,5 +255,10 @@ class _SproutPainter extends CustomPainter {
     }
     canvas.restore();
   }
+
+  /// 작성: 기존 개발팀
+  /// 함수: shouldRepaint
+  /// 목적: 모양이 바뀌지 않으므로 다시 그리지 않는다.
+  /// 인자: oldDelegate — 이전 그리개
   @override bool shouldRepaint(covariant _SproutPainter oldDelegate) => false;
 }
