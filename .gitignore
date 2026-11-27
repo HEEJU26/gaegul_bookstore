@@ -61,3 +61,5 @@ ios/Flutter/flutter_export_environment.sh
 ### 비밀 파일 ###
 .env
 *adminsdk*.json
+### 백업 파일 ###
+*~
