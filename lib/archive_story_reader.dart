@@ -44,10 +44,14 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
       stream: _books, builder: (context, books) =>
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(key: ValueKey('reviews-$_reload'),
         stream: _reviews, builder: (context, reviews) {
-          if (books.hasError || reviews.hasError) return _message(
+          if (books.hasError || reviews.hasError) {
+            return _message(
             '이야기를 불러오지 못했어요.\n${ReadingApi.error(books.error ?? reviews.error!)}', retry: true);
-          if (!books.hasData || !reviews.hasData) return const Scaffold(backgroundColor: _paper,
+          }
+          if (!books.hasData || !reviews.hasData) {
+            return const Scaffold(backgroundColor: _paper,
             body: Center(child: CircularProgressIndicator(color: _green)));
+          }
           final groups = groupArchiveStories(
             books: books.data!.docs.map((d) => ArchiveDocument(d.id, d.data())).toList(),
             reviews: reviews.data!.docs.map((d) => ArchiveDocument(d.id, d.data())).toList());
@@ -98,8 +102,11 @@ class _StoryPagerState extends State<_StoryPager> {
   }
   void _select(int index) {
     if (index < 0 || index >= widget.group.stories.length || !_pages.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context)) _pages.jumpToPage(index);
-    else _pages.animateToPage(index, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(index);
+    } else {
+      _pages.animateToPage(index, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+    }
   }
   void _edit() {
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return;

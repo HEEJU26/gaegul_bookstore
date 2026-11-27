@@ -63,13 +63,17 @@ class _ReadingHubState extends State<ReadingHub> {
     booksStream = root.collection('books').snapshots(); reviewsStream = root.collection('reviews').snapshots();
   }
   @override Widget build(BuildContext context) {
-    if (widget.uid == null) return ColoredBox(color: hubPaper, child: Center(child: Padding(
+    if (widget.uid == null) {
+      return ColoredBox(color: hubPaper, child: Center(child: Padding(
         padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
       _frog(120), _label('나의 독서 친구, 개굴책방'), _button('로그인하고 책장 채우기', widget.onLogin)]))));
+    }
     return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: booksStream, builder: (c, b) =>
         StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: reviewsStream, builder: (c, r) {
-          if (b.hasError || r.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24),
+          if (b.hasError || r.hasError) {
+            return Center(child: Padding(padding: const EdgeInsets.all(24),
               child: Text('기록을 불러오지 못했어요.\n${ReadingApi.error(b.error ?? r.error!)}')));
+          }
           if (!b.hasData || !r.hasData) return const Center(child: CircularProgressIndicator(color: hubGreen));
           final books = [...b.data!.docs]..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
           final reviews = [...r.data!.docs]..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
@@ -82,13 +86,15 @@ class _ReadingHubState extends State<ReadingHub> {
     return t is Timestamp ? t.millisecondsSinceEpoch : 0;
   }
   Widget _home(List<HubDoc> books, List<HubDoc> reviews) {
-    if (books.isEmpty) return FirstBookHome(
+    if (books.isEmpty) {
+      return FirstBookHome(
       name: FirebaseAuth.instance.currentUser?.displayName ?? '', today: DateTime.now(),
       openingChat: _openingFreeChat,
       onRegister: widget.onFirstRegister ?? widget.onRegister,
       onRecommend: () => openRecipePot(context, uid: widget.uid!),
       onChat: () => _openFreeChat(reviews),
     );
+    }
     final reading = books.where((b) => b.data()['status'] == 'reading').toList();
     final current = reading.isEmpty ? books.first : reading.first;
     final user = FirebaseAuth.instance.currentUser;
@@ -157,7 +163,7 @@ class _ReadingHubState extends State<ReadingHub> {
         primary: false, scrollDirection: Axis.horizontal,
         padding: EdgeInsets.fromLTRB(8, 4 * scale, 8, 0),
         itemCount: books.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (_, index) {
           final book = books[index];
           final data = book.data();
@@ -440,8 +446,10 @@ class _HubBookDetailState extends State<HubBookDetail> {
           StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
               stream: _notes(widget.uid,widget.bookId).collection('sessions').snapshots(), builder: (context, links) =>
               StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: reviewsStream, builder: (context,s) {
-                if (s.hasError || links.hasError) return const Padding(padding: EdgeInsets.only(top: 16),
+                if (s.hasError || links.hasError) {
+                  return const Padding(padding: EdgeInsets.only(top: 16),
                     child: Text('이야기를 불러오지 못했어요. 연결과 추가 규칙을 확인해 주세요.'));
+                }
                 if (!s.hasData) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
                 final ids = {d['reviewId'], ...?links.data?.docs.map((link) => link.id)};
                 int time(HubDoc r) { final t = r.data()['updatedAt'] ?? r.data()['createdAt']; return t is Timestamp ? t.millisecondsSinceEpoch : 0; }
@@ -607,18 +615,22 @@ class _StoryLauncherState extends State<_StoryLauncher> {
         _loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _loading = false;
         _sessionsReady = false;
         _resumeId = null;
         _lookupWarning = null;
         _loadError = _lookupError(e, '기본 대화 내용(reviews)');
       });
+      }
     }
   }
   Future<void> _start(Map<String,dynamic> d, {bool fresh = false}) async {
     if (busy || _loading || _loadError != null || (fresh && !_sessionsReady)
-        || (!fresh && _resumeId == null)) return;
+        || (!fresh && _resumeId == null)) {
+      return;
+    }
     setState(() => busy = true);
     try {
       _checkUser();

@@ -251,7 +251,7 @@ class GaegulFrogImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(width: size, height: size,
       child: Image.asset('assets/images/frog_wave.png', fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => Image.asset('assets/images/frog_reading.png', fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => Center(child: Text('🐸',
+          errorBuilder: (_, _, _) => Image.asset('assets/images/frog_reading.png', fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Center(child: Text('🐸',
                   style: TextStyle(fontSize: size * .85, height: 1))))));
 }

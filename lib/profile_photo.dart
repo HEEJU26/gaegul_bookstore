@@ -16,7 +16,7 @@ class ProfilePhoto extends StatelessWidget {
     if (encoded != null && encoded.isNotEmpty) {
       try {
         return Image.memory(base64Decode(encoded), fit: BoxFit.cover,
-          gaplessPlayback: true, errorBuilder: (_, __, ___) => fallback);
+          gaplessPlayback: true, errorBuilder: (_, _, _) => fallback);
       } catch (_) { return fallback; }
     }
     return fallback;

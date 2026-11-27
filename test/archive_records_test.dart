@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/archive_records.dart';
-import '../lib/archive_book_style.dart';
+import 'package:gaegul_bookshop/archive_records.dart';
+import 'package:gaegul_bookshop/archive_book_style.dart';
 
 void main() {
   ArchiveDocument book(String id, String title, String reviewId,
@@ -52,8 +52,8 @@ void main() {
     expect(first, reloaded);
     expect(archiveBookColorIndex(bookId: 'legacy-id', reviewId: ''),
       archiveBookColorIndex(bookId: 'legacy-id'));
-    final colors = [for (var i = 0; i < 100; i++) archiveBookColorIndex(
-      bookId: 'same-isbn', reviewId: 'different_registration_$i')].toSet();
+    final colors = {for (var i = 0; i < 100; i++) archiveBookColorIndex(
+      bookId: 'same-isbn', reviewId: 'different_registration_$i')};
     expect(colors.length, greaterThan(1));
     expect(colors.every((index) => index >= 0 && index < archiveBookColors.length), isTrue);
   });

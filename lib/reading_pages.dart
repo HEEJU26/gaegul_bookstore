@@ -195,13 +195,15 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('초안을 저장했어요.')));
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _error = _pending?['action'] == 'chat' ? ReadingApi.conversationError(e) : ReadingApi.error(e);
         if (!ReadingApi.canRetry(e)) {
           _pending = null;
           _homeAfterSave = false;
         }
       });
+      }
     }
     finally { if (mounted) setState(() => _busy = false); }
     if (mounted && returnHome) await _navigateTo(LibraryDestination.home);
@@ -232,7 +234,9 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   Future<void> _leave() async {
     if (_busy || _exportingCard) return;
     if ((_dirty || _answer.text.trim().isNotEmpty || _pending != null) &&
-        !await _confirm('저장하거나 전송하지 않은 내용은 사라질 수 있어요. 목록으로 돌아갈까요?')) return;
+        !await _confirm('저장하거나 전송하지 않은 내용은 사라질 수 있어요. 목록으로 돌아갈까요?')) {
+      return;
+    }
     if (!mounted) return;
     setState(() => _allowPop = true);
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.pop(context); });
@@ -279,7 +283,9 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     if (snapshot != null && (_title.text != snapshot.title || _body.text != snapshot.body ||
         _summary.text != snapshot.summary || _thoughtBefore.text != snapshot.before ||
         _thoughtAfter.text != snapshot.after) &&
-        !await _confirm('이번 수정을 취소하고 카드로 돌아갈까요?')) return;
+        !await _confirm('이번 수정을 취소하고 카드로 돌아갈까요?')) {
+      return;
+    }
     if (!mounted) return;
     FocusScope.of(context).unfocus();
     setState(() {
@@ -423,7 +429,9 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
                       : Text('나의 이야기', style: TextStyle(fontSize: 15 * cardScale, color: const Color(0xFF87925F))),
                   actions: [
                     if (_doc != null && !_showConversationEntry && !_viewing) PopupMenuButton<String>(enabled: !blocked, tooltip: '기록 메뉴',
-                        onSelected: (value) { if (value == 'delete') _deleteReview(); else if (value == 'history') _history(); else if (value == 'tone') _changeTone(); },
+                        onSelected: (value) { if (value == 'delete') {
+                          _deleteReview();
+                        } else if (value == 'history') { _history(); } else if (value == 'tone') { _changeTone(); } },
                         itemBuilder: (_) => [
                           if (!_editing && !_viewing) PopupMenuItem(value: 'tone', child: Text('${_tone.emoji} 개굴이 바꾸기')),
                           if (_editing || _viewing) const PopupMenuItem(value: 'history', child: Text('이전 대화 보기')),
@@ -434,7 +442,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
               body: _doc == null
                   ? Center(child: _error == null ? Column(mainAxisSize: MainAxisSize.min, children: [
                 Image.asset('assets/images/frog_reading.png', width: 100, height: 100,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.menu_book, size: 60, color: _green)),
+                    errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: _green)),
                 const SizedBox(height: 16),
                 const Text('책과 대화를 준비하고 있어…', style: TextStyle(color: _brown)),
                 const SizedBox(height: 16), const CircularProgressIndicator(color: _green),
@@ -590,7 +598,9 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
 
   Future<void> _differentQuestion() async {
     if (_answer.text.trim().isNotEmpty &&
-        !await _confirm('입력 중인 답변을 보내지 않고 다른 질문을 받아볼까요?')) return;
+        !await _confirm('입력 중인 답변을 보내지 않고 다른 질문을 받아볼까요?')) {
+      return;
+    }
     if (!mounted) return;
     await _run('chat', {'message': conversationQuestionRequest});
   }
@@ -602,8 +612,10 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       onChanged: () {
         _dirty = true;
         if (_body.text != _highlightBody) {
-          if (_highlights.isNotEmpty) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          if (_highlights.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
               content: Text('본문을 수정해서 기존 강조를 초기화했어요. 카드에서 다시 표시해 주세요.')));
+          }
           _highlights = []; _highlightBody = _body.text;
         }
       }, onBack: _cancelEdit, onDone: _finishEdit);

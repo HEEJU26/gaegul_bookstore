@@ -12,7 +12,9 @@ const archiveBookColors = <Color>[
 int archiveBookColorIndex({required String bookId, String reviewId = ''}) {
   final seed = reviewId.trim().isNotEmpty ? reviewId : bookId;
   var hash = 5381;
-  for (final code in seed.codeUnits) hash = (hash * 33 + code) & 0x7fffffff;
+  for (final code in seed.codeUnits) {
+    hash = (hash * 33 + code) & 0x7fffffff;
+  }
   return hash % archiveBookColors.length;
 }
 Color archiveBookColor({required String bookId, String reviewId = ''}) =>
@@ -37,7 +39,7 @@ class ArchiveBookCover extends StatelessWidget {
       child: ClipRRect(borderRadius: BorderRadius.circular(3), child: valid
         ? Image.network(safeUrl, fit: BoxFit.cover, excludeFromSemantics: true,
           loadingBuilder: (_, child, progress) => progress == null ? child : _colored(),
-          errorBuilder: (_, __, ___) => _colored()) : _colored())));
+          errorBuilder: (_, _, _) => _colored()) : _colored())));
   }
 }
 

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/story_card_style.dart';
-import '../lib/story_details.dart';
-import '../lib/story_highlight.dart';
+import 'package:gaegul_bookshop/story_card_style.dart';
+import 'package:gaegul_bookshop/story_details.dart';
+import 'package:gaegul_bookshop/story_highlight.dart';
 
 void main() {
   const details = StoryDetails(summary: '참는 것도 선택이라고 생각해.',

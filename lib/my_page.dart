@@ -49,7 +49,7 @@ class _MyPageState extends State<MyPage> {
   bool _busy = false;
 
   Widget _frog(double size) => Image.asset(widget.avatarAsset, width: size, height: size,
-    fit: BoxFit.contain, errorBuilder: (_, __, ___) =>
+    fit: BoxFit.contain, errorBuilder: (_, _, _) =>
       Icon(Icons.pets_outlined, size: size * .65, color: _sage));
 
   void _message(String message) {

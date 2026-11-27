@@ -69,7 +69,7 @@ class _FrogChatCharacterState extends State<FrogChatCharacter> {
   Widget _picture(String asset) => Image.asset(asset,
     fit: BoxFit.contain, filterQuality: FilterQuality.high,
     excludeFromSemantics: true,
-    errorBuilder: (_, __, ___) => asset != 'assets/images/frog_reading.png'
+    errorBuilder: (_, _, _) => asset != 'assets/images/frog_reading.png'
       ? _picture('assets/images/frog_reading.png')
       : const CustomPaint(painter: _SmallFrogPainter()));
 

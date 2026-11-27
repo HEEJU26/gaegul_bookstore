@@ -67,8 +67,11 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
       final books = widget.books.where((b) => b.id == group.book?.id);
       if (books.isEmpty) return;
       final book = books.first;
-      if (widget.onTalkBook != null) widget.onTalkBook!(book.id, book.data());
-      else widget.onOpenBook(book.id);
+      if (widget.onTalkBook != null) {
+        widget.onTalkBook!(book.id, book.data());
+      } else {
+        widget.onOpenBook(book.id);
+      }
     } finally { _openingGroup = false; }
   }
 

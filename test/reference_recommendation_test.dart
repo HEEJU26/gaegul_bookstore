@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import '../lib/kakao_book_api.dart';
-import '../lib/reading_history.dart';
-import '../lib/reference_recommendation_data.dart';
-import '../lib/reference_recommendation_service.dart';
-import '../lib/recommendation_edition_filter.dart';
+import 'package:gaegul_bookshop/kakao_book_api.dart';
+import 'package:gaegul_bookshop/reading_history.dart';
+import 'package:gaegul_bookshop/reference_recommendation_data.dart';
+import 'package:gaegul_bookshop/reference_recommendation_service.dart';
+import 'package:gaegul_bookshop/recommendation_edition_filter.dart';
 
 ShelfBook book(String id, String title, {String author = '기준 작가', String contents = '한국 장편소설'}) =>
   ShelfBook(id: id, title: title, author: author, cover: '', publisher: '출판사', contents: contents);
@@ -192,11 +192,13 @@ void main() {
     final client = MockClient((request) async {
       final page = int.parse(request.url.queryParameters['page']!);
       pages.add(page);
-      if (page == 1) return response([
+      if (page == 1) {
+        return response([
         book('9780000000030', '다음 이야기 (스페셜 에디션)'),
         book('9780000000031', '다음 이야기 (큰글자책)'),
         book('9780000000032', '새로운 세상 세트'),
       ], isEnd: false);
+      }
       return response([
         book('9780000000033', '다음 이야기'),
         book('9780000000034', '이미 읽은 책'),

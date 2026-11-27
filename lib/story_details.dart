@@ -34,7 +34,9 @@ String storyConversationExcerpt(Iterable<dynamic> messages) {
 
 int legacyStoryFrogIndex(String storyId) {
   var hash = 5381;
-  for (final unit in storyId.codeUnits) hash = (hash * 33 + unit) & 0x7fffffff;
+  for (final unit in storyId.codeUnits) {
+    hash = (hash * 33 + unit) & 0x7fffffff;
+  }
   return hash % storyFrogAssets.length;
 }
 
@@ -80,10 +82,14 @@ class StoryDetails {
     final summary = value['summary'], comment = value['comment'], index = value['frogIndex'];
     if (summary is! String || summary.trim().isEmpty || summary.length > 500 ||
         comment is! String || comment.trim().isEmpty || comment.length > 160 ||
-        index is! int || index < 0 || index >= storyFrogAssets.length) return null;
+        index is! int || index < 0 || index >= storyFrogAssets.length) {
+      return null;
+    }
     final before = value['thoughtBefore'] ?? '', after = value['thoughtAfter'] ?? '';
     if (before is! String || after is! String || before.length > 160 || after.length > 160 ||
-        before.trim().isEmpty != after.trim().isEmpty) return null;
+        before.trim().isEmpty != after.trim().isEmpty) {
+      return null;
+    }
     return StoryDetails(summary: summary.trim(), comment: comment.trim(), frogIndex: index,
       thoughtBefore: before.trim(), thoughtAfter: after.trim());
   }

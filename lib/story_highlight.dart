@@ -10,10 +10,14 @@ class StoryHighlight {
     final result = <StoryHighlight>[];
     for (final item in value) {
       if (item is! Map || item.length != 3 || item['start'] is! int ||
-          item['end'] is! int || item['color'] is! int) throw StateError('강조 표시 정보를 확인해 주세요.');
+          item['end'] is! int || item['color'] is! int) {
+        throw StateError('강조 표시 정보를 확인해 주세요.');
+      }
       final s = item['start'] as int, e = item['end'] as int, c = item['color'] as int;
       if (s < 0 || e <= s || e > body.length || c < 0 || c > 3 ||
-          !_boundary(body, s) || !_boundary(body, e)) throw StateError('강조 위치가 본문과 맞지 않아요.');
+          !_boundary(body, s) || !_boundary(body, e)) {
+        throw StateError('강조 위치가 본문과 맞지 않아요.');
+      }
       result.add(StoryHighlight(s, e, c));
     }
     result.sort((a, b) => a.start.compareTo(b.start));

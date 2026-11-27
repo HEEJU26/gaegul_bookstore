@@ -7,16 +7,16 @@ class HomeRecommendationCards extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final taste = _RecommendationCard(title: '취향 저격', subtitle: '읽은 책 기반 추천',
       background: Colors.white, border: const Color(0xFFECE6DB),
-      onTap: onTaste, character: Container(width: 60, height: 60,
+      onTap: onTaste, character: SizedBox(width: 60, height: 60,
         child: Image.asset('assets/images/best.png', fit: BoxFit.contain,
           filterQuality: FilterQuality.high, excludeFromSemantics: true,
-          errorBuilder: (_, __, ___) => const Icon(Icons.menu_book, color: Color(0xFF6B7D4A)))));
+          errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: Color(0xFF6B7D4A)))));
     final recipe = _RecommendationCard(title: '오늘의 메뉴', subtitle: 'AI 도서 레시피',
       background: const Color(0xFFF8F4DA), border: const Color(0xFFECE4BF),
       onTap: onRecipe, character: Image.asset('assets/images/recipe_result_chef.png',
         width: 60, height: 60, fit: BoxFit.contain, filterQuality: FilterQuality.high,
         excludeFromSemantics: true,
-        errorBuilder: (_, __, ___) => const Icon(Icons.restaurant, size: 42, color: Color(0xFF8B9B62))));
+        errorBuilder: (_, _, _) => const Icon(Icons.restaurant, size: 42, color: Color(0xFF8B9B62))));
     return LayoutBuilder(builder: (context, bounds) {
       if (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 240) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch,

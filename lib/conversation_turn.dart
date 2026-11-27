@@ -17,7 +17,9 @@ class ConversationChoice {
     final label = value['label'], text = value['value'], kind = value['kind'];
     if (label is! String || label.trim().isEmpty || label.length > 60 ||
         text is! String || text.trim().isEmpty || text.length > 150 ||
-        !const ['answer', 'topic', 'unsure', 'compose'].contains(kind)) return null;
+        !const ['answer', 'topic', 'unsure', 'compose'].contains(kind)) {
+      return null;
+    }
     return ConversationChoice(label.trim(), value: text.trim(), kind: kind as String);
   }
 }
@@ -68,7 +70,9 @@ bool needsGentleConversationChoices(List<Map> messages) {
   if (text is! String) return false;
   if (last['kind'] == 'unsure' || isUncertainConversationAnswer(text)) return true;
   if (const ['topic', 'skip', 'continue'].contains(last['kind']) ||
-      text == conversationQuestionRequest || text == conversationContinueRequest) return false;
+      text == conversationQuestionRequest || text == conversationContinueRequest) {
+    return false;
+  }
   return text.trim().runes.length <= 12;
 }
 
@@ -131,7 +135,9 @@ String conversationModelText(Map message) => [
 /// Topic labels and yesterday's words must never be highlighted as this answer.
 bool canQuoteConversationAnswer(List<Map> messages) {
   if (messages.isEmpty || !isConversationMaterial(messages.last) ||
-      needsGentleConversationChoices(messages)) return false;
+      needsGentleConversationChoices(messages)) {
+    return false;
+  }
   for (final message in messages.reversed.skip(1)) {
     if (message['role'] != 'assistant') continue;
     return message['quote'] is! String || (message['quote'] as String).trim().isEmpty;

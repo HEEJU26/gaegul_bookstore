@@ -44,7 +44,7 @@ class FirstBookHome extends StatelessWidget {
                     Align(alignment: Alignment.topCenter, child: Image.asset(
                       'assets/images/frog_peek.png', width: shelfWidth * .46,
                       height: shelfWidth * .28, fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink())),
                     const CustomPaint(painter: _EmptyShelfPainter()),
                   ]),
                 )))),

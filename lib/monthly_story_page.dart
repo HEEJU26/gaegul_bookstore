@@ -141,11 +141,15 @@ class _MonthlyStoryViewState extends State<MonthlyStoryView> {
     setState(() => _saving = true);
     try {
       await widget.onExport(summary, summary.word(_selectedWord)?.word);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('이달의 이야기를 이미지로 저장했어 📥')));
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(error is StateError ? error.message.toString() : '이미지를 저장하지 못했어. 다시 눌러 줘.')));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -164,7 +168,7 @@ class _MonthlyStoryViewState extends State<MonthlyStoryView> {
           child: Text('${_month.month}월의 이야기 카드 ${summary.storyCount}장',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: monthlyInk))),
         Expanded(child: ListView.separated(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          itemCount: summary.entries.length, separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemCount: summary.entries.length, separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (_, index) {
             final entry = summary.entries[index];
             return Material(color: Colors.white, borderRadius: BorderRadius.circular(16),
@@ -192,7 +196,7 @@ class _MonthlyStoryViewState extends State<MonthlyStoryView> {
             textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.5, color: monthlyGreen)),
         ])),
         Expanded(child: ListView.separated(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          itemCount: word.evidence.length, separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemCount: word.evidence.length, separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (_, index) {
             final evidence = word.evidence[index];
             return Material(color: Colors.white, borderRadius: BorderRadius.circular(16),
@@ -253,10 +257,12 @@ class _MonthlyStoryViewState extends State<MonthlyStoryView> {
       child: Icon(icon, size: 17, color: action == null ? const Color(0xFFD3CEC1) : monthlyInk)));
 
   Widget _footer(MonthlyStorySummary summary) {
-    if (summary.isEmpty) return SizedBox(width: double.infinity, child: _button(
+    if (summary.isEmpty) {
+      return SizedBox(width: double.infinity, child: _button(
       key: const ValueKey('monthly-empty-next'),
       label: _canGoNext ? '다음 달 이야기 보기 ›' : '기록 보관소로 돌아가기',
       onPressed: _canGoNext ? () => _moveMonth(1) : widget.onClose));
+    }
     final cards = _button(key: const ValueKey('monthly-open-cards'), label: '이야기 카드 모아 보기',
       onPressed: _saving ? null : () => _showStories(summary));
     if (!summary.ready) return SizedBox(width: double.infinity, child: cards);

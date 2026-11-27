@@ -37,7 +37,7 @@ class StoryImageExport {
         if (!context.mounted) return;
         // On failure the same visible cover/character fallback is exported.
         try {
-          await precacheImage(provider, context, onError: (_, __) {}).timeout(const Duration(seconds: 8));
+          await precacheImage(provider, context, onError: (_, _) {}).timeout(const Duration(seconds: 8));
         } catch (_) { /* Keep the card's fallback. */ }
       }));
       if (!context.mounted) return;

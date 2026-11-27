@@ -64,8 +64,10 @@ class _ReferencePickerState extends State<_ReferencePicker> {
       }
       setState(() { _results = books; _page = page; _isEnd = result.isEnd; _submitted = query; });
     } catch (error) {
-      if (mounted && request == _request) setState(() => _error = error is BookSearchException
+      if (mounted && request == _request) {
+        setState(() => _error = error is BookSearchException
         ? error.message : '책을 검색하지 못했어요. 다시 시도해 주세요.');
+      }
     } finally {
       if (mounted && request == _request) setState(() => _busy = false);
     }

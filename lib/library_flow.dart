@@ -17,12 +17,12 @@ const _sage = Color(0xFF98AA7D);
 final _repository = ShelfRepository();
 
 Widget _art(String name, {BoxFit fit = BoxFit.contain}) => Image.asset('assets/images/$name.png', fit: fit,
-  errorBuilder: (_, __, ___) => name.startsWith('frog')
+  errorBuilder: (_, _, _) => name.startsWith('frog')
     ? const Icon(Icons.pets_outlined, size: 72, color: _sage) : const SizedBox.shrink());
 Widget _cover(String url, {double width = 74}) => SizedBox(width: width, height: width * 1.42,
   child: url.isEmpty ? const ColoredBox(color: Color(0xFFE4E8D5), child: Icon(Icons.menu_book, color: _sage))
     : Image.network(url.replaceFirst('http://', 'https://'), fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => const Icon(Icons.menu_book, color: _sage)));
+      errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: _sage)));
 
 class LibraryShell extends StatefulWidget {
   const LibraryShell({super.key, required this.onLogin, required this.onLogout});
@@ -64,14 +64,16 @@ class _LibraryShellState extends State<LibraryShell> {
       child: Navigator(key: _nav, observers: [_routeObserver], onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) =>
         AnimatedBuilder(animation: Listenable.merge([_rebuild]), builder: (context, _) => _root(context)))))),
     bottomNavigationBar: ValueListenableBuilder<bool>(valueListenable: _storyPresentation,
-      builder: (_, fullPage, __) => fullPage ? const SizedBox.shrink()
+      builder: (_, fullPage, _) => fullPage ? const SizedBox.shrink()
         : AppBottomBar(selectedIndex: _tab, onSelected: _select)),
   );
   final _rebuild = ValueNotifier<int>(0);
   Widget _root(BuildContext context) {
-    if (_tab == 2) return ReadingMyPage(key: ValueKey(_uid), uid: _uid,
+    if (_tab == 2) {
+      return ReadingMyPage(key: ValueKey(_uid), uid: _uid,
       onBack: () => _select(0), onLogin: widget.onLogin, onLogout: widget.onLogout,
       onAllStories: () => _select(1, stories: true));
+    }
     return ReadingHub(key: ValueKey('hub-$_uid-$_tab-$_archiveEntry'), uid: _uid, archive: _tab == 1, initialArchiveStories: _archiveStories,
       onLogin: () { widget.onLogin(); }, onArchive: () => _select(1), onProfile: () => _select(2),
       onFirstRegister: () {
@@ -303,7 +305,9 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
       // Wait until PopScope sees the completed write before leaving this route.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && FirebaseAuth.instance.currentUser?.uid == widget.uid &&
-            ModalRoute.of(context)?.isCurrent == true) _home();
+            ModalRoute.of(context)?.isCurrent == true) {
+          _home();
+        }
       });
     }
   }

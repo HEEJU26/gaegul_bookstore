@@ -53,7 +53,7 @@ class _SignupFlowState extends State<SignupFlow> {
     setState(() { set.contains(value) ? set.remove(value) : set.add(value); });
   }
   Widget _frog() => Image.asset('assets/images/frog_reading.png', height: 95,
-    errorBuilder: (_, __, ___) => const Icon(Icons.auto_stories_outlined, size: 70, color: _sage));
+    errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 70, color: _sage));
   @override Widget build(BuildContext context) => PopScope(canPop: false,
     onPopInvokedWithResult: (didPop, _) { if (!didPop && !_busy && _step > 0) setState(() => _step--); },
     child: Scaffold(backgroundColor: _paper,

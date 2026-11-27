@@ -120,7 +120,9 @@ class BookRecommendationService {
           if (history.alreadyHas(book)) continue;
           // person 검색에는 번역자도 나올 수 있어 저자를 다시 확인합니다.
           if (source.author && !readingAuthors(book.author)
-              .any((name) => readingKey(name) == readingKey(source.query))) continue;
+              .any((name) => readingKey(name) == readingKey(source.query))) {
+            continue;
+          }
           suggestions.add(RecommendedBook(book: book, reason: source.reason, score: source.weight - i));
         }
         return suggestions;

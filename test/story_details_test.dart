@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/story_details.dart';
-import '../lib/story_highlight.dart';
+import 'package:gaegul_bookshop/story_details.dart';
+import 'package:gaegul_bookshop/story_highlight.dart';
 
 void main() {
   Map<String, String> response() => {

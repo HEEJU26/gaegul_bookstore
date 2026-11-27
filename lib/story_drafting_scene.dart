@@ -23,7 +23,7 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
     super.didChangeDependencies();
     _reduced = MediaQuery.disableAnimationsOf(context);
     if (_reduced) { _motion.stop(); _motion.value = 0; }
-    else if (!_motion.isAnimating) _motion.repeat(reverse: true);
+    else if (!_motion.isAnimating) { _motion.repeat(reverse: true); }
   }
   @override void dispose() { _motion.dispose(); super.dispose(); }
 
@@ -36,7 +36,7 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
             AnimatedBuilder(animation: _motion,
               child: Image.asset('assets/images/frog_reading.png', width: 210, height: 226,
                 fit: BoxFit.contain, excludeFromSemantics: true,
-                errorBuilder: (_, __, ___) => const SizedBox(width: 210, height: 226,
+                errorBuilder: (_, _, _) => const SizedBox(width: 210, height: 226,
                   child: Icon(Icons.auto_stories, size: 100, color: _green))),
               builder: (context, frog) {
                 final value = _reduced ? 0.0 : Curves.easeInOut.transform(_motion.value);

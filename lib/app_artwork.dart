@@ -30,7 +30,7 @@ class OptionalArtwork extends StatelessWidget {
     if (index >= paths.length) return fallback;
     return Image.asset(paths[index], width: width, height: height,
       fit: BoxFit.contain, excludeFromSemantics: true, gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => _image(index + 1));
+      errorBuilder: (_, _, _) => _image(index + 1));
   }
 
   @override

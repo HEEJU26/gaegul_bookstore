@@ -128,7 +128,7 @@ class _AuthPageState extends State<AuthPage> {
           const Text('간편로그인 후\n나만의 책방을\n시작해요.', style: TextStyle(fontSize: 29, height: 1.5, color: brown)),
           const SizedBox(height: 42),
           Image.asset('assets/images/frog_reading.png', height: 155, fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.auto_stories_outlined, size: 100, color: green)),
+            errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 100, color: green)),
           const SizedBox(height: 48),
           OutlinedButton(onPressed: _busy ? null : _login,
             style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87,
@@ -164,11 +164,15 @@ class _SignupGateState extends State<SignupGate> {
     finally { if (mounted) setState(() => _loading = false); }
   }
   @override Widget build(BuildContext context) {
-    if (_complete) return LibraryShell(key: ValueKey(widget.uid),
+    if (_complete) {
+      return LibraryShell(key: ValueKey(widget.uid),
       onLogin: () async { _openHome(context, widget.ready); },
       onLogout: SocialAuth.signOut);
-    if (_pending != null) return SignupFlow(uid: widget.uid, initial: _pending!,
+    }
+    if (_pending != null) {
+      return SignupFlow(uid: widget.uid, initial: _pending!,
       onDone: () => _openHome(context, widget.ready));
+    }
     return Scaffold(backgroundColor: cream, body: SafeArea(child: Center(child: Padding(
       padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (_loading) const CircularProgressIndicator()

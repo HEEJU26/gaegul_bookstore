@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// 서버의 완성된 답변을 화면에서만 조금씩 보여 줍니다.

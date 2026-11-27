@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/conversation_entry.dart';
+import 'package:gaegul_bookshop/conversation_entry.dart';
 
 void main() {
   test('last conversation uses actual calendar dates and does not invent missing activity', () {

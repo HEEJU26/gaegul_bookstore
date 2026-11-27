@@ -73,8 +73,10 @@ class _ConversationChatState extends State<ConversationChat> {
     _openingTimer = Timer(const Duration(milliseconds: 500), () {
       if (!mounted) return;
       setState(() => _openingReady = true);
-      if (_opening) widget.reveal.show(id: 'opening-question',
+      if (_opening) {
+        widget.reveal.show(id: 'opening-question',
         text: widget.messages.first['content'] as String, animate: true);
+      }
       _bottom();
     });
   }
@@ -87,9 +89,11 @@ class _ConversationChatState extends State<ConversationChat> {
   void _syncThinking() {
     _thinkingTimer?.cancel();
     _slow = false;
-    if (widget.thinking) _thinkingTimer = Timer(const Duration(seconds: 8), () {
+    if (widget.thinking) {
+      _thinkingTimer = Timer(const Duration(seconds: 8), () {
       if (mounted && widget.thinking) setState(() => _slow = true);
     });
+    }
   }
   void _revealChanged() {
     if (_follow) _bottom();
@@ -113,7 +117,9 @@ class _ConversationChatState extends State<ConversationChat> {
     if (old.thinking != widget.thinking) _syncThinking();
     if (!_opening) { _openingReady = true; _openingTimer?.cancel(); }
     if (_follow && (old.messages.length != widget.messages.length || old.thinking != widget.thinking ||
-        old.pendingText != widget.pendingText)) _bottom();
+        old.pendingText != widget.pendingText)) {
+      _bottom();
+    }
   }
   @override void dispose() {
     _openingTimer?.cancel(); _thinkingTimer?.cancel();
@@ -257,7 +263,7 @@ class _ConversationChatState extends State<ConversationChat> {
                 filled: false, border: InputBorder.none, enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none, disabledBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12)))),
-            ValueListenableBuilder<TextEditingValue>(valueListenable: widget.controller, builder: (_, value, __) {
+            ValueListenableBuilder<TextEditingValue>(valueListenable: widget.controller, builder: (_, value, _) {
               final enabled = !widget.blocked && _canAppend && _openingReady && value.text.trim().isNotEmpty;
               return IconButton(tooltip: '답변 보내기', onPressed: enabled ? _send : null,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44), padding: const EdgeInsets.all(6),
@@ -301,7 +307,7 @@ class _ConversationChatState extends State<ConversationChat> {
         border: Border.all(color: const Color(0xFFC9C7AE))),
       child: Image.asset(appearance.asset, fit: BoxFit.contain, excludeFromSemantics: true,
         filterQuality: FilterQuality.high,
-        errorBuilder: (_, __, ___) => const Icon(Icons.pets, color: _green, size: 23)));
+        errorBuilder: (_, _, _) => const Icon(Icons.pets, color: _green, size: 23)));
   }
   Widget _assistant(int index, double width, Widget child, {bool opposite = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -328,8 +334,10 @@ class _ConversationChatState extends State<ConversationChat> {
   Widget _bubble(int index, int lastAi, double width) {
     final message = widget.messages[index], text = message['content'] as String? ?? '';
     if (message['role'] == 'user') {
-      if (text == conversationQuestionRequest) return const Padding(padding: EdgeInsets.only(bottom: 16),
+      if (text == conversationQuestionRequest) {
+        return const Padding(padding: EdgeInsets.only(bottom: 16),
         child: Align(alignment: Alignment.centerRight, child: Text('다른 질문을 골랐어', style: TextStyle(fontSize: 11, color: _muted))));
+      }
       return _user(text);
     }
     final quote = message['quote'] as String? ?? '';

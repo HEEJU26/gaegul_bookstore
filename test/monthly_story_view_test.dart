@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/archive_records.dart';
-import '../lib/archive_book_style.dart';
-import '../lib/monthly_story_card.dart';
-import '../lib/monthly_story_data.dart';
-import '../lib/monthly_story_page.dart';
+import 'package:gaegul_bookshop/archive_records.dart';
+import 'package:gaegul_bookshop/archive_book_style.dart';
+import 'package:gaegul_bookshop/monthly_story_card.dart';
+import 'package:gaegul_bookshop/monthly_story_data.dart';
+import 'package:gaegul_bookshop/monthly_story_page.dart';
 
 MonthlyStoryCollection fixture({int october = 3, bool november = false, bool withCovers = false}) =>
   MonthlyStoryCollection.fromDocuments(books: [
@@ -37,7 +37,7 @@ Widget screen({MonthlyStoryCollection? collection, double scale = 1,
   builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(
     textScaler: TextScaler.linear(scale)), child: child!),
   home: MonthlyStoryView(collection: collection ?? fixture(), initialMonth: DateTime(2026, 10),
-    onClose: () {}, onOpenStory: onOpen ?? (_) async {}, onExport: onExport ?? (_, __) async {}));
+    onClose: () {}, onOpenStory: onOpen ?? (_) async {}, onExport: onExport ?? (_, _) async {}));
 
 void main() {
   testWidgets('monthly banner opens the actual most recent month', (tester) async {
@@ -108,7 +108,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: StatefulBuilder(builder: (_, change) {
       update = change;
       return MonthlyStoryView(collection: collection, initialMonth: DateTime(2026, 10),
-        onClose: () {}, onOpenStory: (_) async {}, onExport: (_, __) async {});
+        onClose: () {}, onOpenStory: (_) async {}, onExport: (_, _) async {});
     })));
     await tester.pumpAndSettle();
     expect(find.byType(MonthlyStoryWaitingCard), findsOneWidget);

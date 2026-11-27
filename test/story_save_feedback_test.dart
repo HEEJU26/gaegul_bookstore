@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/story_save_feedback.dart';
+import 'package:gaegul_bookshop/story_save_feedback.dart';
 
 void main() {
   const request = <String, dynamic>{'action': 'save', 'status': 'completed',

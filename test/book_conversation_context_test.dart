@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import '../lib/book_conversation_context.dart';
-import '../lib/kakao_book_api.dart';
+import 'package:gaegul_bookshop/book_conversation_context.dart';
+import 'package:gaegul_bookshop/kakao_book_api.dart';
 
 void main() {
   const edition = ShelfBook(id: '9781234567890', title: '같은 제목', author: '작가 가', cover: '',

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'kakao_book_api.dart';
-import 'shelf_repository.dart';
 
 /// ─────────────────────────────────────────────
 /// 🍳 AI 도서 레시피: 재료 정의 + 추천 로직

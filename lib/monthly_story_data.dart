@@ -228,7 +228,9 @@ String _normalizeWord(String raw) {
     }
   }
   if (_stopWords.contains(word) || word.length > 16 ||
-      (word.length < 2 && !_singleWords.contains(word))) return '';
+      (word.length < 2 && !_singleWords.contains(word))) {
+    return '';
+  }
   return _feelingForms[word] ?? word;
 }
 

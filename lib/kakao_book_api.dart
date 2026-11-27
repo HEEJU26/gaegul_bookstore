@@ -122,7 +122,7 @@ class KakaoBookApi {
       'size': '20',
       'page': '$page',
       'sort': 'accuracy',
-      if (target != null) 'target': target,
+      'target': ?target,
     });
     late http.Response response;
     try {

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/conversation_turn.dart';
-import '../lib/story_details.dart';
+import 'package:gaegul_bookshop/conversation_turn.dart';
+import 'package:gaegul_bookshop/story_details.dart';
 
 void main() {
   Map<String, dynamic> user(String text, {String kind = 'answer'}) =>

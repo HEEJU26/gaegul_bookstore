@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/reading_history.dart';
+import 'package:gaegul_bookshop/reading_history.dart';
 
 void main() {
   Map<String, dynamic> book(String id, int day,

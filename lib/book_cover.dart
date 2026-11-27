@@ -32,7 +32,7 @@ class BookCover extends StatelessWidget {
         ? Image.network(safe, width: width, height: width * 1.43, fit: BoxFit.cover,
             excludeFromSemantics: true,
             loadingBuilder: (_, child, progress) => progress == null ? child : _paper(),
-            errorBuilder: (_, __, ___) => _paper())
+            errorBuilder: (_, _, _) => _paper())
         : _paper()),
     ));
   }

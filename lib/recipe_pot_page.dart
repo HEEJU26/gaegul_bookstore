@@ -162,7 +162,7 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
       // 냄비 그림
       Positioned(left: 0, right: 0, bottom: -34, child: Center(child: Image.asset(
         'assets/images/pot_green.png', width: 228, height: 228,
-        errorBuilder: (_, __, ___) => const Text('🍲', style: TextStyle(fontSize: 140))))),
+        errorBuilder: (_, _, _) => const Text('🍲', style: TextStyle(fontSize: 140))))),
       // 보글보글 방울
       if (count > 0) AnimatedBuilder(animation: _bubble, builder: (context, _) {
         final w = MediaQuery.sizeOf(context).width - 36;

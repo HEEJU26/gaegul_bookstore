@@ -98,7 +98,9 @@ class ReadingHistory {
     void add(ReadingSeed seed) {
       final titleKey = '${readingKey(seed.title)}|${readingKey(seed.author)}';
       if (seed.title.isEmpty || (seed.bookId.isNotEmpty && ids.contains(seed.bookId))
-          || titles.contains(titleKey)) return;
+          || titles.contains(titleKey)) {
+        return;
+      }
       if (seed.bookId.isNotEmpty) ids.add(seed.bookId);
       titles.add(titleKey);
       result.add(seed);

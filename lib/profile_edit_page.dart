@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -74,8 +73,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       if (data == null || data.lengthInBytes > 150000) {
         throw StateError('image-too-large');
       }
-      if (mounted && _owner) setState(() => _preview = data.buffer.asUint8List(
+      if (mounted && _owner) {
+        setState(() => _preview = data.buffer.asUint8List(
         data.offsetInBytes, data.lengthInBytes));
+      }
     } finally {
       thumbnail?.dispose(); picture?.dispose(); source?.dispose(); codec.dispose();
     }
@@ -118,11 +119,13 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       if (name != widget.user.displayName) await widget.user.updateDisplayName(name);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) setState(() => _error = photoSaved
+      if (mounted) {
+        setState(() => _error = photoSaved
         ? '사진은 저장됐지만 이름을 저장하지 못했어요. 다시 저장해 주세요.'
         : e is FirebaseException && e.code == 'permission-denied'
           ? '저장 권한이 없어요. 프로필 사진용 Firestore 규칙이 적용됐는지 확인해 주세요.'
           : '저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -141,7 +144,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             ? ClipOval(child: Image.memory(_preview!, width: 100, height: 100, fit: BoxFit.cover))
             : ProfilePhoto(uid: widget.user.uid, size: 100, photoUrl: widget.user.photoURL,
                 fallback: Image.asset(widget.avatarAsset, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 70, color: _sage)))),
+                  errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: _sage)))),
           Center(child: TextButton.icon(onPressed: _busy ? null : _pick,
             icon: const Icon(Icons.photo_library_outlined), label: const Text('앨범에서 사진 선택'))),
           const Text('사진의 가운데 부분이 동그랗게 표시돼요.\n저장을 눌러야 변경한 사진이 적용돼요.',

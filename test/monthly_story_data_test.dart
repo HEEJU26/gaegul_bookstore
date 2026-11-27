@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/archive_records.dart';
-import '../lib/conversation_turn.dart';
-import '../lib/monthly_story_data.dart';
+import 'package:gaegul_bookshop/archive_records.dart';
+import 'package:gaegul_bookshop/conversation_turn.dart';
+import 'package:gaegul_bookshop/monthly_story_data.dart';
 
 ArchiveDocument _story(String id, {DateTime? created, DateTime? updated,
     String status = 'completed', String title = '신데렐라',
@@ -9,7 +9,7 @@ ArchiveDocument _story(String id, {DateTime? created, DateTime? updated,
   'bookTitle': title, 'author': '저자', 'title': '행복 이야기', 'body': 'AI가 쓴 요약 선택 선택 선택',
   'status': status, 'createdAt': created ?? DateTime(2026, 10, 15),
   'updatedAt': updated ?? created ?? DateTime(2026, 10, 15), 'messages': messages,
-  if (details != null) 'storyDetails': details,
+  'storyDetails': ?details,
 });
 Map<String, dynamic> _user(String text, {String kind = 'answer'}) =>
   {'role': 'user', 'content': text, 'kind': kind};

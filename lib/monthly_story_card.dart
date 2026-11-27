@@ -166,7 +166,7 @@ class MonthlyFrogNote extends StatelessWidget {
     Container(width: 28, height: 28, padding: const EdgeInsets.all(3),
       decoration: const BoxDecoration(color: Color(0xFFE8E8D4), shape: BoxShape.circle),
       child: Image.asset(storyFrogAssets.first, fit: BoxFit.contain, excludeFromSemantics: true,
-        errorBuilder: (_, __, ___) => const Icon(Icons.spa_outlined, size: 20, color: monthlyGreen))),
+        errorBuilder: (_, _, _) => const Icon(Icons.spa_outlined, size: 20, color: monthlyGreen))),
     const SizedBox(width: 8),
     Expanded(child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(color: const Color(0xFFF0EFEA), borderRadius: BorderRadius.circular(14)),

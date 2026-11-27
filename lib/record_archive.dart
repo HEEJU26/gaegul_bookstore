@@ -64,13 +64,17 @@ class _StoryArchiveViewState extends State<StoryArchiveView> {
         setState(() => _recent = rows);
       }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('검색 기록을 저장하지 못했어요. 검색은 계속 이용할 수 있어요.')));
+      }
     }
   }
   void _submitSearch([String? recent]) {
-    if (recent != null) _query.value = TextEditingValue(text: recent,
+    if (recent != null) {
+      _query.value = TextEditingValue(text: recent,
       selection: TextSelection.collapsed(offset: recent.length));
+    }
     _searchFocus.unfocus();
     _queryChanged(_query.text);
     unawaited(_rememberQuery(_query.text));
@@ -205,7 +209,7 @@ class _StoryArchiveViewState extends State<StoryArchiveView> {
       child: Row(children: [
         Expanded(child: Text.rich(TextSpan(children: [
           const TextSpan(text: '지금까지,\n'),
-          TextSpan(text: name.isEmpty ? '내가' : '${name}님이',
+          TextSpan(text: name.isEmpty ? '내가' : '$name님이',
             style: const TextStyle(color: _green, fontWeight: FontWeight.w700)),
           const TextSpan(text: ' 읽은 책들이에요.'),
         ]), style: const TextStyle(fontSize: 14, height: 1.5,
@@ -269,12 +273,18 @@ class _StoryArchiveViewState extends State<StoryArchiveView> {
     ));
 
   List<Widget> _content(List<ArchiveEntry> results) {
-    if (!widget.signedIn) return [_message('로그인하면 내 이야기를 모아 볼 수 있어요.',
+    if (!widget.signedIn) {
+      return [_message('로그인하면 내 이야기를 모아 볼 수 있어요.',
       action: widget.onLogin, actionLabel: '로그인하기')];
-    if (widget.error != null) return [_message(widget.error!,
+    }
+    if (widget.error != null) {
+      return [_message(widget.error!,
       action: widget.onRetry, actionLabel: '다시 불러오기')];
-    if (widget.loading) return [const SliverFillRemaining(hasScrollBody: false,
+    }
+    if (widget.loading) {
+      return [const SliverFillRemaining(hasScrollBody: false,
       child: Center(child: CircularProgressIndicator(color: _green)))];
+    }
     // 검색어가 없으면 계정별 최근 검색 기록을 표시합니다.
     if (_searching && _query.text.trim().isEmpty) {
       return [SliverToBoxAdapter(child: _recentSearches())];
@@ -382,7 +392,7 @@ class _ArchiveSearchHistory {
       }
       return rows;
     });
-    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
   static Future<List<String>> read(String uid) => _run(uid, null);

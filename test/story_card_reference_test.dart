@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/library_navigation.dart';
-import '../lib/review_story_view.dart';
-import '../lib/story_details.dart';
+import 'package:gaegul_bookshop/library_navigation.dart';
+import 'package:gaegul_bookshop/review_story_view.dart';
+import 'package:gaegul_bookshop/story_details.dart';
 
 const details = StoryDetails(summary: '같은 장면도 다르게 볼 수 있다는 생각이 들었다.',
   comment: '네 생각을 오래 간직해 보자.', frogIndex: 0,
@@ -71,7 +71,7 @@ void main() {
         update = change;
         return Scaffold(body: attached ? StoryPageMode(active: active, child: const Text('story'))
           : const Text('archive'), bottomNavigationBar: ValueListenableBuilder<bool>(
-            valueListenable: presentation, builder: (_, fullPage, __) => fullPage
+            valueListenable: presentation, builder: (_, fullPage, _) => fullPage
               ? const SizedBox.shrink() : const Text('home / archive / my page')));
       }))));
     await tester.pumpAndSettle();

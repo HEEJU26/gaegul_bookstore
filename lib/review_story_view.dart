@@ -118,7 +118,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   @override void didUpdateWidget(covariant ReviewStoryView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_saved) { _toastTimer?.cancel(); _showSavedToast = false; }
-    else if (widget.saveSequence > oldWidget.saveSequence) _showAcknowledgedSave();
+    else if (widget.saveSequence > oldWidget.saveSequence) { _showAcknowledgedSave(); }
     if (widget.body != oldWidget.body) { _selection = null; _dragStart = null; _dragRange = null; _selectionKey++; }
   }
   void _paint(int? color, [TextSelection? selection]) {
@@ -187,11 +187,15 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       await StoryImageExport.save(context, card: _card(interactive: false),
         coverUrl: widget.coverUrl, frogAsset: widget.storyDetails?.frogAsset ??
           storyFrogAssets[legacyStoryFrogIndex(widget.storyId)]);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('이야기 이미지를 휴대폰 사진에 저장했어.')));
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
         error is StateError ? error.message.toString() : '이미지를 저장하지 못했어요. 다시 시도해 주세요.')));
+      }
     } finally {
       if (mounted) { setState(() => _exporting = false); widget.onExportingChanged?.call(false); }
     }

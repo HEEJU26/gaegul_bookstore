@@ -233,7 +233,7 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 70, height: 100,
               child: c.book.cover.isEmpty ? _noCover()
-                : Image.network(c.book.cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _noCover()))),
+                : Image.network(c.book.cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => _noCover()))),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/library_navigation.dart';
-import '../lib/review_story_view.dart';
-import '../lib/story_card.dart';
-import '../lib/story_card_style.dart';
-import '../lib/story_details.dart';
+import 'package:gaegul_bookshop/library_navigation.dart';
+import 'package:gaegul_bookshop/review_story_view.dart';
+import 'package:gaegul_bookshop/story_card.dart';
+import 'package:gaegul_bookshop/story_card_style.dart';
+import 'package:gaegul_bookshop/story_details.dart';
 
 const details = StoryDetails(summary: '참는 것도 하나의 선택이라고 느꼈다.',
   comment: '네 생각을 오래 간직해 보자.', frogIndex: 0,

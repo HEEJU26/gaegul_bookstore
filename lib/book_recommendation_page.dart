@@ -75,10 +75,12 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       await _loadRecommendations();
     } on ReferenceRequestCancelled { return; }
     catch (error) {
-      if (mounted && request == _shelfRequest) setState(() {
+      if (mounted && request == _shelfRequest) {
+        setState(() {
         _loadingShelf = false; _shelf = null;
         _error = '책장을 불러오지 못했어요. 연결을 확인하고 다시 불러와 주세요.';
       });
+      }
     }
   }
 
@@ -106,9 +108,11 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       setState(() { _result = current; _loading = false; });
     } on ReferenceRequestCancelled { return; }
     catch (_) {
-      if (mounted && request == _request) setState(() {
+      if (mounted && request == _request) {
+        setState(() {
         _error = '추천을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.'; _loading = false;
       });
+      }
     }
   }
 
@@ -181,9 +185,9 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       SizedBox(height: 65 * math.max(1.0, scale), child: Stack(clipBehavior: Clip.none, children: [
         Positioned(left: 28, bottom: -1, child: Image.asset('assets/images/frog_peek.png',
           width: 91, height: 52, alignment: Alignment.bottomCenter, fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: .55,
+          errorBuilder: (_, _, _) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: .55,
             child: Image.asset('assets/images/frog_reading.png', width: 78, fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(Icons.auto_stories_outlined, size: 46, color: _green)))))),
+              errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 46, color: _green)))))),
         Positioned(left: 132, top: 0, right: 52, child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(color: const Color(0xFFFFFDFA), border: Border.all(color: const Color(0xFFCFC8BA)),
@@ -481,7 +485,7 @@ class _RecommendationBookSheetState extends State<_RecommendationBookSheet> {
               borderRadius: BorderRadius.circular(16), border: Border.all(color: _line)),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Image.asset('assets/images/frog_chat_01.png', width: 32, height: 38, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome, color: _green, size: 26)),
+                  errorBuilder: (_, _, _) => const Icon(Icons.auto_awesome, color: _green, size: 26)),
                 const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('개굴이가 추천한 이유', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _green)),
                   const SizedBox(height: 8), Text(item.reason, style: const TextStyle(fontSize: 13, color: _ink, height: 1.7)),
@@ -531,7 +535,7 @@ class _CoverArt extends StatelessWidget {
       child: ClipRRect(borderRadius: BorderRadius.circular(3), child: valid
         ? Image.network(url, width: width, height: height, fit: contain ? BoxFit.contain : BoxFit.cover,
             excludeFromSemantics: true, loadingBuilder: (_, child, progress) => progress == null ? child : _placeholder(),
-            errorBuilder: (_, __, ___) => _placeholder())
+            errorBuilder: (_, _, _) => _placeholder())
         : _placeholder())));
   }
 }

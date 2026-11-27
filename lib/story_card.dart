@@ -104,7 +104,7 @@ class StoryCard extends StatelessWidget {
                         decoration: BoxDecoration(color: const Color(0xFFE9E6D2), shape: BoxShape.circle,
                           border: Border.all(color: const Color(0xFFDAD6C4), width: .6 * scale)),
                         child: Image.asset(frog, fit: BoxFit.contain, filterQuality: FilterQuality.high,
-                          excludeFromSemantics: true, errorBuilder: (_, __, ___) =>
+                          excludeFromSemantics: true, errorBuilder: (_, _, _) =>
                             Icon(Icons.eco_outlined, size: 20 * scale, color: storyGreen))),
                       SizedBox(width: 7 * scale), Flexible(child: Container(
                         padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 7 * scale),

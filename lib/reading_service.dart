@@ -159,8 +159,10 @@ class ReadingApi {
     expected.requireSameCreation(old);
     if (old['lastRequestId'] == p['requestId']) return;
     expected.requireUnchanged(old);
-    if (old['status'] == 'completed' && action != 'save') throw StateError(
+    if (old['status'] == 'completed' && action != 'save') {
+      throw StateError(
         freeConversation ? '완성한 이야기는 수정하기에서 고쳐 주세요.' : '완성한 독후감은 수정하기에서 고쳐 주세요.');
+    }
     final messages = (old['messages'] as List).map((m) => Map<String, dynamic>.from(m as Map)).toList();
     Map<String, dynamic> changes;
     if (action == 'save') {
@@ -375,7 +377,9 @@ class ReadingApi {
     }
     if (text.contains('429') || text.contains('quota') || text.contains('resource_exhausted')) return 'AI 사용 한도에 도달했어요. 잠시 후 다시 시도해 주세요.';
     if (text.contains('404') || text.contains('not-found') || text.contains('not_found') ||
-        text.contains('model not found') || text.contains('model is not supported')) return 'AI 모델 또는 프로젝트 설정을 확인해 주세요.';
+        text.contains('model not found') || text.contains('model is not supported')) {
+      return 'AI 모델 또는 프로젝트 설정을 확인해 주세요.';
+    }
     if (text.contains('api_key_service_blocked') || text.contains('requests to this api') && text.contains('blocked')) {
       return 'Firebase API 키의 허용 API 설정에서 AI 요청이 차단됐어요. Run 콘솔의 READING_AI 오류를 확인해 주세요.';
     }

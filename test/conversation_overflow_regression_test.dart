@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/conversation_chat.dart';
-import '../lib/conversation_turn.dart';
-import '../lib/frog_pose_controller.dart';
-import '../lib/reply_reveal.dart';
+import 'package:gaegul_bookshop/conversation_chat.dart';
+import 'package:gaegul_bookshop/conversation_turn.dart';
+import 'package:gaegul_bookshop/frog_pose_controller.dart';
+import 'package:gaegul_bookshop/reply_reveal.dart';
 
 void main() {
   for (final scale in [1.0, 1.8]) {
