@@ -8,7 +8,6 @@ import 'reading_pages.dart';
 import 'library_navigation.dart';
 import 'bookmark_completion.dart';
 import 'app_bottom_bar.dart';
-import 'book_entry_scene.dart';
 import 'reading_hub.dart';
 
 const _paper = Color(0xFFFAF7F0);
