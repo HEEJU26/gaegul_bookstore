@@ -1,11 +1,24 @@
 import 'package:flutter/material.dart';
 
-/// 표지가 없거나 네트워크가 끊겨도 제목이 적힌 책 모양을 표시합니다.
+/// 작성: 기존 개발팀
+/// 클래스: BookCover
+/// 목적: 책 표지. 표지 주소가 없거나 네트워크가 끊겨도 제목이 적힌 책 모양을
+///       대신 보여 준다.
 class BookCover extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: BookCover
+  /// 목적: 표지 위젯을 만든다.
+  /// 인자: title — 책 제목(대체 그림과 화면 읽기 문구에 쓴다)
+  ///       url — 표지 주소. 비어 있으면 대체 그림
+  ///       width — 표지 너비(논리 픽셀). 높이는 너비의 1.43배
   const BookCover({super.key, required this.title, this.url = '', this.width = 76});
   final String title, url;
   final double width;
 
+  /// 작성: 기존 개발팀
+  /// 함수: _paper
+  /// 목적: 표지가 없을 때 그리는 책 모양(책등 줄·아이콘·제목).
+  /// 반환: 대체 표지 위젯
   Widget _paper() => Container(
     decoration: BoxDecoration(color: const Color(0xFFE5E9D7),
       border: Border(left: BorderSide(color: const Color(0xFF9DAA81), width: width * .08))),
@@ -18,6 +31,10 @@ class BookCover extends StatelessWidget {
     ]),
   );
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 표지를 그린다. `http` 주소는 `https`로 바꿔 쓰고, 주소가 올바르지
+  ///       않거나 읽는 중·실패하면 대체 표지를 보여 준다.
   @override
   Widget build(BuildContext context) {
     final safe = url.trim().replaceFirst('http://', 'https://');

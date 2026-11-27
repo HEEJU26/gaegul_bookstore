@@ -1,10 +1,27 @@
 import 'package:flutter/material.dart';
 import 'bookmark_completion.dart';
 
+/// 작성: 기존 개발팀
+/// 클래스: LibraryDestination
+/// 목적: 안쪽 화면에서 하단 탭을 바꿀 때 고르는 목적지.
+///       `records`는 기록 보관소 책장 탭, `stories`는 이야기 탭이다.
 enum LibraryDestination { home, records, stories }
 
-/// 중첩 Navigator 안의 화면에서도 실제 하단 탭을 바꾸는 연결점입니다.
+/// 작성: 기존 개발팀
+/// 클래스: LibraryNavigationScope
+/// 목적: 중첩 Navigator 안의 화면에서도 실제 하단 탭을 바꿀 수 있게 하는
+///       연결점. 앱 셸(`LibraryShell`)이 위에 두고, 안쪽 화면은 `maybeOf`로
+///       찾아 쓴다. 축하 이벤트 대기열과 전체 화면 모드 제어기도 함께 넘긴다.
 class LibraryNavigationScope extends InheritedWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: LibraryNavigationScope
+  /// 목적: 탭 이동 연결점을 만든다.
+  /// 인자: onHome — 홈 탭으로 바꾼다
+  ///       onRecords — 기록 보관소 책장 탭으로 바꾼다
+  ///       child — 연결점 아래 화면
+  ///       onStories — 기록 보관소 이야기 탭으로 바꾼다. null이면 `onRecords`
+  ///       completions — 이야기 저장 축하 이벤트 대기열
+  ///       storyPresentation — 이야기 화면의 전체 화면(하단 탭 숨김) 제어기
   const LibraryNavigationScope({super.key, required this.onHome,
     required this.onRecords, required super.child, this.onStories, this.completions,
     this.storyPresentation});
@@ -13,10 +30,20 @@ class LibraryNavigationScope extends InheritedWidget {
   final BookmarkCompletionQueue? completions;
   final StoryPresentationController? storyPresentation;
 
+  /// 작성: 기존 개발팀
+  /// 함수: maybeOf
+  /// 목적: 위쪽에 있는 연결점을 찾는다. 의존 관계는 만들지 않는다.
+  /// 인자: context — 찾기 시작할 위치
+  /// 반환: 연결점. 앱 셸 밖(테스트 등)이면 null
   static LibraryNavigationScope? maybeOf(BuildContext context) =>
     context.getInheritedWidgetOfExactType<LibraryNavigationScope>();
 
+  /// 작성: 기존 개발팀
+  /// 함수: open
+  /// 목적: 목적지에 맞는 탭 전환 함수를 부른다.
+  /// 인자: destination — 바꿀 탭
   void open(LibraryDestination destination) {
+    // → 로직 이동: LibraryShell._select()
     switch (destination) {
       case LibraryDestination.home:
         onHome();
@@ -30,6 +57,11 @@ class LibraryNavigationScope extends InheritedWidget {
     }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: updateShouldNotify
+  /// 목적: 넘기는 함수·대기열·제어기 중 하나라도 바뀌면 아래 화면에 알린다.
+  /// 인자: oldWidget — 이전 연결점
+  /// 반환: 바뀐 것이 있으면 true
   @override
   bool updateShouldNotify(covariant LibraryNavigationScope oldWidget) =>
     oldWidget.onHome != onHome || oldWidget.onRecords != onRecords ||
@@ -37,12 +69,28 @@ class LibraryNavigationScope extends InheritedWidget {
     oldWidget.storyPresentation != storyPresentation;
 }
 
-/// Each mounted story owns its own full-page request. Notifications are deferred
-/// so a child's build/dispose never calls setState on the enclosing Scaffold.
+/// 작성: 기존 개발팀
+/// 클래스: StoryPresentationController
+/// 목적: 이야기 화면이 전체 화면(하단 탭 숨김)을 원하는지 모아서 알린다.
+///       - 화면마다 자기 몫의 요청을 따로 가진다. 하나라도 원하면 true
+///       - 알림은 다음 프레임으로 미뤄, 안쪽 화면의 build·dispose 중에
+///         바깥 `Scaffold`의 `setState`가 불리지 않게 한다
 class StoryPresentationController extends ValueNotifier<bool> {
+  /// 작성: 기존 개발팀
+  /// 함수: StoryPresentationController
+  /// 목적: 처음에는 전체 화면이 아닌 상태(false)로 만든다.
   StoryPresentationController() : super(false);
+  /// 지금 전체 화면을 원하는 화면들
   final Set<Object> _owners = {};
+  /// `_scheduled`: 다음 프레임 알림을 이미 예약했으면 true.
+  /// `_disposed`: 정리된 뒤에는 요청을 무시한다
   bool _scheduled = false, _disposed = false;
+  /// 작성: 기존 개발팀
+  /// 함수: setFullPage
+  /// 목적: 한 화면의 전체 화면 요청을 켜거나 끄고, 바뀌었으면 다음 프레임에
+  ///       값을 갱신한다.
+  /// 인자: owner — 요청한 화면을 가리는 객체
+  ///       fullPage — 전체 화면을 원하면 true
   void setFullPage(Object owner, bool fullPage) {
     if (_disposed) return;
     final changed = fullPage ? _owners.add(owner) : _owners.remove(owner);
@@ -54,18 +102,41 @@ class StoryPresentationController extends ValueNotifier<bool> {
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
+  /// 작성: 기존 개발팀
+  /// 함수: dispose
+  /// 목적: 요청을 비우고 이후 요청을 무시하도록 표시한다.
   @override void dispose() { _disposed = true; _owners.clear(); super.dispose(); }
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: StoryPageMode
+/// 목적: 감싼 화면이 보이는 동안 전체 화면 요청을 켜고 끄는 래퍼.
 class StoryPageMode extends StatefulWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: StoryPageMode
+  /// 목적: 래퍼를 만든다.
+  /// 인자: active — 전체 화면을 원하면 true
+  ///       child — 감쌀 화면
   const StoryPageMode({super.key, required this.active, required this.child});
   final bool active;
   final Widget child;
+  /// 작성: 기존 개발팀
+  /// 함수: createState
+  /// 목적: 요청 주인 객체를 가진 `_StoryPageModeState`를 만든다.
   @override State<StoryPageMode> createState() => _StoryPageModeState();
 }
+/// 작성: 기존 개발팀
+/// 클래스: _StoryPageModeState
+/// 목적: 연결점의 제어기가 바뀌면 이전 제어기 요청을 끄고 새 제어기에 건다.
 class _StoryPageModeState extends State<StoryPageMode> {
+  /// 이 화면의 요청을 가리는 객체
   final _owner = Object();
+  /// 지금 요청을 건 제어기. 앱 셸 밖이면 null
   StoryPresentationController? _controller;
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 그릴 때마다 현재 `active` 값을 제어기에 알리고 `child`를 그대로
+  ///       그린다.
   @override Widget build(BuildContext context) {
     final next = LibraryNavigationScope.maybeOf(context)?.storyPresentation;
     if (_controller != next) {
@@ -75,5 +146,8 @@ class _StoryPageModeState extends State<StoryPageMode> {
     _controller?.setFullPage(_owner, widget.active);
     return widget.child;
   }
+  /// 작성: 기존 개발팀
+  /// 함수: dispose
+  /// 목적: 화면이 사라질 때 전체 화면 요청을 끈다.
   @override void dispose() { _controller?.setFullPage(_owner, false); super.dispose(); }
 }
