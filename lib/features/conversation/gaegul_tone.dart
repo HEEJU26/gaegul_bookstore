@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:27 · 박건준
 /// 클래스: GaegulTone
-/// 목적: 개굴이 성격(타입). 지금은 4종(개굴이·말랑개굴·팩트개굴·나라면개굴).
-///       `id`는 기기 저장과 대화 프롬프트에 쓰는 값이다.
-/// 근거: 기획 — 최종기획서 4-1 "개굴이 성격 3종". 나라면개굴은 최종기획서에서
-///       삭제 결정(03단계 제거 예정)
+/// 목적: 개굴이 성격(타입) 3종(개굴이·말랑개굴·팩트개굴). `id`는 기기 저장과
+///       대화 프롬프트에 쓰는 값이다.
+/// 근거: 기획 — 최종기획서 4-1 "개굴이 성격 3종"
 class GaegulTone {
-  /// 저장·프롬프트용 값(`basic`, `soft`, `fact`, `mirror`)
+  /// 저장·프롬프트용 값(`basic`, `soft`, `fact`)
   final String id;
   final String emoji;
   final String name;
@@ -98,30 +98,16 @@ class GaegulTone {
   );
 
   /// 작성: 기존 개발팀
-  /// 변수: mirror
-  /// 목적: 나라면개굴. 책 이야기를 사용자의 경험으로 이어 준다.
-  ///       최종기획서에서 삭제 결정(03단계 제거 예정).
-  static const mirror = GaegulTone(
-    id: 'mirror',
-    emoji: '🪞',
-    name: '나라면개굴',
-    desc: '책 이야기를 내 이야기로 이어 주는 친구',
-    tags: '#나라면 #내경험',
-    bg: Color(0xFFF6F0FA),
-    border: Color(0xFFC3A9D8),
-    fg: Color(0xFF6B4A88),
-    preview: '그치, 좀 이기적이었지. 근데 너도 좋아하는 사람한테 괜히 까다롭게 군 적 있어? 대답 안 해도 괜찮아!',
-  );
-
-  /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:27 · 박건준
   /// 변수: all
   /// 목적: 고르기 화면에 보일 성격 목록(순서대로).
-  static const all = [basic, soft, fact, mirror];
+  static const all = [basic, soft, fact];
 
   /// 작성: 기존 개발팀
   /// 함수: byId
   /// 목적: 저장값으로 성격을 찾는다.
-  /// 인자: id — 저장값. null이거나 모르는 값이면 기본 개굴이
+  /// 인자: id — 저장값. null이거나 모르는 값(지운 `mirror` 포함)이면 기본
+  ///       개굴이
   /// 반환: 성격
   static GaegulTone byId(String? id) =>
       all.firstWhere((t) => t.id == id, orElse: () => basic);
