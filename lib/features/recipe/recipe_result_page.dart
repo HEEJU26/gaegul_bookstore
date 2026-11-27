@@ -3,43 +3,81 @@ import '../library/shelf_repository.dart';
 import 'recipe_chef.dart';
 import 'recipe_pot_page.dart';
 
-/// 📝 B 화면: {사용자 이름}의 오늘 레시피 + 요리된 책
-const _paper = Color(0xFFFBF8F0);
-const _ink = Color(0xFF3A332B);
-const _sub = Color(0xFF8A8173);
-const _green = Color(0xFF5E7D45);
-const _lightGreen = Color(0xFFEEF3E2);
-const _line = Color(0xFFF0E8D4);
+/// 작성: 기존 개발팀
+/// 변수: _paper, _ink, _sub, _green, _lightGreen, _line
+/// 목적: 레시피 결과 화면 색.
+const _paper = Color(0xFFFBF8F0); // 바탕
+const _ink = Color(0xFF3A332B); // 글자
+const _sub = Color(0xFF8A8173); // 보조 글자
+const _green = Color(0xFF5E7D45); // 강조(버튼)
+const _lightGreen = Color(0xFFEEF3E2); // 고른 칩 바탕
+const _line = Color(0xFFF0E8D4); // 카드 테두리
 
+/// 작성: 기존 개발팀
+/// 클래스: RecipeResultPage
+/// 목적: AI 도서 레시피 B 화면. "○○의 오늘 레시피" 노트(재료·조리 시간),
+///       셰프 한마디, 요리된 책을 보여 주고 고른 책을 서재에 담는다.
 class RecipeResultPage extends StatefulWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: RecipeResultPage
+  /// 목적: 결과 화면을 만든다.
+  /// 인자: uid — 사용자 id
+  ///       order — 고른 레시피
   const RecipeResultPage({super.key, required this.uid, required this.order});
   final String uid;
   final RecipeOrder order;
+
+  /// 작성: 기존 개발팀
+  /// 함수: createState
+  /// 목적: 요리 결과를 가진 `_RecipeResultPageState`를 만든다.
   @override
   State<RecipeResultPage> createState() => _RecipeResultPageState();
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _RecipeResultPageState
+/// 목적: 레시피, 요리 결과, 고른 책, 요리·저장 진행 상태를 관리한다.
 class _RecipeResultPageState extends State<RecipeResultPage> {
+  /// 요리사
   final _chef = RecipeChef();
+
+  /// 지금 레시피(재료·분량을 바꾸면 갈아 끼운다)
   late RecipeOrder _order = widget.order;
+
+  /// 요리 결과. 요리 전이면 null
   CookedRecipe? _result;
+
+  /// 요리 실패 문구
   String? _error;
+
+  /// `_cooking`: 요리 중. `_saving`: 서재에 담는 중
   bool _cooking = false, _saving = false;
-  final Set<String> _shown = {}; // 지금까지 보여준 책 (다시 요리할 때 빼기)
+  final Set<String> _shown = {}; // 지금까지 보여 준 책(다시 요리할 때 뺀다)
   final Set<String> _picked = {}; // 고른 책 id
 
+  /// 작성: 기존 개발팀
+  /// 함수: initState
+  /// 목적: 화면을 열면 요리를 시작한다.
   @override
   void initState() {
     super.initState();
     _cook();
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: dispose
+  /// 목적: 요리사의 검색 연결을 닫는다.
   @override
   void dispose() { _chef.close(); super.dispose(); }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _cook
+  /// 목적: 요리를 요청하고 첫 책을 골라 둔다.
+  /// 인자: again — 다시 요리면 true(보여 준 책을 뺀다)
   Future<void> _cook({bool again = false}) async {
     setState(() { _cooking = true; _error = null; if (!again) _shown.clear(); });
     try {
+      // → 로직 이동: RecipeChef.cook()
       final r = await _chef.cook(widget.uid, _order, exclude: again ? _shown : const {});
       if (!mounted) return;
       setState(() {
@@ -56,8 +94,13 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _editIngredients
+  /// 목적: 냄비 화면을 열어 재료를 바꾸고, 돌아오면 분량은 그대로 두고 다시
+  ///       요리한다.
   Future<void> _editIngredients() async {
     if (_cooking) return;
+    // → 로직 이동: RecipePotPage()
     final next = await Navigator.push<RecipeOrder>(context, MaterialPageRoute<RecipeOrder>(
       builder: (_) => RecipePotPage(uid: widget.uid, initial: _order)));
     if (next == null || !mounted) return;
@@ -65,12 +108,19 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     _cook();
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _setLength
+  /// 목적: 조리 시간(분량)을 바꾸고 다시 요리한다.
+  /// 인자: v — 짧게·보통·길게
   void _setLength(String v) {
     if (_cooking || v == _order.length) return;
     setState(() => _order = _order.copyWith(length: v));
     _cook();
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _save
+  /// 목적: 고른 책을 서재에 차례로 등록하고 첫 화면으로 돌아가 결과를 안내한다.
   Future<void> _save() async {
     final books = _result?.books.where((b) => _picked.contains(b.book.id)).toList() ?? [];
     if (books.isEmpty || _saving) return;
@@ -79,10 +129,12 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     try {
       final repo = ShelfRepository();
       for (final b in books) {
+        // → 로직 이동: ShelfRepository.register()
         if (await repo.register(widget.uid, b.book)) added++;
       }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
+      // → 로직 이동: 앱 셸의 첫 화면(홈)
       Navigator.of(context).popUntil((r) => r.isFirst);
       messenger.showSnackBar(SnackBar(content: Text(added == 0
         ? '이미 책장에 있는 책이었어!' : '📚 책장에 $added권 담았어!')));
@@ -95,8 +147,17 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     }
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _chip
+  /// 목적: 재료 이름을 칩 글로 바꾼다.
+  /// 인자: key — 선반 열쇠
+  ///       label — 재료 이름
   String _chip(String key, String label) => findIngredient(key, label)?.chip ?? label;
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 레시피 노트, 요리 중·오류·결과(셰프 한마디, 요리된 책), 아래 다시
+  ///       요리·책장에 담기 버튼을 그린다.
   @override
   Widget build(BuildContext context) {
     final r = _result;
@@ -143,7 +204,10 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     );
   }
 
-  // ── 레시피 노트 ──
+  /// 작성: 기존 개발팀
+  /// 함수: _note
+  /// 목적: 레시피 노트(재료 줄, 조리 시간 칩)를 그린다. 재료 줄을 누르면 냄비
+  ///       화면으로 간다.
   Widget _note() {
     final o = _order;
     return Container(
@@ -179,6 +243,12 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     );
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _noteLine
+  /// 목적: 레시피 노트의 재료 한 줄을 그린다.
+  /// 인자: label — 줄 이름
+  ///       chips — 재료 칩 글
+  ///       empty — 재료가 없을 때 보일 글
   Widget _noteLine(String label, List<String> chips, {String empty = ''}) => InkWell(
     onTap: _editIngredients,
     child: Container(
@@ -202,7 +272,10 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     ),
   );
 
-  // ── 셰프 한마디 ──
+  /// 작성: 기존 개발팀
+  /// 함수: _tip
+  /// 목적: 셰프 개굴이의 한마디 카드를 그린다.
+  /// 인자: tip — 한마디
   Widget _tip(String tip) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(color: const Color(0xFFFBF3D6), borderRadius: BorderRadius.circular(16),
@@ -218,7 +291,11 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     ]),
   );
 
-  // ── 책 카드 ──
+  /// 작성: 기존 개발팀
+  /// 함수: _bookCard
+  /// 목적: 요리된 책 카드(표지, 딱/잘 맞는 표시, 제목·저자, 이유, 맞는 재료,
+  ///       고르기 버튼)를 그린다. 누르면 고르거나 뺀다.
+  /// 인자: c — 요리된 책
   Widget _bookCard(CookedBook c) {
     final on = _picked.contains(c.book.id);
     void toggle() => setState(() { if (!_picked.remove(c.book.id)) _picked.add(c.book.id); });
@@ -272,6 +349,10 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     );
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _matchChip
+  /// 목적: 맞는 재료 이름을 칩 글로 바꾼다.
+  /// 인자: label — 재료 이름
   String _matchChip(String label) {
     for (final key in const ['main', 'spice', 'sauce']) {
       final i = findIngredient(key, label);
@@ -280,9 +361,15 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     return label;
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _noCover
+  /// 목적: 표지가 없을 때의 대체 그림.
   Widget _noCover() => Container(color: const Color(0xFFEFE8D6), alignment: Alignment.center,
     child: const Text('📕', style: TextStyle(fontSize: 26)));
 
+  /// 작성: 기존 개발팀
+  /// 함수: _loadingBox
+  /// 목적: 요리 중 안내를 그린다.
   Widget _loadingBox() => Container(
     padding: const EdgeInsets.symmetric(vertical: 40),
     alignment: Alignment.center,
@@ -295,6 +382,10 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     ]),
   );
 
+  /// 작성: 기존 개발팀
+  /// 함수: _errorBox
+  /// 목적: 요리 실패 안내와 재료 바꾸기·다시 요리 버튼을 그린다.
+  /// 인자: msg — 실패 문구
   Widget _errorBox(String msg) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(color: const Color(0xFFFFFEFA), borderRadius: BorderRadius.circular(18),

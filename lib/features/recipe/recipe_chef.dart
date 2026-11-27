@@ -5,26 +5,55 @@ import 'package:firebase_ai/firebase_ai.dart';
 import '../../core/config/ai_config.dart';
 import '../library/kakao_book_api.dart';
 
-/// ─────────────────────────────────────────────
-/// 🍳 AI 도서 레시피: 재료 정의 + 추천 로직
-/// ─────────────────────────────────────────────
 
+/// 작성: 기존 개발팀
+/// 클래스: RecipeIngredient
+/// 목적: AI 도서 레시피의 재료 하나(이름·그림 글자·카카오 검색어).
 class RecipeIngredient {
   final String label, emoji;
-  /// 카카오 검색에 쓸 키워드 (같은 뜻의 다른 말로 넓게 찾기)
+
+  /// 카카오 검색에 쓸 검색어(같은 뜻의 다른 말로 넓게 찾는다)
   final List<String> keywords;
+
+  /// 작성: 기존 개발팀
+  /// 함수: RecipeIngredient
+  /// 목적: 재료를 만든다.
+  /// 인자: label — 재료 이름
+  ///       emoji — 이름 앞 그림 글자
+  ///       keywords — 카카오 검색어
   const RecipeIngredient(this.label, this.emoji, this.keywords);
+
+  /// 작성: 기존 개발팀
+  /// 함수: chip
+  /// 목적: 칩에 보일 글("그림 글자 이름").
   String get chip => '$emoji $label';
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: RecipeShelf
+/// 목적: 재료 선반 하나(주재료·양념·소스).
 class RecipeShelf {
   final String key, title, hint;
   final int max;
   final List<RecipeIngredient> items;
+
+  /// 작성: 기존 개발팀
+  /// 함수: RecipeShelf
+  /// 목적: 선반을 만든다.
+  /// 인자: key — 선반 열쇠(`main`, `spice`, `sauce`)
+  ///       title — 선반 이름
+  ///       hint — 고르는 개수 안내
+  ///       max — 최대 고를 수
+  ///       items — 재료
   const RecipeShelf(this.key, this.title, this.hint, this.max, this.items);
 }
 
-/// 🥩 주재료 · 🧂 양념 · 🍯 소스 (🥣 육수 = 최근 읽은 책은 Firestore에서 따로 불러와요)
+/// 작성: 기존 개발팀
+/// 변수: recipeShelves
+/// 목적: 재료 선반 세 개. 🥩 주재료(책 종류) · 🧂 양념(분위기) · 🍯 소스(읽고
+///       싶은 이유), 각 1~2개. 🥣 육수(최근 읽은 책)는 Firestore에서 따로
+///       읽는다.
+/// 근거: 미확인 — 재료 구성과 검색어
 const recipeShelves = [
   RecipeShelf('main', '🥩 주재료 · 책 종류', '1~2개', 2, [
     RecipeIngredient('소설', '📖', ['소설', '장편소설', '단편소설']),
@@ -52,6 +81,12 @@ const recipeShelves = [
   ]),
 ];
 
+/// 작성: 기존 개발팀
+/// 함수: findIngredient
+/// 목적: 선반 열쇠와 이름으로 재료를 찾는다.
+/// 인자: key — 선반 열쇠
+///       label — 재료 이름
+/// 반환: 재료. 없으면 null
 RecipeIngredient? findIngredient(String key, String label) {
   for (final shelf in recipeShelves) {
     if (shelf.key != key) continue;
@@ -62,48 +97,122 @@ RecipeIngredient? findIngredient(String key, String label) {
   return null;
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: RecentBook
+/// 목적: 레시피 육수로 쓰는 최근 읽은 책(제목·저자).
 class RecentBook {
   final String title, author;
+
+  /// 작성: 기존 개발팀
+  /// 함수: RecentBook
+  /// 목적: 최근 책 값을 만든다.
+  /// 인자: title — 제목
+  ///       author — 저자
   const RecentBook(this.title, this.author);
 }
 
-/// 사용자가 고른 레시피
+/// 작성: 기존 개발팀
+/// 클래스: RecipeOrder
+/// 목적: 사용자가 고른 레시피(육수·주재료·양념·소스·분량).
 class RecipeOrder {
   final List<RecentBook> base; // 🥣 육수
-  final List<String> main, spice, sauce; // 🥩 🧂 🍯 (label)
+  final List<String> main, spice, sauce; // 🥩 🧂 🍯(재료 이름)
   final String length; // ⏱ 짧게 / 보통 / 길게
+
+  /// 작성: 기존 개발팀
+  /// 함수: RecipeOrder
+  /// 목적: 레시피를 만든다.
+  /// 인자: base — 육수(최근 읽은 책)
+  ///       main — 주재료 이름
+  ///       spice — 양념 이름
+  ///       sauce — 소스 이름
+  ///       length — 선호 분량(기본 보통)
   const RecipeOrder({required this.base, required this.main, required this.spice,
     required this.sauce, this.length = '보통'});
 
+  /// 작성: 기존 개발팀
+  /// 함수: allLabels
+  /// 목적: 고른 재료 이름 전부(주재료·양념·소스).
   List<String> get allLabels => [...main, ...spice, ...sauce];
+
+  /// 작성: 기존 개발팀
+  /// 함수: ready
+  /// 목적: 주재료·양념·소스를 하나씩은 골랐는지 알려 준다.
   bool get ready => main.isNotEmpty && spice.isNotEmpty && sauce.isNotEmpty;
+
+  /// 작성: 기존 개발팀
+  /// 함수: count
+  /// 목적: 냄비에 넣은 재료 수(육수 포함).
   int get count => base.length + allLabels.length;
 
+  /// 작성: 기존 개발팀
+  /// 함수: copyWith
+  /// 목적: 분량만 바꾼 새 레시피를 만든다.
+  /// 인자: length — 새 분량. null이면 그대로
   RecipeOrder copyWith({String? length}) => RecipeOrder(base: base, main: main,
     spice: spice, sauce: sauce, length: length ?? this.length);
 }
 
-/// 요리된 책 한 권
+/// 작성: 기존 개발팀
+/// 클래스: CookedBook
+/// 목적: 요리된(추천된) 책 한 권.
 class CookedBook {
   final ShelfBook book;
-  final bool perfect; // true: 재료와 딱 맞는 책 / false: 재료와 잘 맞는 책
-  final String reason; // 왜 이 재료에 맞는지 (개굴이 말투)
-  final List<String> matched; // 실제로 맞는 재료 (사용자가 고른 것 중에서만)
+  final bool perfect; // true: 재료와 딱 맞는 책, false: 재료와 잘 맞는 책
+  final String reason; // 이 재료에 맞는 이유(개굴이 말투)
+  final List<String> matched; // 실제로 맞는 재료(사용자가 고른 것 중에서만)
+
+  /// 작성: 기존 개발팀
+  /// 함수: CookedBook
+  /// 목적: 요리된 책 값을 만든다.
+  /// 인자: book — 책
+  ///       perfect — 재료와 딱 맞으면 true
+  ///       reason — 추천 이유
+  ///       matched — 맞는 재료 이름
   const CookedBook(this.book, this.perfect, this.reason, this.matched);
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: CookedRecipe
+/// 목적: 요리 결과(셰프 개굴이 한마디와 책).
 class CookedRecipe {
   final String tip; // 셰프 개굴이 한마디
   final List<CookedBook> books;
+
+  /// 작성: 기존 개발팀
+  /// 함수: CookedRecipe
+  /// 목적: 요리 결과 값을 만든다.
+  /// 인자: tip — 셰프 한마디
+  ///       books — 요리된 책(딱 맞는 책이 앞)
   const CookedRecipe(this.tip, this.books);
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: RecipeChef
+/// 목적: AI 도서 레시피 요리사. 재료로 카카오 후보를 모으고 Gemini가 고르게 한
+///       뒤 코드로 다시 검사한다.
+/// 근거: 기획 — 최종기획서 3장 "AI 도서 레시피: 카카오 후보 60권 → AI 선택 →
+///       냄비 UI 유지, AI 선추천 → 카카오 실존 확인". 11단계 추천 개편에서
+///       바뀐다
 class RecipeChef {
+  /// 작성: 기존 개발팀
+  /// 함수: RecipeChef
+  /// 목적: 요리사를 만든다.
+  /// 인자: api — 카카오 검색 클라이언트. 테스트에서만 넘긴다
   RecipeChef({KakaoBookApi? api}) : _api = api ?? KakaoBookApi();
   final KakaoBookApi _api;
+
+  /// 작성: 기존 개발팀
+  /// 함수: close
+  /// 목적: 카카오 검색 연결을 닫는다.
   void close() => _api.close();
 
-  /// 🥣 최근 읽은 책 (다 읽은 책 우선, 최대 3권)
+  /// 작성: 기존 개발팀
+  /// 함수: loadRecentBooks
+  /// 목적: `readingUsers/{uid}/books`에서 최근 읽은 책 최대 3권을 읽는다. 다 읽은
+  ///       책을 먼저, 그 안에서는 완독(없으면 등록) 시각이 최근인 순서다.
+  /// 인자: uid — 사용자 id
+  /// 반환: 제목이 있는 최근 책 목록
   static Future<List<RecentBook>> loadRecentBooks(String uid) async {
     final snap = await FirebaseFirestore.instance.collection('readingUsers').doc(uid)
       .collection('books').get();
@@ -122,22 +231,42 @@ class RecipeChef {
       (d.data()['author'] as String? ?? '').trim())).where((b) => b.title.isNotEmpty).toList();
   }
 
-  /// 책장에 이미 있는 책 제목 (추천에서 빼기)
+  /// 작성: 기존 개발팀
+  /// 함수: _shelfTitles
+  /// 목적: 서재에 이미 있는 책 제목 열쇠를 읽는다(추천에서 뺀다).
+  /// 인자: uid — 사용자 id
+  /// 반환: 제목 열쇠 모음
   static Future<Set<String>> _shelfTitles(String uid) async {
     final snap = await FirebaseFirestore.instance.collection('readingUsers').doc(uid)
       .collection('books').get();
     return snap.docs.map((d) => _norm(d.data()['title'] as String? ?? '')).toSet();
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _norm
+  /// 목적: 제목·저자 비교용 열쇠(공백·괄호·문장부호 제거, 소문자).
+  /// 인자: s — 제목 또는 저자
   static String _norm(String s) => s.replaceAll(RegExp(r'[\s\(\)\[\]·:,.\-]'), '').toLowerCase();
 
-  /// ① 재료 키워드를 섞어서 카카오에서 후보를 넓게 모으고
-  /// ② Gemini가 재료에 어긋나지 않는 책만, 서로 다양하게 고르게 하고
-  /// ③ 코드에서 한 번 더 검사해요.
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 15:17 · 박건준
+  /// 함수: cook
+  /// 목적: 레시피로 책을 요리한다.
+  ///       1. 주재료×양념, 주재료×소스 검색어를 섞어 카카오에서 후보를 넓게
+  ///          모은다(검색어 최대 8개, 후보 최대 60권, 서재 책·제외 책은 뺀다)
+  ///       2. Gemini가 재료에 어긋나지 않는 책을 서로 다양하게 고르게 한다
+  ///       3. 코드로 다시 검사한다: 주재료와 같은 분야만, 같은 작가는 한 권,
+  ///          맞는 재료는 사용자가 고른 것 중에서만, 양념이나 소스가 하나는
+  ///          맞아야 하고, 이유가 있어야 한다. 최대 5권, 딱 맞는 책을 앞에
+  /// 인자: uid — 사용자 id
+  ///       order — 레시피
+  ///       exclude — 이미 보여 준 책 제목(다시 요리할 때 뺀다)
+  /// 반환: 요리 결과. 후보나 고른 책이 없으면 `StateError`
+  /// 근거: 미확인 — 검색어 8개, 후보 60권, 최대 5권
   Future<CookedRecipe> cook(String uid, RecipeOrder order, {Set<String> exclude = const {}}) async {
     final skip = {...await _shelfTitles(uid), ...exclude.map(_norm)};
 
-    // ── ① 후보 모으기 ──
+    // 1. 후보 모으기
     final mains = order.main.map((l) => findIngredient('main', l)).whereType<RecipeIngredient>().toList();
     final spices = order.spice.map((l) => findIngredient('spice', l)).whereType<RecipeIngredient>().toList();
     final sauces = order.sauce.map((l) => findIngredient('sauce', l)).whereType<RecipeIngredient>().toList();
@@ -155,13 +284,14 @@ class RecipeChef {
     final candidates = <String, ShelfBook>{};
     for (final q in queries.take(8)) {
       try {
+        // → 외부 API: 카카오 책 검색
         final page = await _api.search(q, page: 1).timeout(const Duration(seconds: 8));
         for (final b in page.books) {
           if (b.title.trim().isEmpty || skip.contains(_norm(b.title))) continue;
           candidates.putIfAbsent(_norm(b.title), () => b);
         }
       } catch (_) {
-        // 검색어 하나가 실패해도 나머지로 계속 요리해요.
+      // 검색어 하나가 실패해도 나머지로 계속 요리한다
       }
       if (candidates.length >= 60) break;
     }
@@ -170,7 +300,7 @@ class RecipeChef {
     }
     final list = candidates.values.take(60).toList();
 
-    // ── ② Gemini에게 고르게 하기 ──
+    // 2. Gemini에게 고르게 하기
     final model = FirebaseAI.googleAI().generativeModel(
       model: geminiModel,
       systemInstruction: Content.system(_chefRules),
@@ -196,11 +326,12 @@ class RecipeChef {
           {'id': i, 'title': list[i].title, 'author': list[i].author, 'publisher': list[i].publisher},
       ],
     });
+    // → 외부 API: Gemini
     final response = await model.generateContent([Content.text(request)])
       .timeout(const Duration(seconds: 40));
     final data = jsonDecode(response.text?.trim() ?? '{}') as Map<String, dynamic>;
 
-    // ── ③ 코드로 한 번 더 검사 ──
+    // 3. 코드로 한 번 더 검사
     final allowed = order.allLabels.toSet();
     final usedAuthors = <String>{};
     final books = <CookedBook>[];
@@ -209,13 +340,13 @@ class RecipeChef {
       final id = raw['id'];
       if (id is! int || id < 0 || id >= list.length) continue;
       final book = list[id];
-      // 주재료(책 종류)와 어긋나면 버려요
+      // 주재료(책 종류)와 어긋나면 버린다
       final category = (raw['category'] ?? '').toString();
       if (!order.main.contains(category)) continue;
-      // 같은 작가는 한 권만 (다양하게)
+      // 같은 작가는 한 권만(다양하게)
       final author = _norm(book.author);
       if (author.isNotEmpty && !usedAuthors.add(author)) continue;
-      // 맞는 재료는 사용자가 고른 것 중에서만, 주재료는 꼭 포함
+      // 맞는 재료는 사용자가 고른 것 중에서만 담고, 주재료는 꼭 넣는다
       final matched = <String>{category,
         ...((raw['matched'] as List?) ?? const []).map((e) => e.toString()).where(allowed.contains)};
       if (!matched.any(order.spice.contains) && !matched.any(order.sauce.contains)) continue;
@@ -235,6 +366,18 @@ class RecipeChef {
   }
 }
 
+/// 작성: 기존 개발팀
+/// 변수: _chefRules
+/// 목적: 셰프 개굴이 시스템 프롬프트.
+///       - 카카오 후보(candidates) 안에서만 3~5권. 확실하지 않으면 고르지 않기
+///       - category는 사용자가 고른 주재료 글자 그대로. 수험서·문제집·교재·
+///         잡지·다른 판본 제외
+///       - matched는 실제로 맞는 재료만, 주재료 + 분위기·이유 하나 이상
+///       - 같은 작가 한 권, 비슷한 내용·시리즈 겹치지 않기, 최근 읽은 책 제외
+///       - 분량(짧게·길게) 반영
+///       - reason은 반말 1~2문장(80자 안팎), 모르는 줄거리 지어내지 않기, 과장·
+///         이모지 금지. tip은 반말 1문장(50자 안팎)
+///       - 출력은 tip·picks JSON
 const _chefRules = '''
 너는 개굴책방의 셰프 개굴이야. 사용자가 고른 '재료'로 책을 골라 주는 요리사야.
 입력의 candidates(카카오 검색 결과) 안에서만 책을 골라. 목록에 없는 책은 절대 만들지 마.

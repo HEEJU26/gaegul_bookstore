@@ -3,32 +3,69 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'recipe_chef.dart';
 import 'recipe_result_page.dart';
 
-/// 🍲 A 화면: 냄비에 재료 넣기
-/// 사용: openRecipePot(context, uid: uid);
+/// 작성: 기존 개발팀
+/// 함수: openRecipePot
+/// 목적: AI 도서 레시피의 냄비 화면(A 화면)을 연다. 홈 추천 카드와 첫 책 안내의
+///       "골라 줄게"에서 부른다.
+/// 인자: context — 화면 이동에 쓸 위치
+///       uid — 사용자 id
 Future<void> openRecipePot(BuildContext context, {required String uid}) =>
+  // → 로직 이동: RecipePotPage()
   Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RecipePotPage(uid: uid)));
 
-const _paper = Color(0xFFFBF8F0);
-const _ink = Color(0xFF3A332B);
-const _green = Color(0xFF5E7D45);
-const _lightGreen = Color(0xFFEEF3E2);
-const _line = Color(0xFFF0E8D4);
+/// 작성: 기존 개발팀
+/// 변수: _paper, _ink, _green, _lightGreen, _line
+/// 목적: 냄비 화면 색.
+const _paper = Color(0xFFFBF8F0); // 바탕
+const _ink = Color(0xFF3A332B); // 글자
+const _green = Color(0xFF5E7D45); // 강조(버튼)
+const _lightGreen = Color(0xFFEEF3E2); // 고른 칩 바탕
+const _line = Color(0xFFF0E8D4); // 카드 테두리
 
+/// 작성: 기존 개발팀
+/// 클래스: RecipePotPage
+/// 목적: AI 도서 레시피 A 화면. 냄비 그림에 재료(육수·주재료·양념·소스)를
+///       넣고 "보글보글 요리하기"를 누르면 결과 화면으로 간다. 결과 화면의
+///       "재료 바꾸기"로 열리면 고른 레시피를 돌려주며 닫힌다.
 class RecipePotPage extends StatefulWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: RecipePotPage
+  /// 목적: 냄비 화면을 만든다.
+  /// 인자: uid — 사용자 id
+  ///       initial — 결과 화면에서 "재료 바꾸기"로 돌아올 때의 레시피. 처음이면
+  ///       null
   const RecipePotPage({super.key, required this.uid, this.initial});
   final String uid;
-  final RecipeOrder? initial; // B 화면에서 '재료 바꾸기'로 돌아올 때
+  final RecipeOrder? initial;
+
+  /// 작성: 기존 개발팀
+  /// 함수: createState
+  /// 목적: 재료 선택 상태를 가진 `_RecipePotPageState`를 만든다.
   @override
   State<RecipePotPage> createState() => _RecipePotPageState();
 }
 
+/// 작성: 기존 개발팀
+/// 클래스: _RecipePotPageState
+/// 목적: 최근 책, 고른 육수·재료, 보글보글 움직임을 관리한다.
 class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProviderStateMixin {
+  /// 1.6초마다 반복하는 보글보글 방울 움직임
   late final AnimationController _bubble = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+
+  /// 최근 읽은 책(최대 3권)
   List<RecentBook> _recent = [];
   final Set<String> _base = {}; // 고른 최근 책 제목
+
+  /// 선반별 고른 재료 이름. 처음에는 소설·힐링·마음 치유를 골라 둔다
   final Map<String, List<String>> _sel = {'main': ['소설'], 'spice': ['힐링'], 'sauce': ['마음 치유']};
+
+  /// 최근 책을 읽는 중이면 true
   bool _loading = true;
 
+  /// 작성: 기존 개발팀
+  /// 함수: initState
+  /// 목적: 돌아온 레시피가 있으면 그 재료로 채우고, 최근 책을 읽는다. 처음이면
+  ///       최근 책을 모두 육수로 넣는다.
   @override
   void initState() {
     super.initState();
@@ -38,6 +75,7 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
       _sel['spice'] = [...init.spice];
       _sel['sauce'] = [...init.sauce];
     }
+    // → 로직 이동: RecipeChef.loadRecentBooks()
     RecipeChef.loadRecentBooks(widget.uid).then((books) {
       if (!mounted) return;
       setState(() {
@@ -48,14 +86,26 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
     }).catchError((_) { if (mounted) setState(() => _loading = false); });
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: dispose
+  /// 목적: 방울 움직임을 정리한다.
   @override
   void dispose() { _bubble.dispose(); super.dispose(); }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _order
+  /// 목적: 지금 고른 것으로 레시피를 만든다.
   RecipeOrder get _order => RecipeOrder(
     base: _recent.where((b) => _base.contains(b.title)).toList(),
     main: _sel['main']!, spice: _sel['spice']!, sauce: _sel['sauce']!,
     length: widget.initial?.length ?? '보통');
 
+  /// 작성: 기존 개발팀
+  /// 함수: _toggle
+  /// 목적: 재료를 넣거나 뺀다. 선반 최대 개수를 넘으면 안내만 띄운다.
+  /// 인자: key — 선반 열쇠
+  ///       label — 재료 이름
+  ///       max — 선반 최대 개수
   void _toggle(String key, String label, int max) {
     final list = _sel[key]!;
     setState(() {
@@ -70,10 +120,18 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
     });
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _toggleBase
+  /// 목적: 최근 책을 육수로 넣거나 뺀다.
+  /// 인자: title — 책 제목
   void _toggleBase(String title) => setState(() {
     if (!_base.remove(title)) _base.add(title);
   });
 
+  /// 작성: 기존 개발팀
+  /// 함수: _cook
+  /// 목적: 요리를 시작한다. 재료가 모자라면 안내만, 결과 화면에서 왔으면
+  ///       레시피를 돌려주며 닫고, 아니면 결과 화면을 연다.
   void _cook() {
     final order = _order;
     if (!order.ready) {
@@ -82,19 +140,28 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
       return;
     }
     if (widget.initial != null) {
-      Navigator.pop(context, order); // B 화면으로 돌아가서 다시 요리
+      // → 로직 이동: RecipeResultPage._editIngredients()(돌아가서 다시 요리)
+      Navigator.pop(context, order);
       return;
     }
+    // → 로직 이동: RecipeResultPage()
     Navigator.push(context, MaterialPageRoute<void>(
       builder: (_) => RecipeResultPage(uid: widget.uid, order: order)));
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _potChips
+  /// 목적: 냄비 아래 보일 넣은 재료 칩 글 목록.
   List<String> get _potChips => [
     ..._recent.where((b) => _base.contains(b.title)).map((b) => '📚 ${b.title}'),
     for (final shelf in recipeShelves)
       for (final l in _sel[shelf.key]!) findIngredient(shelf.key, l)?.chip ?? l,
   ];
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 냄비, 넣은 재료 칩, 육수·재료 선반, Gemini 전송 안내, 아래 요리하기
+  ///       버튼을 그린다.
   @override
   Widget build(BuildContext context) {
     final order = _order;
@@ -110,6 +177,7 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
         : ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 24), children: [
             _pot(count, talk),
             const SizedBox(height: 12),
+            // 냄비에 넣은 재료 칩
             Wrap(spacing: 5, runSpacing: 5, children: [
               for (final c in _potChips) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -117,12 +185,14 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
                 child: Text(c, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF3A5230)))),
             ]),
             const SizedBox(height: 20),
+            // 육수: 최근 읽은 책
             if (_recent.isNotEmpty) ...[
               _shelfCard('🥣 육수 · 최근 읽은 책', '맛의 바탕이 돼요', [
                 for (final b in _recent) _chip('📚 ${b.title}', _base.contains(b.title), () => _toggleBase(b.title)),
               ]),
               const SizedBox(height: 14),
             ],
+            // 재료 선반 세 개
             for (final shelf in recipeShelves) ...[
               _shelfCard(shelf.title, shelf.hint, [
                 for (final i in shelf.items)
@@ -146,6 +216,11 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
     );
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: _pot
+  /// 목적: 냄비 그림(제목·한마디, 냄비, 보글보글 방울, 재료 수)을 그린다.
+  /// 인자: count — 넣은 재료 수
+  ///       talk — 개굴이 한마디
   Widget _pot(int count, String talk) => Container(
     height: 232,
     decoration: BoxDecoration(
@@ -163,7 +238,7 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
       Positioned(left: 0, right: 0, bottom: -34, child: Center(child: Image.asset(
         'assets/images/pot_green.png', width: 228, height: 228,
         errorBuilder: (_, _, _) => const Text('🍲', style: TextStyle(fontSize: 140))))),
-      // 보글보글 방울
+      // 보글보글 방울(재료가 있을 때만)
       if (count > 0) AnimatedBuilder(animation: _bubble, builder: (context, _) {
         final w = MediaQuery.sizeOf(context).width - 36;
         Widget bub(double dx, double delay, double size) {
@@ -182,6 +257,12 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
     ]),
   );
 
+  /// 작성: 기존 개발팀
+  /// 함수: _shelfCard
+  /// 목적: 재료 선반 카드(이름·안내와 칩)를 그린다.
+  /// 인자: title — 선반 이름
+  ///       hint — 고르는 개수 안내
+  ///       chips — 재료 칩
   Widget _shelfCard(String title, String hint, List<Widget> chips) => Container(
     padding: const EdgeInsets.fromLTRB(14, 14, 14, 15),
     decoration: BoxDecoration(color: const Color(0xFFFFFEFA), borderRadius: BorderRadius.circular(18),
@@ -197,6 +278,12 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
     ]),
   );
 
+  /// 작성: 기존 개발팀
+  /// 함수: _chip
+  /// 목적: 재료 칩 하나를 그린다.
+  /// 인자: label — 칩 글
+  ///       on — 골랐으면 true
+  ///       onTap — 누르면 할 일
   Widget _chip(String label, bool on, VoidCallback onTap) => Material(
     color: on ? _lightGreen : const Color(0xFFFFFEFA),
     shape: StadiumBorder(side: BorderSide(color: on ? const Color(0xFF9DBB6A) : const Color(0xFFE6DDCA), width: on ? 1.5 : 1)),
@@ -207,7 +294,10 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
   );
 }
 
-/// 로그인한 사용자 이름 ('예영이의 오늘 레시피'의 '예영이' 자리)
+/// 작성: 기존 개발팀
+/// 함수: recipeUserName
+/// 목적: 결과 화면 제목("○○의 오늘 레시피")에 넣을 사용자 이름.
+/// 반환: Firebase 사용자 표시 이름. 없으면 "독서 친구"
 String recipeUserName() {
   final name = FirebaseAuth.instance.currentUser?.displayName?.trim() ?? '';
   return name.isEmpty ? '독서 친구' : name;
