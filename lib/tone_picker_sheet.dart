@@ -119,19 +119,3 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
   }
 }
 
-/// 개굴이 말풍선 위에 붙일 이름표. (예: 🧊 팩트개굴)
-class ToneNameTag extends StatelessWidget {
-  final GaegulTone tone;
-  const ToneNameTag(this.tone, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(999)),
-      child: Text('${tone.emoji} ${tone.name}',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone.fg)),
-    );
-  }
-}

@@ -98,14 +98,6 @@ String archiveUserWords(ArchiveDocument story) {
   }
   return '';
 }
-String archiveFrogWords(ArchiveDocument story) {
-  final messages = story.data['messages'];
-  if (messages is! List) return '';
-  for (final message in messages.reversed.whereType<Map>()) {
-    if (message['role'] == 'assistant' && archiveText(message['content']).isNotEmpty) return archiveText(message['content']);
-  }
-  return '';
-}
 String archiveHighlight(ArchiveDocument story) {
   final body = story.data['body'];
   final marks = story.data['highlights'];
