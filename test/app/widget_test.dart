@@ -34,7 +34,7 @@ void main() {
   });
 
   testWidgets('로그인 화면에 Google 시작 버튼과 가입 안내가 보인다', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: AuthPage(ready: false)));
+    await tester.pumpWidget(const MaterialApp(home: AuthPage()));
     await tester.pumpAndSettle();
 
     expect(find.text('개굴책방'), findsOneWidget);

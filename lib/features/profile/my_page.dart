@@ -18,35 +18,16 @@ const _sage = Color(0xFF96A77B); // 진행 막대·아이콘
 const _danger = Color(0xFFE34B40); // 탈퇴 같은 위험 동작
 
 /// 작성: 기존 개발팀
-/// 클래스: MyBookStory
-/// 목적: 마이페이지에 넘기는 이야기 한 편(책 제목·표지·누르면 할 일).
-///       `MyPage`가 받기만 하고 화면에 쓰지 않는다.
-class MyBookStory {
-  /// 작성: 기존 개발팀
-  /// 함수: MyBookStory
-  /// 목적: 이야기 한 편 값을 만든다.
-  /// 인자: title — 책 제목
-  ///       coverUrl — 표지 주소. 없으면 null
-  ///       onTap — 누르면 할 일. 없으면 null
-  const MyBookStory({required this.title, this.coverUrl, this.onTap});
-  final String title;
-  final String? coverUrl;
-  final VoidCallback? onTap;
-}
-
-/// 작성: 기존 개발팀
 /// 클래스: MyPage
 /// 목적: 마이페이지 화면. 친밀도 카드(프로필 사진·닉네임·단계 막대),
 ///       통계(함께한 날·남긴 이야기·다 읽은 책), 설정(내 정보 수정·로그아웃·
 ///       회원탈퇴)을 보여 준다. 하단 탭은 `LibraryShell`이 그린다.
 class MyPage extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: MyPage
   /// 목적: 마이페이지를 만든다.
-  /// 인자: `onBack`, `onRecommendations`, `friendship`, `stories`,
-  ///       `readingMinutes`, `storiesLoading`, `recommendationsLoading` — 받기만
-  ///       하고 화면에 쓰지 않는 값
-  ///       onLogin — 로그아웃 상태에서 로그인 메뉴를 누르면 부른다
+  /// 인자: onLogin — 로그아웃 상태에서 로그인 메뉴를 누르면 부른다
   ///       onLogout — 로그아웃할 때 부른다
   ///       onAllStories — "남긴 이야기" 통계를 누르면 부른다
   ///       onDeleteAccount — 탈퇴 처리 함수. null이면
@@ -55,20 +36,14 @@ class MyPage extends StatefulWidget {
   ///       reviewCount — 남긴 이야기 수. 불러오기 전이면 null
   ///       recordsError — 기록 읽기 오류 문구. 없으면 null
   ///       avatarAsset — 프로필 사진이 없을 때 보일 기본 그림 경로
-  const MyPage({super.key, required this.onBack, required this.onLogin,
-    required this.onLogout, required this.onAllStories, this.onRecommendations,
-    this.onDeleteAccount, this.friendship, this.stories = const [],
-    this.readingMinutes, this.completedBooks, this.reviewCount,
-    this.storiesLoading = false, this.recommendationsLoading = false,
-    this.recordsError, this.avatarAsset = 'assets/images/frog_reading.png'});
-  final VoidCallback onBack, onAllStories;
-  final VoidCallback? onRecommendations;
+  const MyPage({super.key, required this.onLogin, required this.onLogout,
+    required this.onAllStories, this.onDeleteAccount, this.completedBooks,
+    this.reviewCount, this.recordsError,
+    this.avatarAsset = 'assets/images/frog_reading.png'});
+  final VoidCallback onAllStories;
   final Future<void> Function() onLogin, onLogout;
   final Future<void> Function()? onDeleteAccount;
-  final double? friendship;
-  final List<MyBookStory> stories;
-  final int? readingMinutes, completedBooks, reviewCount;
-  final bool storiesLoading, recommendationsLoading;
+  final int? completedBooks, reviewCount;
   final String? recordsError;
   final String avatarAsset;
 
@@ -207,7 +182,7 @@ class _MyPageState extends State<MyPage> {
           Container(width: 72, height: 72, padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFEAEAD8),
               border: Border.all(color: const Color(0xFFC6C6AA), width: 1.2)),
-            child: ProfilePhoto(uid: user?.uid, size: 56, photoUrl: user?.photoURL,
+            child: ProfilePhoto(uid: user?.uid, size: 56,
               fallback: _frog(56))),
           const SizedBox(width: 16),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

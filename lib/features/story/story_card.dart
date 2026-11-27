@@ -67,11 +67,11 @@ List<TextSpan> storyBodySpans(String body, List<StoryHighlight> marks) {
 ///       책 정보, 내 말, 본문(형광펜), 달라진 생각, 개굴이 한마디를 그린다.
 class StoryCard extends StatelessWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: StoryCard
   /// 목적: 카드를 만든다.
   /// 인자: bookTitle — 책 제목
   ///       author — 저자
-  ///       title — 이야기 제목(지금 카드에는 그리지 않는다)
   ///       body — 본문
   ///       storyId — 이야기 id(예전 기록의 그림·한마디 고르기에 쓴다)
   ///       coverUrl — 표지 주소
@@ -82,11 +82,11 @@ class StoryCard extends StatelessWidget {
   ///       bodyWidget — 본문 대신 그릴 위젯(형광펜 편집용). 없으면 기본 본문
   ///       cardCaption — 책 정보 아래 작은 글
   const StoryCard({super.key, required this.bookTitle, required this.author,
-    required this.title, required this.body, required this.storyId,
+    required this.body, required this.storyId,
     this.coverUrl = '', this.details, this.messages = const [],
     this.style = const StoryCardStyle(), this.highlights = const [], this.bodyWidget,
     this.cardCaption = '나의 이야기 카드'});
-  final String bookTitle, author, title, body, storyId, coverUrl;
+  final String bookTitle, author, body, storyId, coverUrl;
   final String cardCaption;
   final StoryDetails? details;
   final Iterable<dynamic> messages;

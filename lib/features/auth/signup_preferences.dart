@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: signupTopics
@@ -60,12 +59,6 @@ class SignupPreferences {
 /// 목적: 가입 정보를 `readingProfiles/{uid}` 문서에 읽고 쓴다.
 class SignupPreferenceStore {
   /// 작성: 기존 개발팀
-  /// 변수: _newUsers
-  /// 목적: 이번 실행에서 새로 가입한 사용자 id. `markNew`가 넣고 완료 때 빼지만
-  ///       읽는 곳이 없다.
-  static final _newUsers = <String>{};
-
-  /// 작성: 기존 개발팀
   /// 함수: _ref
   /// 목적: 사용자의 가입 정보 문서 위치를 돌려준다.
   /// 인자: uid — 사용자 id
@@ -83,18 +76,6 @@ class SignupPreferenceStore {
   }
 
   /// 작성: 기존 개발팀
-  /// 함수: markNew
-  /// 목적: 새 가입자라고 기기에 표시한다(`signup_pending_{uid}`). 지금은 부르는
-  ///       곳이 없다.
-  /// 인자: uid — 사용자 id
-  /// 반환: 없음. 기기 저장에 실패하면 `StateError`
-  static Future<void> markNew(String uid) async {
-    _newUsers.add(uid);
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setBool('signup_pending_$uid', true)) throw StateError('가입 진행 상태를 저장하지 못했어요. 다시 시도해 주세요.');
-  }
-
-  /// 작성: 기존 개발팀
   /// 함수: read
   /// 목적: 서버에서 가입 정보 문서를 읽는다(캐시를 쓰지 않는다).
   /// 인자: uid — 사용자 id
@@ -107,18 +88,16 @@ class SignupPreferenceStore {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:31 · 박건준
   /// 함수: pending
   /// 목적: 가입 절차가 남았는지 서버의 완료 기록으로만 판단한다.
   ///       문서가 없으면 트랜잭션으로 빈 문서를 만들어 가입 절차를 시작한다.
   /// 인자: uid — 사용자 id
-  /// 반환: 남은 가입 정보. 이미 마쳤으면 null(기기의 가입 진행 값도 지운다)
+  /// 반환: 남은 가입 정보. 이미 마쳤으면 null
   static Future<SignupPreferences?> pending(String uid) async {
     _owner(uid);
-    final prefs = await SharedPreferences.getInstance();
     final current = await read(uid);
-    if (current?.completed == true) {
-      _newUsers.remove(uid); await prefs.remove('signup_pending_$uid'); return null;
-    }
+    if (current?.completed == true) return null;
     if (current != null) return current;
     final stored = await FirebaseFirestore.instance.runTransaction<SignupPreferences>((tx) async {
       _owner(uid);
@@ -133,6 +112,7 @@ class SignupPreferenceStore {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:31 · 박건준
   /// 함수: save
   /// 목적: 가입 정보를 `readingProfiles/{uid}`에 저장한다. 완료 저장이면
   ///       Firebase 사용자 표시 이름도 닉네임으로 바꾼다.
@@ -155,10 +135,5 @@ class SignupPreferenceStore {
     await _ref(uid).update({'nickname': name, 'topics': data.topics, 'genres': data.genres,
       'completed': complete, 'updatedAt': FieldValue.serverTimestamp()});
     _owner(uid);
-    if (complete) {
-      _newUsers.remove(uid);
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('signup_pending_$uid');
-    }
   }
 }

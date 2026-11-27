@@ -39,7 +39,7 @@ void main() {
     await tester.pumpWidget(frame(LibraryNavigationScope(
       onHome: () => destinations.add('home'), onRecords: () => destinations.add('books'),
       onStories: () => destinations.add('stories'), child: StatefulBuilder(builder: (context, update) =>
-        ReviewStoryView(bookTitle: '신데렐라', author: '저자', title: '참는 것도 선택',
+        ReviewStoryView(bookTitle: '신데렐라', author: '저자',
           body: '나는 등장인물의 선택을 다시 생각했다.', storyId: 'story-1', storyDetails: details,
           completed: saved, blocked: false, highlights: const [],
           onHighlightsChanged: (_) {}, onEdit: () {}, style: style, hasUnsavedHighlights: dirty,
@@ -73,7 +73,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(frame(ReviewStoryView(bookTitle: '매우 긴 책 제목으로 줄바꿈 확인',
-      author: '저자', title: '나의 생각', body: List.filled(20, '여러 시선으로 생각해 봤다.').join('\n\n'),
+      author: '저자', body: List.filled(20, '여러 시선으로 생각해 봤다.').join('\n\n'),
       storyDetails: details, completed: false, blocked: false, highlights: const [],
       onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}), scale: 2));
     await tester.pumpAndSettle();
@@ -110,7 +110,7 @@ void main() {
       Positioned.fill(child: OverflowBox(alignment: Alignment.topCenter,
         minWidth: 320, maxWidth: 320, minHeight: 0, maxHeight: double.infinity,
         child: RepaintBoundary(key: key, child: Material(child: StoryCard(
-          bookTitle: '모순', author: '양귀자', title: '나의 이야기', storyId: 'image-test',
+          bookTitle: '모순', author: '양귀자', storyId: 'image-test',
           body: List.filled(30, '한 줄씩 오래 남길 이야기').join('\n'), details: details))))),
       const Positioned.fill(child: ColoredBox(color: storyBackground)),
     ])));

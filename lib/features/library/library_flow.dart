@@ -6,7 +6,6 @@ import 'kakao_book_api.dart';
 import 'shelf_repository.dart';
 import '../conversation/reading_pages.dart';
 import '../../app/library_navigation.dart';
-import '../../app/bookmark_completion.dart';
 import '../../app/app_bottom_bar.dart';
 import '../home/reading_hub.dart';
 
@@ -74,9 +73,6 @@ class _LibraryShellState extends State<LibraryShell> {
   /// 안쪽 Navigator의 화면 전환 관찰자
   final _routeObserver = RouteObserver<ModalRoute<dynamic>>();
 
-  /// 이야기 저장 축하 이벤트 대기열. 로그인 계정이 바뀌면 비운다
-  final _completions = BookmarkCompletionQueue();
-
   /// 이야기 화면의 전체 화면(하단 탭 숨김) 요청 모음
   final _storyPresentation = StoryPresentationController();
 
@@ -96,14 +92,14 @@ class _LibraryShellState extends State<LibraryShell> {
   StreamSubscription<User?>? _auth;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:30 · 박건준
   /// 함수: initState
-  /// 목적: 로그인 상태를 구독한다. 계정이 바뀌면 축하 대기열과 쌓인 화면을
-  ///       비우고 홈 탭으로 돌아간다.
+  /// 목적: 로그인 상태를 구독한다. 계정이 바뀌면 쌓인 화면을 비우고 홈
+  ///       탭으로 돌아간다.
   @override void initState() {
     super.initState(); _uid = FirebaseAuth.instance.currentUser?.uid;
     _auth = FirebaseAuth.instance.authStateChanges().listen((u) {
       if (!mounted || u?.uid == _uid) return;
-      _completions.clear();
       _nav.currentState?.popUntil((r) => r.isFirst);
       setState(() { _uid = u?.uid; _tab = 0; });
       _rebuild.value++;
@@ -111,9 +107,10 @@ class _LibraryShellState extends State<LibraryShell> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:30 · 박건준
   /// 함수: dispose
   /// 목적: 구독과 제어기들을 정리한다.
-  @override void dispose() { _auth?.cancel(); _completions.dispose(); _storyPresentation.dispose(); _rebuild.dispose(); super.dispose(); }
+  @override void dispose() { _auth?.cancel(); _storyPresentation.dispose(); _rebuild.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
   /// 함수: _select
@@ -127,12 +124,13 @@ class _LibraryShellState extends State<LibraryShell> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:30 · 박건준
   /// 함수: build
   /// 목적: 탭 전환 연결점 아래 안쪽 Navigator를 두고, 이야기 전체 화면이
   ///       아닐 때만 하단 탭을 그린다. 뒤로 가기는 안쪽 Navigator부터 닫는다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: _paper,
     body: LibraryNavigationScope(onHome: () => _select(0), onRecords: () => _select(1),
-      onStories: () => _select(1, stories: true), completions: _completions,
+      onStories: () => _select(1, stories: true),
       storyPresentation: _storyPresentation,
       child: NavigatorPopHandler<Object?>(
       onPopWithResult: (_) { _nav.currentState?.maybePop(); },
@@ -148,6 +146,7 @@ class _LibraryShellState extends State<LibraryShell> {
   final _rebuild = ValueNotifier<int>(0);
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: _root
   /// 목적: 선택된 탭의 첫 화면을 만든다. 마이페이지는 `ReadingMyPage`, 홈과
   ///       기록 보관소는 `ReadingHub`(보관소는 `archive: true`)다.
@@ -157,7 +156,7 @@ class _LibraryShellState extends State<LibraryShell> {
     if (_tab == 2) {
       // → 로직 이동: ReadingMyPage()
       return ReadingMyPage(key: ValueKey(_uid), uid: _uid,
-      onBack: () => _select(0), onLogin: widget.onLogin, onLogout: widget.onLogout,
+      onLogin: widget.onLogin, onLogout: widget.onLogout,
       onAllStories: () => _select(1, stories: true));
     }
     // → 로직 이동: ReadingHub()

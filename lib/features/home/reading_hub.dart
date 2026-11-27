@@ -231,7 +231,7 @@ class _ReadingHubState extends State<ReadingHub> {
             width: 40, height: 40, padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: const Color(0xFFE9E6D1), shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFDCD5BF))),
-            child: ProfilePhoto(uid: widget.uid, size: 30, photoUrl: user?.photoURL,
+            child: ProfilePhoto(uid: widget.uid, size: 30,
                 fallback: _frog(30)),
           )),
         )),
@@ -317,6 +317,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: _archive
   /// 목적: 기록 보관소 탭을 그린다.
   /// 인자: books — 서재 책(최근순)
@@ -325,9 +326,7 @@ class _ReadingHubState extends State<ReadingHub> {
   Widget _archive(List<HubDoc> books, List<HubDoc> reviews) => ArchiveDashboard(
     key: ValueKey('archive-${widget.uid}'), uid: widget.uid!, books: books, reviews: reviews,
     initialStories: widget.initialArchiveStories,
-    onOpenBook: widget.onBook, onRegister: widget.onRegister,
-    // → 로직 이동: ReviewWorkspace()
-    onOpenReview: (id, cover, bookId) => _review(context, widget.uid!, id, cover, bookId: bookId),
+    onOpenBook: widget.onBook,
     // → 로직 이동: showStoryLauncher()
     onTalkBook: (id, data) => showStoryLauncher(context, uid: widget.uid!, bookId: id, data: data),
   );

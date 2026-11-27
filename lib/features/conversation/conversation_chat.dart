@@ -30,7 +30,7 @@ bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversation
 ///       입력창을 그린다. 데이터 저장은 부르는 쪽(`ReviewWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:25 · 박건준
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -46,9 +46,6 @@ class ConversationChat extends StatefulWidget {
   ///       onContinue — 이야기 제안 뒤 "조금 더 이야기할래"를 누르면 부른다
   ///       onRetryBook — 책 소개를 다시 확인할 때 부른다
   ///       onRetry — 실패한 답을 다시 보낼 때 부른다
-  ///       `bookCompleted`, `registeredAt`, `completedAt`,
-  ///       `conversationStartedAt` —
-  ///       받기만 하고 화면에 쓰지 않는 값
   ///       `bookTitle`, `author`, `publisher`, `coverUrl` — 책 머리말 정보
   ///       pendingText — 보냈지만 아직 저장되지 않은 사용자 말
   ///       failed — 마지막 요청이 실패했으면 true
@@ -58,17 +55,15 @@ class ConversationChat extends StatefulWidget {
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
     this.onChoice, this.onContinue, this.onRetryBook, this.onRetry,
-    this.bookCompleted = false, this.bookTitle = '', this.author = '',
-    this.publisher = '', this.coverUrl = '', this.registeredAt, this.completedAt,
-    this.conversationStartedAt, this.pendingText, this.failed = false, this.bookNotice = '', this.failureText = ''});
+    this.bookTitle = '', this.author = '', this.publisher = '', this.coverUrl = '',
+    this.pendingText, this.failed = false, this.bookNotice = '', this.failureText = ''});
   final List<Map> messages;
   final TextEditingController controller;
   final ReplyRevealController reveal;
   final FrogPoseController poses;
-  final bool blocked, thinking, bookCompleted, failed;
+  final bool blocked, thinking, failed;
   final String bookTitle, author, publisher, coverUrl, bookNotice, failureText;
   final String? pendingText;
-  final DateTime? registeredAt, completedAt, conversationStartedAt;
   final VoidCallback onSend, onTopic, onDraft;
   final ValueChanged<int>? onChoice;
   final VoidCallback? onContinue, onRetryBook, onRetry;

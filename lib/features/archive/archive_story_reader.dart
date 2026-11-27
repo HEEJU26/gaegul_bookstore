@@ -315,7 +315,7 @@ class _StoryPagerState extends State<_StoryPager> {
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 340),
         child: StoryCard(bookTitle: group.title, author: group.author,
-          title: archiveStoryTitle(story), body: body, storyId: story.id, coverUrl: group.cover,
+          body: body, storyId: story.id, coverUrl: group.cover,
           cardCaption: '${index + 1}번째 이야기 카드',
           details: StoryDetails.read(story.data['storyDetails']),
           style: StoryCardStyle.read(story.data['storyStyle']),

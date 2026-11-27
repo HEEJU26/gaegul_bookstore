@@ -18,12 +18,6 @@ class SocialAuth {
   static Future<void>? _googleReady;
 
   /// 작성: 기존 개발팀
-  /// 함수: initialize
-  /// 목적: 본문이 비어 있고 부르는 곳도 없다. 초기화는 `google()`에서
-  ///       처음 로그인할 때 한다.
-  static Future<void> initialize() async {}
-
-  /// 작성: 기존 개발팀
   /// 함수: google
   /// 목적: Google 계정으로 Firebase에 로그인한다. 웹은 팝업, 앱은 Google
   ///       로그인 화면에서 받은 ID 토큰으로 로그인한다.

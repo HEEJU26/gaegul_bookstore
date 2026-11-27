@@ -16,10 +16,11 @@ export 'story_card.dart' show storyBackground, storyLayoutScale;
 ///       그린다.
 class ReviewStoryView extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: ReviewStoryView
   /// 목적: 카드 보기 화면을 만든다.
   /// 인자: `bookTitle`, `author`, `coverUrl` — 책 정보
-  ///       `title`, `body` — 이야기 제목·본문
+  ///       body — 이야기 본문
   ///       completed — 책갈피로 저장을 마쳤으면 true
   ///       blocked — 요청 처리 중이면 true
   ///       onEdit — 수정하기를 누르면 부른다
@@ -33,19 +34,15 @@ class ReviewStoryView extends StatefulWidget {
   ///       hasUnsavedHighlights — 저장하지 않은 수정이 있으면 true
   ///       saveSequence — 저장 성공 번호. 늘면 저장 안내를 띄운다
   ///       `storyId`, `storyDetails`, `messages` — 카드 정보
-  ///       `onChat`, `onSaveAndHome`, `onHome`, `onDelete` — 예전 호출 코드와
-  ///       맞추려고
-  ///       남긴 값. 이 화면에서는 쓰지 않는다
   const ReviewStoryView({super.key, required this.bookTitle, required this.author,
-    required this.title, required this.body, required this.completed,
+    required this.body, required this.completed,
     required this.blocked, this.coverUrl = '', required this.onEdit,
     required this.onSave, required this.onRecords, required this.highlights,
     required this.onHighlightsChanged, this.style = const StoryCardStyle(),
     this.onStyleChanged, this.onExportingChanged, this.hasUnsavedHighlights = false,
     this.saveSequence = 0,
-    this.storyId = '', this.storyDetails, this.messages = const [],
-    this.onChat, this.onSaveAndHome, this.onHome, this.onDelete});
-  final String bookTitle, author, title, body, coverUrl, storyId;
+    this.storyId = '', this.storyDetails, this.messages = const []});
+  final String bookTitle, author, body, coverUrl, storyId;
   final StoryDetails? storyDetails;
   final List<Map> messages;
   final StoryCardStyle style;
@@ -56,7 +53,6 @@ class ReviewStoryView extends StatefulWidget {
   final ValueChanged<StoryCardStyle>? onStyleChanged;
   final ValueChanged<bool>? onExportingChanged;
   final VoidCallback onEdit, onSave, onRecords;
-  final VoidCallback? onChat, onSaveAndHome, onHome, onDelete;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -300,11 +296,12 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       ])));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: _card
   /// 목적: 이 화면의 값으로 이야기 카드를 만든다.
   /// 인자: interactive — 형광펜 편집 본문을 쓰면 true(이미지 저장은 false)
   StoryCard _card({bool interactive = true}) => StoryCard(
-    bookTitle: widget.bookTitle, author: widget.author, title: widget.title,
+    bookTitle: widget.bookTitle, author: widget.author,
     body: widget.body, storyId: widget.storyId, coverUrl: widget.coverUrl,
     details: widget.storyDetails, messages: widget.messages, style: widget.style,
     highlights: widget.highlights, bodyWidget: interactive ? _body() : null);

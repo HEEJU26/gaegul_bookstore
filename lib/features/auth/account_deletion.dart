@@ -34,6 +34,7 @@ class AccountDeletion {
   static bool _running = false;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:31 · 박건준
   /// 함수: deleteCurrentAccount
   /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다.
   ///       1. Google로 본인을 다시 확인한다. 취소하거나 다른 계정을 고르면
@@ -43,7 +44,7 @@ class AccountDeletion {
   ///          (`predictions`, `sessions` 포함), `savedQuotes`를 묶음으로 지운다
   ///       4. `readingProfiles/{uid}`와 `readingUsers/{uid}`를 지운다
   ///       5. 다른 기기가 새로 쓴 기록이 없을 때만 로그인 계정을 지운다
-  ///       6. 기기에 남은 검색 기록·가입 진행 값을 지우고 로그아웃한다
+  ///       6. 기기에 남은 검색 기록을 지우고 로그아웃한다
   ///       단계마다 로그인 계정이 바뀌지 않았는지 확인한다.
   /// 반환: 없음. 실패하면 단계와 이미 지운 기록이 있는지를 담은
   ///       `AccountDeletionException`
@@ -133,7 +134,6 @@ class AccountDeletion {
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('kakao_book_search_history_$uid');
-        await prefs.remove('signup_pending_$uid');
         await prefs.remove('archive_story_search_history_$uid');
       } catch (_) {}
       if (auth.currentUser == null) {

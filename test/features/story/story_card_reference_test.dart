@@ -39,7 +39,7 @@ void main() {
       onStories: () => destinations.add('stories'),
       child: StatefulBuilder(builder: (context, change) {
         update = change;
-        return ReviewStoryView(bookTitle: '모순', author: '양귀자', title: '다른 시선',
+        return ReviewStoryView(bookTitle: '모순', author: '양귀자',
           body: '나는 이야기를 통해 다른 시선도 생각해 봤다.', storyDetails: details,
           completed: saved, hasUnsavedHighlights: dirty, saveSequence: sequence,
           blocked: false, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {},
@@ -100,7 +100,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)), child: child!),
       home: Scaffold(body: ReviewStoryView(bookTitle: '길게 이어지는 책 제목', author: '저자',
-        title: '내 이야기', body: List.filled(25, '서로 다른 시선으로 다시 생각해 보았다.').join('\n\n'),
+        body: List.filled(25, '서로 다른 시선으로 다시 생각해 보았다.').join('\n\n'),
         storyDetails: details, completed: false, blocked: false,
         highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}))));
     await tester.pumpAndSettle();
@@ -113,7 +113,7 @@ void main() {
     testWidgets('너비 $width에서도 종이와 본문 글자 비율이 같다', (tester) async {
       phone(tester, Size(width, 920));
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReviewStoryView(
-        bookTitle: '신데렐라', author: '샤를 페로', title: '다시 생각한 선택',
+        bookTitle: '신데렐라', author: '샤를 페로',
         body: '그 사람에게는 다른 이유가 있었을지도 모르겠다.', storyDetails: details,
         completed: false, blocked: false, highlights: const [],
         onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}))));
@@ -136,7 +136,7 @@ void main() {
   testWidgets('짧은 예전 이야기에 키 큰 빈 종이나 화면 높이만 한 버튼 간격이 없다', (tester) async {
     phone(tester, const Size(360, 1100));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReviewStoryView(
-      bookTitle: '나의 책', author: '저자', title: '나의 이야기', body: '마지막 장면이 기억에 남았다.',
+      bookTitle: '나의 책', author: '저자', body: '마지막 장면이 기억에 남았다.',
       completed: false, blocked: false, highlights: const [],
       onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}))));
     await tester.pumpAndSettle();

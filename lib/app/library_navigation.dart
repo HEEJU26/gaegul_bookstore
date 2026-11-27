@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'bookmark_completion.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: LibraryDestination
@@ -8,26 +7,26 @@ import 'bookmark_completion.dart';
 enum LibraryDestination { home, records, stories }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:30 · 박건준
 /// 클래스: LibraryNavigationScope
 /// 목적: 중첩 Navigator 안의 화면에서도 실제 하단 탭을 바꿀 수 있게 하는
 ///       연결점. 앱 셸(`LibraryShell`)이 위에 두고, 안쪽 화면은 `maybeOf`로
-///       찾아 쓴다. 축하 이벤트 대기열과 전체 화면 모드 제어기도 함께 넘긴다.
+///       찾아 쓴다. 전체 화면 모드 제어기도 함께 넘긴다.
 class LibraryNavigationScope extends InheritedWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:30 · 박건준
   /// 함수: LibraryNavigationScope
   /// 목적: 탭 이동 연결점을 만든다.
   /// 인자: onHome — 홈 탭으로 바꾼다
   ///       onRecords — 기록 보관소 책장 탭으로 바꾼다
   ///       child — 연결점 아래 화면
   ///       onStories — 기록 보관소 이야기 탭으로 바꾼다. null이면 `onRecords`
-  ///       completions — 이야기 저장 축하 이벤트 대기열
   ///       storyPresentation — 이야기 화면의 전체 화면(하단 탭 숨김) 제어기
   const LibraryNavigationScope({super.key, required this.onHome,
-    required this.onRecords, required super.child, this.onStories, this.completions,
+    required this.onRecords, required super.child, this.onStories,
     this.storyPresentation});
   final VoidCallback onHome, onRecords;
   final VoidCallback? onStories;
-  final BookmarkCompletionQueue? completions;
   final StoryPresentationController? storyPresentation;
 
   /// 작성: 기존 개발팀
@@ -58,14 +57,15 @@ class LibraryNavigationScope extends InheritedWidget {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:30 · 박건준
   /// 함수: updateShouldNotify
-  /// 목적: 넘기는 함수·대기열·제어기 중 하나라도 바뀌면 아래 화면에 알린다.
+  /// 목적: 넘기는 함수·제어기 중 하나라도 바뀌면 아래 화면에 알린다.
   /// 인자: oldWidget — 이전 연결점
   /// 반환: 바뀐 것이 있으면 true
   @override
   bool updateShouldNotify(covariant LibraryNavigationScope oldWidget) =>
     oldWidget.onHome != onHome || oldWidget.onRecords != onRecords ||
-    oldWidget.completions != completions || oldWidget.onStories != onStories ||
+    oldWidget.onStories != onStories ||
     oldWidget.storyPresentation != storyPresentation;
 }
 

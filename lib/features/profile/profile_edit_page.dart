@@ -223,7 +223,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           // 고른 사진이 있으면 미리보기, 없으면 저장된 프로필 사진
           Center(child: _preview != null
             ? ClipOval(child: Image.memory(_preview!, width: 100, height: 100, fit: BoxFit.cover))
-            : ProfilePhoto(uid: widget.user.uid, size: 100, photoUrl: widget.user.photoURL,
+            : ProfilePhoto(uid: widget.user.uid, size: 100,
                 fallback: Image.asset(widget.avatarAsset, fit: BoxFit.contain,
                   errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: _sage)))),
           Center(child: TextButton.icon(onPressed: _busy ? null : _pick,

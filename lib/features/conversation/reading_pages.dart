@@ -9,7 +9,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'reading_service.dart';
 export 'reading_service.dart' show ReadingApi;
 import '../profile/my_page.dart';
-import '../recommendation/book_recommendation_page.dart';
 import '../../core/data/reading_history.dart';
 import '../../core/data/reading_history_view.dart';
 import '../story/story_drafting_scene.dart';
@@ -20,7 +19,6 @@ import '../../app/library_navigation.dart';
 import '../story/review_repository.dart';
 import '../story/review_version.dart';
 import 'reply_reveal.dart';
-import '../../app/bookmark_completion.dart';
 import 'frog_pose_controller.dart';
 import '../story/review_story_view.dart';
 import 'gaegul_tone.dart';
@@ -67,6 +65,7 @@ class ReviewWorkspace extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:34 · 박건준
 /// 클래스: _ReviewWorkspaceState
 /// 목적: 이야기 문서, 입력·편집 글, 보낼 요청, 화면 단계(입구·대화·보기·
 ///       편집), 성격을 관리한다.
@@ -155,9 +154,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   /// `_dirty`: 저장하지 않은 수정이 있다. `_allowPop`: 뒤로 가기를 허락했다
   bool _busy = false, _editing = false, _viewing = false, _dirty = false, _allowPop = false;
 
-  /// 저장을 마치면 홈 탭으로 가면 true
-  bool _homeAfterSave = false;
-
   /// 마지막 오류 문구
   String? _error;
 
@@ -231,22 +227,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-27 21:24 · 박건준
-  /// 함수: _celebrateSave
-  /// 목적: 처음 저장(완성)이면 축하 이벤트를 앱 셸의 대기열에 넣는다.
-  /// 인자: before — 저장 전 문서
-  ///       after — 저장 후 문서
-  ///       request — 보낸 요청
-  void _celebrateSave(Map<String, dynamic> before, Map<String, dynamic> after,
-      Map<String, dynamic> request) {
-    // → 로직 이동: isFirstBookmarkSave()
-    if (!isFirstBookmarkSave(before: before, after: after, request: request)) return;
-    LibraryNavigationScope.maybeOf(context)?.completions?.add(BookmarkCompletion(
-        uid: widget.uid, reviewId: widget.reviewId, createdAt: after['createdAt'] as Object,
-        title: after['bookTitle'] as String, coverUrl: widget.initialCoverUrl));
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
   /// 함수: _load
   /// 목적: 서버에서 `readingUsers/{uid}/reviews/{reviewId}`를 읽어 화면을
   ///       맞춘다. 대화 중이면 책 배경 자료도 준비하고, 저장된 이야기면 카드
@@ -282,12 +262,12 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:30 · 박건준
   /// 함수: _run
   /// 목적: 요청 하나(chat·draft·save)를 보내고 결과를 서버에서 다시 읽어 화면을
   ///       맞춘다.
   ///       - 같은 요청을 다시 시도하면 처음 만든 요청 id와 문서 버전을 쓴다
   ///       - 저장 뒤 문서가 다른 곳에서 바뀌었으면 오류로 알린다
-  ///       - 처음 완성 저장이면 축하 이벤트를 넣고, 요청이 있으면 홈으로 간다
   /// 인자: action — 요청 동작
   ///       fields — 동작별 값(메시지, 제목·본문 등)
   /// 반환: 없음. 실패하면 `_error`에 문구를 채우고, 다시 보내도 안 되는
@@ -297,7 +277,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     _reveal.finish();
     _pending ??= {'action': action, 'reviewId': widget.reviewId, 'requestId': ReadingApi.id(),
       'revision': _doc!['revision'], 'expectedCreatedAt': _doc!['createdAt'], ...fields};
-    var returnHome = false;
     setState(() {
       _busy = true; _error = null;
       if (_pending?['action'] == 'draft') _draftStage = StoryDraftStage.collecting;
@@ -318,8 +297,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       if (pendingAction == 'save' && _pending!['status'] == 'completed' && !savedCompleted) {
         throw StateError('저장 후 기록이 다른 화면에서 바뀌었어요. 저장된 기록을 다시 불러와 확인해 주세요.');
       }
-      returnHome = savedCompleted && snap.data()!['status'] == 'completed' && _homeAfterSave;
-      _celebrateSave(_doc!, snap.data()!, _pending!);
       _showReply(snap.data()!, animate: pendingAction == 'chat');
       setState(() {
         _doc = snap.data()!;
@@ -330,7 +307,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
         _dirty = false;
         if (pendingAction == 'chat' || savedCompleted) _answer.clear();
         _pending = null;
-        _homeAfterSave = false;
       });
       if (pendingAction == 'save' && _doc!['status'] == 'draft') {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('초안을 저장했어요.')));
@@ -341,13 +317,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
         _error = _pending?['action'] == 'chat' ? ReadingApi.conversationError(e) : ReadingApi.error(e);
         if (!ReadingApi.canRetry(e)) {
           _pending = null;
-          _homeAfterSave = false;
         }
       });
       }
     }
     finally { if (mounted) setState(() => _busy = false); }
-    if (mounted && returnHome) await _navigateTo(LibraryDestination.home);
   }
 
   /// 작성: 기존 개발팀
@@ -362,6 +336,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       ])) ?? false;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: _recoverAfterFailure
   /// 목적: 실패 뒤 서버에 저장된 기록을 다시 읽는다. 저장하지 않은 수정이 있으면
   ///       버릴지 먼저 묻는다. 요청이 실제로는 저장됐으면 그 결과를 반영한다.
@@ -370,17 +345,14 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     if (_dirty && !await _confirm('저장 전 수정 내용을 버리고 서버에 저장된 기록을 다시 불러올까요?')) return;
     if (!mounted) return;
     final pending = _pending;
-    final before = _doc;
     await _load();
     if (!mounted || _error != null) return;
-    if (pending != null && before != null) _celebrateSave(before, _doc!, pending);
     setState(() {
       if (storyBookmarkAcknowledged(pending, _doc)) _saveSequence++;
       if (pending != null && _doc?['lastRequestId'] == pending['requestId'] && pending['action'] == 'chat') {
         _answer.clear();
       }
       _pending = null;
-      _homeAfterSave = false;
     });
   }
 
@@ -397,23 +369,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     setState(() => _allowPop = true);
     // → 로직 이동: 이전 화면(목록)
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.pop(context); });
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _switchToChat
-  /// 목적: 카드 보기·편집에서 대화로 돌아간다. 저장하지 않은 수정은 버릴지
-  ///       묻는다.
-  Future<void> _switchToChat() async {
-    if (_dirty && !await _confirm('아직 저장하지 않은 수정 내용이 있어요. 수정을 버리고 대화로 돌아갈까요?')) return;
-    if (!mounted) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _restoreStoryFields();
-      _dirty = false;
-      _editing = false;
-      _viewing = false;
-      _enteredChat = true;
-    });
   }
 
   /// 작성: 기존 개발팀
@@ -506,13 +461,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   /// 함수: _save
   /// 목적: 이야기 저장을 요청한다(제목·본문·형광펜·카드 설정·카드 정보).
   /// 인자: completed — 책갈피로 저장(완성)이면 true, 초안이면 false
-  ///       goHome — 저장을 마치면 홈 탭으로 가면 true
-  void _save(bool completed, {bool goHome = false}) {
+  void _save(bool completed) {
     if (_busy || _pending != null) return;
     if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
       setState(() => _error = '독후감 제목과 본문을 입력해 주세요.'); return;
     }
-    _homeAfterSave = completed && goHome;
     FocusScope.of(context).unfocus();
     _run('save', {'title': _title.text.trim(), 'body': _body.text.trim(),
       'highlights': StoryHighlight.trimmed(_highlights, _body.text).map((h) => h.toMap()).toList(),
@@ -544,7 +497,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
+  /// 수정: 2026-11-27 21:30 · 박건준
   /// 함수: _deleteReview
   /// 목적: 이야기와 그 대화를 삭제한다. 확인 창을 거치고, 문서 버전이 같을
   ///       때만 지운다. 서재 책은 남긴다. 지우면 기록 보관소로 간다.
@@ -576,7 +529,6 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       await ReviewRepository().delete(uid: widget.uid, reviewId: widget.reviewId, expected: version);
       ReadingApi.clearReviewCache(widget.uid, widget.reviewId);
       if (!mounted) return;
-      LibraryNavigationScope.maybeOf(context)?.completions?.removeReview(widget.uid, widget.reviewId);
       deleted = true;
       _dirty = false;
       _answer.clear();
@@ -719,7 +671,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: _chat
   /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다.
   /// 인자: blocked — 요청 처리 중이면 true
@@ -741,13 +693,9 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
                 onRetry: _pending?['action'] == 'chat' ? () => _run('chat') : null,
                 bookNotice: _conversationContext?.notice ?? '', onRetryBook: _refreshBookContext,
                 onChoice: _sendChoice, onContinue: _continueConversation,
-                bookCompleted: book['status'] == 'completed',
                 bookTitle: readingText(_doc!['bookTitle']), author: readingText(_doc!['author']),
                 publisher: readingText(book['publisher']),
                 coverUrl: widget.initialCoverUrl.isNotEmpty ? widget.initialCoverUrl : cover,
-                registeredAt: _bookDate(book['registeredAt']),
-                completedAt: book['status'] == 'completed' ? _bookDate(book['completedAt']) : null,
-                conversationStartedAt: _bookDate(_doc!['createdAt']),
                 onSend: () => _run('chat', {'message': _answer.text.trim()}),
                 onTopic: _differentQuestion, onDraft: _draft)),
           ]);
@@ -903,6 +851,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: _savedReview
   /// 목적: 이야기 카드 보기 화면을 그리고 카드의 버튼을 저장·편집·이동으로
   ///       잇는다.
@@ -916,17 +865,15 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
           highlights: _highlights,
           onHighlightsChanged: (marks) => setState(() { _highlights = marks; _dirty = true; }),
           hasUnsavedHighlights: _dirty, saveSequence: _saveSequence,
-          title: _title.text, body: _body.text, coverUrl: cover.data ?? '',
+          body: _body.text, coverUrl: cover.data ?? '',
           storyId: widget.reviewId,
           storyDetails: _storyDetails, style: _storyStyle,
           onStyleChanged: (style) => setState(() { _storyStyle = style; _dirty = true; }),
           onExportingChanged: (exporting) => setState(() => _exportingCard = exporting),
           messages: (_doc!['messages'] as List).cast<Map>(),
           completed: _doc!['status'] == 'completed', blocked: blocked,
-          onEdit: _editStory, onChat: _switchToChat,
-          onSave: () => _save(true), onSaveAndHome: () => _save(true, goHome: true),
-          onHome: () => _navigateTo(LibraryDestination.home),
-          onRecords: () => _navigateTo(LibraryDestination.stories), onDelete: _deleteReview));
+          onEdit: _editStory, onSave: () => _save(true),
+          onRecords: () => _navigateTo(LibraryDestination.stories)));
 
 }
 
@@ -936,17 +883,17 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
 ///       계산하고 `MyPage`에 넘긴다.
 class ReadingMyPage extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: ReadingMyPage
   /// 목적: 마이페이지 탭을 만든다.
   /// 인자: uid — 사용자 id. null이면 로그아웃 상태
-  ///       onBack — `MyPage`에 넘기지만 쓰지 않는 값
   ///       onLogin — 로그인이 필요할 때 부른다
   ///       onLogout — 로그아웃할 때 부른다
   ///       onAllStories — 남긴 이야기 통계를 누르면 부른다
-  const ReadingMyPage({super.key, required this.uid, required this.onBack, required this.onLogin,
+  const ReadingMyPage({super.key, required this.uid, required this.onLogin,
     required this.onLogout, required this.onAllStories});
   final String? uid;
-  final VoidCallback onBack, onAllStories;
+  final VoidCallback onAllStories;
   final Future<void> Function() onLogin, onLogout;
 
   /// 작성: 기존 개발팀
@@ -970,6 +917,7 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: _page
   /// 목적: 독서 기록으로 마이페이지 값을 계산한다.
   ///       - 남긴 이야기: 저장을 마친 이야기 수
@@ -981,7 +929,7 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
     final error = state.reviewsError != null ? '독후감 목록을 불러오지 못했어요. ${ReadingApi.error(state.reviewsError!)}'
         : state.booksError != null ? '책 표지를 불러오지 못했어요. ${ReadingApi.error(state.booksError!)}' : null;
     // → 로직 이동: MyPage()
-    return MyPage(onBack: widget.onBack, onLogin: widget.onLogin, onLogout: widget.onLogout,
+    return MyPage(onLogin: widget.onLogin, onLogout: widget.onLogout,
       onAllStories: widget.onAllStories,
       reviewCount: state.reviewsLoading || state.reviewsError != null || widget.uid == null ? null : saved.length,
       // 추천 근거에는 이야기를 남긴 안 읽은 책도 있어, 다 읽은 책 수는 서재의
@@ -989,23 +937,7 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
       completedBooks: widget.uid == null || state.booksLoading || state.booksError != null ? null
           : state.history.books.where((book) => book.completed)
           .map((book) => book.book.id.isEmpty ? book.documentId : book.book.id).toSet().length,
-      storiesLoading: state.reviewsLoading, recordsError: error,
-      recommendationsLoading: state.loading,
-      onRecommendations: () {
-        if (widget.uid == null) { widget.onLogin(); return; }
-        if (state.hasError) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('독서 기록을 불러오지 못했어요. 연결을 확인한 뒤 다시 열어 주세요.')));
-          return;
-        }
-        // → 로직 이동: BookRecommendationPage()
-        Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-            BookRecommendationPage(uid: widget.uid!, history: state.history)));
-      },
-      stories: saved.map((story) => MyBookStory(title: story.bookTitle, coverUrl: story.coverUrl,
-          // → 로직 이동: ReviewWorkspace()
-          onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-              ReviewWorkspace(uid: widget.uid!, reviewId: story.reviewId, initialCoverUrl: story.coverUrl))))).toList(),
+      recordsError: error,
     );
   }
 }

@@ -65,26 +65,23 @@ bool _contains(String value, String query) => value.toLowerCase().replaceAll(Reg
 /// 근거: 기획 — 최종기획서 3장 "기록 보관소: 책장 탭, 이야기 탭"
 class ArchiveDashboard extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:34 · 박건준
   /// 함수: ArchiveDashboard
   /// 목적: 기록 보관소를 만든다.
   /// 인자: uid — 사용자 id
   ///       books — 서재 책 문서(최근순)
   ///       reviews — 이야기 문서(최근순)
   ///       onOpenBook — 책등을 누르면 책 문서 id로 부른다
-  ///       onOpenReview — 이야기를 열 때 부른다(지금은 부르는 곳이 없다)
-  ///       onRegister — `ReadingHub`와 맞추려고 남긴 값. 책 등록은 홈에서만 한다
   ///       onTalkBook — 읽기 화면에서 "이 책으로 이야기하기"를 고르면 부른다
   ///       initialStories — 이야기 탭으로 열면 true
   const ArchiveDashboard({super.key, required this.uid, required this.books,
-    required this.reviews, required this.onOpenBook, required this.onOpenReview,
-    required this.onRegister, this.onTalkBook, this.initialStories = false});
+    required this.reviews, required this.onOpenBook, this.onTalkBook,
+    this.initialStories = false});
   final String uid;
   final bool initialStories;
   final List<_Doc> books, reviews;
   final ValueChanged<String> onOpenBook;
-  final void Function(String reviewId, String cover, String? bookId) onOpenReview;
   final void Function(String bookId, Map<String, dynamic> data)? onTalkBook;
-  final VoidCallback onRegister;
 
   /// 작성: 기존 개발팀
   /// 함수: createState

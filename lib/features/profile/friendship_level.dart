@@ -54,10 +54,4 @@ class FriendshipLevel {
   /// 함수: nextLabel
   /// 목적: 다음 단계 이름을 돌려준다. 마지막 단계면 null.
   String? get nextLabel => level == 5 ? null : names[level];
-
-  /// 작성: 기존 개발팀
-  /// 함수: hint
-  /// 목적: 다음 단계까지 남은 권수 안내 문구를 만든다. 지금은 부르는 곳이 없다.
-  String get hint => level == 5 ? '개굴이와 베프가 되었어요! 앞으로도 함께 읽어요.'
-    : '$nextLabel까지 ${nextThreshold! - count}권 남았어요.';
 }

@@ -18,6 +18,7 @@ const green = Color(0xFFA8BA7B); // 강조색(연두). 테마 seed 색
 const brown = Color(0xFF6B553F); // 글자색(갈색)
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:33 · 박건준
 /// 함수: main
 /// 목적: Firebase와 App Check를 준비한 뒤 앱을 띄운다.
 /// 근거: 표준 — Firebase App Check 문서. 디버그 빌드는 debug provider,
@@ -32,7 +33,7 @@ void main() async {
     androidProvider:
     kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
   );
-  runApp(const BookApp(ready: true));
+  runApp(const BookApp());
 }
 
 /// 작성: 기존 개발팀
@@ -41,18 +42,13 @@ void main() async {
 ///       첫 화면으로 둔다.
 class BookApp extends StatelessWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: BookApp
   /// 목적: 앱 틀을 만든다.
-  /// 인자: ready — 하위 화면으로 넘기기만 하고 동작에는 쓰지 않는 값.
-  ///       앱에서는 true, 테스트에서는 false를 넘긴다
-  const BookApp({
-    super.key,
-    required this.ready,
-  });
-
-  final bool ready;
+  const BookApp({super.key});
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: build
   /// 목적: 테마를 적용한 `MaterialApp`을 만든다.
   @override
@@ -86,7 +82,7 @@ class BookApp extends StatelessWidget {
       ),
 
       // → 로직 이동: SplashScreen()
-      home: SplashScreen(ready: ready),
+      home: const SplashScreen(),
     );
   }
 }
@@ -97,36 +93,36 @@ class BookApp extends StatelessWidget {
 ///       로그인 상태면 가입 확인(`SignupGate`)을 보여 준다.
 class HomePage extends StatelessWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: HomePage
   /// 목적: 로그인 상태 분기 화면을 만든다.
-  /// 인자: ready — `BookApp`의 같은 값을 넘긴다(동작에 쓰지 않음)
-  const HomePage({super.key, required this.ready});
-  final bool ready;
+  const HomePage({super.key});
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: build
   /// 목적: Firebase 로그인 상태가 바뀔 때마다 보여 줄 화면을 고른다.
   @override Widget build(BuildContext context) => StreamBuilder<User?>(
     stream: FirebaseAuth.instance.authStateChanges(), initialData: FirebaseAuth.instance.currentUser,
     builder: (context, snapshot) {
       // → 로직 이동: AuthPage()
-      if (snapshot.data == null) return AuthPage(ready: ready);
+      if (snapshot.data == null) return const AuthPage();
       final user = snapshot.data!;
       // → 로직 이동: SignupGate()
-      return SignupGate(key: ValueKey(user.uid), uid: user.uid, ready: ready);
+      return SignupGate(key: ValueKey(user.uid), uid: user.uid);
     });
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-27 21:33 · 박건준
 /// 함수: _openHome
 /// 목적: 쌓인 화면을 모두 지우고 `HomePage`부터 다시 시작한다. 가입 완료,
 ///       다시 로그인할 때 쓴다.
 /// 인자: context — 화면 이동에 쓸 위치
-///       ready — `HomePage`에 넘길 값
 /// 반환: 없음. 루트 Navigator의 화면 기록이 `HomePage` 하나로 바뀐다
-void _openHome(BuildContext context, bool ready) {
+void _openHome(BuildContext context) {
   // → 로직 이동: HomePage()
   Navigator.of(context, rootNavigator: true).pushAndRemoveUntil<void>(
-    MaterialPageRoute(builder: (_) => HomePage(ready: ready)), (_) => false);
+    MaterialPageRoute(builder: (_) => const HomePage()), (_) => false);
 }
 
 /// 작성: 기존 개발팀
@@ -134,11 +130,10 @@ void _openHome(BuildContext context, bool ready) {
 /// 목적: 로그인 화면. Google로 시작하기 버튼 하나와 가입 안내를 보여 준다.
 class AuthPage extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: AuthPage
   /// 목적: 로그인 화면을 만든다.
-  /// 인자: ready — 로그인 뒤 `HomePage`에 넘길 값(동작에 쓰지 않음)
-  const AuthPage({super.key, required this.ready});
-  final bool ready;
+  const AuthPage({super.key});
   /// 작성: 기존 개발팀
   /// 함수: createState
   /// 목적: 로그인 진행 상태를 가진 `_AuthPageState`를 만든다.
@@ -153,6 +148,7 @@ class _AuthPageState extends State<AuthPage> {
   /// 마지막 로그인 실패 문구. 다시 시도하면 null로 비운다
   String? _error;
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: _login
   /// 목적: Google 로그인을 하고 성공하면 `HomePage`부터 다시 시작한다.
   ///       사용자가 로그인 창을 닫은 경우(`canceled`)는 오류를 보여 주지 않는다.
@@ -168,7 +164,7 @@ class _AuthPageState extends State<AuthPage> {
       if (!mounted) return;
       // → 로직 이동: HomePage()
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil<void>(
-        MaterialPageRoute(builder: (_) => HomePage(ready: widget.ready)), (_) => false);
+        MaterialPageRoute(builder: (_) => const HomePage()), (_) => false);
     } on GoogleSignInException catch (e) {
       if (mounted && e.code != GoogleSignInExceptionCode.canceled) setState(() => _error = '구글 로그인 설정과 인터넷 연결을 확인해 주세요.');
     } catch (_) {
@@ -211,13 +207,12 @@ class _AuthPageState extends State<AuthPage> {
 ///       - 확인 중이거나 실패하면 대기·다시 시도 화면
 class SignupGate extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: SignupGate
   /// 목적: 가입 확인 화면을 만든다.
   /// 인자: uid — 로그인한 사용자 id
-  ///       ready — `HomePage`에 다시 넘길 값(동작에 쓰지 않음)
-  const SignupGate({super.key, required this.uid, required this.ready});
+  const SignupGate({super.key, required this.uid});
   final String uid;
-  final bool ready;
   /// 작성: 기존 개발팀
   /// 함수: createState
   /// 목적: 가입 확인 상태를 가진 `_SignupGateState`를 만든다.
@@ -255,6 +250,7 @@ class _SignupGateState extends State<SignupGate> {
     finally { if (mounted) setState(() => _loading = false); }
   }
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: build
   /// 목적: 가입 상태에 따라 본 화면, 가입 절차, 대기·다시 시도 화면 중 하나를
   ///       보여 준다.
@@ -262,13 +258,13 @@ class _SignupGateState extends State<SignupGate> {
     if (_complete) {
       // → 로직 이동: LibraryShell()
       return LibraryShell(key: ValueKey(widget.uid),
-      onLogin: () async { _openHome(context, widget.ready); },
+      onLogin: () async { _openHome(context); },
       onLogout: SocialAuth.signOut);
     }
     if (_pending != null) {
       // → 로직 이동: SignupFlow()
       return SignupFlow(uid: widget.uid, initial: _pending!,
-      onDone: () => _openHome(context, widget.ready));
+      onDone: () => _openHome(context));
     }
     // 확인 중이면 진행 표시, 실패하면 다시 시도·로그인 화면 버튼
     return Scaffold(backgroundColor: cream, body: SafeArea(child: Center(child: Padding(
@@ -282,7 +278,7 @@ class _SignupGateState extends State<SignupGate> {
             await SocialAuth.signOut();
             if (!context.mounted) return;
             // → 로직 이동: AuthPage()
-            Navigator.of(context).pushAndRemoveUntil<void>(MaterialPageRoute(builder: (_) => AuthPage(ready: widget.ready)), (_) => false);
+            Navigator.of(context).pushAndRemoveUntil<void>(MaterialPageRoute(builder: (_) => const AuthPage()), (_) => false);
           }, child: const Text('로그인 화면으로')),
         ],
       ])))));
@@ -294,11 +290,10 @@ class _SignupGateState extends State<SignupGate> {
 /// 목적: 앱을 켜면 처음 보이는 시작 화면. 3초 뒤 `HomePage`로 넘어간다.
 class SplashScreen extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: SplashScreen
   /// 목적: 시작 화면을 만든다.
-  /// 인자: ready — `HomePage`에 넘길 값(동작에 쓰지 않음)
-  const SplashScreen({super.key, required this.ready});
-  final bool ready;
+  const SplashScreen({super.key});
   /// 작성: 기존 개발팀
   /// 함수: createState
   /// 목적: 이동 시점을 관리하는 `_SplashScreenState`를 만든다.
@@ -309,6 +304,7 @@ class SplashScreen extends StatefulWidget {
 /// 목적: 시작 그림을 보여 주고 정해진 시간 뒤 홈으로 넘긴다.
 class _SplashScreenState extends State<SplashScreen> {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-27 21:33 · 박건준
   /// 함수: initState
   /// 목적: 첫 화면을 그린 다음부터 3초를 센 뒤 `HomePage`로 바꾼다.
   /// 근거: 미확인 — 시작 화면 3초 유지
@@ -324,7 +320,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
       // → 로직 이동: HomePage()
       Navigator.of(context).pushReplacement<void, void>(
-        MaterialPageRoute(builder: (_) => HomePage(ready: widget.ready)),
+        MaterialPageRoute(builder: (_) => const HomePage()),
       );
     });
   }
