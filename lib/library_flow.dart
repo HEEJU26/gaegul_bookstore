@@ -1,15 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'kakao_book_api.dart';
 import 'shelf_repository.dart';
 import 'reading_pages.dart';
 import 'library_navigation.dart';
 import 'bookmark_completion.dart';
-import 'library_home.dart';
-import 'home_route_visibility.dart';
 import 'app_bottom_bar.dart';
 import 'book_entry_scene.dart';
 import 'reading_hub.dart';
@@ -19,7 +16,6 @@ const _ink = Color(0xFF6B553F);
 const _sage = Color(0xFF98AA7D);
 
 final _repository = ShelfRepository();
-CollectionReference<Map<String, dynamic>> _shelf(String uid) => _repository.books(uid);
 
 Widget _art(String name, {BoxFit fit = BoxFit.contain}) => Image.asset('assets/images/$name.png', fit: fit,
   errorBuilder: (_, __, ___) => name.startsWith('frog')
@@ -94,36 +90,6 @@ class _LibraryShellState extends State<LibraryShell> {
         Navigator.push(context, MaterialPageRoute<void>(builder: (_) => HubBookDetail(uid: _uid!, bookId: id)));
       });
   }
-}
-
-class ShelfHome extends StatelessWidget {
-  const ShelfHome({super.key, required this.uid, required this.onLogin,
-    required this.completions, required this.active, this.onProfile});
-  final String? uid;
-  final Future<void> Function() onLogin;
-  final BookmarkCompletionQueue completions;
-  final bool active;
-  final VoidCallback? onProfile;
-
-  @override
-  Widget build(BuildContext context) => LibraryHomePage(
-    uid: uid, queue: completions, active: active,
-    onLogin: () { onLogin(); },
-    onProfile: onProfile ?? () {},
-    onRegister: () {
-      if (uid == null) { onLogin(); return; }
-      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ShelfSearchPage(uid: uid!)));
-    },
-    onBook: (id) {
-      if (uid == null || FirebaseAuth.instance.currentUser?.uid != uid) return;
-      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ShelfBookPage(uid: uid!, bookId: id)));
-    },
-    onReview: (book) {
-      if (uid == null || FirebaseAuth.instance.currentUser?.uid != book.uid) return;
-      Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-        ReviewWorkspace(uid: book.uid, reviewId: book.reviewId, initialCoverUrl: book.coverUrl)));
-    },
-  );
 }
 
 class ShelfSearchPage extends StatefulWidget {
@@ -380,42 +346,6 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
             child: Text(_done ? '서재로 가기' : '다시 등록하기')),
         ]),
       ])));
-}
-
-class ShelfBookPage extends StatefulWidget {
-  const ShelfBookPage({super.key, required this.uid, required this.bookId});
-  final String uid, bookId;
-  @override State<ShelfBookPage> createState() => _ShelfBookPageState();
-}
-class _ShelfBookPageState extends State<ShelfBookPage> {
-  bool _busy = false; String? _error;
-  Future<void> _finish() async {
-    if (_busy) return;
-    setState(() { _busy = true; _error = null; });
-    var stage = '완독 저장';
-    try {
-      final book = await _repository.complete(widget.uid, widget.bookId);
-      if (!mounted) return;
-      stage = '대화 기록 준비';
-      final reviewId = book['reviewId'] as String;
-      // start는 기존 기록이 있으면 그대로 재사용합니다. AI는 답장을 보낼 때 호출합니다.
-      await ReadingApi.call({'action': 'start', 'reviewId': reviewId,
-        'requestId': reviewId, 'bookTitle': book['title'], 'author': book['author']});
-      if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
-        throw StateError('로그인 계정이 바뀌었어요. 홈에서 다시 열어 주세요.');
-      }
-      if (!mounted) return;
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-        ReviewWorkspace(uid: widget.uid, reviewId: reviewId, initialCoverUrl: book['cover'] as String? ?? '')));
-    } catch (e) { if (mounted) setState(() => _error = '$stage: ${ReadingApi.error(e)}'); }
-    finally { if (mounted) setState(() => _busy = false); }
-  }
-  void _later() {
-    final navigation = LibraryNavigationScope.maybeOf(context);
-    if (navigation != null) { navigation.open(LibraryDestination.home); }
-    else { Navigator.maybePop(context); }
-  }
-  @override Widget build(BuildContext context) => HubBookDetail(uid: widget.uid, bookId: widget.bookId);
 }
 
 class _ManualBookPage extends StatefulWidget {
