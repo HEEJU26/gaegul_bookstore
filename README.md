@@ -1,0 +1,66 @@
+# 개굴책방
+
+책을 읽고 개굴이(AI 독서 친구)와 대화하면, 내가 한 말로 이야기 카드를 만들어 주는 Flutter 앱입니다.
+
+- 기획: [`docs/개굴책방_최종기획서.md`](docs/개굴책방_최종기획서.md)
+- 개발 로드맵: [`docs/dev/00_개발_로드맵.md`](docs/dev/00_개발_로드맵.md)
+
+## 준비물
+
+- Flutter 3.32 이상(Dart 3.8 이상). 현재 Flutter 3.44.4로 확인했습니다.
+- Android 기기 또는 에뮬레이터. iOS 프로젝트(`ios/`)는 아직 없습니다(04단계에서 만듭니다).
+- Firebase 설정 파일: `lib/firebase_options.dart`, `android/app/google-services.json`(저장소에 포함)
+
+## 설정 파일
+
+실행에 필요한 값은 `--dart-define-from-file`로 넣습니다. 실제 값이 들어간 `config/dev.json`은 git에 올리지 않습니다(`config/.gitignore`).
+
+1. 예시 파일을 복사합니다.
+
+   ```sh
+   cp config/dev.example.json config/dev.json
+   ```
+
+2. `config/dev.json`에 실제 값을 채웁니다.
+
+   | 키 | 필수 | 설명 |
+   |---|---|---|
+   | `KAKAO_REST_API_KEY` | 예 | 카카오 책 검색 REST API 키 |
+   | `GOOGLE_WEB_CLIENT_ID` | 아니오 | 구글 로그인 서버 클라이언트 ID. 비우면 기본 설정을 씁니다 |
+   | `BOOK_REASON_AI_MODEL` | 아니오 | 취향 저격 추천 이유를 쓰는 Gemini 모델. 비우면 `lib/core/config/ai_config.dart`의 기본 모델을 씁니다 |
+   | `GAEGUL_CHAT_DEMO` | 아니오 | `true`면 시연용으로 이야기 만들기 권장 턴 수를 5에서 3으로 줄입니다 |
+
+키를 새로 받거나 바꿀 때는 `config/dev.json`만 고치고, `config/dev.example.json`에는 자리표시자만 둡니다.
+
+## 실행과 검사
+
+```sh
+flutter pub get
+flutter run --dart-define-from-file=config/dev.json
+flutter analyze
+flutter test
+```
+
+## 폴더 구조
+
+```
+lib/
+  main.dart        앱 시작, 스플래시, 로그인, 가입 확인
+  app/             하단 탭, 화면 이동
+  core/            공용 설정·데이터 모델·디자인·위젯
+  features/        기능별 화면과 로직
+    auth/ home/ library/ conversation/ story/ archive/
+    recommendation/ recipe/ monthly_story/ profile/ minigame/
+test/              lib/와 같은 구조
+config/            실행 설정(dev.example.json)
+assets/images/     이미지 에셋
+docs/              기획서, 개발 로드맵, 단계별 보고서
+```
+
+폴더별 역할은 [`CLAUDE.md`](CLAUDE.md)에 자세히 적혀 있습니다.
+
+## 브랜치
+
+- `main`: 단계가 끝날 때마다 합칩니다.
+- `stage/NN-이름`: 단계별 작업 브랜치입니다.
+- `archive/original`: 넘겨받은 원본 보관용입니다. 수정하지 않습니다.
