@@ -97,7 +97,8 @@ void main() {
     expect(find.text('2026년 11월'), findsOneWidget);
     expect(find.text('11월의 이야기를 모으는 중이야'), findsOneWidget);
     expect(find.byKey(const ValueKey('monthly-export')), findsNothing);
-    expect(tester.widget<IconButton>(find.byTooltip('다음 달')).onPressed, isNull);
+    expect(tester.widget<IconButton>(find.ancestor(of: find.byTooltip('다음 달'),
+      matching: find.byType(IconButton))).onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
 

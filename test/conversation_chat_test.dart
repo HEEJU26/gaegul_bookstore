@@ -22,6 +22,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('conversation-choice-0')));
     expect(selected, 0);
     await tester.enterText(find.byKey(const ValueKey('conversation-input')), '내가 기억하는 장면은 조금 달라');
+    // 보내기 버튼은 입력값이 반영된 다음 프레임에 켜진다.
+    await tester.pump();
     await tester.tap(find.byTooltip('답변 보내기'));
     expect(sent, 1);
     final draft = tester.widget<FilledButton>(find.byKey(const ValueKey('conversation-make-story')));

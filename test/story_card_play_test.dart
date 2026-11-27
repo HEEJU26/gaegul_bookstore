@@ -85,7 +85,9 @@ void main() {
     controllers[2].value = composing;
     await tester.pumpWidget(editor());
     expect(controllers[2].value, composing);
-    await tester.ensureVisible(find.text('수정 완료'));
+    // 편집기 목록은 화면 밖 항목을 늦게 만들므로 버튼이 나올 때까지 스크롤한다.
+    await tester.scrollUntilVisible(find.text('수정 완료'), 200,
+      scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
     await tester.tap(find.text('수정 완료')); await tester.pump();
     expect(done, 1);
     expect(tester.takeException(), isNull);
