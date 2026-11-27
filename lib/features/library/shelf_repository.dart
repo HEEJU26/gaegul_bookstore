@@ -3,8 +3,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'kakao_book_api.dart';
 
-/// 사용자 UID 아래에 책을 저장합니다. 검색 결과 전체는 저장하지 않습니다.
+/// 작성: 기존 개발팀
+/// 클래스: ShelfRepository
+/// 목적: 서재 책을 `readingUsers/{uid}/books`에 저장한다. 카카오 검색 결과
+///       전체는 저장하지 않고 고른 책 한 권의 정보만 쓴다.
 class ShelfRepository {
+  /// 작성: 기존 개발팀
+  /// 함수: ShelfRepository
+  /// 목적: 저장소를 만든다.
+  /// 인자: firestore — Firestore. 테스트에서 바꿔 넣을 때만 넘긴다
+  ///       auth — Firebase 로그인. 테스트에서 바꿔 넣을 때만 넘긴다
   ShelfRepository({FirebaseFirestore? firestore, FirebaseAuth? auth})
       : _db = firestore ?? FirebaseFirestore.instance,
         _auth = auth ?? FirebaseAuth.instance;
@@ -12,16 +20,34 @@ class ShelfRepository {
   final FirebaseFirestore _db;
   final FirebaseAuth _auth;
 
+  /// 작성: 기존 개발팀
+  /// 함수: books
+  /// 목적: 사용자의 서재 책 모음 위치를 돌려준다.
+  /// 인자: uid — 사용자 id
+  /// 반환: `readingUsers/{uid}/books` 모음
   CollectionReference<Map<String, dynamic>> books(String uid) =>
       _db.collection('readingUsers').doc(uid).collection('books');
 
+  /// 작성: 기존 개발팀
+  /// 함수: _checkOwner
+  /// 목적: 로그인 계정이 이 사용자인지 확인한다.
+  /// 인자: uid — 기대하는 사용자 id
+  /// 반환: 없음. 다르면 `StateError`
   void _checkOwner(String uid) {
     if (_auth.currentUser?.uid != uid) {
       throw StateError('로그인 계정이 바뀌었어요. 홈으로 돌아가 다시 로그인해 주세요.');
     }
   }
 
-  /// true: 새 책, false: 이미 등록된 책. 기존 완독/대화 정보는 보존합니다.
+  /// 작성: 기존 개발팀
+  /// 함수: register
+  /// 목적: 책을 서재에 등록한다. 트랜잭션으로 문서가 이미 있는지 보고, 없을
+  ///       때만 `readingUsers/{uid}/books/{documentId}`에 책 정보·`reading`
+  ///       상태·등록 시각·새 `reviewId`를 쓴다. 이미 있으면 완독·대화 정보를
+  ///       그대로 둔다.
+  /// 인자: uid — 사용자 id
+  ///       book — 등록할 책
+  /// 반환: 새로 등록했으면 true, 이미 있던 책이면 false. 제목이 비면 `StateError`
   Future<bool> register(String uid, ShelfBook book) async {
     _checkOwner(uid);
     if (book.title.trim().isEmpty) throw StateError('책 제목이 비어 있어요.');
@@ -43,7 +69,15 @@ class ShelfRepository {
     });
   }
 
-  /// 같은 책을 다시 열어도 처음 만든 reviewId를 계속 사용합니다.
+  /// 작성: 기존 개발팀
+  /// 함수: complete
+  /// 목적: 책을 다 읽음으로 바꾼다. 트랜잭션으로 `reading`이면 `completed`와
+  ///       완독 시각을 쓰고, 이미 `completed`면 그대로 둔다. 같은 책을 다시
+  ///       열어도 처음 만든 `reviewId`를 계속 쓴다.
+  /// 인자: uid — 사용자 id
+  ///       bookId — `books` 문서 id
+  /// 반환: 상태를 `completed`로 바꾼 책 문서 값. 문서·`reviewId`가 없거나
+  ///       상태가 이상하면 `StateError`
   Future<Map<String, dynamic>> complete(String uid, String bookId) async {
     _checkOwner(uid);
     final ref = books(uid).doc(bookId);

@@ -1,13 +1,30 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-const _paper = Color(0xFFF8F5ED);
-const _green = Color(0xFF566B3F);
-const _ink = Color(0xFF493D2D);
+/// 작성: 기존 개발팀
+/// 변수: _paper, _green, _ink
+/// 목적: 첫 책 안내 화면 색.
+const _paper = Color(0xFFF8F5ED); // 바탕
+const _green = Color(0xFF566B3F); // 강조(카드·버튼)
+const _ink = Color(0xFF493D2D); // 글자
 
-/// Shown only after the signed-in user's books subscription has loaded empty.
-/// Registration and chat stay in the existing authenticated app flows.
+/// 작성: 기존 개발팀
+/// 클래스: FirstBookHome
+/// 목적: 서재에 책이 하나도 없을 때의 홈. 빈 책장 그림과 첫 책 꽂기 버튼,
+///       책 골라 주기·책 없이 이야기하기 링크를 보여 준다. 로그인한 사용자의
+///       서재 구독이 빈 결과를 받은 뒤에만 보인다. 책 등록과 대화는 기존 화면
+///       흐름을 그대로 쓴다.
 class FirstBookHome extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 함수: FirstBookHome
+  /// 목적: 첫 책 안내 화면을 만든다.
+  /// 인자: name — 닉네임. 비면 "독서 친구"
+  ///       today — 오늘 날짜(인사말에 쓴다)
+  ///       onRegister — 첫 책 꽂기를 누르면 부른다
+  ///       onRecommend — "골라 줄게"를 누르면 부른다
+  ///       onChat — "책 없이 이야기하기"를 누르면 부른다. 최종기획서에서 삭제
+  ///       결정(03단계 제거 예정)
+  ///       openingChat — 책 없는 대화를 여는 중이면 true(버튼을 막는다)
   const FirstBookHome({super.key, required this.name, required this.today,
     required this.onRegister, required this.onRecommend, required this.onChat,
     this.openingChat = false});
@@ -17,6 +34,10 @@ class FirstBookHome extends StatelessWidget {
   final VoidCallback onRegister, onRecommend, onChat;
   final bool openingChat;
 
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: 날짜·인사말, 빈 책장 그림, 첫 책 꽂기 카드, 아래 링크 두 개를
+  ///       그린다. 가로 폭은 400까지만 쓴다.
   @override
   Widget build(BuildContext context) {
     const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
@@ -37,6 +58,7 @@ class FirstBookHome extends StatelessWidget {
                 style: const TextStyle(fontSize: 24, height: 1.35,
                   fontWeight: FontWeight.w500, color: _ink)),
               const SizedBox(height: 20),
+              // 빈 책장 그림과 그 위로 고개를 내민 개굴이
               Center(child: Semantics(label: '첫 책을 기다리는 빈 책장', image: true,
                 child: ExcludeSemantics(child: SizedBox(
                   width: shelfWidth, height: shelfWidth * 1.2,
@@ -49,6 +71,7 @@ class FirstBookHome extends StatelessWidget {
                   ]),
                 )))),
               const SizedBox(height: 4),
+              // 첫 책 꽂기 카드
               Container(width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
                 decoration: BoxDecoration(color: _green,
@@ -78,6 +101,7 @@ class FirstBookHome extends StatelessWidget {
                 ]),
               ),
               const SizedBox(height: 12),
+              // 아래 링크: 책 골라 주기, 책 없이 이야기하기
               Row(children: [
                 Expanded(flex: 6, child: TextButton(
                   onPressed: openingChat ? null : onRecommend,
@@ -106,10 +130,22 @@ class FirstBookHome extends StatelessWidget {
   }
 }
 
-/// Resolution-independent shelf matching the welcome screen reference.
+/// 작성: 기존 개발팀
+/// 클래스: _EmptyShelfPainter
+/// 목적: 빈 책장 그림을 해상도와 상관없이 직접 그린다. 환영 화면 시안의
+///       책장 모양을 따른다.
 class _EmptyShelfPainter extends CustomPainter {
+  /// 작성: 기존 개발팀
+  /// 함수: _EmptyShelfPainter
+  /// 목적: 책장 그리개를 만든다.
   const _EmptyShelfPainter();
 
+  /// 작성: 기존 개발팀
+  /// 함수: paint
+  /// 목적: 220×264 기준 좌표로 책장 틀, 안쪽, 선반 두 줄, 첫 칸의 점선 책과
+  ///       + 표시를 그리고 실제 크기에 맞게 늘린다.
+  /// 인자: canvas — 그릴 곳
+  ///       size — 실제 크기
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
@@ -132,6 +168,7 @@ class _EmptyShelfPainter extends CustomPainter {
       canvas.drawRect(rail, Paint()..color = const Color(0xFFDCCBA6));
       canvas.drawRect(rail, edge..strokeWidth = 1.4);
     }
+    // 첫 칸에 꽂을 책 자리: 점선 테두리와 + 표시
     final ghost = Paint()..color = const Color(0xFFFBF8E9)
       ..style = PaintingStyle.stroke..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
@@ -147,6 +184,11 @@ class _EmptyShelfPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// 작성: 기존 개발팀
+  /// 함수: shouldRepaint
+  /// 목적: 모양이 바뀌지 않으므로 다시 그리지 않는다.
+  /// 인자: oldDelegate — 이전 그리개
+  /// 반환: 항상 false
   @override
   bool shouldRepaint(covariant _EmptyShelfPainter oldDelegate) => false;
 }
