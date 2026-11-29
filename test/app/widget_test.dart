@@ -2,34 +2,52 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gaegul_bookshop/app/app_bottom_bar.dart';
+import 'package:gaegul_bookshop/app/app_tab.dart';
+import 'package:gaegul_bookshop/features/calendar/calendar_page.dart';
 import 'package:gaegul_bookshop/main.dart';
 
 /// 작성: 2026-11-27 15:16 · 박건준
+/// 수정: 2026-11-29 15:05 · 박건준
 /// 함수: main
-/// 목적: 앱 첫 화면 흐름을 확인한다(하단 탭 이동, 로그인 화면).
+/// 목적: 앱 첫 화면 흐름을 확인한다(하단 탭 4개와 이동, 달력 빈 화면,
+///       로그인 화면).
 void main() {
-  // 예전 홈(작은 알·설정 탭) 기준이던 테스트를 현재 화면 기준으로 바꿨다.
   // 앱 전체(`BookApp`)는 Firebase 로그인 상태를 읽어야 해서 테스트에서 띄울 수
-  // 없으므로, 하단 탭과 로그인 화면을 각각 확인한다.
-  testWidgets('홈 하단 탭에서 마이페이지로 이동한다', (tester) async {
-    var selected = 0;
+  // 없으므로, 하단 탭과 각 화면을 따로 확인한다.
+  testWidgets('하단 탭은 홈·달력·기록 보관소·마이페이지 4개이고 누르면 그 탭으로 바뀐다', (tester) async {
+    var selected = AppTab.home;
     await tester.pumpWidget(MaterialApp(home: StatefulBuilder(
       builder: (context, setState) => Scaffold(
         body: const SizedBox.expand(),
-        bottomNavigationBar: AppBottomBar(selectedIndex: selected,
-          onSelected: (index) => setState(() => selected = index)),
+        bottomNavigationBar: AppBottomBar(selected: selected,
+          onSelected: (tab) => setState(() => selected = tab)),
       ),
     )));
     await tester.pumpAndSettle();
 
-    expect(find.text('홈'), findsOneWidget);
-    expect(find.text('기록 보관소'), findsOneWidget);
-    expect(find.text('마이페이지'), findsOneWidget);
+    expect(AppTab.values.map((tab) => tab.label),
+      ['홈', '달력', '기록 보관소', '마이페이지']);
+    for (final tab in AppTab.values) {
+      expect(find.text(tab.label), findsOneWidget);
+    }
 
-    await tester.tap(find.byKey(const ValueKey('main-tab-2')));
+    await tester.tap(find.byKey(ValueKey('main-tab-${AppTab.calendar.name}')));
+    await tester.pumpAndSettle();
+    expect(selected, AppTab.calendar);
+
+    await tester.tap(find.byKey(ValueKey('main-tab-${AppTab.myPage.name}')));
+    await tester.pumpAndSettle();
+    expect(selected, AppTab.myPage);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('달력 탭은 기록이 쌓일 자리를 알리는 빈 화면을 보여 준다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: CalendarPage()));
     await tester.pumpAndSettle();
 
-    expect(selected, 2);
+    expect(find.text('달력'), findsOneWidget);
+    expect(find.text('아직 쌓인 기록이 없어'), findsOneWidget);
+    expect(find.text('오늘 읽은 책을 개굴이와 이야기하면 여기에 기록이 쌓여.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

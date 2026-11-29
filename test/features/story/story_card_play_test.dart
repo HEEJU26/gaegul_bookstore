@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/app/library_navigation.dart';
+import 'package:gaegul_bookshop/app/app_navigation.dart';
 import 'package:gaegul_bookshop/features/story/review_story_view.dart';
 import 'package:gaegul_bookshop/features/story/story_card.dart';
 import 'package:gaegul_bookshop/core/design/app_colors.dart';
@@ -37,7 +37,7 @@ void main() {
     var style = const StoryCardStyle();
     var dirty = false, saved = false;
     final destinations = <String>[];
-    await tester.pumpWidget(frame(LibraryNavigationScope(
+    await tester.pumpWidget(frame(AppNavigationScope(
       onHome: () => destinations.add('home'), onRecords: () => destinations.add('books'),
       onStories: () => destinations.add('stories'), child: StatefulBuilder(builder: (context, update) =>
         ReviewStoryView(bookTitle: '신데렐라', author: '저자',
@@ -46,7 +46,7 @@ void main() {
           onHighlightsChanged: (_) {}, onEdit: () {}, style: style, hasUnsavedHighlights: dirty,
           onStyleChanged: (next) => update(() { style = next; dirty = true; }),
           onSave: () => update(() { saved = true; dirty = false; }),
-          onRecords: () => LibraryNavigationScope.maybeOf(context)!.open(LibraryDestination.stories))))));
+          onRecords: () => AppNavigationScope.maybeOf(context)!.open(AppDestination.stories))))));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('story-saved-banner')), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('story-background-2')));

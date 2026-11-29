@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/app/library_navigation.dart';
+import 'package:gaegul_bookshop/app/app_navigation.dart';
 import 'package:gaegul_bookshop/features/story/review_story_view.dart';
 import 'package:gaegul_bookshop/features/story/story_details.dart';
 
@@ -34,7 +34,7 @@ void main() {
     var sequence = 0, requests = 0;
     final destinations = <String>[];
     late StateSetter update;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LibraryNavigationScope(
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AppNavigationScope(
       onHome: () => destinations.add('home'), onRecords: () => destinations.add('books'),
       onStories: () => destinations.add('stories'),
       child: StatefulBuilder(builder: (context, change) {
@@ -44,7 +44,7 @@ void main() {
           completed: saved, hasUnsavedHighlights: dirty, saveSequence: sequence,
           blocked: false, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {},
           onSave: () => requests++,
-          onRecords: () => LibraryNavigationScope.maybeOf(context)!.open(LibraryDestination.stories));
+          onRecords: () => AppNavigationScope.maybeOf(context)!.open(AppDestination.stories));
       })))));
     await tester.pumpAndSettle();
     final frame = tester.getSize(find.byKey(const ValueKey('story-card-frame')));
@@ -77,7 +77,7 @@ void main() {
     addTearDown(presentation.dispose);
     var active = false, attached = true;
     late StateSetter update;
-    await tester.pumpWidget(MaterialApp(home: LibraryNavigationScope(
+    await tester.pumpWidget(MaterialApp(home: AppNavigationScope(
       onHome: () {}, onRecords: () {}, storyPresentation: presentation,
       child: StatefulBuilder(builder: (context, change) {
         update = change;

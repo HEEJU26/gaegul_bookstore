@@ -15,7 +15,7 @@ import '../story/story_drafting_scene.dart';
 import '../story/story_details.dart';
 import '../../core/design/story_card_style.dart';
 import '../story/story_save_feedback.dart';
-import '../../app/library_navigation.dart';
+import '../../app/app_navigation.dart';
 import '../story/review_repository.dart';
 import '../story/review_version.dart';
 import 'reply_reveal.dart';
@@ -469,21 +469,22 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:07 · 박건준
   /// 함수: _navigateTo
   /// 목적: 하단 탭 목적지로 이동한다. 저장하지 않은 수정이 있으면 먼저 묻는다.
   ///       앱 셸 밖이면 첫 화면까지 닫는다.
   /// 인자: destination — 목적지
-  Future<void> _navigateTo(LibraryDestination destination) async {
+  Future<void> _navigateTo(AppDestination destination) async {
     if (!mounted || _busy || _exportingCard) return;
     FocusScope.of(context).unfocus();
     if (_dirty && !await _confirm('저장하지 않은 강조 또는 수정 내용을 버리고 이동할까요?')) return;
     if (!mounted) return;
-    final navigation = LibraryNavigationScope.maybeOf(context);
+    final navigation = AppNavigationScope.maybeOf(context);
     setState(() => _allowPop = true);
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     if (navigation != null) {
-      // → 로직 이동: LibraryShell._select()
+      // → 로직 이동: AppShell._select()
       navigation.open(destination);
     } else {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -491,7 +492,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-29 15:07 · 박건준
   /// 함수: _deleteReview
   /// 목적: 이야기와 그 대화를 삭제한다. 확인 창을 거치고, 문서 버전이 같을
   ///       때만 지운다. 서재 책은 남긴다. 지우면 기록 보관소로 간다.
@@ -533,7 +534,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    if (mounted && deleted) await _navigateTo(LibraryDestination.records);
+    if (mounted && deleted) await _navigateTo(AppDestination.records);
   }
 
   /// 작성: 기존 개발팀
@@ -846,7 +847,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-11-29 15:07 · 박건준
   /// 함수: _savedReview
   /// 목적: 이야기 카드 보기 화면을 그리고 카드의 버튼을 저장·편집·이동으로
   ///       잇는다.
@@ -868,7 +869,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
           messages: (_doc!['messages'] as List).cast<Map>(),
           completed: _doc!['status'] == 'completed', blocked: blocked,
           onEdit: _editStory, onSave: () => _save(true),
-          onRecords: () => _navigateTo(LibraryDestination.stories)));
+          onRecords: () => _navigateTo(AppDestination.stories)));
 
 }
 

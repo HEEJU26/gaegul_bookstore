@@ -6,7 +6,7 @@ import 'features/auth/signup_preferences.dart';
 import 'features/auth/signup_flow.dart';
 import 'firebase_options.dart';
 import 'features/auth/social_auth.dart';
-import 'features/library/library_flow.dart';
+import 'app/app_shell.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'core/design/app_colors.dart';
@@ -175,9 +175,10 @@ class _AuthPageState extends State<AuthPage> {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:07 · 박건준
 /// 클래스: SignupGate
 /// 목적: 로그인한 사용자가 가입 절차를 마쳤는지 확인해 다음 화면을 고른다.
-///       - 마쳤으면 앱 본 화면(`LibraryShell`)
+///       - 마쳤으면 앱 본 화면(`AppShell`)
 ///       - 남았으면 가입 절차(`SignupFlow`)
 ///       - 확인 중이거나 실패하면 대기·다시 시도 화면
 class SignupGate extends StatefulWidget {
@@ -225,14 +226,14 @@ class _SignupGateState extends State<SignupGate> {
     finally { if (mounted) setState(() => _loading = false); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-29 15:07 · 박건준
   /// 함수: build
   /// 목적: 가입 상태에 따라 본 화면, 가입 절차, 대기·다시 시도 화면 중 하나를
   ///       보여 준다.
   @override Widget build(BuildContext context) {
     if (_complete) {
-      // → 로직 이동: LibraryShell()
-      return LibraryShell(key: ValueKey(widget.uid),
+      // → 로직 이동: AppShell()
+      return AppShell(key: ValueKey(widget.uid),
       onLogin: () async { _openHome(context); },
       onLogout: SocialAuth.signOut);
     }

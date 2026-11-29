@@ -9,10 +9,11 @@ import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:07 · 박건준
 /// 클래스: MyPage
 /// 목적: 마이페이지 화면. 친밀도 카드(프로필 사진·닉네임·단계 막대),
 ///       통계(함께한 날·남긴 이야기·다 읽은 책), 설정(내 정보 수정·로그아웃·
-///       회원탈퇴)을 보여 준다. 하단 탭은 `LibraryShell`이 그린다.
+///       회원탈퇴)을 보여 준다. 하단 탭은 `AppShell`이 그린다.
 class MyPage extends StatefulWidget {
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-27 21:34 · 박건준

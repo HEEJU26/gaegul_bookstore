@@ -189,7 +189,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-29 15:07 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 인사말, 지금 읽는 책
   ///       (읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서 추천, 내 책장을
@@ -223,7 +223,7 @@ class _ReadingHubState extends State<ReadingHub> {
         ])),
         const SizedBox(width: 12),
         Semantics(label: '마이페이지 열기', button: true, child: InkWell(
-          // → 로직 이동: LibraryShell._select()
+          // → 로직 이동: AppShell._select()
           onTap: widget.onProfile, customBorder: const CircleBorder(),
           child: Padding(padding: const EdgeInsets.all(4), child: Container(
             width: 40, height: 40, padding: const EdgeInsets.all(4),
@@ -259,7 +259,7 @@ class _ReadingHubState extends State<ReadingHub> {
       Row(children: [
         const Expanded(child: Text('내 책장', style: TextStyle(fontSize: 16,
             fontWeight: FontWeight.w700, color: AppColors.ink))),
-        // → 로직 이동: LibraryShell._select()
+        // → 로직 이동: AppShell._select()
         TextButton(onPressed: widget.onArchive,
             style: TextButton.styleFrom(foregroundColor: AppColors.primary,
                 minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -271,7 +271,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-29 15:07 · 박건준
   /// 함수: _homeShelf
   /// 목적: 내 책장을 가로로 스크롤되는 책등으로 그린다. 책등 색·너비·세 가지
   ///       높이는 기록 보관소와 같은 규칙을 쓴다. 아래 선반을 누르면 보관소로
@@ -304,7 +304,7 @@ class _ReadingHubState extends State<ReadingHub> {
         },
       )),
       Semantics(label: '내 책장 전체 보기', button: true,
-          // → 로직 이동: LibraryShell._select()
+          // → 로직 이동: AppShell._select()
           child: InkWell(onTap: widget.onArchive, child: Container(height: 8,
               decoration: BoxDecoration(gradient: const LinearGradient(
                   begin: Alignment.topCenter, end: Alignment.bottomCenter,

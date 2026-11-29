@@ -1,38 +1,31 @@
 import 'package:flutter/material.dart';
 import '../core/widgets/app_artwork.dart';
 import '../core/design/app_colors.dart';
+import 'app_tab.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:05 · 박건준
 /// 클래스: AppBottomBar
-/// 목적: 앱 하단 탭(홈·기록 보관소·마이페이지). `LibraryShell`에서 한 번만
+/// 목적: 앱 하단 탭. 탭 목록은 `AppTab`을 따른다. `AppShell`에서 한 번만
 ///       쓰므로 셸 안의 모든 화면에 함께 보인다.
 class AppBottomBar extends StatelessWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:05 · 박건준
   /// 함수: AppBottomBar
   /// 목적: 하단 탭을 만든다.
-  /// 인자: selectedIndex — 선택된 탭(0 홈, 1 기록 보관소, 2 마이페이지)
-  ///       onSelected — 탭을 누르면 그 탭 번호로 부른다
-  const AppBottomBar({super.key, required this.selectedIndex,
+  /// 인자: selected — 선택된 탭
+  ///       onSelected — 탭을 누르면 그 탭으로 부른다
+  const AppBottomBar({super.key, required this.selected,
     required this.onSelected});
 
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
+  final AppTab selected;
+  final ValueChanged<AppTab> onSelected;
 
   /// 작성: 기존 개발팀
-  /// 변수: _labels, _normal, _active
-  /// 목적: 탭 순서대로 이름, 보통 아이콘 그림, 선택된 아이콘 그림.
-  static const _labels = ['홈', '기록 보관소', '마이페이지'];
-  // 보통 아이콘 그림
-  static const _normal = [AppArtwork.home, AppArtwork.records, AppArtwork.myPage];
-  static const _active = [ // 선택된 아이콘 그림
-    AppArtwork.homeActive, AppArtwork.recordsActive, AppArtwork.myPageActive,
-  ];
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-29 15:05 · 박건준
   /// 함수: build
-  /// 목적: 탭 세 개를 같은 너비로 그린다. 그림 파일이 없으면 기본 아이콘과
-  ///       직접 그린 개굴이 얼굴(`_FrogIcon`)로 대신한다.
+  /// 목적: `AppTab` 목록의 탭을 같은 너비로 그린다. 그림 파일이 없으면 기본
+  ///       아이콘이나 직접 그린 개굴이 얼굴(`_FrogIcon`)로 대신한다.
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(color: AppColors.background,
@@ -40,36 +33,38 @@ class AppBottomBar extends StatelessWidget {
     child: Material(color: Colors.transparent,
       child: SafeArea(top: false, child: Row(
         // 탭마다 아이콘·이름 한 칸
-        children: List.generate(3, (index) {
-          final selected = index == selectedIndex;
+        children: AppTab.values.map((tab) {
+          final selected = tab == this.selected;
           final color = selected ? const Color(0xFF778653) : const Color(0xFF9B896D);
-          final fallback = index == 2
+          final fallback = tab.icon == null
             ? CustomPaint(size: const Size(36, 36), painter: _FrogIcon(color))
-            : Icon(index == 0 ? Icons.home_outlined : Icons.menu_book_outlined,
-                color: color, size: 36);
+            : Icon(tab.icon, color: color, size: 36);
           // 화면 읽기 프로그램에는 탭 이름과 선택 여부를 알린다
           return Expanded(child: Semantics(
-            label: _labels[index], button: true, selected: selected,
-            onTap: () => onSelected(index),
+            label: tab.label, button: true, selected: selected,
+            onTap: () => onSelected(tab),
             // 눌리는 영역. 화면 읽기 프로그램에는 위 Semantics만 알린다
             child: ExcludeSemantics(child: InkWell(
-              key: ValueKey('main-tab-$index'),
-              // → 로직 이동: LibraryShell._select()
-              onTap: () => onSelected(index),
+              key: ValueKey('main-tab-${tab.name}'),
+              // → 로직 이동: AppShell._select()
+              onTap: () => onSelected(tab),
               child: Padding(padding: const EdgeInsets.fromLTRB(4, 9, 4, 9),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Opacity(opacity: selected ? 1 : .78,
                     child: OptionalArtwork(
-                      paths: [if (selected) _active[index], _normal[index]],
+                      paths: [
+                        if (selected && tab.activeArtwork != null) tab.activeArtwork!,
+                        if (tab.artwork != null) tab.artwork!,
+                      ],
                       width: 28, height: 28, fallback: fallback)),
                   const SizedBox(height: 5),
-                  Text(_labels[index], textAlign: TextAlign.center,
+                  Text(tab.label, textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 11, height: 1.25, color: color,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
                 ])),
             )),
           ));
-        }),
+        }).toList(),
       )),
     ),
   );
