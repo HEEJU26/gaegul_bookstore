@@ -1,0 +1,27 @@
+rules_version = '2';
+
+// 개굴책방 Firestore 보안 규칙
+// - users/{uid}와 그 아래 문서는 본인만 읽고 쓴다
+// - bookDossiers는 로그인 사용자 읽기만 허용한다(쓰기는 서버만)
+// - 그 밖의 경로는 모두 거부한다
+// 경로 정의: lib/core/data/firestore_paths.dart
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /{document=**} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    match /bookDossiers/{bookId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+  }
+}
