@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:http/http.dart' as http;
+
+import '../../core/server/server_api.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ShelfBook
@@ -143,45 +144,45 @@ class BookSearchException implements Exception {
   String toString() => message;
 }
 
+/// 작성: 2026-11-29 17:09 · 박건준
+/// 함수: BookSearchCall
+/// 목적: 책 검색 요청 하나를 보내고 카카오 응답 모양(`documents`, `meta`)의
+///       맵을 받는 함수 모양. 기본은 서버 함수 `kakaoSearch`다. 테스트에서만
+///       바꿔 넣는다.
+typedef BookSearchCall = Future<Map<String, dynamic>> Function(Map<String, dynamic> data);
+
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 17:09 · 박건준
 /// 클래스: KakaoBookApi
-/// 목적: 카카오 책 검색 REST API 클라이언트. 앱에서 직접 부른다.
-/// 근거: 기획 — 최종기획서 3장 "AI 호출: 서버 경유". 카카오 검색도
-///       05단계에서 서버 프록시(`kakaoSearch`)로 옮긴다
+/// 목적: 카카오 책 검색 클라이언트. 서버 프록시(`kakaoSearch`)를 거쳐 검색한다.
+///       카카오 키는 서버(Secret Manager)에만 있고 앱에는 없다.
+/// 근거: 기획 — 최종기획서 5장 "카카오 사용 원칙", 05단계 "카카오 프록시"
 class KakaoBookApi {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 17:09 · 박건준
   /// 함수: KakaoBookApi
   /// 목적: 검색 클라이언트를 만든다.
-  /// 인자: client — HTTP 클라이언트. 넘기지 않으면 새로 만들고 `close`에서 닫는다
-  ///       restApiKey — REST API 키. 넘기지 않으면 `--dart-define`의
-  ///       `KAKAO_REST_API_KEY`
+  /// 인자: call — 검색 요청을 보낼 함수. 넘기지 않으면 서버 `kakaoSearch`
   ///       timeout — 응답 대기 시간. 기본 15초
-  KakaoBookApi({
-    http.Client? client,
-    String? restApiKey,
-    this.timeout = const Duration(seconds: 15),
-  }) : _client = client ?? http.Client(),
-       _ownsClient = client == null,
-       _key = (restApiKey ?? const String.fromEnvironment('KAKAO_REST_API_KEY')).trim();
+  KakaoBookApi({BookSearchCall? call, this.timeout = const Duration(seconds: 15)})
+      : _call = call;
 
-  final http.Client _client;
-
-  /// 직접 만든 HTTP 클라이언트면 true. `close`에서 이것만 닫는다
-  final bool _ownsClient;
-  final String _key;
+  /// 바꿔 넣은 검색 함수. null이면 서버 함수를 부른다
+  final BookSearchCall? _call;
 
   /// 응답 대기 시간
   final Duration timeout;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 17:09 · 박건준
   /// 함수: search
-  /// 목적: 카카오에서 책을 검색한다. 한 쪽에 20권, 정확도순.
+  /// 목적: 책을 검색한다. 한 쪽에 20권, 정확도순(서버가 정한다).
   /// 인자: keyword — 검색어(100자 이하). 비면 빈 결과
   ///       page — 쪽 번호(1~50)
   ///       target — 검색 대상(`title`, `isbn`, `publisher`, `person`). null이면
   ///       전체
-  /// 반환: 검색 결과. 키 없음·연결 실패·응답 오류(401·403·429 등)·형식
-  ///       오류는 안내 문구를 담은 `BookSearchException`
+  /// 반환: 검색 결과. 입력 오류·서버 거절(쉬는 중·호출 제한·설정 문제)·연결
+  ///       실패·형식 오류는 안내 문구를 담은 `BookSearchException`
   /// 근거: 표준 — 카카오 책 검색 API는 쪽 번호 1~50, 한 쪽 최대 50건
   Future<KakaoBookPage> search(String keyword, {int page = 1, String? target}) async {
     final query = keyword.trim();
@@ -193,40 +194,18 @@ class KakaoBookApi {
     if (target != null && !{'title', 'isbn', 'publisher', 'person'}.contains(target)) {
       throw const BookSearchException('지원하지 않는 검색 방식이에요.');
     }
-    if (_key.isEmpty || _key.startsWith('PUT_')) {
-      throw const BookSearchException('카카오 검색 키가 아직 설정되지 않았어요. 동봉한 START_HERE.md의 2번을 확인해 주세요.');
-    }
-    final uri = Uri.https('dapi.kakao.com', '/v3/search/book', {
-      'query': query,
-      'size': '20',
-      'page': '$page',
-      'sort': 'accuracy',
-      'target': ?target,
-    });
-    late http.Response response;
+    final data = <String, dynamic>{'query': query, 'page': page, 'target': ?target};
+    late Map<String, dynamic> json;
     try {
-      // → 외부 API: 카카오 책 검색
-      response = await _client.get(uri, headers: {'Authorization': 'KakaoAK $_key'}).timeout(timeout);
+      // → 로직 이동: ServerApi.call()
+      json = await (_call ?? _server)(data);
+    } on ServerException catch (e) {
+      throw BookSearchException(e.message);
     } on TimeoutException {
       throw const BookSearchException('책 검색 응답이 늦어지고 있어요. 잠시 후 다시 검색해 주세요.');
-    } on http.ClientException {
-      throw const BookSearchException('카카오 검색에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
-    }
-    switch (response.statusCode) {
-      case 200:
-        break;
-      case 401:
-        throw const BookSearchException('카카오 검색 키를 확인해 주세요. 네이티브 앱 키가 아닌 REST API 키가 필요해요. (401)');
-      case 403:
-        throw const BookSearchException('카카오 검색 권한이 거절됐어요. 앱의 REST API 키와 사용 설정을 확인해 주세요. (403)');
-      case 429:
-        throw const BookSearchException('카카오 검색 요청 한도에 도달했어요. 잠시 후 다시 시도해 주세요. (429)');
-      default:
-        throw BookSearchException('카카오 검색 응답 오류 (${response.statusCode}). 잠시 후 다시 시도해 주세요.');
     }
     try {
-      final json = jsonDecode(utf8.decode(response.bodyBytes));
-      if (json is! Map || json['documents'] is! List || json['meta'] is! Map) {
+      if (json['documents'] is! List || json['meta'] is! Map) {
         throw const FormatException();
       }
       final documents = json['documents'] as List;
@@ -249,10 +228,18 @@ class KakaoBookApi {
     }
   }
 
+  /// 작성: 2026-11-29 17:09 · 박건준
+  /// 함수: _server
+  /// 목적: 서버 함수 `kakaoSearch`로 검색 요청을 보낸다.
+  /// 인자: data — 검색어·쪽 번호·검색 대상
+  /// 반환: 카카오 응답 모양의 맵
+  Future<Map<String, dynamic>> _server(Map<String, dynamic> data) =>
+      ServerApi.call('kakaoSearch', data, timeout: timeout);
+
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 17:09 · 박건준
   /// 함수: close
-  /// 목적: 직접 만든 HTTP 클라이언트를 닫는다.
-  void close() {
-    if (_ownsClient) _client.close();
-  }
+  /// 목적: 예전에 HTTP 클라이언트를 닫던 자리. 서버 호출로 바뀌어 닫을 것이
+  ///       없지만, 부르는 쪽(검색·추천 화면)을 그대로 두려고 남긴다.
+  void close() {}
 }

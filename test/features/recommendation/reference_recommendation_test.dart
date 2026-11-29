@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
+import 'package:gaegulbook/core/server/server_api.dart';
 import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/core/data/reading_history.dart';
 import 'package:gaegulbook/features/recommendation/reference_recommendation_data.dart';
@@ -19,14 +18,24 @@ ShelfBook book(String id, String title, {String author = '기준 작가', String
   ShelfBook(id: id, title: title, author: author, cover: '', publisher: '출판사', contents: contents);
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 17:11 · 박건준
 /// 함수: response
 /// 목적: 카카오 책 검색 응답을 흉내 낸다.
 /// 인자: books — 돌려줄 책
 ///       isEnd — 마지막 쪽이면 true
-http.Response response(List<ShelfBook> books, {bool isEnd = true}) => http.Response.bytes(
-  utf8.encode(jsonEncode({'meta': {'is_end': isEnd, 'total_count': books.length},
-    'documents': books.map((book) => {'isbn': book.id, 'title': book.title, 'authors': [book.author],
-      'publisher': book.publisher, 'contents': book.contents, 'thumbnail': ''}).toList()})), 200);
+Map<String, dynamic> response(List<ShelfBook> books, {bool isEnd = true}) => {
+  'meta': {'is_end': isEnd, 'total_count': books.length},
+  'documents': books.map((book) => {'isbn': book.id, 'title': book.title, 'authors': [book.author],
+    'publisher': book.publisher, 'contents': book.contents, 'thumbnail': ''}).toList()};
+
+/// 작성: 2026-11-29 17:10 · 박건준
+/// 함수: search
+/// 목적: 서버 책 검색(`kakaoSearch`)을 흉내 내는 함수를 그대로 돌려준다.
+///       받은 값(`query`, `page`, `target`)을 확인하고 카카오 응답 모양의 맵을
+///       돌려주게 쓴다.
+/// 인자: call — 가짜 검색 함수
+BookSearchCall search(BookSearchCall call) => call;
+
 
 /// 작성: 기존 개발팀
 /// 함수: echoReasons
@@ -37,6 +46,7 @@ Future<String> echoReasons(Map<String, dynamic> input) async => jsonEncode({
 });
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 17:11 · 박건준
 /// 함수: main
 /// 목적: 취향 저격 추천(기준 책, 같은 작가·비슷한 장르, 판본 거르기, AI 이유)을
 ///       확인한다.
@@ -58,14 +68,14 @@ void main() {
   test('기준 한 권의 정확한 저자로 검색하고 번역자·소장 책·중복 판본·기준 책을 제외한다', () async {
     final seed = book('9780000000001', '기준 책');
     final owned = book('9780000000002', '이미 책장에 있는 책');
-    final client = MockClient((request) async {
-      expect(request.url.queryParameters['query'], seed.author);
-      expect(request.url.queryParameters['target'], 'person');
+    final client = search((data) async {
+      expect(data['query'], seed.author);
+      expect(data['target'], 'person');
       return response([seed, owned, book('9780000000003', '다음 책'),
         book('9780000000004', '다음 책'), book('9780000000005', '번역자만 일치', author: '다른 작가')]);
     });
     Map<String, dynamic>? payload;
-    final service = ReferenceRecommendationService(api: KakaoBookApi(client: client, restApiKey: 'test-only'),
+    final service = ReferenceRecommendationService(api: KakaoBookApi(call: client),
       currentUid: () => 'owner', reasonWriter: (input) async { payload = input; return echoReasons(input); });
     final result = await service.recommend(uid: 'owner', references: [seed],
       kind: ReferenceRecommendationKind.sameAuthor, history: const ReadingHistory(), owned: [owned]);
@@ -74,34 +84,34 @@ void main() {
     expect(result.books.single.reason, contains('같은 작가'));
     expect((payload!['books'] as List).length, 1);
     expect(result.books.single.book.toMap().keys.toSet(), {'bookId', 'title', 'author', 'cover', 'publisher'});
-    service.close(); client.close();
+    service.close();
   });
 
   test('비슷한 장르는 실제 소개로 확인하고 다른 분야와 분류 불명 후보를 제외한다', () async {
     final seed = book('9780000000001', '소설 기준');
-    final client = MockClient((request) async {
-      expect(request.url.queryParameters['target'], isNull);
-      expect(request.url.queryParameters['query'], ReferenceGenre.novel.query);
+    final client = search((data) async {
+      expect(data['target'], isNull);
+      expect(data['query'], ReferenceGenre.novel.query);
       return response([book('9780000000011', '새로운 소설'),
         book('9780000000012', '분야가 다른 책', contents: '경제와 경영'),
         book('9780000000013', '분야 불명', contents: '')]);
     });
-    final service = ReferenceRecommendationService(api: KakaoBookApi(client: client, restApiKey: 'test-only'),
+    final service = ReferenceRecommendationService(api: KakaoBookApi(call: client),
       currentUid: () => 'owner', reasonWriter: echoReasons);
     final similar = await service.recommend(uid: 'owner', references: [seed],
       kind: ReferenceRecommendationKind.similarGenre, history: const ReadingHistory(), owned: []);
     expect(similar.books.map((item) => item.book.title), ['새로운 소설']);
-    service.close(); client.close();
+    service.close();
   });
 
   test('분야를 모르면 선택을 요청하고 사용자가 고른 분야로 실제 검색한다', () async {
     final seed = book('9780000000001', '분류 없는 책', contents: '제공된 설명이 짧아요.');
     var searches = 0;
-    final client = MockClient((request) async {
-      searches++; expect(request.url.queryParameters['query'], ReferenceGenre.science.query);
+    final client = search((data) async {
+      searches++; expect(data['query'], ReferenceGenre.science.query);
       return response([book('9780000000020', '새로운 발견', contents: '과학과 물리학')]);
     });
-    final service = ReferenceRecommendationService(api: KakaoBookApi(client: client, restApiKey: 'test-only'),
+    final service = ReferenceRecommendationService(api: KakaoBookApi(call: client),
       currentUid: () => 'owner', reasonWriter: echoReasons);
     final missing = await service.recommend(uid: 'owner', references: [seed],
       kind: ReferenceRecommendationKind.similarGenre, history: const ReadingHistory(), owned: []);
@@ -110,7 +120,7 @@ void main() {
       categoryOverrides: {seed.documentId: ReferenceGenre.science},
       kind: ReferenceRecommendationKind.similarGenre, history: const ReadingHistory(), owned: []);
     expect(searches, 1); expect(selected.books.single.book.title, '새로운 발견');
-    service.close(); client.close();
+    service.close();
   });
 
   test('Gemini는 확정된 후보의 이유만 변경하며 가짜 ID·순서·도서 정보는 채택하지 않는다', () {
@@ -133,9 +143,10 @@ void main() {
   test('AI 설명 실패는 확인된 후보를 유지하고 검색 실패는 오류로 표시한다', () async {
     final seed = book('9780000000001', '기준 책');
     var failSearch = false;
-    final client = MockClient((_) async => failSearch ? http.Response('private error', 401)
+    final client = search((_) async => failSearch
+      ? throw const ServerException('failed-precondition', '책 검색 설정에 문제가 있어요. 잠시 후 다시 시도해 주세요.')
       : response([book('9780000000021', '새 책')]));
-    final service = ReferenceRecommendationService(api: KakaoBookApi(client: client, restApiKey: 'test-only'),
+    final service = ReferenceRecommendationService(api: KakaoBookApi(call: client),
       currentUid: () => 'owner', reasonWriter: (_) async => throw const FormatException('bad AI output'));
     final fallback = await service.recommend(uid: 'owner', references: [seed],
       kind: ReferenceRecommendationKind.sameAuthor, history: const ReadingHistory(), owned: []);
@@ -144,20 +155,20 @@ void main() {
     failSearch = true;
     final failure = await service.recommend(uid: 'owner', references: [seed],
       kind: ReferenceRecommendationKind.sameAuthor, history: const ReadingHistory(), owned: []);
-    expect(failure.books, isEmpty); expect(failure.warning, contains('401'));
-    expect(failure.warning, isNot(contains('private error')));
-    service.close(); client.close();
+    expect(failure.books, isEmpty); expect(failure.warning, contains('설정'));
+    expect(failure.warning, isNot(contains('failed-precondition')));
+    service.close();
   });
 
   test('최근 세 권은 각 기준의 결과를 섞고 취소된 요청은 AI 호출 전에 멈춘다', () async {
     var active = true, aiCalls = 0;
     final seeds = [for (var i = 1; i <= 3; i++) book('source-$i', '기준 $i', author: '작가$i')];
-    final client = MockClient((request) async {
-      final author = request.url.queryParameters['query']!;
+    final client = search((data) async {
+      final author = data['query'] as String;
       final index = int.parse(author.substring(2));
       return response([for (var i = 0; i < 3; i++) book('97800000000$index$i', '새 책 $index-$i', author: author)]);
     });
-    final service = ReferenceRecommendationService(api: KakaoBookApi(client: client, restApiKey: 'test-only'),
+    final service = ReferenceRecommendationService(api: KakaoBookApi(call: client),
       currentUid: () => 'owner', reasonWriter: (input) async { aiCalls++; return echoReasons(input); });
     final result = await service.recommend(uid: 'owner', references: seeds,
       kind: ReferenceRecommendationKind.sameAuthor, history: const ReadingHistory(), owned: [], isCurrent: () => active);
@@ -170,7 +181,7 @@ void main() {
     expect(aiCalls, 1);
     await expectLater(service.recommend(uid: 'other-user', references: seeds,
       kind: ReferenceRecommendationKind.sameAuthor, history: const ReadingHistory(), owned: []), throwsStateError);
-    service.close(); client.close();
+    service.close();
   });
 
   test('추천은 두 탭만 제공하고 특별 상품 표기를 제목에서만 걸러낸다', () {
@@ -209,8 +220,8 @@ void main() {
     final owned = book('9780000000091', '이미 읽은 책 (스페셜 에디션)');
     final pages = <int>[];
     Map<String, dynamic>? payload;
-    final client = MockClient((request) async {
-      final page = int.parse(request.url.queryParameters['page']!);
+    final client = search((data) async {
+      final page = data['page'] as int;
       pages.add(page);
       if (page == 1) {
         return response([
@@ -226,7 +237,7 @@ void main() {
         book('9780000000036', '세 번째 책(개정판)'),
       ]);
     });
-    final service = ReferenceRecommendationService(api: KakaoBookApi(client: client, restApiKey: 'test-only'),
+    final service = ReferenceRecommendationService(api: KakaoBookApi(call: client),
       currentUid: () => 'owner', reasonWriter: (input) async { payload = input; return echoReasons(input); });
     final result = await service.recommend(uid: 'owner', references: [seed],
       kind: ReferenceRecommendationKind.sameAuthor, history: const ReadingHistory(), owned: [owned]);
@@ -235,6 +246,6 @@ void main() {
     expect(result.books.first.book.id, '9780000000033');
     final candidates = (payload!['books'] as List).map((row) => (row['candidate'] as Map)['title']).toList();
     expect(candidates, ['다음 이야기', '세 번째 책']);
-    service.close(); client.close();
+    service.close();
   });
 }

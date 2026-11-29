@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:gaegulbook/features/conversation/book_conversation_context.dart';
+import 'package:gaegulbook/core/server/server_api.dart';
 import 'package:gaegulbook/features/library/kakao_book_api.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 17:11 · 박건준
 /// 함수: main
 /// 목적: 대화할 책의 판본 고르기와 책 배경 자료를 확인한다.
 void main() {
@@ -27,33 +27,29 @@ void main() {
   });
 
   test('확인된 책 소개는 자료로만 넘기고 책 전문이나 쪽 정보가 있다고 하지 않는다', () async {
-    final client = MockClient((request) async {
-      expect(request.url.queryParameters['target'], 'isbn');
-      expect(request.url.queryParameters['query'], edition.id);
-      return http.Response(jsonEncode({'documents': [{
+    final api = KakaoBookApi(call: (data) async {
+      expect(data['target'], 'isbn');
+      expect(data['query'], edition.id);
+      return {'documents': [{
         'title': edition.title, 'authors': [edition.author], 'publisher': edition.publisher,
         'isbn': edition.id, 'contents': edition.contents,
-      }], 'meta': {'is_end': true, 'total_count': 1}}), 200,
-        headers: {'content-type': 'application/json; charset=utf-8'});
+      }], 'meta': {'is_end': true, 'total_count': 1}};
     });
-    final api = KakaoBookApi(client: client, restApiKey: 'test-key');
     final context = await BookConversationContextLoader(api: api).load(edition.toMap());
     final model = jsonDecode(context.modelData) as Map;
     expect(context.grounded, isTrue);
     expect(context.synopsis, edition.contents);
     expect(model['fullTextAvailable'], isFalse);
     expect(model['pageMappingAvailable'], isFalse);
-    client.close();
   });
 
   test('책 검색이 실패하면 사실대로 안내하고 지어낸 소개로 바꾸지 않는다', () async {
-    final client = MockClient((_) async => http.Response('', 503));
     final context = await BookConversationContextLoader(api: KakaoBookApi(
-      client: client, restApiKey: 'test-key')).load(edition.toMap());
+      call: (_) async => throw const ServerException('unavailable', '책 검색 응답 오류(503). 잠시 후 다시 시도해 주세요.')))
+      .load(edition.toMap());
     expect(context.lookupFailed, isTrue);
     expect(context.grounded, isFalse);
     expect(context.synopsis, isEmpty);
     expect(context.notice, contains('가져오지 못했어'));
-    client.close();
   });
 }

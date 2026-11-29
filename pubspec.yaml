@@ -17,7 +17,6 @@ dependencies:
   kakao_flutter_sdk_user: ^2.0.1
   cloud_functions: ^6.5.0
   cloud_firestore: ^6.10.0
-  http: ^1.6.0
   kakao_flutter_sdk_auth: ^2.0.1
   firebase_ai: ^4.0.0
   firebase_app_check: ^0.4.8
@@ -27,6 +26,7 @@ dependencies:
   firebase_remote_config: ^6.7.1
   firebase_crashlytics: ^5.4.1
   firebase_analytics: ^12.6.1
+  uuid: ^4.6.0
 
 flutter:
   uses-material-design: true
