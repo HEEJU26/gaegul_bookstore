@@ -4,6 +4,7 @@
 //       - 남의 문서 거부, 로그인하지 않으면 거부
 //       - bookDossiers는 로그인 사용자 읽기만 허용, 쓰기 거부
 //       - 정하지 않은 경로 거부
+//       - 서버 전용 경로(system, rateLimits, requests)는 로그인해도 거부
 // 실행: 저장소 루트에서
 //       firebase emulators:exec --only firestore "npm --prefix firestore_rules_test test"
 import { readFileSync } from 'node:fs';
@@ -70,4 +71,19 @@ test('정하지 않은 경로는 모두 거부한다', async () => {
   const db = env.authenticatedContext('alice').firestore();
   await assertFails(getDoc(doc(db, 'readingUsers/alice')));
   await assertFails(setDoc(doc(db, 'anything/x'), { a: 1 }));
+});
+
+test('서버 전용 경로(system, rateLimits, requests)는 로그인한 본인도 읽고 쓰지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const admin = ctx.firestore();
+    await setDoc(doc(admin, 'system/guard'), { killed: false });
+    await setDoc(doc(admin, 'system/usage_20261129'), { total: 1 });
+    await setDoc(doc(admin, 'rateLimits/alice'), { kakaoSearch: { windowStart: 0, count: 1 } });
+    await setDoc(doc(admin, 'requests/alice_r1'), { status: 'done' });
+  });
+  const db = env.authenticatedContext('alice').firestore();
+  for (const path of ['system/guard', 'system/usage_20261129', 'rateLimits/alice', 'requests/alice_r1']) {
+    await assertFails(getDoc(doc(db, path)));
+    await assertFails(setDoc(doc(db, path), { changed: true }));
+  }
 });

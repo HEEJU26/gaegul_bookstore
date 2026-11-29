@@ -3,7 +3,8 @@ rules_version = '2';
 // 개굴책방 Firestore 보안 규칙
 // - users/{uid}와 그 아래 문서는 본인만 읽고 쓴다
 // - bookDossiers는 로그인 사용자 읽기만 허용한다(쓰기는 서버만)
-// - 그 밖의 경로는 모두 거부한다
+// - 그 밖의 경로는 모두 거부한다. 서버 전용 경로(system, rateLimits, requests)도
+//   여기에 들어가며 서버(Admin SDK)만 읽고 쓴다
 // 경로 정의: lib/core/data/firestore_paths.dart
 service cloud.firestore {
   match /databases/{database}/documents {
