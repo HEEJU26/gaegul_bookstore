@@ -81,6 +81,14 @@ flutter test
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 
+### kill switch(서버 전체 멈춤)
+
+서버 함수는 `system/guard` 문서를 30초마다 읽어 `killed`가 `true`면 모든 callable 호출을 `unavailable`("개굴이가 잠깐 쉬는 중이야…")로 거절한다. 관리용 함수는 없고 콘솔에서 문서를 고친다.
+
+- 켜기: Firebase 콘솔 → Firestore → `system/guard` 문서에서 `killed`를 `true`, `killedBy`를 `manual`, `reason`에 이유를 적는다(문서가 없으면 만든다)
+- 끄기: 같은 문서의 `killed`를 `false`로 바꾼다. 예산(`killedBy: budget`)이나 일일 임계치(`killedBy: daily`)로 켜진 경우에도 원인을 확인한 뒤 같은 방법으로 끈다
+- 바꾼 값은 인스턴스마다 최대 30초 뒤에 적용된다. 문서가 없으면 꺼진 것으로 본다
+
 주석을 달거나 고친 뒤에는 아래 두 검사를 돌린다.
 
 ```sh

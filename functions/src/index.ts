@@ -11,3 +11,5 @@ import { MAX_INSTANCES, REGION } from './core/limits';
  */
 setGlobalOptions({ region: REGION, maxInstances: MAX_INSTANCES });
 initializeApp();
+
+export { onBudgetAlert } from './guard/budget';
