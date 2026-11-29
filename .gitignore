@@ -63,3 +63,6 @@ ios/Flutter/flutter_export_environment.sh
 *adminsdk*.json
 ### 백업 파일 ###
 *~
+
+### Firebase CLI ###
+firebase-debug*.log

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/features/conversation/conversation_chat.dart';
-import 'package:gaegul_bookshop/features/conversation/conversation_turn.dart';
-import 'package:gaegul_bookshop/features/conversation/frog_pose_controller.dart';
-import 'package:gaegul_bookshop/features/conversation/reply_reveal.dart';
+import 'package:gaegulbook/features/conversation/conversation_chat.dart';
+import 'package:gaegulbook/features/conversation/conversation_turn.dart';
+import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
+import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: main

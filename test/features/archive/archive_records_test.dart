@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/features/archive/archive_records.dart';
-import 'package:gaegul_bookshop/features/archive/archive_book_style.dart';
+import 'package:gaegulbook/features/archive/archive_records.dart';
+import 'package:gaegulbook/features/archive/archive_book_style.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: main

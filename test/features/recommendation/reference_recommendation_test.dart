@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:gaegul_bookshop/features/library/kakao_book_api.dart';
-import 'package:gaegul_bookshop/core/data/reading_history.dart';
-import 'package:gaegul_bookshop/features/recommendation/reference_recommendation_data.dart';
-import 'package:gaegul_bookshop/features/recommendation/reference_recommendation_service.dart';
-import 'package:gaegul_bookshop/features/recommendation/recommendation_edition_filter.dart';
+import 'package:gaegulbook/features/library/kakao_book_api.dart';
+import 'package:gaegulbook/core/data/reading_history.dart';
+import 'package:gaegulbook/features/recommendation/reference_recommendation_data.dart';
+import 'package:gaegulbook/features/recommendation/reference_recommendation_service.dart';
+import 'package:gaegulbook/features/recommendation/recommendation_edition_filter.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: book

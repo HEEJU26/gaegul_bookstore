@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:gaegul_bookshop/app/app_bottom_bar.dart';
-import 'package:gaegul_bookshop/app/app_tab.dart';
-import 'package:gaegul_bookshop/features/calendar/calendar_page.dart';
-import 'package:gaegul_bookshop/main.dart';
+import 'package:gaegulbook/app/app_bottom_bar.dart';
+import 'package:gaegulbook/app/app_tab.dart';
+import 'package:gaegulbook/features/calendar/calendar_page.dart';
+import 'package:gaegulbook/main.dart';
 
 /// 작성: 2026-11-27 15:16 · 박건준
 /// 수정: 2026-11-29 15:05 · 박건준

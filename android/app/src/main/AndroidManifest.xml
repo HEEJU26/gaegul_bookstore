@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="frogbookstore"
+        android:label="개굴책방"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

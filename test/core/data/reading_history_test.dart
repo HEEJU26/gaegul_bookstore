@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/core/data/reading_history.dart';
+import 'package:gaegulbook/core/data/reading_history.dart';
 
 /// 작성: 2026-11-27 15:09 · 박건준
 /// 수정: 2026-11-27 21:26 · 박건준

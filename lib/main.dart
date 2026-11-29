@@ -44,14 +44,14 @@ class BookApp extends StatelessWidget {
   const BookApp({super.key});
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-29 15:54 · 박건준
   /// 함수: build
   /// 목적: 테마를 적용한 `MaterialApp`을 만든다.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: '개굴 책방',
+      title: '개굴책방',
       // → 로직 이동: AppTheme.light()
       theme: AppTheme.light(),
 

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/core/design/story_card_style.dart';
-import 'package:gaegul_bookshop/features/story/story_details.dart';
-import 'package:gaegul_bookshop/features/story/story_highlight.dart';
+import 'package:gaegulbook/core/design/story_card_style.dart';
+import 'package:gaegulbook/features/story/story_details.dart';
+import 'package:gaegulbook/features/story/story_highlight.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: main

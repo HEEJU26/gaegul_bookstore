@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/features/conversation/gaegul_tone.dart';
+import 'package:gaegulbook/features/conversation/gaegul_tone.dart';
 
 /// 작성: 2026-11-27 21:27 · 박건준
 /// 함수: main

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/app/app_navigation.dart';
-import 'package:gaegul_bookshop/features/story/review_story_view.dart';
-import 'package:gaegul_bookshop/features/story/story_details.dart';
+import 'package:gaegulbook/app/app_navigation.dart';
+import 'package:gaegulbook/features/story/review_story_view.dart';
+import 'package:gaegulbook/features/story/story_details.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: details

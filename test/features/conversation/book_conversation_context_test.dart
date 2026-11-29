@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:gaegul_bookshop/features/conversation/book_conversation_context.dart';
-import 'package:gaegul_bookshop/features/library/kakao_book_api.dart';
+import 'package:gaegulbook/features/conversation/book_conversation_context.dart';
+import 'package:gaegulbook/features/library/kakao_book_api.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: main

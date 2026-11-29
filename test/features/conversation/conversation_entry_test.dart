@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegul_bookshop/features/conversation/conversation_entry.dart';
+import 'package:gaegulbook/features/conversation/conversation_entry.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: main
