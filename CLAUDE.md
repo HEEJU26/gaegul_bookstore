@@ -23,8 +23,10 @@ lib/
   app/                  앱 셸(app_shell: AppShell), 하단 탭 목록(app_tab)·하단 탭(app_bottom_bar),
                         탭 이동 연결점(app_navigation: AppNavigationScope)
   core/
-    config/             앱 전체 설정 상수(ai_config: Gemini 모델명)
-    data/               여러 기능이 함께 쓰는 독서 기록 모델·구독(reading_history)
+    analytics/          Analytics 핵심 이벤트(app_events)
+    config/             앱 전체 설정(ai_config: Gemini 모델명. Remote Config 값, 없으면 앱 안 기본값)
+    data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
+                        book_notes_repository), 독서 기록 모델·구독(reading_history)
     design/             디자인 기초: 색(app_colors), 글자(app_text, 글꼴 이름 자리), 반경·주 버튼
                         (app_shapes), 테마(app_theme), 이야기 카드 보기 설정·배경 색(story_card_style)
     widgets/            공용 위젯(app_artwork, book_cover)
@@ -43,10 +45,15 @@ lib/
 test/                   lib/와 같은 구조
 tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
 config/                 실행 설정(dev.json은 gitignore 대상, dev.example.json이 예시)
+android/ ios/           플랫폼 프로젝트(패키지·번들 ID kr.westone.gaegulbook)
+firestore.rules         Firestore 보안 규칙. firestore.indexes.json(인덱스)과 함께 배포한다
+firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
+remoteconfig.template.json  Remote Config 기본값(AI 모델명)
 assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다)
 ```
 
-- 패키지 이름은 `gaegul_bookshop`이다. 테스트에서는 `package:gaegul_bookshop/features/...`로 import한다.
+- 패키지 이름은 `gaegulbook`이다. 테스트에서는 `package:gaegulbook/features/...`로 import한다.
+- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `ReviewRepository`, `BookNotesRepository`, `UserRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다.
 - `lib/` 안에서는 상대 경로 import를 쓴다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
@@ -60,6 +67,19 @@ flutter test
 ```
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다.
+
+## Firebase
+
+| 항목 | 값 |
+|---|---|
+| 프로젝트 | `gaegulbook-app` (westone 계정, 서울 asia-northeast3) |
+| 앱 | Android·iOS `kr.westone.gaegulbook`, 앱 이름 "개굴책방" |
+| 연결 | Auth(Google), Firestore, AI Logic, App Check, Remote Config, Crashlytics, Analytics |
+
+- `firebase` 명령은 westone 계정(`westone251113@gmail.com`)으로 쓴다. 이 저장소에는 `firebase login:use westone251113@gmail.com`으로 기본 계정을 정해 두었고, `flutterfire`는 `--account=westone251113@gmail.com`을 붙인다.
+- 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app`
+- 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
+- App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 
 주석을 달거나 고친 뒤에는 아래 두 검사를 돌린다.
 

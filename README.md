@@ -8,8 +8,9 @@
 ## 준비물
 
 - Flutter 3.32 이상(Dart 3.8 이상). 현재 Flutter 3.44.4로 확인했습니다.
-- Android 기기 또는 에뮬레이터. iOS 프로젝트(`ios/`)는 아직 없습니다(04단계에서 만듭니다).
-- Firebase 설정 파일: `lib/firebase_options.dart`, `android/app/google-services.json`(저장소에 포함)
+- Android 기기 또는 에뮬레이터. iOS는 Mac(Xcode)이 필요합니다.
+- Firebase 프로젝트 `gaegulbook-app`, 앱 ID `kr.westone.gaegulbook`(Android·iOS). 설정 파일 `lib/firebase_options.dart`, `android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`는 공개 설정값이라 저장소에 포함합니다.
+- Firebase CLI는 westone 계정으로 씁니다(`firebase login:use westone251113@gmail.com`).
 
 ## 설정 파일
 
@@ -26,11 +27,11 @@
    | 키 | 필수 | 설명 |
    |---|---|---|
    | `KAKAO_REST_API_KEY` | 예 | 카카오 책 검색 REST API 키 |
-   | `GOOGLE_WEB_CLIENT_ID` | 아니오 | 구글 로그인 서버 클라이언트 ID. 비우면 기본 설정을 씁니다 |
-   | `BOOK_REASON_AI_MODEL` | 아니오 | 취향 저격 추천 이유를 쓰는 Gemini 모델. 비우면 `lib/core/config/ai_config.dart`의 기본 모델을 씁니다 |
+   | `GOOGLE_WEB_CLIENT_ID` | 예 | 구글 로그인 웹 클라이언트 ID(`google-services.json`의 `client_type: 3`). 예시 파일에 실제 값이 있습니다 |
+   | `BOOK_REASON_AI_MODEL` | 아니오 | 취향 저격 추천 이유를 쓰는 Gemini 모델. 비우면 Remote Config `ai_model_recommendation`, 그것도 없으면 `lib/core/config/ai_config.dart`의 기본 모델을 씁니다 |
    | `GAEGUL_CHAT_DEMO` | 아니오 | `true`면 시연용으로 이야기 만들기 권장 턴 수를 5에서 3으로 줄입니다 |
 
-키를 새로 받거나 바꿀 때는 `config/dev.json`만 고치고, `config/dev.example.json`에는 자리표시자만 둡니다.
+키를 새로 받거나 바꿀 때는 `config/dev.json`만 고치고, `config/dev.example.json`에는 비밀이 아닌 값과 자리표시자만 둡니다.
 
 ## 실행과 검사
 
@@ -40,6 +41,15 @@ flutter run --dart-define-from-file=config/dev.json
 flutter analyze
 flutter test
 ```
+
+## Firebase 배포
+
+```sh
+firebase deploy --only firestore,remoteconfig --project gaegulbook-app
+```
+
+- 규칙 `firestore.rules`, 인덱스 `firestore.indexes.json`, Remote Config 기본값 `remoteconfig.template.json`을 배포합니다.
+- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정합니다(사용자 데이터는 `users/{uid}` 아래).
 
 ## 폴더 구조
 
