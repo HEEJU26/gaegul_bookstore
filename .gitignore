@@ -71,3 +71,5 @@ firebase-debug*.log
 node_modules/
 firestore-debug.log
 ui-debug.log
+# functions/.env는 비밀값이 아닌 배포 매개변수(DAILY_CALL_LIMIT 등)만 둔다
+!functions/.env
