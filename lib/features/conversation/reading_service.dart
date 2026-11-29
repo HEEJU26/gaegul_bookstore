@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import '../../core/config/ai_config.dart';
+import '../../core/analytics/app_events.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../story/review_version.dart';
@@ -131,9 +132,12 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:17 · 박건준
   /// 함수: call
   /// 목적: 대화·이야기 요청 하나를 처리한다. 이야기·요청 id 형식을 확인하고,
-  ///       같은 요청이 처리 중이면 그 작업을 함께 기다린다.
+  ///       같은 요청이 처리 중이면 그 작업을 함께 기다린다. 성공하면
+  ///       Analytics 이벤트를 남긴다(start → 이야기 시작, chat → 대화 턴,
+  ///       draft → 카드 생성).
   /// 인자: input — 요청(`action`, `reviewId`, `requestId`와 동작별 값)
   ///       onDraftProgress — 초안 만들기 진행 단계를 알려 줄 함수
   /// 반환: 없음. 실패하면 예외를 그대로 던진다(개발 빌드에서는 가린 기록을
@@ -153,6 +157,12 @@ class ReadingApi {
     final work = _call(uid, key, data, onDraftProgress); _running[key] = work;
     try {
       await work;
+      // → 로직 이동: AppEvents
+      switch (data['action']) {
+        case 'start': AppEvents.storyStarted();
+        case 'chat': AppEvents.chatTurnCompleted();
+        case 'draft': AppEvents.cardCreated();
+      }
     } catch (e) {
       // 개발 빌드에서만 기록한다. 키·토큰·사용자 입력은 `_logFailure`에서 가린다
       _logFailure(e, data);

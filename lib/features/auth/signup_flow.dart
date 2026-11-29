@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/analytics/app_events.dart';
 import 'signup_preferences.dart';
 import 'book_recommendation_service.dart';
 import '../../core/data/reading_history.dart';
@@ -74,6 +75,7 @@ class _SignupFlowState extends State<SignupFlow> {
   SignupPreferences get _data => SignupPreferences(nickname: _name.text.trim(), topics: _topics.toList(), genres: _genres.toList());
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:17 · 박건준
   /// 함수: _next
   /// 목적: 다음 단계로 넘어간다. 1단계부터는 단계마다 가입 정보를 저장하고,
   ///       마지막 단계는 완료로 저장한 뒤 첫 추천 화면을 연다.
@@ -91,6 +93,8 @@ class _SignupFlowState extends State<SignupFlow> {
       await SignupPreferenceStore.save(widget.uid, _data, complete: _step == 3);
       if (!mounted) return;
       if (_step == 3) {
+        // → 로직 이동: AppEvents.signUpCompleted()
+        AppEvents.signUpCompleted();
         // → 로직 이동: SignupBookSuggestions()
         await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => SignupBookSuggestions(onDone: widget.onDone, uid: widget.uid)));
       } else { setState(() => _step++); }

@@ -26,6 +26,7 @@ dependencies:
   gal: 2.3.3
   firebase_remote_config: ^6.7.1
   firebase_crashlytics: ^5.4.1
+  firebase_analytics: ^12.6.1
 
 flutter:
   uses-material-design: true
