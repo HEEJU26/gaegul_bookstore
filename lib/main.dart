@@ -10,15 +10,16 @@ import 'features/auth/social_auth.dart';
 import 'app/app_shell.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'core/design/app_colors.dart';
 import 'core/design/app_theme.dart';
 import 'core/config/ai_config.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 16:14 · 박건준
+/// 수정: 2026-11-29 16:16 · 박건준
 /// 함수: main
-/// 목적: Firebase와 App Check를 준비한 뒤 앱을 띄운다. Remote Config(AI 모델
-///       이름)는 기다리지 않고 가져온다.
+/// 목적: Firebase, 오류 보고(Crashlytics), App Check를 준비한 뒤 앱을 띄운다.
+///       Remote Config(AI 모델 이름)는 기다리지 않고 가져온다.
 /// 근거: 표준 — Firebase App Check 문서. 디버그 빌드는 debug provider,
 ///       출시 빌드는 Android Play Integrity, iOS App Attest(지원하지 않는
 ///       기기는 DeviceCheck)로 기기를 확인한다
@@ -27,6 +28,8 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  // → 로직 이동: _setUpCrashReports()
+  await _setUpCrashReports();
   // → 외부 API: Firebase App Check
   await FirebaseAppCheck.instance.activate(
     providerAndroid: kDebugMode
@@ -39,6 +42,26 @@ void main() async {
   // → 로직 이동: AiModels.load()
   unawaited(AiModels.load());
   runApp(const BookApp());
+}
+
+/// 작성: 2026-11-29 16:16 · 박건준
+/// 함수: _setUpCrashReports
+/// 목적: 앱 오류를 Crashlytics에 보낸다.
+///       - Flutter 화면 오류(`FlutterError.onError`)와 비동기 오류
+///         (`PlatformDispatcher.instance.onError`)를 치명 오류로 기록한다
+///       - 디버그 빌드에서는 수집을 끄고, 오류는 지금처럼 콘솔에만 보인다
+/// 반환: 없음
+/// 근거: 표준 — Firebase Crashlytics Flutter 문서
+Future<void> _setUpCrashReports() async {
+  final crashlytics = FirebaseCrashlytics.instance;
+  // → 외부 API: Firebase Crashlytics
+  await crashlytics.setCrashlyticsCollectionEnabled(!kDebugMode);
+  if (kDebugMode) return;
+  FlutterError.onError = crashlytics.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    crashlytics.recordError(error, stack, fatal: true);
+    return true;
+  };
 }
 
 /// 작성: 기존 개발팀
