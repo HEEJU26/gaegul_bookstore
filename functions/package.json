@@ -1,0 +1,24 @@
+{
+  "name": "gaegulbook-functions",
+  "private": true,
+  "description": "개굴책방 Cloud Functions(2세대, 서울 리전)",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run test/unit",
+    "test": "npm run typecheck && firebase emulators:exec --only firestore --project demo-gaegulbook \"npx vitest run\""
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
