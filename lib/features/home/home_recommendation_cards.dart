@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: HomeRecommendationCards
@@ -62,11 +63,12 @@ class _RecommendationCard extends StatelessWidget {
   final VoidCallback onTap;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 눌리는 둥근 카드를 그린다. 화면 읽기에는 제목과 부제를 함께 알린다.
   @override Widget build(BuildContext context) => Semantics(button: true,
     label: '$title, $subtitle', child: Material(color: background,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+      shape: RoundedRectangleBorder(borderRadius: AppShapes.radiusCard,
         side: BorderSide(color: border)), clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
         child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 116),

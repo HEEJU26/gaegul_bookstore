@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_photo.dart';
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ProfileEditPage
@@ -39,12 +40,6 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   ///       앨범을 여는 사이 앱을 종료했다가 다시 켜면 고른 사진을 되찾는 데
   ///       쓴다.
   static const _pendingKey = 'profile_gallery_pending_uid';
-
-  /// 작성: 기존 개발팀
-  /// 변수: _paper, _sage
-  /// 목적: 수정 화면 색.
-  static const _paper = Color(0xFFFAF7EF); // 바탕
-  static const _sage = Color(0xFF96A77B); // 강조(버튼)
 
   /// 닉네임 입력칸. Firebase 사용자 표시 이름으로 채워 시작한다
   late final _name = TextEditingController(text: widget.user.displayName ?? '');
@@ -208,13 +203,14 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:03 · 박건준
   /// 함수: build
   /// 목적: 사진 미리보기, 사진 고르기 버튼, 닉네임 입력, 저장·취소 버튼을
   ///       그린다. 처리 중에는 뒤로 가기를 막는다.
   @override
   Widget build(BuildContext context) => PopScope(canPop: !_busy,
-    child: Scaffold(backgroundColor: _paper,
-      appBar: AppBar(backgroundColor: _paper, title: const Text('내 정보 수정'),
+    child: Scaffold(backgroundColor: AppColors.background,
+      appBar: AppBar(backgroundColor: AppColors.background, title: const Text('내 정보 수정'),
         leading: IconButton(onPressed: _busy ? null : () => Navigator.pop(context),
           icon: const Icon(Icons.chevron_left))),
       body: SafeArea(child: Form(key: _form, child: ListView(
@@ -225,7 +221,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             ? ClipOval(child: Image.memory(_preview!, width: 100, height: 100, fit: BoxFit.cover))
             : ProfilePhoto(uid: widget.user.uid, size: 100,
                 fallback: Image.asset(widget.avatarAsset, fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: _sage)))),
+                  errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: AppColors.sage)))),
           Center(child: TextButton.icon(onPressed: _busy ? null : _pick,
             icon: const Icon(Icons.photo_library_outlined), label: const Text('앨범에서 사진 선택'))),
           const Text('사진의 가운데 부분이 동그랗게 표시돼요.\n저장을 눌러야 변경한 사진이 적용돼요.',
@@ -239,7 +235,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 16),
             child: Text(_error!, style: const TextStyle(color: Colors.red))),
           FilledButton(onPressed: _busy ? null : _save,
-            style: FilledButton.styleFrom(backgroundColor: _sage, minimumSize: const Size.fromHeight(48)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.sage, minimumSize: const Size.fromHeight(48)),
             child: Text(_busy ? '처리 중…' : '저장')),
           TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('취소')),
         ])))));

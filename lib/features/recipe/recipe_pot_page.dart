@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'recipe_chef.dart';
 import 'recipe_result_page.dart';
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: openRecipePot
@@ -12,15 +14,6 @@ import 'recipe_result_page.dart';
 Future<void> openRecipePot(BuildContext context, {required String uid}) =>
   // → 로직 이동: RecipePotPage()
   Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RecipePotPage(uid: uid)));
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _ink, _green, _lightGreen, _line
-/// 목적: 냄비 화면 색.
-const _paper = Color(0xFFFBF8F0); // 바탕
-const _ink = Color(0xFF3A332B); // 글자
-const _green = Color(0xFF5E7D45); // 강조(버튼)
-const _lightGreen = Color(0xFFEEF3E2); // 고른 칩 바탕
-const _line = Color(0xFFF0E8D4); // 카드 테두리
 
 /// 작성: 기존 개발팀
 /// 클래스: RecipePotPage
@@ -159,6 +152,7 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
   ];
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 냄비, 넣은 재료 칩, 육수·재료 선반, Gemini 전송 안내, 아래 요리하기
   ///       버튼을 그린다.
@@ -169,11 +163,11 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
     final talk = count == 0 ? '재료를 넣어 줘!'
       : order.ready ? '좋아, 맛있는 냄새가 나기 시작했어!' : '주재료·양념·소스를 하나씩은 넣어 줘';
     return Scaffold(
-      backgroundColor: _paper,
-      appBar: AppBar(backgroundColor: _paper, surfaceTintColor: Colors.transparent, centerTitle: true,
-        title: const Text('AI 도서 레시피', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink))),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, centerTitle: true,
+        title: const Text('AI 도서 레시피', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.inkDeep))),
       body: _loading
-        ? const Center(child: CircularProgressIndicator(color: _green))
+        ? const Center(child: CircularProgressIndicator(color: AppColors.accentGreen))
         : ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 24), children: [
             _pot(count, talk),
             const SizedBox(height: 12),
@@ -181,8 +175,8 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
             Wrap(spacing: 5, runSpacing: 5, children: [
               for (final c in _potChips) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: _lightGreen, borderRadius: BorderRadius.circular(999)),
-                child: Text(c, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF3A5230)))),
+                decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: AppShapes.radiusPill),
+                child: Text(c, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.primaryDeep))),
             ]),
             const SizedBox(height: 20),
             // 육수: 최근 읽은 책
@@ -205,10 +199,10 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
           ]),
       bottomNavigationBar: SafeArea(child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        decoration: const BoxDecoration(color: _paper, border: Border(top: BorderSide(color: Color(0xFFEFE6CC)))),
+        decoration: const BoxDecoration(color: AppColors.background, border: Border(top: BorderSide(color: Color(0xFFEFE6CC)))),
         child: FilledButton(
           onPressed: _loading ? null : _cook,
-          style: FilledButton.styleFrom(backgroundColor: order.ready ? _green : const Color(0xFFB8B0A0),
+          style: FilledButton.styleFrom(backgroundColor: order.ready ? AppColors.accentGreen : const Color(0xFFB8B0A0),
             minimumSize: const Size.fromHeight(52), shape: const StadiumBorder()),
           child: Text(order.ready ? '🍳 보글보글 요리하기 · 재료 $count개' : '재료를 더 넣어 줘',
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
@@ -217,6 +211,7 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _pot
   /// 목적: 냄비 그림(제목·한마디, 냄비, 보글보글 방울, 재료 수)을 그린다.
   /// 인자: count — 넣은 재료 수
@@ -226,11 +221,11 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
     decoration: BoxDecoration(
       gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
         colors: [Color(0xFFFFF6DF), Color(0xFFF6E7BD)]),
-      borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFEFD9A0))),
+      borderRadius: AppShapes.radiusLarge, border: Border.all(color: const Color(0xFFEFD9A0))),
     clipBehavior: Clip.antiAlias,
     child: Stack(children: [
       Positioned(left: 16, top: 14, right: 16, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('오늘의 냄비', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _ink)),
+        const Text('오늘의 냄비', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.inkDeep)),
         const SizedBox(height: 2),
         Text(talk, style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A7A50))),
       ])),
@@ -251,13 +246,14 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
       }),
       // 재료 개수
       Positioned(left: 0, right: 0, bottom: 30, child: Column(children: [
-        Text('$count', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Color(0xFFFFFEFA), height: 1)),
+        Text('$count', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: AppColors.surface, height: 1)),
         const Text('재료', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xE6FFFEFA))),
       ])),
     ]),
   );
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _shelfCard
   /// 목적: 재료 선반 카드(이름·안내와 칩)를 그린다.
   /// 인자: title — 선반 이름
@@ -265,11 +261,11 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
   ///       chips — 재료 칩
   Widget _shelfCard(String title, String hint, List<Widget> chips) => Container(
     padding: const EdgeInsets.fromLTRB(14, 14, 14, 15),
-    decoration: BoxDecoration(color: const Color(0xFFFFFEFA), borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: _line)),
+    decoration: BoxDecoration(color: AppColors.surface, borderRadius: AppShapes.radiusCard,
+      border: Border.all(color: AppColors.line)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-        Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
+        Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.inkDeep)),
         const SizedBox(width: 6),
         Text(hint, style: const TextStyle(fontSize: 10.5, color: Color(0xFFA39C8E))),
       ]),
@@ -279,17 +275,18 @@ class _RecipePotPageState extends State<RecipePotPage> with SingleTickerProvider
   );
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _chip
   /// 목적: 재료 칩 하나를 그린다.
   /// 인자: label — 칩 글
   ///       on — 골랐으면 true
   ///       onTap — 누르면 할 일
   Widget _chip(String label, bool on, VoidCallback onTap) => Material(
-    color: on ? _lightGreen : const Color(0xFFFFFEFA),
-    shape: StadiumBorder(side: BorderSide(color: on ? const Color(0xFF9DBB6A) : const Color(0xFFE6DDCA), width: on ? 1.5 : 1)),
+    color: on ? AppColors.primarySoft : AppColors.surface,
+    shape: StadiumBorder(side: BorderSide(color: on ? const Color(0xFF9DBB6A) : AppColors.line, width: on ? 1.5 : 1)),
     child: InkWell(customBorder: const StadiumBorder(), onTap: onTap,
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-        child: Text(label, style: TextStyle(fontSize: 12.5, color: _ink,
+        child: Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.inkDeep,
           fontWeight: on ? FontWeight.w700 : FontWeight.w500)))),
   );
 }

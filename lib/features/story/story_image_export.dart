@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'story_card.dart' show storyBackground, storyGreen;
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: StoryImageExport
 /// 목적: 이야기 카드를 PNG로 그려 휴대폰 사진에 저장한다.
 class StoryImageExport {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:21 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: save
   /// 목적: 카드를 이미지로 저장한다.
   ///       1. 사진 저장 권한을 확인하고 없으면 요청한다
@@ -67,10 +67,10 @@ class StoryImageExport {
           child: Directionality(textDirection: TextDirection.ltr, child: Stack(children: [
             Positioned.fill(child: OverflowBox(alignment: Alignment.topCenter,
               minWidth: 320, maxWidth: 320, minHeight: 0, maxHeight: double.infinity,
-              child: RepaintBoundary(key: key, child: Material(color: storyBackground,
+              child: RepaintBoundary(key: key, child: Material(color: AppColors.background,
                 child: card)))),
-            const Positioned.fill(child: AbsorbPointer(child: ColoredBox(color: storyBackground,
-              child: Center(child: CircularProgressIndicator(color: storyGreen))))),
+            const Positioned.fill(child: AbsorbPointer(child: ColoredBox(color: AppColors.background,
+              child: Center(child: CircularProgressIndicator(color: AppColors.sage))))),
           ]))))));
       ui.Image? image;
       overlay.insert(entry);

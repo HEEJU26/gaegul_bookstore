@@ -8,14 +8,7 @@ import 'archive_records.dart';
 import '../conversation/reading_pages.dart';
 import '../story/story_details.dart';
 import '../story/story_highlight.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _ink, _green, _line
-/// 목적: 이야기 읽기 화면 색.
-const _paper = Color(0xFFF8F5ED); // 바탕
-const _ink = Color(0xFF493D2D); // 글자
-const _green = Color(0xFF566B3F); // 강조(고른 칩·버튼)
-const _line = Color(0xFFE3DACA); // 테두리
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ArchiveReaderAction
@@ -68,20 +61,22 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _message
   /// 목적: 안내만 있는 화면(로그인 필요·오류·삭제됨)을 그린다.
   /// 인자: text — 안내 문구
   ///       retry — 다시 불러오기 버튼을 두면 true
-  Widget _message(String text, {bool retry = false}) => Scaffold(backgroundColor: _paper,
-    appBar: AppBar(backgroundColor: _paper, title: const Text('나의 이야기')),
+  Widget _message(String text, {bool retry = false}) => Scaffold(backgroundColor: AppColors.background,
+    appBar: AppBar(backgroundColor: AppColors.background, title: const Text('나의 이야기')),
     body: Center(child: Padding(padding: const EdgeInsets.all(24),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: _ink, height: 1.7)),
+        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink, height: 1.7)),
         if (retry) TextButton(onPressed: () => setState(() { _reload++; _subscribe(); }),
           child: const Text('다시 불러오기')),
       ]))));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 두 구독을 받아 묶음을 다시 만들고, 연 묶음을 열쇠로 찾는다. 열쇠가
   ///       바뀌었으면 같은 이야기를 가진 묶음을 찾는다.
@@ -96,8 +91,8 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
             '이야기를 불러오지 못했어요.\n${ReadingApi.error(books.error ?? reviews.error!)}', retry: true);
           }
           if (!books.hasData || !reviews.hasData) {
-            return const Scaffold(backgroundColor: _paper,
-            body: Center(child: CircularProgressIndicator(color: _green)));
+            return const Scaffold(backgroundColor: AppColors.background,
+            body: Center(child: CircularProgressIndicator(color: AppColors.primary)));
           }
           final groups = groupArchiveStories(
             books: books.data!.docs.map((d) => ArchiveDocument(d.id, d.data())).toList(),
@@ -211,18 +206,19 @@ class _StoryPagerState extends State<_StoryPager> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 제목·장 수, 장 칩, 카드 페이지, 이전·다음, 아래 버튼을 그린다. 글자가
   ///       크면 전체를 스크롤한다.
   @override Widget build(BuildContext context) {
     final group = widget.group;
     final count = group.stories.length;
-    return Scaffold(backgroundColor: _paper,
-      appBar: AppBar(backgroundColor: _paper, surfaceTintColor: Colors.transparent, elevation: 0,
+    return Scaffold(backgroundColor: AppColors.background,
+      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
         leading: IconButton(tooltip: '기록 보관소로', onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.chevron_left, color: _ink)),
+          icon: const Icon(Icons.chevron_left, color: AppColors.ink)),
         actions: [IconButton(tooltip: '이야기 수정·이어쓰기', onPressed: _edit,
-          icon: const Icon(Icons.edit_note, color: _green))]),
+          icon: const Icon(Icons.edit_note, color: AppColors.primary))]),
       body: SafeArea(top: false, bottom: false, child: LayoutBuilder(builder: (context, bounds) {
         final scale = (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.7).toDouble();
         final height = math.max(bounds.maxHeight, 490.0 * scale);
@@ -230,18 +226,18 @@ class _StoryPagerState extends State<_StoryPager> {
           child: Column(children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 26), child: Text(group.title,
               textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 19, height: 1.4, fontWeight: FontWeight.w700, color: _ink))),
+              style: const TextStyle(fontSize: 19, height: 1.4, fontWeight: FontWeight.w700, color: AppColors.ink))),
             const SizedBox(height: 7),
-            Text('이야기 $count장 · 기록한 순서', style: const TextStyle(fontSize: 12, color: Color(0xFF8A7D68))),
+            Text('이야기 $count장 · 기록한 순서', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
             const SizedBox(height: 12),
             // 장 번호 칩
             SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(children: [for (var i = 0; i < count; i++) Padding(padding: const EdgeInsets.only(right: 7),
                 child: ChoiceChip(label: Text('${i + 1}번째', style: TextStyle(fontSize: 12,
-                  color: i == _index ? Colors.white : _ink)), selected: i == _index,
+                  color: i == _index ? Colors.white : AppColors.ink)), selected: i == _index,
                   onSelected: (_) => _select(i), showCheckmark: false,
-                  selectedColor: _green, backgroundColor: const Color(0xFFFFFEFA),
-                  side: BorderSide(color: i == _index ? _green : _line), shape: const StadiumBorder(),
+                  selectedColor: AppColors.primary, backgroundColor: AppColors.surface,
+                  side: BorderSide(color: i == _index ? AppColors.primary : AppColors.line), shape: const StadiumBorder(),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap))])),
             const SizedBox(height: 8),
             // 카드 페이지
@@ -254,7 +250,7 @@ class _StoryPagerState extends State<_StoryPager> {
               _arrow(Icons.chevron_left, '이전 이야기', _index == 0 ? null : () => _select(_index - 1)),
               Expanded(child: Column(children: [
                 _dots(count), const SizedBox(height: 7),
-                Text('${_index + 1} / $count', style: const TextStyle(fontSize: 12, color: Color(0xFF8A7D68))),
+                Text('${_index + 1} / $count', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
               ])),
               _arrow(Icons.chevron_right, '다음 이야기', _index == count - 1 ? null : () => _select(_index + 1)),
             ])),
@@ -266,7 +262,7 @@ class _StoryPagerState extends State<_StoryPager> {
         // ReviewWorkspace()
         child: FilledButton(onPressed: group.book == null ? _edit
           : () => Navigator.pop(context, ArchiveReaderAction.talk),
-          style: FilledButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white,
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white,
             minimumSize: const Size(0, 50), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             shape: const StadiumBorder()),
           child: Text(group.book == null ? '이야기 열기' : '이 책으로 개굴이랑 이야기하기',
@@ -275,6 +271,7 @@ class _StoryPagerState extends State<_StoryPager> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _arrow
   /// 목적: 이전·다음 동그란 버튼을 그린다.
   /// 인자: icon — 아이콘
@@ -282,11 +279,12 @@ class _StoryPagerState extends State<_StoryPager> {
   ///       action — 누르면 할 일. null이면 막힌다
   Widget _arrow(IconData icon, String label, VoidCallback? action) => IconButton(
     onPressed: action, tooltip: label,
-    style: IconButton.styleFrom(backgroundColor: const Color(0xFFFFFEFA), foregroundColor: _ink,
-      disabledForegroundColor: const Color(0xFFDDD6C8), side: const BorderSide(color: _line), shape: const CircleBorder()),
+    style: IconButton.styleFrom(backgroundColor: AppColors.surface, foregroundColor: AppColors.ink,
+      disabledForegroundColor: const Color(0xFFDDD6C8), side: const BorderSide(color: AppColors.line), shape: const CircleBorder()),
     icon: Icon(icon, size: 24));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _dots
   /// 목적: 지금 장 주변 최대 7개의 점을 그린다(지금 장은 길게).
   /// 인자: count — 전체 장 수
@@ -296,7 +294,7 @@ class _StoryPagerState extends State<_StoryPager> {
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = start; i < start + visible; i++)
       AnimatedContainer(duration: const Duration(milliseconds: 180),
         width: i == _index ? 20 : 7, height: 7, margin: const EdgeInsets.symmetric(horizontal: 3),
-        decoration: BoxDecoration(color: i == _index ? _green : const Color(0xFFD6CDB9), borderRadius: BorderRadius.circular(5))),
+        decoration: BoxDecoration(color: i == _index ? AppColors.primary : const Color(0xFFD6CDB9), borderRadius: BorderRadius.circular(5))),
     ]);
   }
 

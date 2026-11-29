@@ -13,14 +13,8 @@ import '../profile/profile_photo.dart';
 import 'first_book_home.dart';
 import '../conversation/conversation_turn.dart';
 import '../recipe/recipe_pot_page.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: hubPaper, hubGreen, hubInk, hubLine
-/// 목적: 홈·기록 보관소·책 상세 화면 색.
-const hubPaper = Color(0xFFF8F5ED); // 바탕
-const hubGreen = Color(0xFF566B3F); // 강조(카드·버튼)
-const hubInk = Color(0xFF493D2D); // 글자
-const hubLine = Color(0xFFE6DDCA); // 카드 테두리
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: HubDoc
@@ -42,22 +36,25 @@ String _s(Map<String, dynamic> d, String k) => d[k] is String ? d[k] as String :
 Widget _frog(double size) => Image.asset('assets/images/frog_reading.png', width: size, height: size, fit: BoxFit.contain);
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:02 · 박건준
 /// 함수: _card
 /// 목적: 둥근 테두리 카드 틀.
 /// 인자: child — 카드 안 내용
 ///       color — 바탕색
-Widget _card(Widget child, {Color color = const Color(0xFFFFFEFA)}) => Container(
+Widget _card(Widget child, {Color color = AppColors.surface}) => Container(
     width: double.infinity, padding: const EdgeInsets.all(18), margin: const EdgeInsets.only(bottom: 12),
-    decoration: BoxDecoration(color: color, border: Border.all(color: hubLine), borderRadius: BorderRadius.circular(22)), child: child);
+    decoration: BoxDecoration(color: color, border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(22)), child: child);
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:02 · 박건준
 /// 함수: _label
 /// 목적: 영역 제목 글을 그린다.
 /// 인자: s — 제목
 Widget _label(String s) => Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text(s,
-    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: hubInk)));
+    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)));
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:02 · 박건준
 /// 함수: _button
 /// 목적: 가로로 꽉 찬 큰 버튼을 그린다.
 /// 인자: label — 버튼 글
@@ -65,7 +62,7 @@ Widget _label(String s) => Padding(padding: const EdgeInsets.symmetric(vertical:
 ///       light — 밝은 버튼이면 true
 Widget _button(String label, VoidCallback? action, {bool light = false}) => SizedBox(width: double.infinity,
     child: FilledButton(onPressed: action, style: FilledButton.styleFrom(
-        backgroundColor: light ? const Color(0xFFFAF7E5) : hubGreen, foregroundColor: light ? hubGreen : Colors.white,
+        backgroundColor: light ? const Color(0xFFFAF7E5) : AppColors.primary, foregroundColor: light ? AppColors.primary : Colors.white,
         padding: const EdgeInsets.symmetric(vertical: 16)), child: Text(label, textAlign: TextAlign.center)));
 
 /// 작성: 기존 개발팀
@@ -156,12 +153,13 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 로그아웃이면 로그인 안내, 로그인이면 두 구독을 받아 최근순으로
   ///       정렬한 뒤 홈 또는 보관소를 그린다.
   @override Widget build(BuildContext context) {
     if (widget.uid == null) {
-      return ColoredBox(color: hubPaper, child: Center(child: Padding(
+      return ColoredBox(color: AppColors.background, child: Center(child: Padding(
         padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
       // → 로직 이동: HomePage()
       _frog(120), _label('나의 독서 친구, 개굴책방'), _button('로그인하고 책장 채우기', widget.onLogin)]))));
@@ -172,10 +170,10 @@ class _ReadingHubState extends State<ReadingHub> {
             return Center(child: Padding(padding: const EdgeInsets.all(24),
               child: Text('기록을 불러오지 못했어요.\n${ReadingApi.error(b.error ?? r.error!)}')));
           }
-          if (!b.hasData || !r.hasData) return const Center(child: CircularProgressIndicator(color: hubGreen));
+          if (!b.hasData || !r.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
           final books = [...b.data!.docs]..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
           final reviews = [...r.data!.docs]..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
-          return ColoredBox(color: hubPaper, child: SafeArea(bottom: false,
+          return ColoredBox(color: AppColors.background, child: SafeArea(bottom: false,
               child: widget.archive ? _archive(books, reviews) : _home(books, reviews)));
         }));
   }
@@ -191,7 +189,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:25 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 인사말, 지금 읽는 책
   ///       (읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서 추천, 내 책장을
@@ -218,10 +216,10 @@ class _ReadingHubState extends State<ReadingHub> {
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${now.month}월 ${now.day}일 · 개굴책방',
-              style: const TextStyle(fontSize: 10, height: 1.4, color: hubInk)),
+              style: const TextStyle(fontSize: 10, height: 1.4, color: AppColors.ink)),
           const SizedBox(height: 6),
           Text('${name == null || name.isEmpty ? '독서 친구' : name}님,\n오늘은 어떤 책을 읽어볼까요?',
-              style: const TextStyle(fontSize: 19, height: 1.4, color: hubInk)),
+              style: const TextStyle(fontSize: 19, height: 1.4, color: AppColors.ink)),
         ])),
         const SizedBox(width: 12),
         Semantics(label: '마이페이지 열기', button: true, child: InkWell(
@@ -243,7 +241,7 @@ class _ReadingHubState extends State<ReadingHub> {
           onOpen: () => showStoryLauncher(context, uid: widget.uid!, bookId: current.id, data: current.data())),
       const Padding(padding: EdgeInsets.only(top: 6, bottom: 10),
           child: Text('도서 추천', style: TextStyle(fontSize: 16,
-              fontWeight: FontWeight.w700, color: hubInk))),
+              fontWeight: FontWeight.w700, color: AppColors.ink))),
       // 도서 추천 카드: 취향 저격, AI 도서 레시피
       HomeRecommendationCards(onTaste: () {
         final history = ReadingHistory.merge(
@@ -260,10 +258,10 @@ class _ReadingHubState extends State<ReadingHub> {
       // 내 책장 제목과 전체 보기
       Row(children: [
         const Expanded(child: Text('내 책장', style: TextStyle(fontSize: 16,
-            fontWeight: FontWeight.w700, color: hubInk))),
+            fontWeight: FontWeight.w700, color: AppColors.ink))),
         // → 로직 이동: LibraryShell._select()
         TextButton(onPressed: widget.onArchive,
-            style: TextButton.styleFrom(foregroundColor: hubGreen,
+            style: TextButton.styleFrom(foregroundColor: AppColors.primary,
                 minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             child: const Text('전체 보기 ›', style: TextStyle(fontSize: 12))),
@@ -273,6 +271,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _homeShelf
   /// 목적: 내 책장을 가로로 스크롤되는 책등으로 그린다. 책등 색·너비·세 가지
   ///       높이는 기록 보관소와 같은 규칙을 쓴다. 아래 선반을 누르면 보관소로
@@ -312,7 +311,7 @@ class _ReadingHubState extends State<ReadingHub> {
                   colors: [Color(0xFFE3D1AF), Color(0xFFE3D1AF), Color(0xFFB6A47B), Color(0xFFB6A47B)],
                   stops: [0, .25, .25, 1]),
                   borderRadius: BorderRadius.circular(2), boxShadow: const [
-                    BoxShadow(color: Color(0x22000000), offset: Offset(0, 3), blurRadius: 2)])))),
+                    BoxShadow(color: AppColors.shadow, offset: Offset(0, 3), blurRadius: 2)])))),
     ]);
   }
 
@@ -369,6 +368,7 @@ class _CurrentBook extends StatelessWidget {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 개굴이 머리 그림과 초록 카드를 겹쳐 그린다.
   @override
@@ -384,7 +384,7 @@ class _CurrentBook extends StatelessWidget {
         Padding(padding: const EdgeInsets.only(top: 45), child: Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-          decoration: BoxDecoration(color: hubGreen, borderRadius: BorderRadius.circular(26),
+          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(26),
               boxShadow: const [BoxShadow(color: Color(0x14566B3F), blurRadius: 10, offset: Offset(0, 4))]),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             // 표지, 상태·책 등록 버튼, 제목, 저자
@@ -395,7 +395,7 @@ class _CurrentBook extends StatelessWidget {
                 Row(children: [
                   Expanded(child: Align(alignment: Alignment.centerLeft,
                       child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(color: const Color(0xFF95A77C), borderRadius: BorderRadius.circular(12)),
+                          decoration: BoxDecoration(color: AppColors.sage, borderRadius: AppShapes.radiusSmall),
                           child: Text(_status(data), maxLines: 2, overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 10, height: 1.2,
                                   fontWeight: FontWeight.w600, color: Colors.white))))),
@@ -424,7 +424,7 @@ class _CurrentBook extends StatelessWidget {
             SizedBox(width: double.infinity, child: FilledButton(
               onPressed: onOpen,
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFAF7E5),
-                  foregroundColor: hubGreen, elevation: 0, minimumSize: const Size(0, 44),
+                  foregroundColor: AppColors.primary, elevation: 0, minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                   shape: const StadiumBorder(), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -553,6 +553,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _statusSwitch
   /// 목적: 📖 읽는 중 ↔ 🎉 다 읽음 두 칸 스위치를 그린다. 지금 상태 칸은 눌리지
   ///       않는다.
@@ -563,13 +564,13 @@ class _HubBookDetailState extends State<HubBookDetail> {
         child: AnimatedContainer(duration: const Duration(milliseconds: 180),
             height: 42, alignment: Alignment.center,
             decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: AppShapes.radiusPill,
                 boxShadow: on ? const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))] : null),
             child: Text(label, style: TextStyle(fontSize: 13,
                 fontWeight: on ? FontWeight.w800 : FontWeight.w500,
-                color: on ? hubGreen : const Color(0xFF8A7F6A))))));
+                color: on ? AppColors.primary : AppColors.muted)))));
     return Container(padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: const Color(0xFFECE6D6), borderRadius: BorderRadius.circular(999)),
+        decoration: BoxDecoration(color: const Color(0xFFECE6D6), borderRadius: AppShapes.radiusPill),
         child: Row(children: [
           seg('📖 읽는 중', !completed, _setReading),
           seg('🎉 다 읽음', completed, () => _action('complete')),
@@ -591,6 +592,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _timelineItem
   /// 목적: 이 책과 나눈 이야기 한 줄(점·세로선, 날짜·상태, 제목 카드)을 그린다.
   ///       누르면 그 이야기를 연다.
@@ -606,24 +608,24 @@ class _HubBookDetailState extends State<HubBookDetail> {
       SizedBox(width: 22, child: Stack(alignment: Alignment.topCenter, children: [
         if (!last) Positioned(top: 8, bottom: 0, child: Container(width: 2, color: const Color(0xFFD7E2C4))),
         Container(margin: const EdgeInsets.only(top: 3), width: 12, height: 12,
-            decoration: BoxDecoration(color: saved ? hubGreen : const Color(0xFFE8C25A), shape: BoxShape.circle,
-                border: Border.all(color: hubPaper, width: 2))),
+            decoration: BoxDecoration(color: saved ? AppColors.primary : const Color(0xFFE8C25A), shape: BoxShape.circle,
+                border: Border.all(color: AppColors.background, width: 2))),
       ])),
       const SizedBox(width: 8),
       Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text([if (date.isNotEmpty) date, saved ? '저장한 이야기' : '이어서 하기 ›'].join(' · '),
-            style: TextStyle(fontSize: 11, color: saved ? const Color(0xFF8A7F6A) : const Color(0xFF9A7A2C),
+            style: TextStyle(fontSize: 11, color: saved ? AppColors.muted : const Color(0xFF9A7A2C),
                 fontWeight: saved ? FontWeight.w500 : FontWeight.w700)),
         const SizedBox(height: 5),
-        Material(color: const Color(0xFFFFFEFA), shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14), side: const BorderSide(color: hubLine)),
+        Material(color: AppColors.surface, shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.line)),
             child: InkWell(borderRadius: BorderRadius.circular(14),
                 // → 로직 이동: ReviewWorkspace()
                 onTap: busy ? null : () => _review(context, widget.uid, r.id, cover, bookId: widget.bookId),
                 child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 12, 12), child: Row(children: [
                   Expanded(child: Text(title.isEmpty ? '나누던 이야기' : title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13.5, height: 1.4, color: hubInk))),
+                      style: const TextStyle(fontSize: 13.5, height: 1.4, color: AppColors.ink))),
                   const Icon(Icons.chevron_right, size: 18, color: Color(0xFFB0A898)),
                 ])))),
       ]))),
@@ -631,13 +633,14 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 책 문서를 구독해 표지·정보, 상태 스위치, 이어서 이야기하기, 이 책과
   ///       나눈 이야기, 새 이야기 시작, 나의 예측, 그만 읽기를 그린다.
   ///       이야기 목록은 책의 처음 `reviewId`와 `bookNotes/{bookId}/sessions`에
   ///       연결된 이야기를 합쳐 최근순으로 보여 준다.
-  @override Widget build(BuildContext context) => Scaffold(backgroundColor: hubPaper,
-      appBar: AppBar(backgroundColor: hubPaper, surfaceTintColor: Colors.transparent, title: const Text('책장', style: TextStyle(fontSize: 16))),
+  @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
+      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, title: const Text('책장', style: TextStyle(fontSize: 16))),
       body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: bookStream, builder: (context,snap) {
         if (snap.hasError) return const Center(child: Text('책 정보를 불러오지 못했어요.'));
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
@@ -648,8 +651,8 @@ class _HubBookDetailState extends State<HubBookDetail> {
           // 표지와 제목·저자·출판사
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [BookCover(title: _s(d,'title'), url: _s(d,'cover'), width: 80),
             const SizedBox(width: 18), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SizedBox(height: 4), Text(_s(d,'title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: hubInk)),
-              const SizedBox(height: 8), Text('${_s(d,'author')} · ${_s(d,'publisher')}', style: const TextStyle(fontSize: 12, color: hubInk)),
+              const SizedBox(height: 4), Text(_s(d,'title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.ink)),
+              const SizedBox(height: 8), Text('${_s(d,'author')} · ${_s(d,'publisher')}', style: const TextStyle(fontSize: 12, color: AppColors.ink)),
             ]))]),
           const SizedBox(height: 18),
           _statusSwitch(completed),
@@ -675,11 +678,11 @@ class _HubBookDetailState extends State<HubBookDetail> {
                 ]);
               })),
           const SizedBox(height: 4),
-          InkWell(onTap: busy ? null : () => _start(d, fresh: true), borderRadius: BorderRadius.circular(16),
+          InkWell(onTap: busy ? null : () => _start(d, fresh: true), borderRadius: AppShapes.radiusMedium,
               child: Container(padding: const EdgeInsets.symmetric(vertical: 13), alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16),
+                  decoration: BoxDecoration(borderRadius: AppShapes.radiusMedium,
                       border: Border.all(color: const Color(0xFFC9D6B2), width: 1.5)),
-                  child: const Text('＋ 새 이야기 시작하기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: hubGreen)))),
+                  child: const Text('＋ 새 이야기 시작하기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary)))),
           _Predictions(uid: widget.uid, bookId: widget.bookId),
           const SizedBox(height: 18),
           Center(child: TextButton(onPressed: busy ? null : () => _action('delete'),
@@ -748,6 +751,7 @@ class _PredictionsState extends State<_Predictions> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 제목·개수와 기록하기 버튼, 예측 카드 목록을 그린다.
   @override Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: stream, builder: (c,s) => Column(
@@ -756,8 +760,8 @@ class _PredictionsState extends State<_Predictions> {
     if (s.hasError) const Text('예측 기록 권한을 확인해 주세요.', style: TextStyle(color: Colors.orange)),
     if (s.hasData && s.data!.docs.isEmpty) _card(const Text('다음 장면을 예상하고, 다 읽은 뒤 다시 확인해 보세요.'), color: const Color(0xFFF9F2D0)),
     for (final r in s.data?.docs ?? <HubDoc>[]) _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('“${_s(r.data(),'text')}”', style: const TextStyle(color: hubInk, height: 1.6)), const SizedBox(height: 8),
-      Text('읽으며 남긴 예측', style: const TextStyle(fontSize: 11, color: hubGreen)),
+      Text('“${_s(r.data(),'text')}”', style: const TextStyle(color: AppColors.ink, height: 1.6)), const SizedBox(height: 8),
+      Text('읽으며 남긴 예측', style: const TextStyle(fontSize: 11, color: AppColors.primary)),
     ]), color: const Color(0xFFF9F2D0)),
   ]));
 }
@@ -978,6 +982,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 제목, 책 정보 카드, 대화 찾기 결과(진행·오류·경고), 이어서/새
   ///       이야기 선택, 지난번 생각, 시작 버튼을 그린다. 시작 요청 중에는 창을
@@ -985,22 +990,22 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   @override Widget build(BuildContext context) => PopScope(canPop: !busy, child: Padding(
       padding: EdgeInsets.only(top: 30, bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Stack(clipBehavior: Clip.none, children: [
-        Container(decoration: const BoxDecoration(color: hubPaper, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        Container(decoration: const BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
             child: SafeArea(top: false, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: hubLine, borderRadius: BorderRadius.circular(5)))),
+                  Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(5)))),
                   const SizedBox(height: 14),
-                  Row(children: [const Expanded(child: Text('오늘은 어떤 이야기 할까?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: hubInk))),
+                  Row(children: [const Expanded(child: Text('오늘은 어떤 이야기 할까?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.ink))),
                     IconButton(onPressed: busy ? null : () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20))]),
-                  const Text('책을 읽으며 떠오른 생각을 들려줘', style: TextStyle(fontSize: 12, color: hubGreen)),
+                  const Text('책을 읽으며 떠오른 생각을 들려줘', style: TextStyle(fontSize: 12, color: AppColors.primary)),
                   const SizedBox(height: 16),
                   _card(Row(children: [BookCover(title: _s(widget.data, 'title'), url: _s(widget.data, 'cover'), width: 40),
                     const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_s(widget.data, 'title'), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, color: hubInk)),
-                      const SizedBox(height: 4), Text(_s(widget.data, 'author'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: hubGreen)),
+                      Text(_s(widget.data, 'title'), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.ink)),
+                      const SizedBox(height: 4), Text(_s(widget.data, 'author'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.primary)),
                     ]))])),
                   // 대화 찾는 중 / 읽기 오류 / 선택과 시작 버튼
-                  if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: hubGreen)))
+                  if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.primary)))
                   else if (_loadError != null) ...[
                     Text(_loadError!, style: const TextStyle(color: Colors.deepOrange)),
                     TextButton(onPressed: busy ? null : () { setState(() { _loading = true; _loadError = null; }); _findLatest(); }, child: const Text('다시 불러오기')),
@@ -1008,7 +1013,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
                     if (_lookupWarning != null) ...[
                       Text(_lookupWarning!, style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF986D35))),
                       Text(_resumeId == null ? '아직 전체 대화 목록을 확인하지 못했어요.' : '지금은 책에 처음 연결된 대화만 이어갈 수 있어요.',
-                          style: const TextStyle(fontSize: 12, height: 1.5, color: hubInk)),
+                          style: const TextStyle(fontSize: 12, height: 1.5, color: AppColors.ink)),
                       TextButton(onPressed: busy ? null : () {
                         setState(() { _loading = true; _loadError = null; });
                         _findLatest();
@@ -1021,12 +1026,12 @@ class _StoryLauncherState extends State<_StoryLauncher> {
                     if (!_fresh && _resumePreview != null) Padding(
                         padding: const EdgeInsets.only(top: 12), child: _card(Column(
                         crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('지난번에 나눈 생각', style: TextStyle(fontSize: 11, color: hubGreen)),
+                      const Text('지난번에 나눈 생각', style: TextStyle(fontSize: 11, color: AppColors.primary)),
                       const SizedBox(height: 6),
                       Text(_resumePreview!, maxLines: 3, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, height: 1.5, color: hubInk)),
+                          style: const TextStyle(fontSize: 13, height: 1.5, color: AppColors.ink)),
                       const SizedBox(height: 4),
-                      const Text('그 생각, 오늘도 그대로야?', style: TextStyle(fontSize: 12, color: hubGreen)),
+                      const Text('그 생각, 오늘도 그대로야?', style: TextStyle(fontSize: 12, color: AppColors.primary)),
                     ]))),
                     const SizedBox(height: 16),
                     _button(busy ? (_fresh ? '책 소개를 확인하고 있어…' : '대화를 불러오고 있어…') : '개굴이랑 이야기 시작',
@@ -1039,6 +1044,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
       ])));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _choice
   /// 목적: 선택 칸 하나(제목·부제)를 그린다. 고른 칸은 초록 테두리다.
   /// 인자: fresh — 새 이야기 칸이면 true
@@ -1048,7 +1054,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
     final enabled = !busy && !_loading && (fresh ? _sessionsReady : _resumeId != null);
     return OutlinedButton(onPressed: enabled ? () => setState(() => _fresh = fresh) : null,
         style: OutlinedButton.styleFrom(backgroundColor: _fresh == fresh ? const Color(0xFFE9EFDD) : Colors.white,
-            side: BorderSide(color: _fresh == fresh ? hubGreen : hubLine), padding: const EdgeInsets.all(12),
+            side: BorderSide(color: _fresh == fresh ? AppColors.primary : AppColors.line), padding: const EdgeInsets.all(12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 12)),
           const SizedBox(height: 5), Text(subtitle, style: const TextStyle(fontSize: 10))]));

@@ -5,15 +5,8 @@ import 'package:flutter/material.dart';
 import 'archive_book_style.dart';
 import 'archive_records.dart';
 import 'archive_story_reader.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _ink, _green, _line, _white
-/// 목적: 기록 보관소 화면 색.
-const _paper = Color(0xFFF8F5ED); // 바탕
-const _ink = Color(0xFF493D2D); // 글자
-const _green = Color(0xFF617348); // 강조
-const _line = Color(0xFFE4DAC5); // 테두리
-const _white = Color(0xFFFFFEFA); // 카드 바탕
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: _Doc
@@ -161,6 +154,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 제목·검색 버튼, 두 탭 전환, 검색창, 지금 탭 내용을 그린다. 화면이
   ///       낮으면 전체를 스크롤한다.
@@ -171,10 +165,10 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     final content = Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 22, 20, 12), child: Column(children: [
         Row(children: [
-          const Expanded(child: Text('기록 보관소', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _ink))),
+          const Expanded(child: Text('기록 보관소', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink))),
           IconButton(onPressed: () => setState(() => _searchOpen = !_searchOpen), tooltip: '기록 검색',
-            style: IconButton.styleFrom(backgroundColor: _white, foregroundColor: _ink,
-              side: const BorderSide(color: _line), shape: const CircleBorder()),
+            style: IconButton.styleFrom(backgroundColor: AppColors.surface, foregroundColor: AppColors.ink,
+              side: const BorderSide(color: AppColors.line), shape: const CircleBorder()),
             icon: Icon(_searchOpen ? Icons.close : Icons.search, size: 20)),
         ]),
         const SizedBox(height: 14),
@@ -183,13 +177,13 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
           color: const Color(0xFFEDE8DC), borderRadius: BorderRadius.circular(26)),
           child: Row(children: [for (var i = 0; i < 2; i++) Expanded(child: Semantics(
             button: true, selected: _tab == i,
-            child: InkWell(onTap: () => setState(() => _tab = i), borderRadius: BorderRadius.circular(24),
+            child: InkWell(onTap: () => setState(() => _tab = i), borderRadius: AppShapes.radiusLarge,
               child: AnimatedContainer(duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                decoration: BoxDecoration(color: _tab == i ? _white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(24)),
+                decoration: BoxDecoration(color: _tab == i ? AppColors.surface : Colors.transparent,
+                  borderRadius: AppShapes.radiusLarge),
                 child: Text(i == 0 ? '책장' : '이야기 ${widget.reviews.length}', textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: _ink, fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w400)),
+                  style: TextStyle(fontSize: 13, color: AppColors.ink, fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w400)),
               ))))])),
         // 검색창(열렸을 때) 또는 검색어 칩
         if (_searchOpen) ...[
@@ -200,8 +194,8 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
               prefixIcon: const Icon(Icons.search, size: 18),
               suffixIcon: _query.isEmpty ? null : IconButton(tooltip: '검색 지우기', icon: const Icon(Icons.clear, size: 18),
                 onPressed: () { _search.clear(); setState(() => _query = ''); }),
-              filled: true, fillColor: _white, isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: _line)))),
+              filled: true, fillColor: AppColors.surface, isDense: true,
+              border: OutlineInputBorder(borderRadius: AppShapes.radiusCard, borderSide: const BorderSide(color: AppColors.line)))),
         ] else if (_query.isNotEmpty) Align(alignment: Alignment.centerLeft,
           child: InputChip(label: Text('검색: $_query'), onDeleted: () {
             _search.clear(); setState(() => _query = '');
@@ -213,10 +207,10 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
         Positioned(left: 0, right: 0, bottom: 0, height: _tab == 0 ? 56 : 32,
           child: const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0x00F8F5ED), _paper]))))),
+            colors: [Color(0x00FAF6EF), AppColors.background]))))),
       ])),
     ]);
-    return ColoredBox(color: _paper, child: LayoutBuilder(builder: (context, bounds) {
+    return ColoredBox(color: AppColors.background, child: LayoutBuilder(builder: (context, bounds) {
       final minimum = (_searchOpen ? 430.0 : 350.0) *
         (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.7);
       return bounds.maxHeight >= minimum ? content
@@ -225,28 +219,31 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _filterChip
   /// 목적: 이야기 필터 칩을 그린다.
   /// 인자: label — 칩 이름
   ///       value — 필터 값
   Widget _filterChip(String label, String value) => ChoiceChip(
-    label: Text(label, style: TextStyle(fontSize: 12, color: _filter == value ? Colors.white : _ink)),
+    label: Text(label, style: TextStyle(fontSize: 12, color: _filter == value ? Colors.white : AppColors.ink)),
     selected: _filter == value, onSelected: (_) => setState(() => _filter = value),
-    showCheckmark: false, selectedColor: const Color(0xFF39352C), backgroundColor: _white,
-    side: BorderSide(color: _filter == value ? const Color(0xFF39352C) : _line),
+    showCheckmark: false, selectedColor: const Color(0xFF39352C), backgroundColor: AppColors.surface,
+    side: BorderSide(color: _filter == value ? const Color(0xFF39352C) : AppColors.line),
     shape: const StadiumBorder(), materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _empty
   /// 목적: 비었을 때의 안내 카드를 그린다.
   /// 인자: message — 안내 문구
   Widget _empty(String message) => Container(width: double.infinity, padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(color: _white, border: Border.all(color: _line), borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(20)),
     child: Text(message, textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 13, height: 1.7, color: _green)));
+      style: const TextStyle(fontSize: 13, height: 1.7, color: AppColors.primary)));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _bookshelf
   /// 목적: 책장 탭. 검색·정렬한 책을 읽는 중 선반과 완독 월별 선반에 꽂는다.
   ///       제목·탭·개수 줄은 고정하고 나무 책장만 스크롤한다.
@@ -269,14 +266,14 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     return Column(children: [
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Row(children: [
         Expanded(child: Text('책 ${books.length}권 · 이야기 ${widget.reviews.length}장',
-          style: const TextStyle(fontSize: 11, height: 1.5, color: _ink))),
+          style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink))),
         const SizedBox(width: 8),
         PopupMenuButton<String>(initialValue: _sort, onSelected: (v) => setState(() => _sort = v),
           itemBuilder: (_) => const [PopupMenuItem(value: 'recent', child: Text('최근 읽은 순')),
             PopupMenuItem(value: 'registered', child: Text('최근 등록 순')), PopupMenuItem(value: 'title', child: Text('제목 순'))],
           child: Padding(padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text('${{'recent': '최근 읽은 순', 'registered': '최근 등록 순', 'title': '제목 순'}[_sort]} ⌄',
-              style: const TextStyle(fontSize: 11, color: _ink)))),
+              style: const TextStyle(fontSize: 11, color: AppColors.ink)))),
       ])),
       // 제목·탭·개수·정렬 줄은 고정하고 전체 높이 나무 책장만 스크롤해, 모든 완독
       // 월에 닿을 수 있게 한다.
@@ -300,7 +297,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
                   decoration: BoxDecoration(color: const Color(0xFFD6C2A0),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(40), bottom: Radius.circular(12)),
                     border: Border.all(color: const Color(0xFF847357), width: 2),
-                    boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 7, offset: Offset(0, 4))]),
+                    boxShadow: const [BoxShadow(color: AppColors.shadow, blurRadius: 7, offset: Offset(0, 4))]),
                   child: Container(clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(color: const Color(0xFFB7A17C),
                       border: Border.all(color: const Color(0xFF917C58), width: 1),
@@ -319,6 +316,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _shelfRow
   /// 목적: 선반 한 칸(이름표와 책등). 너비에 들어가는 만큼(최대 7권) 꽂고 남은
   ///       책은 "+N" 버튼으로 모아 보여 준다.
@@ -334,8 +332,8 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE3D1AF), width: 7))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(color: _paper, borderRadius: BorderRadius.circular(12)),
-          child: Text(label, style: const TextStyle(fontSize: 10, height: 1.25, color: _green))),
+          decoration: BoxDecoration(color: AppColors.background, borderRadius: AppShapes.radiusSmall),
+          child: Text(label, style: const TextStyle(fontSize: 10, height: 1.25, color: AppColors.primary))),
         const SizedBox(height: 5),
         if (books.isEmpty) SizedBox(height: 96 * scale, child: const Center(child: Text('새로운 책을 기다리는 자리',
           style: TextStyle(fontSize: 11, color: Color(0xFFF5EBD6)))))
@@ -348,23 +346,24 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
               onTap: () => widget.onOpenBook(book.id))),
           if (count < books.length) Padding(padding: const EdgeInsets.only(bottom: 36),
             child: Semantics(label: '이 칸의 책 ${books.length}권 모두 보기', button: true,
-              child: InkWell(onTap: () => _showShelfBooks(label, books), borderRadius: BorderRadius.circular(18),
+              child: InkWell(onTap: () => _showShelfBooks(label, books), borderRadius: AppShapes.radiusCard,
                 child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(color: _paper, borderRadius: BorderRadius.circular(18)),
-                  child: Text('+${books.length - count}', style: const TextStyle(fontSize: 11, color: _ink)))))),
+                  decoration: BoxDecoration(color: AppColors.background, borderRadius: AppShapes.radiusCard),
+                  child: Text('+${books.length - count}', style: const TextStyle(fontSize: 11, color: AppColors.ink)))))),
         ]),
       ]));
   });
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _showShelfBooks
   /// 목적: 선반의 책 전체를 아래 창 목록으로 보여 준다.
   /// 인자: title — 선반 이름표
   ///       books — 선반의 책
   void _showShelfBooks(String title, List<_Doc> books) => showModalBottomSheet<void>(
-    context: context, showDragHandle: true, backgroundColor: _paper,
+    context: context, showDragHandle: true, backgroundColor: AppColors.background,
     builder: (c) => SafeArea(child: Column(children: [
-      Padding(padding: const EdgeInsets.all(14), child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: _ink))),
+      Padding(padding: const EdgeInsets.all(14), child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink))),
       Expanded(child: ListView(children: [for (final book in books) ListTile(
         leading: ArchiveBookCover(title: _text(book.data(), 'title'), url: _text(book.data(), 'cover'), width: 34,
           color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId'))),
@@ -399,7 +398,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:23 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _storyCard
   /// 목적: 책별 이야기 묶음 카드(표지, 제목, 상태, 대표 이야기 제목·미리보기,
   ///       장 수). 두 장 이상이면 뒤에 종이를 한 장 더 겹쳐 그린다. 누르면 읽기
@@ -413,36 +412,36 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     return Padding(padding: const EdgeInsets.only(bottom: 16, top: 5), child: Stack(clipBehavior: Clip.none, children: [
       if (group.stories.length > 1) Positioned(left: 10, right: 10, top: -6, bottom: 6,
         child: DecoratedBox(decoration: BoxDecoration(color: const Color(0xFFF0ECE1),
-          border: Border.all(color: _line), borderRadius: BorderRadius.circular(20)))),
-      Material(color: complete ? const Color(0xFFFFFCED) : _white,
+          border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(20)))),
+      Material(color: complete ? const Color(0xFFFFFCED) : AppColors.surface,
         elevation: 1, shadowColor: const Color(0x19000000), clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: complete ? const Color(0xFFE2D79E) : _line)),
+          side: BorderSide(color: complete ? const Color(0xFFE2D79E) : AppColors.line)),
         child: InkWell(onTap: () => _openGroup(group), child: Padding(padding: const EdgeInsets.all(15),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ArchiveBookCover(title: group.title, url: group.cover, width: 54, color: color),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(group.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w700, color: _ink)),
+                style: const TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w700, color: AppColors.ink)),
               const SizedBox(height: 4),
               Wrap(spacing: 7, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(complete ? '대표 이야기' : '최근 이야기', style: const TextStyle(fontSize: 10, color: Color(0xFF8E8068))),
                 Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(color: complete ? const Color(0xFFF1E7BB) : const Color(0xFFE6ECD9),
                     borderRadius: BorderRadius.circular(10)),
-                  child: Text(status, style: const TextStyle(fontSize: 10, color: _green))),
+                  child: Text(status, style: const TextStyle(fontSize: 10, color: AppColors.primary))),
               ]),
               const SizedBox(height: 6),
               Text(archiveStoryTitle(story), maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, height: 1.35, color: _ink)),
+                style: const TextStyle(fontSize: 16, height: 1.35, color: AppColors.ink)),
               const SizedBox(height: 5),
               Text(archivePreview(story), maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF8A795F))),
               const SizedBox(height: 8),
               Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(color: const Color(0xFFEDE8DA), borderRadius: BorderRadius.circular(12)),
-                child: Text('이야기 ${group.stories.length}장 ›', style: const TextStyle(fontSize: 11, color: _ink))),
+                decoration: BoxDecoration(color: const Color(0xFFEDE8DA), borderRadius: AppShapes.radiusSmall),
+                child: Text('이야기 ${group.stories.length}장 ›', style: const TextStyle(fontSize: 11, color: AppColors.ink))),
             ])),
           ])))),
     ]));

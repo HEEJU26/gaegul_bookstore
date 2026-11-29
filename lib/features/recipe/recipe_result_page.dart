@@ -2,16 +2,8 @@ import 'package:flutter/material.dart';
 import '../library/shelf_repository.dart';
 import 'recipe_chef.dart';
 import 'recipe_pot_page.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _ink, _sub, _green, _lightGreen, _line
-/// 목적: 레시피 결과 화면 색.
-const _paper = Color(0xFFFBF8F0); // 바탕
-const _ink = Color(0xFF3A332B); // 글자
-const _sub = Color(0xFF8A8173); // 보조 글자
-const _green = Color(0xFF5E7D45); // 강조(버튼)
-const _lightGreen = Color(0xFFEEF3E2); // 고른 칩 바탕
-const _line = Color(0xFFF0E8D4); // 카드 테두리
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: RecipeResultPage
@@ -155,6 +147,7 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
   String _chip(String key, String label) => findIngredient(key, label)?.chip ?? label;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 레시피 노트, 요리 중·오류·결과(셰프 한마디, 요리된 책), 아래 다시
   ///       요리·책장에 담기 버튼을 그린다.
@@ -162,9 +155,9 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
   Widget build(BuildContext context) {
     final r = _result;
     return Scaffold(
-      backgroundColor: _paper,
-      appBar: AppBar(backgroundColor: _paper, surfaceTintColor: Colors.transparent, centerTitle: true,
-        title: const Text('AI 도서 레시피', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink))),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, centerTitle: true,
+        title: const Text('AI 도서 레시피', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.inkDeep))),
       body: ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 24), children: [
         _note(),
         const SizedBox(height: 14),
@@ -174,9 +167,9 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
           _tip(r.tip),
           const SizedBox(height: 18),
           Row(children: [
-            const Text('🍽️ 요리된 책', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
+            const Text('🍽️ 요리된 책', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.inkDeep)),
             const SizedBox(width: 6),
-            Text('${r.books.length}권 · 담을 책을 골라 줘', style: const TextStyle(fontSize: 11, color: _sub)),
+            Text('${r.books.length}권 · 담을 책을 골라 줘', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
           ]),
           const SizedBox(height: 10),
           for (final b in r.books) ...[_bookCard(b), const SizedBox(height: 12)],
@@ -184,17 +177,17 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
       ]),
       bottomNavigationBar: SafeArea(child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        decoration: const BoxDecoration(color: _paper, border: Border(top: BorderSide(color: Color(0xFFEFE6CC)))),
+        decoration: const BoxDecoration(color: AppColors.background, border: Border(top: BorderSide(color: Color(0xFFEFE6CC)))),
         child: Row(children: [
           Expanded(flex: 2, child: OutlinedButton(
             onPressed: _cooking || _saving ? null : () => _cook(again: true),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: const StadiumBorder(),
-              side: const BorderSide(color: Color(0xFFCFC5AE)), foregroundColor: _ink),
+              side: const BorderSide(color: Color(0xFFCFC5AE)), foregroundColor: AppColors.inkDeep),
             child: const Text('🧂 다시 요리', style: TextStyle(fontWeight: FontWeight.w700)))),
           const SizedBox(width: 10),
           Expanded(flex: 3, child: FilledButton(
             onPressed: _cooking || _saving || _picked.isEmpty || r == null ? null : _save,
-            style: FilledButton.styleFrom(backgroundColor: _green, minimumSize: const Size.fromHeight(52),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.accentGreen, minimumSize: const Size.fromHeight(52),
               shape: const StadiumBorder()),
             child: _saving
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -205,6 +198,7 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _note
   /// 목적: 레시피 노트(재료 줄, 조리 시간 칩)를 그린다. 재료 줄을 누르면 냄비
   ///       화면으로 간다.
@@ -212,12 +206,12 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     final o = _order;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: BoxDecoration(color: const Color(0xFFFFFEFA), borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _line),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: AppShapes.radiusCard,
+        border: Border.all(color: AppColors.line),
         boxShadow: const [BoxShadow(color: Color(0x0F5A4A20), blurRadius: 10, offset: Offset(0, 3))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${recipeUserName()}의 오늘 레시피',
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: _ink)),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppColors.inkDeep)),
         const SizedBox(height: 10),
         _noteLine('🥣 육수', o.base.isEmpty ? [] : o.base.map((b) => '📚 ${b.title}').toList(),
           empty: '최근 읽은 책 없이 요리해요'),
@@ -226,16 +220,16 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
         _noteLine('🍯 소스', o.sauce.map((l) => _chip('sauce', l)).toList()),
         Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
           const SizedBox(width: 74, child: Text('⏱ 조리 시간',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _sub))),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted))),
           for (final v in const ['짧게', '보통', '길게']) Padding(
             padding: const EdgeInsets.only(right: 6),
             child: ChoiceChip(
               label: Text(v, style: TextStyle(fontSize: 11.5,
                 fontWeight: v == o.length ? FontWeight.w700 : FontWeight.w500,
-                color: v == o.length ? Colors.white : _ink)),
+                color: v == o.length ? Colors.white : AppColors.inkDeep)),
               selected: v == o.length, showCheckmark: false,
-              selectedColor: _green, backgroundColor: const Color(0xFFFFFEFA),
-              side: BorderSide(color: v == o.length ? _green : const Color(0xFFE6DDCA)),
+              selectedColor: AppColors.accentGreen, backgroundColor: AppColors.surface,
+              side: BorderSide(color: v == o.length ? AppColors.accentGreen : AppColors.line),
               shape: const StadiumBorder(), visualDensity: VisualDensity.compact,
               onSelected: (_) => _setLength(v))),
         ])),
@@ -244,6 +238,7 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _noteLine
   /// 목적: 레시피 노트의 재료 한 줄을 그린다.
   /// 인자: label — 줄 이름
@@ -253,18 +248,18 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     onTap: _editIngredients,
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _line))),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 74, child: Padding(padding: const EdgeInsets.only(top: 3),
-          child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _sub)))),
+          child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)))),
         Expanded(child: chips.isEmpty
           ? Padding(padding: const EdgeInsets.only(top: 3),
               child: Text(empty, style: const TextStyle(fontSize: 11.5, color: Color(0xFFB0A898))))
           : Wrap(spacing: 5, runSpacing: 5, children: [
               for (final c in chips) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: _lightGreen, borderRadius: BorderRadius.circular(999)),
-                child: Text(c, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF3A5230)))),
+                decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: AppShapes.radiusPill),
+                child: Text(c, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primaryDeep))),
             ])),
         const Padding(padding: EdgeInsets.only(left: 4, top: 2),
           child: Text('✎', style: TextStyle(fontSize: 14, color: Color(0xFFB0A898)))),
@@ -273,12 +268,13 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
   );
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _tip
   /// 목적: 셰프 개굴이의 한마디 카드를 그린다.
   /// 인자: tip — 한마디
   Widget _tip(String tip) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: const Color(0xFFFBF3D6), borderRadius: BorderRadius.circular(16),
+    decoration: BoxDecoration(color: const Color(0xFFFBF3D6), borderRadius: AppShapes.radiusMedium,
       border: Border.all(color: const Color(0xFFF0E3B6))),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('🐸', style: TextStyle(fontSize: 22)),
@@ -286,12 +282,13 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('셰프 개굴이의 한마디', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF8A7A50))),
         const SizedBox(height: 3),
-        Text(tip, style: const TextStyle(fontSize: 13, height: 1.45, color: _ink)),
+        Text(tip, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.inkDeep)),
       ])),
     ]),
   );
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _bookCard
   /// 목적: 요리된 책 카드(표지, 딱/잘 맞는 표시, 제목·저자, 이유, 맞는 재료,
   ///       고르기 버튼)를 그린다. 누르면 고르거나 뺀다.
@@ -304,8 +301,8 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: const Color(0xFFFFFEFA), borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: on ? _green : _line, width: on ? 2 : 1)),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: AppShapes.radiusCard,
+          border: Border.all(color: on ? AppColors.accentGreen : AppColors.line, width: on ? 2 : 1)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 70, height: 100,
@@ -315,17 +312,17 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: c.perfect ? _green : _lightGreen, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: c.perfect ? AppColors.accentGreen : AppColors.primarySoft, borderRadius: AppShapes.radiusPill),
                 child: Text(c.perfect ? '재료와 딱 맞는 책' : '재료와 잘 맞는 책', style: TextStyle(fontSize: 10,
                   fontWeight: FontWeight.w800, color: c.perfect ? Colors.white : const Color(0xFF4E6B3E)))),
               const SizedBox(height: 6),
               Text(c.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _ink, height: 1.3)),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.inkDeep, height: 1.3)),
               const SizedBox(height: 3),
               Text([c.book.author, c.book.publisher].where((s) => s.trim().isNotEmpty).join(' · '),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: _sub)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
               const SizedBox(height: 7),
-              Text(c.reason, style: const TextStyle(fontSize: 12.5, height: 1.45, color: _ink)),
+              Text(c.reason, style: const TextStyle(fontSize: 12.5, height: 1.45, color: AppColors.inkDeep)),
             ])),
           ]),
           const SizedBox(height: 10),
@@ -333,14 +330,14 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
             Expanded(child: Wrap(spacing: 5, runSpacing: 5, children: [
               for (final m in c.matched) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(999),
+                decoration: BoxDecoration(borderRadius: AppShapes.radiusPill,
                   border: Border.all(color: const Color(0xFFCFE0B4))),
                 child: Text(_matchChip(m), style: const TextStyle(fontSize: 10.5, color: Color(0xFF4E6B3E)))),
             ])),
             const SizedBox(width: 8),
             TextButton(onPressed: toggle,
-              style: TextButton.styleFrom(backgroundColor: on ? _green : _lightGreen,
-                foregroundColor: on ? Colors.white : _green, shape: const StadiumBorder(),
+              style: TextButton.styleFrom(backgroundColor: on ? AppColors.accentGreen : AppColors.primarySoft,
+                foregroundColor: on ? Colors.white : AppColors.accentGreen, shape: const StadiumBorder(),
                 padding: const EdgeInsets.symmetric(horizontal: 12), visualDensity: VisualDensity.compact),
               child: Text(on ? '✓ 골랐어' : '이 책 고르기', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
           ]),
@@ -368,6 +365,7 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     child: const Text('📕', style: TextStyle(fontSize: 26)));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _loadingBox
   /// 목적: 요리 중 안내를 그린다.
   Widget _loadingBox() => Container(
@@ -376,29 +374,30 @@ class _RecipeResultPageState extends State<RecipeResultPage> {
     child: const Column(children: [
       Text('🍲', style: TextStyle(fontSize: 44)),
       SizedBox(height: 10),
-      CircularProgressIndicator(color: _green, strokeWidth: 2.5),
+      CircularProgressIndicator(color: AppColors.accentGreen, strokeWidth: 2.5),
       SizedBox(height: 12),
-      Text('보글보글 요리 중… 재료에 맞는 책을 고르고 있어', style: TextStyle(fontSize: 12.5, color: _sub)),
+      Text('보글보글 요리 중… 재료에 맞는 책을 고르고 있어', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
     ]),
   );
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _errorBox
   /// 목적: 요리 실패 안내와 재료 바꾸기·다시 요리 버튼을 그린다.
   /// 인자: msg — 실패 문구
   Widget _errorBox(String msg) => Container(
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(color: const Color(0xFFFFFEFA), borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: _line)),
+    decoration: BoxDecoration(color: AppColors.surface, borderRadius: AppShapes.radiusCard,
+      border: Border.all(color: AppColors.line)),
     child: Column(children: [
       const Text('🥲', style: TextStyle(fontSize: 34)),
       const SizedBox(height: 8),
-      Text(msg, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: _ink, height: 1.45)),
+      Text(msg, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.inkDeep, height: 1.45)),
       const SizedBox(height: 12),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         OutlinedButton(onPressed: _editIngredients, child: const Text('재료 바꾸기')),
         const SizedBox(width: 8),
-        FilledButton(onPressed: () => _cook(), style: FilledButton.styleFrom(backgroundColor: _green),
+        FilledButton(onPressed: () => _cook(), style: FilledButton.styleFrom(backgroundColor: AppColors.accentGreen),
           child: const Text('다시 요리')),
       ]),
     ]),

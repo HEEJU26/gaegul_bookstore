@@ -1,12 +1,23 @@
+import 'package:flutter/painting.dart';
+
+/// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:04 · 박건준
+/// 변수: storyFrameColors
+/// 목적: 카드 배경 세 가지 색(크림·연두·분홍). `StoryCardStyle.background`가
+///       이 목록의 번호다.
+/// 근거: 기존 `story_card.dart`에 있던 값을 디자인 기초 폴더로 옮겼다
+const storyFrameColors = [Color(0xFFF3F0E7), Color(0xFFE7EDD9), Color(0xFFF1E5E8)];
+
 /// 작성: 기존 개발팀
 /// 클래스: StoryCardStyle
 /// 목적: 이야기 카드의 보기 설정(배경, 달라진 생각·개굴이 한마디 표시 여부).
 ///       본문과 따로 저장하므로 보기를 바꿔도 형광펜 위치가 움직이지 않는다.
 class StoryCardStyle {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:04 · 박건준
   /// 함수: StoryCardStyle
   /// 목적: 보기 설정을 만든다. 기본은 첫 배경, 두 섹션 모두 표시.
-  /// 인자: background — 배경 번호(0~2)
+  /// 인자: background — 배경 번호(`storyFrameColors`의 번호, 0~2)
   ///       showChangedThought — 달라진 생각 섹션을 보이면 true
   ///       showFrogComment — 개굴이 한마디를 보이면 true
   const StoryCardStyle({this.background = 0, this.showChangedThought = true,
@@ -35,6 +46,7 @@ class StoryCardStyle {
     'showChangedThought': showChangedThought, 'showFrogComment': showFrogComment};
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:04 · 박건준
   /// 함수: read
   /// 목적: 저장된 값을 읽어 설정으로 바꾼다. 값이 없으면 기본 설정이다.
   /// 인자: value — 문서의 카드 설정 값
@@ -43,7 +55,7 @@ class StoryCardStyle {
     if (value == null) return const StoryCardStyle();
     if (value is! Map || value.length != 4 || value['version'] is! int || value['version'] != 1 ||
         value['background'] is! int || (value['background'] as int) < 0 ||
-        (value['background'] as int) > 2 || value['showChangedThought'] is! bool ||
+        (value['background'] as int) >= storyFrameColors.length || value['showChangedThought'] is! bool ||
         value['showFrogComment'] is! bool) {
       throw const FormatException('이야기 카드 설정을 확인해 주세요.');
     }

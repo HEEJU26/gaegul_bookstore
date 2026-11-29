@@ -1,12 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _green, _ink
-/// 목적: 첫 책 안내 화면 색.
-const _paper = Color(0xFFF8F5ED); // 바탕
-const _green = Color(0xFF566B3F); // 강조(카드·버튼)
-const _ink = Color(0xFF493D2D); // 글자
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-11-27 21:25 · 박건준
@@ -31,7 +25,7 @@ class FirstBookHome extends StatelessWidget {
   final VoidCallback onRegister, onRecommend;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:25 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 날짜·인사말, 빈 책장 그림, 첫 책 꽂기 카드, 책 골라 주기 링크를
   ///       그린다. 가로 폭은 400까지만 쓴다.
@@ -39,7 +33,7 @@ class FirstBookHome extends StatelessWidget {
   Widget build(BuildContext context) {
     const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
     final nickname = name.trim().isEmpty ? '독서 친구' : name.trim();
-    return ColoredBox(color: _paper, child: LayoutBuilder(
+    return ColoredBox(color: AppColors.background, child: LayoutBuilder(
       builder: (context, bounds) {
         final contentWidth = math.min(bounds.maxWidth, 440.0);
         final shelfWidth = math.min(230.0, (contentWidth - 40) * .68);
@@ -49,11 +43,11 @@ class FirstBookHome extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 400),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${today.month}월 ${today.day}일 ${weekdays[today.weekday - 1]}요일 · 개굴책방',
-                style: const TextStyle(fontSize: 11, height: 1.4, color: _ink)),
+                style: const TextStyle(fontSize: 11, height: 1.4, color: AppColors.ink)),
               const SizedBox(height: 5),
               Text('$nickname님, 반가워!\n첫 책을 꽂아 볼까?',
                 style: const TextStyle(fontSize: 24, height: 1.35,
-                  fontWeight: FontWeight.w500, color: _ink)),
+                  fontWeight: FontWeight.w500, color: AppColors.ink)),
               const SizedBox(height: 20),
               // 빈 책장 그림과 그 위로 고개를 내민 개굴이
               Center(child: Semantics(label: '첫 책을 기다리는 빈 책장', image: true,
@@ -71,7 +65,7 @@ class FirstBookHome extends StatelessWidget {
               // 첫 책 꽂기 카드
               Container(width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-                decoration: BoxDecoration(color: _green,
+                decoration: BoxDecoration(color: AppColors.primary,
                   borderRadius: BorderRadius.circular(26),
                   boxShadow: const [BoxShadow(color: Color(0x22566B3F),
                     blurRadius: 20, offset: Offset(0, 10))]),
@@ -86,7 +80,7 @@ class FirstBookHome extends StatelessWidget {
                   SizedBox(width: double.infinity, child: FilledButton.icon(
                     onPressed: onRegister,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFAF7E5), foregroundColor: _green,
+                      backgroundColor: const Color(0xFFFAF7E5), foregroundColor: AppColors.primary,
                       disabledBackgroundColor: const Color(0xFFE0E1CD),
                       minimumSize: const Size(0, 48), elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -101,7 +95,7 @@ class FirstBookHome extends StatelessWidget {
               // 아래 링크: 책 골라 주기
               Center(child: TextButton(
                 onPressed: onRecommend,
-                style: TextButton.styleFrom(foregroundColor: _green,
+                style: TextButton.styleFrom(foregroundColor: AppColors.primary,
                   minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
                 child: const Text('읽을 책이 없어? 골라 줄게 ›', textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600)))),

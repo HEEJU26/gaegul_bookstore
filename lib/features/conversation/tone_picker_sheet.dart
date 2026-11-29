@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'gaegul_tone.dart';
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: showTonePicker
@@ -48,13 +50,14 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
   late GaegulTone _sel = widget.initial;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 손잡이, 제목·안내, 성격 카드 격자, 시작 버튼을 그린다.
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFFFFFEFA),
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       padding: EdgeInsets.fromLTRB(18, 14, 18, 22 + MediaQuery.of(context).padding.bottom),
@@ -66,12 +69,12 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
           Center(
             child: Container(
               width: 40, height: 5,
-              decoration: BoxDecoration(color: const Color(0xFFD9CDB5), borderRadius: BorderRadius.circular(999)),
+              decoration: BoxDecoration(color: const Color(0xFFD9CDB5), borderRadius: AppShapes.radiusPill),
             ),
           ),
           const SizedBox(height: 14),
           const Text('🐸 오늘은 어떤 개굴이랑 이야기할래?',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF3A332B))),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.inkDeep)),
           const SizedBox(height: 4),
           const Text('언제든 ⋮ 메뉴에서 바꿀 수 있어',
               style: TextStyle(fontSize: 12.5, color: Color(0xFF8A8274))),
@@ -112,6 +115,7 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _card
   /// 목적: 성격 카드 하나(그림 글자·이름·소개·해시태그)를 그린다. 고른 카드는
   ///       그 성격의 색으로 칠한다.
@@ -124,8 +128,8 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: on ? t.bg : const Color(0xFFFFFEFA),
-          borderRadius: BorderRadius.circular(16),
+          color: on ? t.bg : AppColors.surface,
+          borderRadius: AppShapes.radiusMedium,
           border: Border.all(color: on ? t.border : const Color(0xFFE6E2D6), width: on ? 2 : 1),
         ),
         child: Column(
@@ -136,7 +140,7 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(t.name,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF3A332B))),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.inkDeep)),
               ),
             ]),
             const SizedBox(height: 6),

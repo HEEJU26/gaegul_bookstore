@@ -23,13 +23,7 @@ import 'frog_pose_controller.dart';
 import '../story/review_story_view.dart';
 import 'gaegul_tone.dart';
 import 'tone_picker_sheet.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _cream, _brown, _green
-/// 목적: 대화 작업 화면 색.
-const _cream = Color(0xFFFCF7EB); // 바탕(오류·창)
-const _brown = Color(0xFF6B553F); // 글자
-const _green = Color(0xFF94A876); // 강조
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ReviewWorkspace
@@ -497,7 +491,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:30 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _deleteReview
   /// 목적: 이야기와 그 대화를 삭제한다. 확인 창을 거치고, 문서 버전이 같을
   ///       때만 지운다. 서재 책은 남긴다. 지우면 기록 보관소로 간다.
@@ -511,14 +505,14 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       return;
     }
     final accepted = await showDialog<bool>(context: context, builder: (dialogContext) =>
-        AlertDialog(backgroundColor: _cream,
+        AlertDialog(backgroundColor: AppColors.background,
             title: const Text('이 독후감을 삭제할까요?'),
             content: const Text('독후감과 이 기록의 대화가 함께 삭제돼요.\n'
                 '서재에 등록한 책은 남아 있어요.\n\n삭제한 기록은 되돌릴 수 없어요.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('취소')),
               TextButton(onPressed: () => Navigator.pop(dialogContext, true),
-                  style: TextButton.styleFrom(foregroundColor: const Color(0xFFB45745)),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.dangerText),
                   child: const Text('삭제하기')),
             ])) ?? false;
     if (!accepted || !mounted) return;
@@ -543,12 +537,13 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _history
   /// 목적: 이전 대화 전체를 아래 창으로 보여 준다(나·개굴이 순서대로).
   void _history() {
     final messages = (_doc!['messages'] as List).cast<Map>();
     showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true,
-        backgroundColor: _cream, builder: (_) => SafeArea(child: SizedBox(
+        backgroundColor: AppColors.background, builder: (_) => SafeArea(child: SizedBox(
           height: MediaQuery.sizeOf(context).height * .65,
           child: ListView.builder(padding: const EdgeInsets.all(20), itemCount: messages.length,
             itemBuilder: (_, i) => Padding(padding: const EdgeInsets.only(bottom: 18), child: Text(
@@ -558,7 +553,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 앱 바(뒤로, 제목, 기록 메뉴)와 지금 단계의 화면을 그린다. 초안 만드는
   ///       중·카드 보기·편집 중에는 하단 탭을 숨긴다. 뒤로 가기는 `_leave`로
@@ -567,7 +562,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   Widget build(BuildContext context) {
     final blocked = _busy || _pending != null || _exportingCard;
     final organizing = _busy && _pending?['action'] == 'draft';
-    final background = _viewing || _editing ? storyBackground : conversationPaper;
+    final background = _viewing || _editing ? AppColors.background : AppColors.background;
     final cardScale = storyLayoutScale(MediaQuery.sizeOf(context).width);
     final inlineChatError = !_viewing && !_editing && !_showConversationEntry &&
         _pending?['action'] == 'chat';
@@ -579,12 +574,12 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
               appBar: organizing ? null : AppBar(backgroundColor: background, surfaceTintColor: Colors.transparent,
                   elevation: 0, scrolledUnderElevation: 0,
                   centerTitle: true,
-                  foregroundColor: _editing || _viewing ? const Color(0xFF38382F) : _brown,
+                  foregroundColor: _editing || _viewing ? const Color(0xFF38382F) : AppColors.inkBrown,
                   leadingWidth: _editing || _viewing ? 40 * cardScale : null,
                   leading: IconButton(onPressed: _busy ? null : _leave,
                       icon: Icon(Icons.chevron_left, size: _editing || _viewing ? 24 * cardScale : 24)),
                   toolbarHeight: _editing || _viewing ? 60 * cardScale : 54,
-                  shape: _showConversationEntry || _editing || _viewing ? null : const Border(bottom: BorderSide(color: Color(0xFFE6DFCE))),
+                  shape: _showConversationEntry || _editing || _viewing ? null : const Border(bottom: BorderSide(color: AppColors.line)),
                   title: !_editing && !_viewing
                       ? Text(_showConversationEntry ? '책 이야기' : '이야기 나누기',
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF393B34)))
@@ -600,24 +595,24 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
                           if (_editing || _viewing) const PopupMenuItem(value: 'history', child: Text('이전 대화 보기')),
                           PopupMenuItem(value: 'delete',
                               child: const Text('독후감 삭제',
-                                  style: TextStyle(color: Color(0xFFB45745))))]),
+                                  style: TextStyle(color: AppColors.dangerText)))]),
                   ]),
               // 문서를 읽기 전: 준비 중 또는 다시 불러오기
               body: _doc == null
                   ? Center(child: _error == null ? Column(mainAxisSize: MainAxisSize.min, children: [
                 Image.asset('assets/images/frog_reading.png', width: 100, height: 100,
-                    errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: _green)),
+                    errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: AppColors.sage)),
                 const SizedBox(height: 16),
-                const Text('책과 대화를 준비하고 있어…', style: TextStyle(color: _brown)),
-                const SizedBox(height: 16), const CircularProgressIndicator(color: _green),
+                const Text('책과 대화를 준비하고 있어…', style: TextStyle(color: AppColors.inkBrown)),
+                const SizedBox(height: 16), const CircularProgressIndicator(color: AppColors.sage),
               ]) : Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: const TextStyle(color: _brown))),
+                Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: const TextStyle(color: AppColors.inkBrown))),
                 TextButton(onPressed: _load, child: const Text('다시 불러오기'))]))
                   : SafeArea(top: organizing, child: LayoutBuilder(builder: (context, bounds) => Column(children: [
-                if (_busy && !organizing) const LinearProgressIndicator(minHeight: 3, color: _green),
+                if (_busy && !organizing) const LinearProgressIndicator(minHeight: 3, color: AppColors.sage),
                 // 오류 안내와 다시 시도·다시 불러오기
                 if (_error != null && !inlineChatError) ConstrainedBox(constraints: BoxConstraints(maxHeight: bounds.maxHeight * .42),
-                    child: SingleChildScrollView(child: Container(width: double.infinity, color: _cream,
+                    child: SingleChildScrollView(child: Container(width: double.infinity, color: AppColors.background,
                         padding: const EdgeInsets.all(12), child: Column(children: [
                           Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
                           Wrap(alignment: WrapAlignment.center, children: [

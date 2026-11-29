@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/widgets/book_cover.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: conversationLastTalkLabel
@@ -48,6 +49,7 @@ class ConversationEntry extends StatelessWidget {
   final VoidCallback onEnter;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 책 카드와 입장 버튼을 화면 가운데(최대 너비 480)에 그린다.
   @override Widget build(BuildContext context) {
@@ -67,7 +69,7 @@ class ConversationEntry extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: Colors.white,
                 border: Border.all(color: const Color(0xFFECE8E0)),
-                borderRadius: BorderRadius.circular(18)),
+                borderRadius: AppShapes.radiusCard),
               child: Row(children: [
                 BookCover(title: bookTitle, url: coverUrl, width: 48),
                 const SizedBox(width: 14),

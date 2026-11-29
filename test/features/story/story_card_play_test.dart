@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegul_bookshop/app/library_navigation.dart';
 import 'package:gaegul_bookshop/features/story/review_story_view.dart';
 import 'package:gaegul_bookshop/features/story/story_card.dart';
+import 'package:gaegul_bookshop/core/design/app_colors.dart';
 import 'package:gaegul_bookshop/core/design/story_card_style.dart';
 import 'package:gaegul_bookshop/features/story/story_details.dart';
 
@@ -112,7 +113,7 @@ void main() {
         child: RepaintBoundary(key: key, child: Material(child: StoryCard(
           bookTitle: '모순', author: '양귀자', storyId: 'image-test',
           body: List.filled(30, '한 줄씩 오래 남길 이야기').join('\n'), details: details))))),
-      const Positioned.fill(child: ColoredBox(color: storyBackground)),
+      const Positioned.fill(child: ColoredBox(color: AppColors.background)),
     ])));
     await tester.pumpAndSettle();
     final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

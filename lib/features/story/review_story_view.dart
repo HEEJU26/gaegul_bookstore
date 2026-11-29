@@ -7,7 +7,9 @@ import '../../core/design/story_card_style.dart';
 import 'story_details.dart';
 import 'story_highlight.dart';
 import 'story_image_export.dart';
-export 'story_card.dart' show storyBackground, storyLayoutScale;
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
+export 'story_card.dart' show storyLayoutScale;
 
 /// 작성: 기존 개발팀
 /// 클래스: ReviewStoryView
@@ -350,6 +352,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         child: SizedBox(width: 32 * scale, height: 36 * scale, child: Center(child: child)))));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _toolbar
   /// 목적: 도구 띠(지우개, 형광펜 네 색, 배경 세 색)를 그린다.
   /// 인자: scale — 카드 배율
@@ -370,7 +373,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             _chooseTool(i);
           }, child: Container(width: 23 * scale, height: 23 * scale, decoration: BoxDecoration(
             color: colors[i], shape: BoxShape.circle, border: Border.all(
-              color: _tool == i ? const Color(0xFF89585E) : const Color(0xFFE0DED5),
+              color: _tool == i ? const Color(0xFF89585E) : AppColors.lineGreen,
               width: (_tool == i ? 1.8 : .8) * scale)))),
       Container(width: scale, height: 22 * scale, margin: EdgeInsets.symmetric(horizontal: 4 * scale),
         color: const Color(0xFFE6E3DB)),
@@ -382,11 +385,12 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
           child: Container(width: 23 * scale, height: 23 * scale, decoration: BoxDecoration(
             color: storyFrameColors[i], borderRadius: BorderRadius.circular(5 * scale),
             border: Border.all(color: widget.style.background == i
-              ? const Color(0xFF777668) : const Color(0xFFE0DED5),
+              ? const Color(0xFF777668) : AppColors.lineGreen,
               width: (widget.style.background == i ? 1.6 : .8) * scale)))),
     ])));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _toggle
   /// 목적: 카드 섹션 켜고 끄기 칩을 그린다.
   /// 인자: scale — 카드 배율
@@ -398,7 +402,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     FilterChip(key: ValueKey(keyName), selected: selected, showCheckmark: false,
       avatar: selected ? Icon(Icons.check, size: 14 * scale, color: const Color(0xFF667849)) : null,
       onSelected: _blocked || widget.onStyleChanged == null ? null : (_) => action(),
-      label: Text(label, style: TextStyle(fontSize: 11 * scale, color: storyInk)),
+      label: Text(label, style: TextStyle(fontSize: 11 * scale, color: AppColors.inkGreen)),
       selectedColor: const Color(0xFFE0E8CA), backgroundColor: Colors.transparent,
       checkmarkColor: const Color(0xFF667849), visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -419,6 +423,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         style: TextStyle(fontSize: 11 * scale, height: 1.4, color: Colors.white, fontWeight: FontWeight.w600))));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _footer
   /// 목적: 수정하기·책갈피로 저장 버튼, 저장 안내, 보관소 바로 가기, 이미지
   ///       저장 버튼을 그린다. 글자가 크면 안내를 버튼 위 줄에 따로 둔다.
@@ -454,15 +459,16 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
           child: Text(_exporting ? '이미지를 저장하고 있어…' : '📥 이미지로 내 폰에 저장',
-            style: TextStyle(fontSize: 11 * scale, color: storyMuted, decoration: TextDecoration.underline))),
+            style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
       ]));
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 카드, 도구 띠, 섹션 칩, 도구 안내, 아래 버튼을 가운데(최대 너비
   ///       450)에 세로로 그린다.
-  @override Widget build(BuildContext context) => ColoredBox(color: storyBackground,
+  @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
     child: LayoutBuilder(builder: (context, bounds) {
       final width = math.min(bounds.maxWidth, storyPageMaxWidth);
       final scale = storyLayoutScale(width);
@@ -492,7 +498,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             if (_tool != -2) Padding(padding: EdgeInsets.only(top: 4 * scale),
               child: Text(_tool == -1 ? '지울 부분을 드래그해 줘. 다시 누르면 읽기 모드야.'
                 : '본문을 드래그해 줘. 같은 색을 다시 누르면 읽기 모드야.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 10 * scale, color: storyMuted))),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 10 * scale, color: AppColors.mutedGreen))),
             _footer(scale),
           ]))));
     }));
@@ -523,6 +529,7 @@ class ReviewStoryEditor extends StatelessWidget {
   final VoidCallback onChanged, onBack, onDone;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _field
   /// 목적: 입력칸 하나를 그린다.
   /// 인자: label — 칸 이름
@@ -535,24 +542,25 @@ class ReviewStoryEditor extends StatelessWidget {
       key: ValueKey(keyName), controller: controller, enabled: !blocked,
       maxLength: limit, minLines: lines, maxLines: null,
       keyboardType: TextInputType.multiline, textInputAction: TextInputAction.newline,
-      style: const TextStyle(fontSize: 14, height: 1.7, color: storyInk),
+      style: const TextStyle(fontSize: 14, height: 1.7, color: AppColors.inkGreen),
       decoration: InputDecoration(labelText: label, alignLabelWithHint: true,
-        filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+        filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: AppShapes.radiusSmall)),
       onChanged: (_) => onChanged()));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 책 정보와 입력칸들, 취소·수정 완료 버튼을 그린다.
-  @override Widget build(BuildContext context) => ColoredBox(color: storyBackground,
+  @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
     child: ListView(padding: const EdgeInsets.all(20),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
       Text([bookTitle, author].where((text) => text.isNotEmpty).join(' · '),
-        style: const TextStyle(fontSize: 12, height: 1.6, color: storyMuted)),
+        style: const TextStyle(fontSize: 12, height: 1.6, color: AppColors.mutedGreen)),
       const SizedBox(height: 20),
       _field('내 말 고치기', summaryController, 500, 3, 'story-summary-field'),
       _field('이야기 제목', titleController, 150, 1, 'story-title-field'),
       _field('개굴이가 정리한 이야기 다듬기', bodyController, 12000, 7, 'story-body-field'),
-      const Text('달라진 생각 · 선택', style: TextStyle(fontSize: 13, color: storyInk)),
+      const Text('달라진 생각 · 선택', style: TextStyle(fontSize: 13, color: AppColors.inkGreen)),
       const SizedBox(height: 8),
       _field('처음의 나', beforeController, 160, 2, 'story-before-field'),
       _field('지금의 나', afterController, 160, 2, 'story-after-field'),
@@ -560,7 +568,7 @@ class ReviewStoryEditor extends StatelessWidget {
         left: blocked ? null : onBack, right: blocked ? null : onDone),
       const SizedBox(height: 10),
       const Text('수정 완료 후 카드에서 책갈피로 저장해 줘.', textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 11, color: storyMuted)),
+        style: TextStyle(fontSize: 11, color: AppColors.mutedGreen)),
     ]));
 }
 
@@ -583,17 +591,18 @@ class StoryActionPair extends StatelessWidget {
   final double scale;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 너비에 따라 버튼을 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {
     final outline = OutlinedButton(onPressed: left,
-      style: OutlinedButton.styleFrom(foregroundColor: storyInk, backgroundColor: Colors.white,
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.inkGreen, backgroundColor: Colors.white,
         minimumSize: Size(0, 48 * scale), side: const BorderSide(color: Color(0xFFD7D1C5)),
         padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14 * scale))),
       child: Text(leftLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w600)));
     final filled = FilledButton(onPressed: right,
-      style: FilledButton.styleFrom(backgroundColor: storyGreen, foregroundColor: Colors.white,
+      style: FilledButton.styleFrom(backgroundColor: AppColors.sage, foregroundColor: Colors.white,
         disabledBackgroundColor: const Color(0xFF8F9970), disabledForegroundColor: Colors.white,
         minimumSize: Size(0, 48 * scale), padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14 * scale))),

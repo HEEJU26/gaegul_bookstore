@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'story_details.dart';
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
-/// 변수: _paper, _ink, _green
+/// 수정: 2026-11-29 15:02 · 박건준
+/// 변수: _green
 /// 목적: 초안 만드는 연출 화면 색.
-const _paper = Color(0xFFF8F6F0); // 바탕
-const _ink = Color(0xFF42443D); // 글자
 const _green = Color(0xFF7E9262); // 강조(완료 표시)
 
 /// 작성: 기존 개발팀
@@ -55,9 +55,10 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
   @override void dispose() { _motion.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 개굴이, 안내 문구, 단계 목록을 가운데(최대 너비 420)에 그린다.
-  @override Widget build(BuildContext context) => ColoredBox(color: _paper,
+  @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
     child: LayoutBuilder(builder: (context, bounds) => SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
       child: ConstrainedBox(constraints: BoxConstraints(minHeight: math.max(0.0, bounds.maxHeight - 52)),
@@ -76,7 +77,7 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
               }),
             const SizedBox(height: 24),
             const Text('오늘 네가 한 말로\n이야기를 쓰는 중이야', textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 23, height: 1.6, color: _ink)),
+              style: TextStyle(fontSize: 23, height: 1.6, color: AppColors.inkGreen)),
             const SizedBox(height: 24),
             // 진행 단계 목록
             Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -94,6 +95,7 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
     )));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _step
   /// 목적: 단계 한 줄(완료 체크·진행 표시·대기 원과 이름)을 그린다. 화면
   ///       읽기에는 단계 이름과 상태를 알린다.
@@ -111,7 +113,7 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
           : const Icon(Icons.radio_button_unchecked, size: 18, color: Color(0xFFCECEC3))),
         const SizedBox(width: 12),
         Expanded(child: Text(text, style: TextStyle(fontSize: 13, height: 1.5,
-          color: active || complete ? _ink : const Color(0xFF9B9D92),
+          color: active || complete ? AppColors.inkGreen : const Color(0xFF9B9D92),
           fontWeight: active ? FontWeight.w600 : FontWeight.w400))),
       ])));
   }

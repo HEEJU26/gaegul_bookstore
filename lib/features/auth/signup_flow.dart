@@ -4,13 +4,7 @@ import 'book_recommendation_service.dart';
 import '../../core/data/reading_history.dart';
 import '../../core/widgets/book_cover.dart';
 import '../library/shelf_repository.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _sage, _ink
-/// 목적: 가입 화면 색.
-const _paper = Color(0xFFFAF7F0); // 바탕
-const _sage = Color(0xFF99AA7D); // 강조(버튼·선택 테두리)
-const _ink = Color(0xFF61533F); // 글자
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 함수: signupError
@@ -118,20 +112,22 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _frog
   /// 목적: 책 읽는 개굴이 그림. 파일이 없으면 책 아이콘으로 대신한다.
   Widget _frog() => Image.asset('assets/images/frog_reading.png', height: 95,
-    errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 70, color: _sage));
+    errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 70, color: AppColors.sage));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 단계에 맞는 내용과 다음 버튼을 그린다. 뒤로 가기는 앞 단계로
   ///       돌아간다(0단계에서는 막는다).
   @override Widget build(BuildContext context) => PopScope(canPop: false,
     onPopInvokedWithResult: (didPop, _) { if (!didPop && !_busy && _step > 0) setState(() => _step--); },
-    child: Scaffold(backgroundColor: _paper,
-      appBar: AppBar(backgroundColor: _paper, surfaceTintColor: Colors.transparent, centerTitle: true,
-        title: Text(_step < 2 ? '개굴책방' : '가입 취향', style: const TextStyle(fontSize: 14, color: _sage)),
+    child: Scaffold(backgroundColor: AppColors.background,
+      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, centerTitle: true,
+        title: Text(_step < 2 ? '개굴책방' : '가입 취향', style: const TextStyle(fontSize: 14, color: AppColors.sage)),
         automaticallyImplyLeading: false,
         leading: _step > 0 ? IconButton(onPressed: _busy ? null : () => setState(() => _step--),
           icon: const Icon(Icons.chevron_left)) : null),
@@ -142,34 +138,34 @@ class _SignupFlowState extends State<SignupFlow> {
           if (_step == 0) ...[
             const SizedBox(height: 50), _frog(), const SizedBox(height: 22),
             const Text('개굴책방에 온 걸 환영해!', textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: _ink)),
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: AppColors.inkBrown)),
             const SizedBox(height: 15),
             const Text('너의 이야기가 차곡차곡 쌓이는 공간.\n개굴이에게 너의 책 취향을 알려 줘.',
-              textAlign: TextAlign.center, style: TextStyle(height: 1.7, color: _ink)),
+              textAlign: TextAlign.center, style: TextStyle(height: 1.7, color: AppColors.inkBrown)),
           // 1단계: 닉네임 입력
           ] else if (_step == 1) ...[
             _frog(), const SizedBox(height: 20),
             const Text('어떤 이름으로 불러 줄까?', textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _ink)),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.inkBrown)),
             const SizedBox(height: 30),
             TextField(controller: _name, maxLength: 12, enabled: !_busy,
               textInputAction: TextInputAction.done, onSubmitted: (_) => _next(),
               decoration: const InputDecoration(hintText: '닉네임을 입력해 주세요', helperText: '2~12자 · 나중에 마이페이지에서 수정할 수 있어요.')),
           // 2·3단계: 진행 막대와 항목 고르기
           ] else ...[
-            LinearProgressIndicator(value: _step == 2 ? .5 : 1, color: _sage, backgroundColor: const Color(0xFFE7E5DC)),
+            LinearProgressIndicator(value: _step == 2 ? .5 : 1, color: AppColors.sage, backgroundColor: const Color(0xFFE7E5DC)),
             const SizedBox(height: 24),
             Text(_step == 2 ? '책은 ${_name.text.trim()}에게\n어떤 의미인가요?' : '관심 분야를 선택해 주세요.',
-              style: const TextStyle(fontSize: 22, height: 1.5, color: _ink, fontWeight: FontWeight.bold)),
+              style: const TextStyle(fontSize: 22, height: 1.5, color: AppColors.inkBrown, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             const Text('최대 3개까지 선택해 주세요. 선택하지 않고 넘어가도 괜찮아요.',
-              style: TextStyle(fontSize: 12, color: _ink, height: 1.6)),
+              style: TextStyle(fontSize: 12, color: AppColors.inkBrown, height: 1.6)),
             const SizedBox(height: 18), _frog(), const SizedBox(height: 24),
             Wrap(spacing: 10, runSpacing: 14, children: (_step == 2 ? signupTopics : signupGenres).map((label) {
               final set = _step == 2 ? _topics : _genres;
               return FilterChip(label: Text(label), selected: set.contains(label),
-                selectedColor: const Color(0xFFE6ECD7), backgroundColor: _paper,
-                side: BorderSide(color: set.contains(label) ? _sage : const Color(0xFFD5D0C3)),
+                selectedColor: const Color(0xFFE6ECD7), backgroundColor: AppColors.background,
+                side: BorderSide(color: set.contains(label) ? AppColors.sage : const Color(0xFFD5D0C3)),
                 onSelected: _busy ? null : (_) => _toggle(label, set));
             }).toList()),
           ],
@@ -179,7 +175,7 @@ class _SignupFlowState extends State<SignupFlow> {
         // 아래 고정: 다음 버튼
         Padding(padding: const EdgeInsets.all(24), child: SizedBox(width: double.infinity,
           child: FilledButton(onPressed: _busy ? null : _next,
-            style: FilledButton.styleFrom(backgroundColor: _sage, minimumSize: const Size.fromHeight(48)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.sage, minimumSize: const Size.fromHeight(48)),
             child: Text(_busy ? '저장 중…' : _step == 0 ? '개굴이와 시작하기' : _step == 3 ? '내 취향으로 책 추천받기' : '다음')))),
       ]))));
 }
@@ -263,18 +259,19 @@ class _SignupBookSuggestionsState extends State<SignupBookSuggestions> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 추천 목록과 담기 버튼, 아래 고정 버튼을 그린다. 뒤로 가기는 담는
   ///       중이 아닐 때 `onDone`으로 끝낸다.
   @override Widget build(BuildContext context) => PopScope(canPop: false,
     onPopInvokedWithResult: (didPop, _) { if (!didPop && _saving == null) widget.onDone(); },
-    child: Scaffold(backgroundColor: _paper,
+    child: Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(automaticallyImplyLeading: false, title: const Text('취향으로 찾은 책'),
-        backgroundColor: _paper, actions: [IconButton(onPressed: _saving == null ? widget.onDone : null,
+        backgroundColor: AppColors.background, actions: [IconButton(onPressed: _saving == null ? widget.onDone : null,
           tooltip: '홈으로', icon: const Icon(Icons.close))]),
       body: Column(children: [
         Expanded(child: ListView(padding: const EdgeInsets.all(24), children: [
-          const Text('처음 만나는 나만의 책 추천', style: TextStyle(fontSize: 20, color: _ink, fontWeight: FontWeight.bold)),
+          const Text('처음 만나는 나만의 책 추천', style: TextStyle(fontSize: 20, color: AppColors.inkBrown, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           const Text('가입할 때 알려 준 취향으로 골랐어요. 마음에 드는 책을 서재에 담아 봐요.', style: TextStyle(height: 1.6)),
           if (_busy) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
@@ -284,7 +281,7 @@ class _SignupBookSuggestionsState extends State<SignupBookSuggestions> {
           if (!_busy && _result?.books.isEmpty == true) const Padding(padding: EdgeInsets.all(16),
             child: Text('지금은 추천 도서가 없어요. 홈에서 원하는 책을 검색할 수 있어요.')),
           // 추천 책 한 권: 표지, 제목·저자·추천 이유, 담기 버튼
-          for (final item in _result?.books ?? <RecommendedBook>[]) Card(color: const Color(0xFFFFFDF7),
+          for (final item in _result?.books ?? <RecommendedBook>[]) Card(color: AppColors.surface,
             child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 BookCover(title: item.book.title, url: item.book.cover, width: 58), const SizedBox(width: 14),

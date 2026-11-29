@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-11-27 21:27 · 박건준
@@ -53,6 +54,7 @@ class GaegulTone {
   String get withRang => name.endsWith('이') ? '$name랑' : '$name이랑';
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 변수: basic
   /// 목적: 기본 개굴이. 호기심 많은 수다쟁이, "만약에" 연결.
   static const basic = GaegulTone(
@@ -61,7 +63,7 @@ class GaegulTone {
     name: '개굴이',
     desc: '이야기를 이리저리 굴려 보는 수다쟁이 친구',
     tags: '#만약에 #호기심',
-    bg: Color(0xFFF1F6E6),
+    bg: AppColors.primarySoft,
     border: Color(0xFF9DBB6A),
     fg: Color(0xFF4E6B3E),
     preview: "오 잠깐잠깐! 그럼 장미가 솔직하게 '가지 마'라고 했으면 어땠을까? 나는 그래도 떠났을 것 같은데, 너는?",

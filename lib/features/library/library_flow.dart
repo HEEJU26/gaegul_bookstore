@@ -8,13 +8,8 @@ import '../conversation/reading_pages.dart';
 import '../../app/library_navigation.dart';
 import '../../app/app_bottom_bar.dart';
 import '../home/reading_hub.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _ink, _sage
-/// 목적: 앱 셸·책 등록 화면 색.
-const _paper = Color(0xFFFAF7F0); // 바탕
-const _ink = Color(0xFF6B553F); // 글자
-const _sage = Color(0xFF98AA7D); // 강조(버튼·진행 표시)
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: _repository
@@ -22,6 +17,7 @@ const _sage = Color(0xFF98AA7D); // 강조(버튼·진행 표시)
 final _repository = ShelfRepository();
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:02 · 박건준
 /// 함수: _art
 /// 목적: `assets/images/{name}.png` 그림을 그린다. 개굴이 그림이 없으면
 ///       아이콘, 그 밖의 그림이 없으면 빈칸으로 대신한다.
@@ -29,17 +25,18 @@ final _repository = ShelfRepository();
 ///       fit — 맞춤 방식
 Widget _art(String name, {BoxFit fit = BoxFit.contain}) => Image.asset('assets/images/$name.png', fit: fit,
   errorBuilder: (_, _, _) => name.startsWith('frog')
-    ? const Icon(Icons.pets_outlined, size: 72, color: _sage) : const SizedBox.shrink());
+    ? const Icon(Icons.pets_outlined, size: 72, color: AppColors.sage) : const SizedBox.shrink());
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:02 · 박건준
 /// 함수: _cover
 /// 목적: 책 표지를 그린다. 주소가 없거나 읽지 못하면 책 아이콘으로 대신한다.
 /// 인자: url — 표지 주소
 ///       width — 너비(논리 픽셀). 높이는 너비의 1.42배
 Widget _cover(String url, {double width = 74}) => SizedBox(width: width, height: width * 1.42,
-  child: url.isEmpty ? const ColoredBox(color: Color(0xFFE4E8D5), child: Icon(Icons.menu_book, color: _sage))
+  child: url.isEmpty ? const ColoredBox(color: Color(0xFFE4E8D5), child: Icon(Icons.menu_book, color: AppColors.sage))
     : Image.network(url.replaceFirst('http://', 'https://'), fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: _sage)));
+      errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: AppColors.sage)));
 
 /// 작성: 기존 개발팀
 /// 클래스: LibraryShell
@@ -124,11 +121,11 @@ class _LibraryShellState extends State<LibraryShell> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:30 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 탭 전환 연결점 아래 안쪽 Navigator를 두고, 이야기 전체 화면이
   ///       아닐 때만 하단 탭을 그린다. 뒤로 가기는 안쪽 Navigator부터 닫는다.
-  @override Widget build(BuildContext context) => Scaffold(backgroundColor: _paper,
+  @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     body: LibraryNavigationScope(onHome: () => _select(0), onRecords: () => _select(1),
       onStories: () => _select(1, stories: true),
       storyPresentation: _storyPresentation,
@@ -376,6 +373,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다. 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   /// 반환: 검색 전 빈칸, 결과 없음 안내, 또는 결과 목록
@@ -396,18 +394,18 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
         final details = [book.author, book.publisher].where((s) => s.isNotEmpty).join(' · ');
         // 책 한 권: 표지, 제목, 저자·출판사. 누르면 등록할 책으로 고른다
         return Padding(padding: const EdgeInsets.only(bottom: 12), child: Material(
-          color: selected ? const Color(0xFFFAFAFA) : _paper,
+          color: selected ? const Color(0xFFFAFAFA) : AppColors.background,
           elevation: selected ? 2 : 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+          shape: RoundedRectangleBorder(borderRadius: AppShapes.radiusMedium,
             side: BorderSide(color: selected ? const Color(0xFFA79F91) : Colors.transparent)),
-          child: InkWell(borderRadius: BorderRadius.circular(16),
+          child: InkWell(borderRadius: AppShapes.radiusMedium,
             onTap: _busy ? null : () => setState(() => _selected = book),
             child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               _cover(book.cover, width: 46), const SizedBox(width: 16),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(book.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 5),
-                Text(details, style: const TextStyle(fontSize: 11, color: _ink)),
+                Text(details, style: const TextStyle(fontSize: 11, color: AppColors.inkBrown)),
               ])),
             ]))),
         ));
@@ -415,12 +413,13 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 검색창, 진행 표시·오류, 결과 목록, 직접 등록·등록하기 버튼을 그린다.
   @override
-  Widget build(BuildContext context) => Scaffold(backgroundColor: _paper,
-    appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 16, color: _sage)),
-      centerTitle: true, backgroundColor: _paper, surfaceTintColor: Colors.transparent),
+  Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
+    appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 16, color: AppColors.sage)),
+      centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent),
     body: SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
       // 검색창
       TextField(controller: _input, maxLength: 100, enabled: !_busy,
@@ -428,25 +427,25 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
         decoration: InputDecoration(hintText: '도서명 또는 저자를 입력해 주세요', counterText: '',
           filled: true, fillColor: const Color(0xFFF0EFEB),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+          border: OutlineInputBorder(borderRadius: AppShapes.radiusLarge, borderSide: BorderSide.none),
           suffixIcon: IconButton(onPressed: _busy ? null : () => _search(),
             tooltip: '책 검색', icon: const Icon(Icons.search, size: 20)))),
       const SizedBox(height: 16),
-      if (_busy) const LinearProgressIndicator(color: _sage),
+      if (_busy) const LinearProgressIndicator(color: AppColors.sage),
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
       if (_books.isNotEmpty) Align(alignment: Alignment.centerLeft,
         child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
-          '검색 결과 $_total권 · 등록할 책을 골라 주세요', style: const TextStyle(fontSize: 11, color: _ink)))),
+          '검색 결과 $_total권 · 등록할 책을 골라 주세요', style: const TextStyle(fontSize: 11, color: AppColors.inkBrown)))),
       Expanded(child: _results()),
       if (_searched) TextButton(onPressed: _busy ? null : _manual, child: const Text('찾는 책이 없나요? 직접 등록하기')),
       // 카카오 책 검색 출처 표시
-      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 10, color: _ink)),
+      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 10, color: AppColors.inkBrown)),
       const SizedBox(height: 8),
       if (_searched) SizedBox(width: double.infinity, child: FilledButton(
         onPressed: _selected == null || _busy ? null : () => _confirmBook(_selected!),
-        style: FilledButton.styleFrom(backgroundColor: _sage, minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))), child: const Text('등록하기'))),
+        style: FilledButton.styleFrom(backgroundColor: AppColors.sage, minimumSize: const Size.fromHeight(48),
+          shape: RoundedRectangleBorder(borderRadius: AppShapes.radiusSmall)), child: const Text('등록하기'))),
     ]))),
   );
 }
@@ -528,14 +527,15 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 개굴이 말풍선(진행·결과), 책 표지·정보, 다시 고르기·서재로 가기
   ///       버튼을 그린다. 등록 중에는 뒤로 가기를 막는다.
   @override Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
-    child: Scaffold(backgroundColor: _paper,
-      appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, color: _sage)),
-        centerTitle: true, backgroundColor: _paper, surfaceTintColor: Colors.transparent,
+    child: Scaffold(backgroundColor: AppColors.background,
+      appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, color: AppColors.sage)),
+        centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
         automaticallyImplyLeading: !_busy),
       body: ListView(padding: const EdgeInsets.fromLTRB(26, 48, 26, 24), children: [
         // 개굴이와 결과 말풍선
@@ -549,7 +549,7 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
               ? (_alreadyRegistered ? '이미 내 서재에 있는 책이야!\n읽던 이야기를 이어가 볼까?'
                 : '「${widget.book.title}」를 서재에 담았어!\n다 읽으면 이야기해 줘')
               : (_busy ? '책을 서재에 담고 있어…' : '책을 담지 못했어. 다시 해 볼까?'),
-              textAlign: TextAlign.center, style: const TextStyle(color: _ink, height: 1.5)))),
+              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.inkBrown, height: 1.5)))),
         ]),
         const SizedBox(height: 35),
         Center(child: _cover(widget.book.cover, width: 120)),
@@ -558,16 +558,16 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         const SizedBox(height: 9),
         Text([widget.book.author, widget.book.publisher].where((v) => v.isNotEmpty).join(' · '),
-          textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: _ink)),
+          textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.inkBrown)),
         const SizedBox(height: 30),
-        if (_busy) const Center(child: CircularProgressIndicator(color: _sage)),
+        if (_busy) const Center(child: CircularProgressIndicator(color: AppColors.sage)),
         if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
           child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
         // 등록 뒤: 다시 고르기, 서재로 가기(실패하면 다시 등록하기)
         if (!_busy) Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 8, children: [
           OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('다시 고르기')),
           FilledButton(onPressed: _done ? _home : _register,
-            style: FilledButton.styleFrom(backgroundColor: _sage),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.sage),
             child: Text(_done ? '서재로 가기' : '다시 등록하기')),
         ]),
       ])));
@@ -610,11 +610,12 @@ class _ManualBookPageState extends State<_ManualBookPage> {
   @override void dispose() { _title.dispose(); _author.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 제목·저자 입력칸과 선택 버튼을 그린다. 선택하면 `manual:제목|저자`
   ///       id를 가진 책을 돌려준다.
-  @override Widget build(BuildContext context) => Scaffold(backgroundColor: _paper,
-    appBar: AppBar(title: const Text('책 직접 등록'), backgroundColor: _paper),
+  @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
+    appBar: AppBar(title: const Text('책 직접 등록'), backgroundColor: AppColors.background),
     body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(24), children: [
       const Text('검색에 없는 책도 내 서재에 담을 수 있어요.'), const SizedBox(height: 24),
       TextFormField(controller: _title, maxLength: 150, decoration: const InputDecoration(labelText: '책 제목'),

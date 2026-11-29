@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: BookCover
@@ -32,6 +33,7 @@ class BookCover extends StatelessWidget {
   );
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 표지를 그린다. `http` 주소는 `https`로 바꿔 쓰고, 주소가 올바르지
   ///       않거나 읽는 중·실패하면 대체 표지를 보여 준다.
@@ -43,7 +45,7 @@ class BookCover extends StatelessWidget {
     return Semantics(label: '$title 책 표지', image: true, child: Container(
       width: width, height: width * 1.43,
       decoration: const BoxDecoration(boxShadow: [
-        BoxShadow(color: Color(0x22000000), blurRadius: 5, offset: Offset(2, 4)),
+        BoxShadow(color: AppColors.shadow, blurRadius: 5, offset: Offset(2, 4)),
       ]),
       child: ClipRRect(borderRadius: BorderRadius.circular(2), child: valid
         ? Image.network(safe, width: width, height: width * 1.43, fit: BoxFit.cover,

@@ -9,13 +9,8 @@ import 'features/auth/social_auth.dart';
 import 'features/library/library_flow.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: cream, green, brown
-/// 목적: 앱 테마와 로그인·가입 확인 화면에서 함께 쓰는 기본 색.
-const cream = Color(0xFFFFFAEF); // 바탕색(크림)
-const green = Color(0xFFA8BA7B); // 강조색(연두). 테마 seed 색
-const brown = Color(0xFF6B553F); // 글자색(갈색)
+import 'core/design/app_colors.dart';
+import 'core/design/app_theme.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-11-27 21:33 · 박건준
@@ -37,8 +32,9 @@ void main() async {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:02 · 박건준
 /// 클래스: BookApp
-/// 목적: 앱 전체 틀. 테마(색·입력창 모양)를 정하고 시작 화면(`SplashScreen`)을
+/// 목적: 앱 전체 틀. 테마(`AppTheme`)를 정하고 시작 화면(`SplashScreen`)을
 ///       첫 화면으로 둔다.
 class BookApp extends StatelessWidget {
   /// 작성: 기존 개발팀
@@ -48,7 +44,7 @@ class BookApp extends StatelessWidget {
   const BookApp({super.key});
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:33 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 테마를 적용한 `MaterialApp`을 만든다.
   @override
@@ -56,30 +52,8 @@ class BookApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: '개굴 책방',
-      // 앱 전체 색·글자·입력창 테마
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: cream,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: green,
-          surface: cream,
-        ),
-        textTheme: ThemeData.light().textTheme.apply(
-          bodyColor: brown,
-          displayColor: brown,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: cream,
-          foregroundColor: brown,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      ),
+      // → 로직 이동: AppTheme.light()
+      theme: AppTheme.light(),
 
       // → 로직 이동: SplashScreen()
       home: const SplashScreen(),
@@ -172,20 +146,21 @@ class _AuthPageState extends State<AuthPage> {
     } finally { if (mounted) setState(() => _busy = false); }
   }
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 로그인 화면을 그린다. 화면이 작으면 세로로 스크롤된다.
-  @override Widget build(BuildContext context) => Scaffold(backgroundColor: cream,
+  @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(title: const Text('개굴책방'), centerTitle: true, automaticallyImplyLeading: false),
     // 작은 화면에서도 버튼까지 내려갈 수 있게 스크롤로 감싼다
     body: SafeArea(child: LayoutBuilder(builder: (context, bounds) => SingleChildScrollView(
       child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
         child: Padding(padding: const EdgeInsets.all(28), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 36),
-          const Text('간편로그인 후\n나만의 책방을\n시작해요.', style: TextStyle(fontSize: 29, height: 1.5, color: brown)),
+          const Text('간편로그인 후\n나만의 책방을\n시작해요.', style: TextStyle(fontSize: 29, height: 1.5, color: AppColors.inkBrown)),
           const SizedBox(height: 42),
           // 책 읽는 개굴이 그림. 파일이 없으면 책 아이콘으로 대신한다
           Image.asset('assets/images/frog_reading.png', height: 155, fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 100, color: green)),
+            errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 100, color: AppColors.sageLight)),
           const SizedBox(height: 48),
           OutlinedButton(onPressed: _busy ? null : _login,
             style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87,
@@ -195,7 +170,7 @@ class _AuthPageState extends State<AuthPage> {
             child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
           const SizedBox(height: 18),
           const Text('처음 가입하면 닉네임과 책 취향을 설정할 수 있어요.',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: brown)),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.inkBrown)),
         ])))))));
 }
 
@@ -250,7 +225,7 @@ class _SignupGateState extends State<SignupGate> {
     finally { if (mounted) setState(() => _loading = false); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:33 · 박건준
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 가입 상태에 따라 본 화면, 가입 절차, 대기·다시 시도 화면 중 하나를
   ///       보여 준다.
@@ -267,7 +242,7 @@ class _SignupGateState extends State<SignupGate> {
       onDone: () => _openHome(context));
     }
     // 확인 중이면 진행 표시, 실패하면 다시 시도·로그인 화면 버튼
-    return Scaffold(backgroundColor: cream, body: SafeArea(child: Center(child: Padding(
+    return Scaffold(backgroundColor: AppColors.background, body: SafeArea(child: Center(child: Padding(
       padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (_loading) const CircularProgressIndicator()
         else ...[
@@ -326,6 +301,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 시작 그림 한 장을 화면 가운데에 맞춰 그린다.
   @override
@@ -333,7 +309,7 @@ class _SplashScreenState extends State<SplashScreen> {
     // 기준 그림에 로고·손글씨 제목·소개 문구가 모두 들어 있다.
     // 그릴 때만 잘라 내고 원본 PNG는 바꾸지 않는다.
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F6F0),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: Semantics(

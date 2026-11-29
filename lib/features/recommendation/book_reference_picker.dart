@@ -5,15 +5,11 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/book_cover.dart';
 import '../library/kakao_book_api.dart';
 import 'reference_recommendation_data.dart';
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
-/// 변수: _paper, _green, _ink
-/// 목적: 기준 책 고르기 창 색.
-const _paper = Color(0xFFF8F6EF); // 바탕
-const _green = Color(0xFF596D42); // 강조
-const _ink = Color(0xFF433D31); // 글자
-
-/// 작성: 기존 개발팀
+/// 수정: 2026-11-29 15:02 · 박건준
 /// 함수: showRecommendationReferencePicker
 /// 목적: 추천 기준 책을 고르는 아래 창을 띄운다(내 책장 / 책 검색).
 /// 인자: context — 창을 띄울 위치
@@ -24,7 +20,7 @@ const _ink = Color(0xFF433D31); // 글자
 Future<ShelfBook?> showRecommendationReferencePicker(BuildContext context, {
   required String uid, required List<ReferenceShelfEntry> shelf, ShelfBook? selected,
 }) => showModalBottomSheet<ShelfBook>(context: context, isScrollControlled: true,
-  useSafeArea: true, backgroundColor: _paper,
+  useSafeArea: true, backgroundColor: AppColors.background,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
   // → 로직 이동: _ReferencePicker()
   builder: (_) => _ReferencePicker(uid: uid, shelf: shelf, selected: selected));
@@ -142,6 +138,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _book
   /// 목적: 책 한 칸(표지·제목·저자, 서재 상태)을 그린다. 누르면 고른다.
   /// 인자: book — 책
@@ -152,24 +149,25 @@ class _ReferencePickerState extends State<_ReferencePicker> {
       child: InkWell(onTap: () => setState(() => _selected = book), borderRadius: BorderRadius.circular(10),
         child: Padding(padding: const EdgeInsets.all(6), child: Column(children: [
           Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? _green : Colors.transparent, width: 2)),
+            borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? AppColors.primary : Colors.transparent, width: 2)),
             child: Stack(children: [
               BookCover(title: book.title, url: book.cover, width: 62),
               if (selected) const Positioned(top: 0, right: 0,
-                child: Icon(Icons.check_circle, size: 18, color: _green)),
+                child: Icon(Icons.check_circle, size: 18, color: AppColors.primary)),
             ])),
           const SizedBox(height: 7),
           Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: _ink)),
+            style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.ink)),
           const SizedBox(height: 4),
           Text(book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 10, color: Color(0xFF8A877D))),
           if (stored.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
-            child: Text(stored.first.completed ? '다 읽은 책' : '읽는 중', style: const TextStyle(fontSize: 10, color: _green))),
+            child: Text(stored.first.completed ? '다 읽은 책' : '읽는 중', style: const TextStyle(fontSize: 10, color: AppColors.primary))),
         ]))));
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 손잡이·제목, 탭, 검색창, 오류·빈 안내, 책 격자, 더 보기, 아래 고르기
   ///       버튼을 그린다. 키보드가 올라오면 그만큼 위로 올린다.
@@ -188,17 +186,17 @@ class _ReferencePickerState extends State<_ReferencePicker> {
                   color: const Color(0xFFD5D1C7), borderRadius: BorderRadius.circular(4)))),
                 const SizedBox(height: 12),
                 Row(children: [const Expanded(child: Text('어떤 책으로 추천받을까?',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _ink))),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.ink))),
                   IconButton(tooltip: '닫기', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20))]),
                 const Text('예전에 읽은 책도, 아직 안 읽은 책도 괜찮아.', style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF8A877D))),
                 const SizedBox(height: 16),
                 // 내 책장 / 책 검색 탭
                 Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(
-                  color: const Color(0xFFECE9DE), borderRadius: BorderRadius.circular(24)),
+                  color: const Color(0xFFECE9DE), borderRadius: AppShapes.radiusLarge),
                   child: Row(children: [for (final search in [false, true]) Expanded(child: Semantics(
                     selected: _searchTab == search, child: TextButton(
                       style: TextButton.styleFrom(backgroundColor: _searchTab == search ? Colors.white : Colors.transparent,
-                        foregroundColor: _ink, minimumSize: const Size(0, 40)),
+                        foregroundColor: AppColors.ink, minimumSize: const Size(0, 40)),
                       onPressed: () => setState(() => _searchTab = search), child: Text(search ? '책 검색' : '내 책장'))))])),
                 if (_searchTab) ...[
                   const SizedBox(height: 14),
@@ -206,25 +204,25 @@ class _ReferencePickerState extends State<_ReferencePicker> {
                     onSubmitted: (_) => _search(), textInputAction: TextInputAction.search,
                     decoration: InputDecoration(hintText: '책 제목이나 작가를 검색해 봐', counterText: '',
                       filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      suffixIcon: IconButton(tooltip: '검색', onPressed: () => _search(), icon: const Icon(Icons.search, color: _green)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFDED6C7))))),
+                      suffixIcon: IconButton(tooltip: '검색', onPressed: () => _search(), icon: const Icon(Icons.search, color: AppColors.primary)),
+                      border: OutlineInputBorder(borderRadius: AppShapes.radiusMedium, borderSide: const BorderSide(color: Color(0xFFDED6C7))))),
                 ],
               ]))),
             if (_error != null) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(20),
-              child: Column(children: [Text(_error!, style: const TextStyle(color: _ink)),
+              child: Column(children: [Text(_error!, style: const TextStyle(color: AppColors.ink)),
                 TextButton(onPressed: () => _search(more: _page > 0 && _results.isNotEmpty), child: const Text('다시 검색'))]))),
             if (books.isEmpty && !_busy && _error == null) SliverToBoxAdapter(child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 35), child: Text(_searchTab
                 ? _submitted.isEmpty ? '기준으로 삼고 싶은 책을 찾아봐.' : '검색한 책을 찾지 못했어. 다른 제목으로 찾아볼까?'
                 : '아직 책장이 비어 있어. 책 검색에서 기준 책을 골라줘.',
-                textAlign: TextAlign.center, style: const TextStyle(color: _ink, height: 1.7)))),
+                textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink, height: 1.7)))),
             // 책 격자
             SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverGrid(
               delegate: SliverChildBuilderDelegate((_, index) => _book(books[index]), childCount: books.length),
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 130,
                 mainAxisExtent: 115 + 100 * textScale, crossAxisSpacing: 6, mainAxisSpacing: 8))),
             if (_busy) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator(color: _green, strokeWidth: 2)))),
+              child: Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2)))),
             if (_searchTab && !_busy && !_isEnd && _error == null) SliverToBoxAdapter(child: TextButton(
               onPressed: () => _search(more: true), child: const Text('검색 결과 더 보기'))),
             const SliverToBoxAdapter(child: SizedBox(height: 14)),
@@ -233,7 +231,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
             // → 로직 이동: showRecommendationReferencePicker()(고른 책을 돌려주며 닫기)
             child: FilledButton(onPressed: _selected == null || !_owner ? null : () {
               FocusScope.of(context).unfocus(); Navigator.pop(context, _selected);
-            }, style: FilledButton.styleFrom(backgroundColor: _green, minimumSize: const Size.fromHeight(48)),
+            }, style: FilledButton.styleFrom(backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(48)),
               child: const Text('이 책으로 추천받기')))),
         ]))));
   }

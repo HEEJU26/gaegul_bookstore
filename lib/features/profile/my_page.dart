@@ -5,17 +5,8 @@ import 'friendship_level.dart';
 import '../auth/account_deletion.dart';
 import 'profile_photo.dart';
 import 'profile_edit_page.dart';
-
-/// 작성: 기존 개발팀
-/// 변수: _paper, _ink, _green, _line, _muted, _sage, _danger
-/// 목적: 마이페이지 색.
-const _paper = Color(0xFFF8F5EE); // 바탕
-const _ink = Color(0xFF493D2D); // 기본 글자
-const _green = Color(0xFF566B3F); // 강조 글자(친밀도 단계 이름)
-const _line = Color(0xFFE5DCCB); // 카드 테두리
-const _muted = Color(0xFF927F64); // 보조 글자
-const _sage = Color(0xFF96A77B); // 진행 막대·아이콘
-const _danger = Color(0xFFE34B40); // 탈퇴 같은 위험 동작
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: MyPage
@@ -65,12 +56,13 @@ class _MyPageState extends State<MyPage> {
   bool _busy = false;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _frog
   /// 목적: 기본 프로필 그림. 파일이 없으면 아이콘으로 대신한다.
   /// 인자: size — 그림 크기(논리 픽셀)
   Widget _frog(double size) => Image.asset(widget.avatarAsset, width: size, height: size,
     fit: BoxFit.contain, errorBuilder: (_, _, _) =>
-      Icon(Icons.pets_outlined, size: size * .65, color: _sage));
+      Icon(Icons.pets_outlined, size: size * .65, color: AppColors.sage));
 
   /// 작성: 기존 개발팀
   /// 함수: _message
@@ -94,6 +86,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _accountAction
   /// 목적: 로그아웃 또는 회원탈퇴를 확인 창을 거쳐 실행한다. 탈퇴는 끝날
   ///       때까지 닫을 수 없는 진행 창을 띄운다.
@@ -104,14 +97,14 @@ class _MyPageState extends State<MyPage> {
     final action = delete
       ? (widget.onDeleteAccount ?? AccountDeletion.deleteCurrentAccount) : widget.onLogout;
     final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: _paper, title: Text(delete ? '회원 탈퇴' : '로그아웃'),
+      backgroundColor: AppColors.background, title: Text(delete ? '회원 탈퇴' : '로그아웃'),
       content: Text(delete ? '등록한 책, 독후감·대화·형광펜 표시, 취향 정보를 삭제하고 탈퇴할까요?\n\n삭제 후에는 복구할 수 없어요. 구글 계정 자체는 삭제되지 않아요.\n다른 기기에서는 앱을 닫아 주세요.'
         : '개굴책방에서 로그아웃할까요?'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
         TextButton(onPressed: () => Navigator.pop(ctx, true),
           child: Text(delete ? '탈퇴하기' : '로그아웃',
-            style: TextStyle(color: delete ? _danger : _ink))),
+            style: TextStyle(color: delete ? AppColors.danger : AppColors.ink))),
       ],
     ));
     if (confirmed != true || !mounted) return;
@@ -121,7 +114,7 @@ class _MyPageState extends State<MyPage> {
       barrierDismissible: false,
       builder: (_) => const PopScope(canPop: false,
         child: AlertDialog(content: Column(mainAxisSize: MainAxisSize.min, children: [
-          CircularProgressIndicator(color: _sage), SizedBox(height: 20),
+          CircularProgressIndicator(color: AppColors.sage), SizedBox(height: 20),
           Text('본인 확인 및 탈퇴 처리 중이에요.\n앱을 닫지 말고 기다려 주세요.', textAlign: TextAlign.center),
         ])))) : null;
     if (progress != null) navigator.push<void>(progress);
@@ -161,6 +154,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _relationshipCard
   /// 목적: 친밀도 카드(프로필 사진, 단계 이름, 닉네임 수정 단추, 단계 막대,
   ///       다음 단계까지 남은 권수 안내)를 그린다.
@@ -174,8 +168,8 @@ class _MyPageState extends State<MyPage> {
       : ready ? level.label
       : widget.recordsError != null ? '기록 확인 중' : '불러오는 중…';
     return Container(padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-      decoration: BoxDecoration(color: const Color(0xFFFFFEFA),
-        borderRadius: BorderRadius.circular(24), border: Border.all(color: _line)),
+      decoration: BoxDecoration(color: AppColors.surface,
+        borderRadius: AppShapes.radiusLarge, border: Border.all(color: AppColors.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // 위: 프로필 사진과 단계 이름·닉네임
         Row(children: [
@@ -186,10 +180,10 @@ class _MyPageState extends State<MyPage> {
               fallback: _frog(56))),
           const SizedBox(width: 16),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('개굴이와 나는', style: TextStyle(fontSize: 12, color: _muted)),
+            const Text('개굴이와 나는', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             const SizedBox(height: 6),
             Semantics(liveRegion: true, child: Text(label, key: const ValueKey('friendship-label'),
-              style: const TextStyle(fontSize: 24, height: 1.2, color: _green))),
+              style: const TextStyle(fontSize: 24, height: 1.2, color: AppColors.primary))),
             const SizedBox(height: 3),
             // 닉네임을 누르면 내 정보 수정으로 간다
             Semantics(button: user != null, label: user == null ? name : '닉네임 수정',
@@ -198,9 +192,9 @@ class _MyPageState extends State<MyPage> {
                 child: Padding(padding: const EdgeInsets.symmetric(vertical: 7),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _ink))),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink))),
                     if (user != null) ...[
-                      const SizedBox(width: 5), const Icon(Icons.edit_outlined, size: 14, color: _muted),
+                      const SizedBox(width: 5), const Icon(Icons.edit_outlined, size: 14, color: AppColors.muted),
                     ],
                   ])))),
           ])),
@@ -210,7 +204,7 @@ class _MyPageState extends State<MyPage> {
         const SizedBox(height: 13),
         // 아래: 다음 단계 안내 말풍선
         Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: const Color(0xFFEEF3E7), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: const Color(0xFFEEF3E7), borderRadius: AppShapes.radiusSmall),
           child: Text.rich(TextSpan(children: user == null
             ? const [TextSpan(text: '로그인하고 개굴이와 첫 독서를 시작해 봐!')]
             : !ready ? [TextSpan(text: widget.recordsError != null
@@ -224,11 +218,12 @@ class _MyPageState extends State<MyPage> {
                   const TextSpan(text: ' 더 읽으면 '),
                   TextSpan(text: level.nextLabel!, style: const TextStyle(fontWeight: FontWeight.w700)),
                   TextSpan(text: '${level.nextLabel == '절친' ? '이' : '가'} 돼! 개굴이가 너를 더 잘 알게 될 거야.')]),
-            style: const TextStyle(fontSize: 12, height: 1.55, color: _green))),
+            style: const TextStyle(fontSize: 12, height: 1.55, color: AppColors.primary))),
       ]));
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _relationshipTrack
   /// 목적: 다섯 단계를 점과 막대로 그리고 지금 단계를 크게 표시한다. 글자가
   ///       커서 좁으면 가로로 스크롤한다.
@@ -250,7 +245,7 @@ class _MyPageState extends State<MyPage> {
             if (ready) Positioned(left: cell / 2, top: 13,
               child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero : const Duration(milliseconds: 350),
-                height: 4, width: track * level.position, color: _sage)),
+                height: 4, width: track * level.position, color: AppColors.sage)),
             for (var i = 0; i < labels.length; i++)
               Positioned(left: cell / 2 + i * track / 4 - 14, top: 1,
                 child: SizedBox(width: 28, height: 28, child: Center(child:
@@ -258,7 +253,7 @@ class _MyPageState extends State<MyPage> {
                       ? Duration.zero : const Duration(milliseconds: 250),
                     width: index == i ? 28 : 15, height: index == i ? 28 : 15,
                     decoration: BoxDecoration(shape: BoxShape.circle,
-                      color: index == i ? _green : index > i ? _sage : const Color(0xFFE5E0CF),
+                      color: index == i ? AppColors.primary : index > i ? AppColors.sage : const Color(0xFFE5E0CF),
                       border: index == i ? Border.all(color: const Color(0xFFE1E8D6), width: 4) : null))))),
           ])),
           const SizedBox(height: 4),
@@ -270,13 +265,14 @@ class _MyPageState extends State<MyPage> {
                 selected: index == i, child: Text(labels[i], textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10, height: 1.4,
                     fontWeight: index == i ? FontWeight.w700 : FontWeight.normal,
-                    color: index == i ? _green : _muted))))),
+                    color: index == i ? AppColors.primary : AppColors.muted))))),
           ]),
         ])));
     });
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _stat
   /// 목적: 통계 한 칸(숫자·단위·이름)을 그린다.
   /// 인자: value — 숫자. 모르면 "—"
@@ -289,21 +285,22 @@ class _MyPageState extends State<MyPage> {
         Text.rich(TextSpan(children: [TextSpan(text: value == null ? '—' : '$value',
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           if (value != null) TextSpan(text: unit, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))]),
-          textAlign: TextAlign.center, style: const TextStyle(color: _ink)),
+          textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink)),
         const SizedBox(height: 4),
-        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: _muted)),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
       ]));
     return onTap == null ? content : InkWell(onTap: onTap,
       borderRadius: BorderRadius.circular(10), child: content);
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _stats
   /// 목적: 통계 세 칸을 가로로 그린다. 좁거나 글자가 크면 세로로 쌓는다.
   /// 인자: user — 로그인 사용자. null이면 숫자를 비운다
   Widget _stats(User? user) => Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15),
-    decoration: BoxDecoration(color: const Color(0xFFFFFEFA),
-      borderRadius: BorderRadius.circular(20), border: Border.all(color: _line)),
+    decoration: BoxDecoration(color: AppColors.surface,
+      borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.line)),
     child: LayoutBuilder(builder: (context, bounds) {
       final items = [
         _stat(_daysTogether(user), '일', '함께한 날'),
@@ -313,7 +310,7 @@ class _MyPageState extends State<MyPage> {
       ];
       if (bounds.maxWidth < 240 || MediaQuery.textScalerOf(context).scale(12) > 18) {
         return Column(children: [for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const Divider(color: _line, height: 20), items[i],
+          if (i > 0) const Divider(color: AppColors.line, height: 20), items[i],
         ]]);
       }
       return Row(children: [for (var i = 0; i < items.length; i++) ...[
@@ -323,6 +320,7 @@ class _MyPageState extends State<MyPage> {
     }));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: _setting
   /// 목적: 설정 메뉴 한 줄을 그린다.
   /// 인자: title — 메뉴 이름
@@ -332,16 +330,17 @@ class _MyPageState extends State<MyPage> {
   ///       arrow — 다른 화면으로 가면 true(뒤에 화살표)
   Widget _setting(String title, IconData icon, VoidCallback? action, {bool danger = false, bool arrow = false}) =>
     ListTile(contentPadding: EdgeInsets.zero, minLeadingWidth: 18, horizontalTitleGap: 10,
-      leading: Icon(icon, size: 19, color: danger ? _danger : _ink),
-      title: Text(title, style: TextStyle(fontSize: 13, color: danger ? _danger : _ink)),
-      trailing: arrow ? const Icon(Icons.chevron_right, size: 16, color: _muted) : null,
+      leading: Icon(icon, size: 19, color: danger ? AppColors.danger : AppColors.ink),
+      title: Text(title, style: TextStyle(fontSize: 13, color: danger ? AppColors.danger : AppColors.ink)),
+      trailing: arrow ? const Icon(Icons.chevron_right, size: 16, color: AppColors.muted) : null,
       onTap: action);
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
   @override
-  Widget build(BuildContext context) => ColoredBox(color: _paper, child: SafeArea(bottom: false,
+  Widget build(BuildContext context) => ColoredBox(color: AppColors.background, child: SafeArea(bottom: false,
     child: StreamBuilder<User?>(stream: _users, initialData: FirebaseAuth.instance.currentUser,
       builder: (context, snapshot) {
         final user = snapshot.data;
@@ -349,14 +348,14 @@ class _MyPageState extends State<MyPage> {
         final name = user == null ? '방문자' : storedName.isEmpty ? '독서 친구' : storedName;
         return Column(children: [
           const SizedBox(height: 64, child: Center(child: Text('마이페이지',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)))),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)))),
           Expanded(child: ListView(primary: false,
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
               _relationshipCard(user, name),
               const SizedBox(height: 12),
               _stats(user),
               const SizedBox(height: 20),
-              const Text('설정', style: TextStyle(fontSize: 12, color: _muted)),
+              const Text('설정', style: TextStyle(fontSize: 12, color: AppColors.muted)),
               const SizedBox(height: 4),
               // 설정 메뉴: 로그아웃 상태면 로그인, 로그인 상태면 수정·로그아웃·탈퇴
               if (user == null) _setting('로그인', Icons.login, widget.onLogin)
@@ -369,7 +368,7 @@ class _MyPageState extends State<MyPage> {
               ],
               if (_busy) const Padding(padding: EdgeInsets.only(top: 12),
                 child: Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: _sage)))),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.sage)))),
             ])),
         ]);
       },

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/widgets/app_artwork.dart';
+import '../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: AppBottomBar
@@ -28,12 +29,13 @@ class AppBottomBar extends StatelessWidget {
   ];
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
   /// 함수: build
   /// 목적: 탭 세 개를 같은 너비로 그린다. 그림 파일이 없으면 기본 아이콘과
   ///       직접 그린 개굴이 얼굴(`_FrogIcon`)로 대신한다.
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(color: Color(0xFFF8F5ED),
+    decoration: const BoxDecoration(color: AppColors.background,
       border: Border(top: BorderSide(color: Color(0xFFE5DDCF)))),
     child: Material(color: Colors.transparent,
       child: SafeArea(top: false, child: Row(
