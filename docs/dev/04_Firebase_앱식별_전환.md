@@ -6,8 +6,7 @@ Claude Code에 이 파일 전체를 붙여 넣어 실행합니다.
 
 ## 실행 전에 사람이 할 일
 
-1. 터미널에서 `firebase login:list`로 확인한다. westone 계정(`westone251113@gmail.com`)이 없으면 `firebase login:add`로 추가한다.
-2. `config/dev.json`의 `KAKAO_REST_API_KEY` 값을 새 카카오 앱(앱 ID 1669547)의 REST API 키로 바꾼다.
+1. `config/dev.json`의 `KAKAO_REST_API_KEY` 값을 새 카카오 앱(앱 ID 1669547)의 REST API 키로 바꾼다.
    - 키는 Kakao Developers → 앱 → 플랫폼 키에서 복사한다.
    - 이 파일은 git에 올라가지 않는다.
 
@@ -79,7 +78,7 @@ Claude Code에 이 파일 전체를 붙여 넣어 실행합니다.
 1. `develop` 브랜치인지 확인한다.
 2. `git status`를 본다. `docs/dev/`(이 프롬프트·로드맵·`Firebase_설정_기록.md`) 변경만 있으면 `문서: 04 프롬프트와 Firebase 설정 기록`으로 먼저 커밋한다. 그 밖의 변경이 있으면 건드리지 말고 사용자에게 알린다.
 3. `firebase login:list`로 westone 계정이 있는지 확인한다.
-   - 없으면 멈추고 사용자에게 `firebase login:add`를 요청한다.
+   - 없으면 `firebase login:add`를 실행한다. Chrome에 Google 로그인 창이 뜨면 사용자에게 "westone 계정으로 승인해 달라"고 알리고 승인이 끝날 때까지 기다린다.
    - 있으면 이 저장소의 Firebase 명령에 `--account westone251113@gmail.com`을 붙이거나 `firebase login:use`로 고른다.
 4. `flutterfire` CLI가 없으면 `dart pub global activate flutterfire_cli`로 설치한다.
 
