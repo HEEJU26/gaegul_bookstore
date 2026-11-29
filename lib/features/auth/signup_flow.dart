@@ -8,12 +8,13 @@ import '../library/shelf_repository.dart';
 import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 함수: signupError
 /// 목적: 가입 정보 저장·읽기 실패를 화면 문구로 바꾼다.
 /// 인자: error — 받은 오류
 /// 반환: 직접 만든 `StateError`면 그 문구, 그 밖에는 연결·규칙 확인 안내
 String signupError(Object error) => error is StateError ? error.message.toString()
-  : '가입 정보를 저장하거나 불러오지 못했어요. 인터넷 연결과 Firestore readingProfiles 규칙을 확인해 주세요.';
+  : '가입 정보를 저장하거나 불러오지 못했어요. 인터넷 연결과 Firestore users 규칙을 확인해 주세요.';
 
 /// 작성: 기존 개발팀
 /// 클래스: SignupFlow

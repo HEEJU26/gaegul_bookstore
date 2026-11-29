@@ -1,10 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'review_version.dart';
+import '../../core/data/firestore_paths.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: ReviewRepository
-/// 목적: 이야기 문서(`readingUsers/{uid}/reviews`)를 지운다.
+/// 목적: 이야기 문서(`users/{uid}/reviews`) 위치를 돌려주고, 확인한 버전의
+///       문서를 지운다.
 class ReviewRepository {
   /// 작성: 기존 개발팀
   /// 함수: ReviewRepository
@@ -28,7 +31,17 @@ class ReviewRepository {
     }
   }
 
+  /// 작성: 2026-11-29 16:21 · 박건준
+  /// 함수: reviews
+  /// 목적: 사용자의 이야기 모음 위치를 돌려준다. `ReadingApi.reviews`에서
+  ///       옮겨 왔다.
+  /// 인자: uid — 사용자 id
+  /// 반환: `users/{uid}/reviews` 모음
+  CollectionReference<Map<String, dynamic>> reviews(String uid) =>
+      FirestorePaths.userCollection(uid, FirestorePaths.reviews, _db);
+
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: delete
   /// 목적: 화면에서 확인한 버전의 이야기 문서 하나만 트랜잭션으로 지운다. 책과
   ///       다른 이야기는 쓰거나 지우지 않는다. 트랜잭션은 오프라인에서 실패하므로
@@ -43,7 +56,7 @@ class ReviewRepository {
     if (!RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(reviewId)) {
       throw StateError('독후감 연결 정보를 확인해 주세요.');
     }
-    final ref = _db.collection('readingUsers').doc(uid).collection('reviews').doc(reviewId);
+    final ref = reviews(uid).doc(reviewId);
     await _db.runTransaction<void>((tx) async {
       _owner(uid);
       final snap = await tx.get(ref);

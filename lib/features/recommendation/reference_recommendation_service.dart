@@ -7,6 +7,8 @@ import '../library/kakao_book_api.dart';
 import '../../core/data/reading_history.dart';
 import 'reference_recommendation_data.dart';
 import 'recommendation_edition_filter.dart';
+import '../../core/data/user_repository.dart';
+import '../library/shelf_repository.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ReferenceReasonWriter
@@ -70,24 +72,24 @@ class ReferenceRecommendationService {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: loadShelf
-  /// 목적: 서버에서 서재(`readingUsers/{uid}/books`)와 닉네임
-  ///       (`readingProfiles/{uid}`)을 함께 읽는다(각 15초). 닉네임 읽기 실패는
+  /// 목적: 서버에서 서재(`users/{uid}/books`)와 닉네임
+  ///       (`users/{uid}`)을 함께 읽는다(각 15초). 닉네임 읽기 실패는
   ///       빈 닉네임으로 넘어간다.
   /// 인자: uid — 사용자 id
   /// 반환: 최근 등록순 서재
   Future<ReferenceRecommendationShelf> loadShelf(String uid) async {
     _check(uid);
-    final db = FirebaseFirestore.instance;
     Future<String> name() async {
       try {
-        final doc = await db.collection('readingProfiles').doc(uid)
+        final doc = await UserRepository().user(uid)
           .get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 15));
         return readingText(doc.data()?['nickname']);
       } catch (_) { return ''; }
     }
     final results = await Future.wait<Object>([
-      db.collection('readingUsers').doc(uid).collection('books')
+      ShelfRepository().books(uid)
         .get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 15)),
       name(),
     ]);

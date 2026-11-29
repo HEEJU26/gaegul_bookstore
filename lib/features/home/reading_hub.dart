@@ -15,6 +15,8 @@ import '../conversation/conversation_turn.dart';
 import '../recipe/recipe_pot_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../story/review_repository.dart';
+import '../../core/data/book_notes_repository.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: HubDoc
@@ -123,11 +125,11 @@ class ReadingHub extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 21:25 · 박건준
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: _ReadingHubState
 /// 목적: 서재·이야기 구독을 관리한다.
 class _ReadingHubState extends State<ReadingHub> {
-  /// `readingUsers/{uid}`의 `books`, `reviews` 실시간 구독. 로그아웃이면 null
+  /// `users/{uid}`의 `books`, `reviews` 실시간 구독. 로그아웃이면 null
   Stream<QuerySnapshot<Map<String, dynamic>>>? booksStream, reviewsStream;
 
   /// 작성: 기존 개발팀
@@ -142,14 +144,14 @@ class _ReadingHubState extends State<ReadingHub> {
   @override void didUpdateWidget(covariant ReadingHub old) { super.didUpdateWidget(old); if (old.uid != widget.uid) _subscribe(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:25 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _subscribe
-  /// 목적: `readingUsers/{uid}/books`와 `reviews` 구독을 만든다.
+  /// 목적: `users/{uid}/books`와 `reviews` 구독을 만든다.
   void _subscribe() {
     final uid = widget.uid;
     if (uid == null) { booksStream = null; reviewsStream = null; return; }
-    final root = FirebaseFirestore.instance.collection('readingUsers').doc(uid);
-    booksStream = root.collection('books').snapshots(); reviewsStream = root.collection('reviews').snapshots();
+    booksStream = ShelfRepository().books(uid).snapshots();
+    reviewsStream = ReviewRepository().reviews(uid).snapshots();
   }
 
   /// 작성: 기존 개발팀
@@ -441,15 +443,6 @@ class _CurrentBook extends StatelessWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 함수: _notes
-/// 목적: 책 노트 문서 위치를 돌려준다.
-/// 인자: uid — 사용자 id
-///       id — 서재 책 문서 id
-/// 반환: `readingUsers/{uid}/bookNotes/{id}` 문서
-DocumentReference<Map<String,dynamic>> _notes(String uid, String id) => FirebaseFirestore.instance
-    .collection('readingUsers').doc(uid).collection('bookNotes').doc(id);
-
-/// 작성: 기존 개발팀
 /// 클래스: HubBookDetail
 /// 목적: 책 상세 화면. 읽는 중 ↔ 다 읽음 전환, 이어서 이야기하기, 이 책과
 ///       나눈 이야기 목록, 새 이야기 시작, 나의 예측, 그만 읽기를 보여 준다.
@@ -471,25 +464,27 @@ class HubBookDetail extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: _HubBookDetailState
 /// 목적: 책 문서와 이야기 구독, 상태 변경·삭제 진행 상태를 관리한다.
 class _HubBookDetailState extends State<HubBookDetail> {
   /// 상태 변경·시작·삭제 처리 중이면 true
   bool busy = false;
 
-  /// `readingUsers/{uid}/books/{bookId}` 문서
-  late final bookRef = FirebaseFirestore.instance.collection('readingUsers').doc(widget.uid).collection('books').doc(widget.bookId);
+  /// `users/{uid}/books/{bookId}` 문서
+  late final bookRef = ShelfRepository().books(widget.uid).doc(widget.bookId);
 
   /// 책 문서 실시간 구독
   late final bookStream = bookRef.snapshots();
 
-  /// `readingUsers/{uid}/reviews` 실시간 구독
-  late final reviewsStream = FirebaseFirestore.instance.collection('readingUsers').doc(widget.uid).collection('reviews').snapshots();
+  /// `users/{uid}/reviews` 실시간 구독
+  late final reviewsStream = ReviewRepository().reviews(widget.uid).snapshots();
 
   /// 시작 확인을 받지 못한 새 이야기 id. 다시 시도할 때 같은 id를 쓴다
   String? _pendingNewId;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _start
   /// 목적: 이 책으로 대화 시작을 요청하고 대화 화면을 연다.
   /// 인자: d — 서재 책 문서 필드
@@ -499,7 +494,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
     if (busy) return;
     setState(() => busy = true);
     try {
-      final id = fresh ? (_pendingNewId ??= ReadingApi.id()) : _s(d, 'reviewId');
+      final id = fresh ? (_pendingNewId ??= ReadingApi.id(widget.uid)) : _s(d, 'reviewId');
       if (id.isEmpty || FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('책 연결 정보를 확인해 주세요.');
       // → 로직 이동: ReadingApi.call()
       await ReadingApi.call({'action': 'start', 'reviewId': id, 'requestId': id,
@@ -633,7 +628,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: build
   /// 목적: 책 문서를 구독해 표지·정보, 상태 스위치, 이어서 이야기하기, 이 책과
   ///       나눈 이야기, 새 이야기 시작, 나의 예측, 그만 읽기를 그린다.
@@ -661,7 +656,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
           _button(busy ? '준비하고 있어요…' : '이 책으로 이어서 이야기하기', busy ? null : () => showStoryLauncher(context, uid: widget.uid, bookId: widget.bookId, data: d)),
           // 이 책과 나눈 이야기: 대화 연결 목록과 이야기 구독을 함께 받는다
           StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-              stream: _notes(widget.uid,widget.bookId).collection('sessions').snapshots(), builder: (context, links) =>
+              stream: BookNotesRepository().sessions(widget.uid, widget.bookId).snapshots(), builder: (context, links) =>
               StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: reviewsStream, builder: (context,s) {
                 if (s.hasError || links.hasError) {
                   return const Padding(padding: EdgeInsets.only(top: 16),
@@ -713,6 +708,7 @@ class _Predictions extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: _PredictionsState
 /// 목적: 예측 목록 구독과 저장 진행 상태를 관리한다.
 class _PredictionsState extends State<_Predictions> {
@@ -720,9 +716,10 @@ class _PredictionsState extends State<_Predictions> {
   bool busy = false;
 
   /// `bookNotes/{bookId}/predictions`를 만든 순서로 받는 구독
-  late final stream = _notes(widget.uid,widget.bookId).collection('predictions').orderBy('createdAt').snapshots();
+  late final stream = BookNotesRepository().predictions(widget.uid, widget.bookId).orderBy('createdAt').snapshots();
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _add
   /// 목적: 예측 입력 창을 띄우고, 입력한 글을 트랜잭션으로 저장한다.
   ///       책 노트 문서가 없으면 먼저 만들고(`page`·`total` 0),
@@ -740,11 +737,11 @@ class _PredictionsState extends State<_Predictions> {
     setState(() => busy = true);
     try {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('로그인 계정이 바뀌었어요.');
-      final notes = _notes(widget.uid,widget.bookId);
+      final notes = BookNotesRepository().note(widget.uid, widget.bookId);
       await FirebaseFirestore.instance.runTransaction((tx) async {
         final state = await tx.get(notes);
         if (!state.exists) tx.set(notes, {'page': 0, 'total': 0, 'updatedAt': FieldValue.serverTimestamp()});
-        tx.set(notes.collection('predictions').doc(), {'text': text, 'page': 0, 'createdAt': FieldValue.serverTimestamp()});
+        tx.set(BookNotesRepository().predictions(widget.uid, widget.bookId).doc(), {'text': text, 'page': 0, 'createdAt': FieldValue.serverTimestamp()});
       });
     } catch (e) { if (mounted) _notice(context,e); }
     finally { if (mounted) setState(() => busy = false); }
@@ -874,6 +871,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _findLatest
   /// 목적: 이 책으로 이어 갈 대화를 서버에서 찾는다.
   ///       1. 책의 처음 `reviewId` 대화를 읽는다
@@ -885,25 +883,25 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   Future<void> _findLatest() async {
     try {
       _checkUser();
-      final root = FirebaseFirestore.instance.collection('readingUsers').doc(widget.uid);
+      final reviews = ReviewRepository().reviews(widget.uid);
       // 책의 처음 대화는 추가 연결 목록과 상관없이 읽는다. 연결 목록 경로가
       // 아직 열리지 않았어도 그 대화는 이어 갈 수 있게 한다.
       final docs = <DocumentSnapshot<Map<String, dynamic>>>[];
       final originalId = _s(widget.data, 'reviewId');
       if (originalId.isNotEmpty) {
-        docs.add(await root.collection('reviews').doc(originalId)
+        docs.add(await reviews.doc(originalId)
             .get(const GetOptions(source: Source.server)));
       }
       String? warning;
       var sessionsReady = false;
       var target = '책별 대화 연결 목록(bookNotes/sessions)';
       try {
-        final links = await _notes(widget.uid, widget.bookId).collection('sessions')
+        final links = await BookNotesRepository().sessions(widget.uid, widget.bookId)
             .get(const GetOptions(source: Source.server));
         _checkUser();
         final ids = links.docs.map((d) => d.id).toSet()..remove(originalId);
         target = '추가 대화 내용(reviews)';
-        final linked = await Future.wait(ids.map((id) => root.collection('reviews').doc(id)
+        final linked = await Future.wait(ids.map((id) => reviews.doc(id)
             .get(const GetOptions(source: Source.server))));
         docs.addAll(linked);
         sessionsReady = true;
@@ -955,6 +953,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _start
   /// 목적: 고른 대화(이어서 또는 새 이야기)로 시작을 요청하고, 성공하면 창을
   ///       닫으며 결과를 돌려준다.
@@ -969,7 +968,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
     setState(() => busy = true);
     try {
       _checkUser();
-      final id = fresh ? (_pendingNewId ??= ReadingApi.id()) : _resumeId!;
+      final id = fresh ? (_pendingNewId ??= ReadingApi.id(widget.uid)) : _resumeId!;
       // → 로직 이동: ReadingApi.call()
       await ReadingApi.call({'action': 'start', 'reviewId': id, 'requestId': id,
         'bookId': widget.bookId, 'bookTitle': d['title'], 'author': d['author']});

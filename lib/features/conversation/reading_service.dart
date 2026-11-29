@@ -7,6 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import '../../core/config/ai_config.dart';
 import '../../core/analytics/app_events.dart';
+import '../../core/data/book_notes_repository.dart';
+import '../../core/data/firestore_paths.dart';
+import '../library/shelf_repository.dart';
+import '../story/review_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../story/review_version.dart';
@@ -28,16 +32,11 @@ import 'book_conversation_context.dart';
 /// 근거: 기획 — 최종기획서 3장 "AI 호출: 서버 경유". 07단계에서 서버로 옮긴다
 class ReadingApi {
   /// 작성: 기존 개발팀
-  /// 함수: reviews
-  /// 목적: 사용자의 이야기 모음 위치를 돌려준다.
-  /// 인자: uid — 사용자 id
-  /// 반환: `readingUsers/{uid}/reviews` 모음
-  static CollectionReference<Map<String, dynamic>> reviews(String uid) => FirebaseFirestore.instance.collection('readingUsers').doc(uid).collection('reviews');
-
-  /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: id
   /// 목적: Firestore 자동 id 하나를 만든다(문서는 만들지 않는다).
-  static String id() => FirebaseFirestore.instance.collection('_ids').doc().id;
+  /// 인자: uid — 사용자 id
+  static String id(String uid) => FirestorePaths.newId(uid);
 
   /// 작성: 기존 개발팀
   /// 변수: _running
@@ -73,6 +72,7 @@ class ReadingApi {
   static final Map<String, Future<BookConversationContext>> _contextLoads = {};
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: prepareConversation
   /// 목적: 이야기의 책 배경 자료를 준비한다.
   ///       1. 연결된 서재 책을 찾는다(첫 메시지의 `bookDocumentId` 또는 책 문서의
@@ -99,7 +99,7 @@ class ReadingApi {
       final first = messages is List && messages.isNotEmpty && messages.first is Map
           ? messages.first as Map : const <String, dynamic>{};
       final linked = bookId ?? (first['bookDocumentId'] is String ? first['bookDocumentId'] as String : null);
-      final books = FirebaseFirestore.instance.collection('readingUsers').doc(uid).collection('books');
+      final books = ShelfRepository().books(uid);
       try {
         Map<String, dynamic>? book;
         if (linked != null && linked.isNotEmpty && !linked.contains('/')) {
@@ -171,7 +171,7 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:14 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _call
   /// 목적: 요청 동작별로 이야기 문서를 바꾼다.
   ///       - start: 문서가 이미 있으면 아무것도 하지 않는다. 없으면 책 문서를
@@ -200,7 +200,7 @@ class ReadingApi {
   static Future<void> _call(String uid, String key, Map<String, dynamic> p,
       void Function(StoryDraftStage)? onDraftProgress) async {
     if (p['action'] == 'draft') onDraftProgress?.call(StoryDraftStage.collecting);
-    final ref = reviews(uid).doc(p['reviewId'] as String);
+    final ref = ReviewRepository().reviews(uid).doc(p['reviewId'] as String);
     _trace('FIRESTORE_READ_BEGIN');
     final snap = await ref.get(const GetOptions(source: Source.server));
     _trace('FIRESTORE_READ_OK');
@@ -217,7 +217,7 @@ class ReadingApi {
       DocumentReference<Map<String, dynamic>>? bookRef;
       if (bookId != null) {
         if (bookId.isEmpty || bookId.contains('/') || bookId.length > 1500) throw StateError('책 연결 정보를 확인해 주세요.');
-        bookRef = FirebaseFirestore.instance.collection('readingUsers').doc(uid).collection('books').doc(bookId);
+        bookRef = ShelfRepository().books(uid).doc(bookId);
         final book = (await bookRef.get(const GetOptions(source: Source.server))).data();
         if (book == null) throw StateError('책장에서 이 책을 찾지 못했어요.');
         title = book['title'] as String;
@@ -231,7 +231,7 @@ class ReadingApi {
           review: {'bookTitle': title, 'author': author, 'messages': opening}, bookId: bookId);
       final linkedBookRef = bookRef;
       final notes = linkedBookRef == null ? null
-          : FirebaseFirestore.instance.collection('readingUsers').doc(uid).collection('bookNotes').doc(bookId);
+          : BookNotesRepository().note(uid, bookId!);
       // 이야기 문서와 책별 대화 연결을 한 트랜잭션으로 만든다
       await FirebaseFirestore.instance.runTransaction((tx) async {
         final current = await tx.get(ref);
@@ -246,7 +246,7 @@ class ReadingApi {
           'lastRequestId': p['requestId']});
         if (notes != null) {
           if (parent == null || !parent.exists) tx.set(notes, {'page': 0, 'total': 0, 'updatedAt': FieldValue.serverTimestamp()});
-          tx.set(notes.collection('sessions').doc(ref.id), {'reviewId': ref.id, 'createdAt': FieldValue.serverTimestamp()});
+          tx.set(FirestorePaths.child(notes, FirestorePaths.sessions).doc(ref.id), {'reviewId': ref.id, 'createdAt': FieldValue.serverTimestamp()});
         }
       }); return;
     }
@@ -456,7 +456,7 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:12 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: error
   /// 목적: 요청 오류를 화면 안내 문구로 바꾼다. App Check·권한·연결·API
   ///       설정·지역·사용 한도·모델 없음·안전 차단 등을 글자로 구분한다.
@@ -477,7 +477,7 @@ class ReadingApi {
     if (e is FirebaseException) {
       if (e.code == 'unauthenticated') return '로그인이 만료됐어요. 다시 로그인해 주세요.';
       if (e.code == 'permission-denied' && e.plugin == 'cloud_firestore') {
-        return 'Firebase 저장 권한이 없어요. readingUsers의 books·reviews 규칙과 로그인 UID를 확인해 주세요.';
+        return 'Firebase 저장 권한이 없어요. users의 books·reviews 규칙과 로그인 UID를 확인해 주세요.';
       }
       if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
         return 'Firebase에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';

@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../core/data/user_repository.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 21:33 · 박건준
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: ProfilePhoto
-/// 목적: 동그란 프로필 사진. `readingUsers/{uid}` 문서의 `avatarBase64`를
+/// 목적: 동그란 프로필 사진. `users/{uid}` 문서의 `avatarBase64`를
 ///       실시간으로 읽어 보여 주고, 없으면 `fallback`을 그린다.
 ///       보여 주기만 하며 눌러도 앨범이 열리지 않는다. Google 계정 사진은
 ///       기본 프로필로 쓰지 않는다.
@@ -39,6 +40,7 @@ class ProfilePhoto extends StatelessWidget {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: build
   /// 목적: 사용자 문서를 구독해 사진을 동그랗게 잘라 그린다.
   @override
@@ -46,7 +48,7 @@ class ProfilePhoto extends StatelessWidget {
     width: size, height: size,
     child: uid == null ? fallback : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       key: ValueKey(uid),
-      stream: FirebaseFirestore.instance.collection('readingUsers').doc(uid).snapshots(),
+      stream: UserRepository().watch(uid!),
       builder: (_, snapshot) {
         final value = snapshot.data?.data()?['avatarBase64'];
         return _image(value is String ? value : null);

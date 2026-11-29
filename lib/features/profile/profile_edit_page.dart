@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_photo.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/data/user_repository.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ProfileEditPage
@@ -162,12 +162,13 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _save
   /// 목적: 사진과 닉네임을 저장하고 화면을 닫는다.
-  ///       - 사진: `readingUsers/{uid}`에 `avatarBase64`, `avatarUpdatedAt`을
+  ///       - 사진: `users/{uid}`에 `avatarBase64`, `avatarUpdatedAt`을
   ///         합쳐 쓴다(merge)
   ///       - 닉네임: Firebase 사용자 표시 이름만 바꾼다. 가입 정보
-  ///         (`readingProfiles`)의 닉네임은 바꾸지 않는다
+  ///         (`users/{uid}`의 `nickname`)은 바꾸지 않는다
   /// 반환: 없음. 성공하면 `true`로 화면을 닫고, 실패하면 무엇이 저장됐는지
   ///       문구로 알린다
   Future<void> _save() async {
@@ -178,10 +179,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     try {
       final photo = _preview;
       if (photo != null) {
-        await FirebaseFirestore.instance.collection('readingUsers').doc(widget.user.uid).set({
-          'avatarBase64': base64Encode(photo),
-          'avatarUpdatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        // → 로직 이동: UserRepository.saveAvatar()
+        await UserRepository().saveAvatar(widget.user.uid, base64Encode(photo));
         photoSaved = true;
       }
       if (!_owner) throw StateError('account-changed');

@@ -1,0 +1,97 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// 작성: 2026-11-29 16:20 · 박건준
+/// 클래스: FirestorePaths
+/// 목적: 앱이 쓰는 Firestore 경로를 한곳에서 정한다. 화면·서비스 코드는
+///       `collection(...)`을 직접 쓰지 않고 이 클래스나 저장소 클래스
+///       (`ShelfRepository`, `ReviewRepository`, `BookNotesRepository`,
+///       `UserRepository`)를 쓴다.
+///       - `users/{uid}`: 사용자 문서(가입 정보·프로필 사진)
+///       - `users/{uid}/books`: 서재 책
+///       - `users/{uid}/reviews`: 이야기(대화·카드)
+///       - `users/{uid}/bookNotes/{bookId}`: 책 노트. 아래에 `sessions`(그
+///         책의 대화 연결), `predictions`(다음 이야기 예상)
+///       - `users/{uid}/sessions`, `users/{uid}/savedQuotes`: 지금은 쓰는
+///         화면이 없다. 탈퇴 때 함께 지운다
+///       - `bookDossiers/{bookId}`: 책 배경 자료(서버가 쓰고 앱은 읽기만)
+/// 근거: 기획 — 최종기획서 5장 Firestore 구조, 04단계 경로 이전 표
+///       (`readingUsers`·`readingProfiles` → `users`)
+abstract final class FirestorePaths {
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 변수: users, books, reviews, bookNotes, sessions, predictions
+  /// 목적: 모음 이름.
+  static const users = 'users'; // 사용자 문서
+  static const books = 'books'; // 서재 책
+  static const reviews = 'reviews'; // 이야기
+  static const bookNotes = 'bookNotes'; // 책 노트
+  static const sessions = 'sessions'; // 대화 연결
+  static const predictions = 'predictions'; // 다음 이야기 예상
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 변수: savedQuotes, ids, bookDossiers
+  /// 목적: 모음 이름(지금 쓰는 화면이 없거나 앱이 쓰지 않는 모음).
+  static const savedQuotes = 'savedQuotes'; // 저장한 문장
+  static const ids = '_ids'; // 자동 id를 만들 때만 쓰는 이름(읽거나 쓰지 않는다)
+  static const bookDossiers = 'bookDossiers'; // 책 배경 자료(서버 전용 쓰기)
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 변수: userCollections, bookNoteCollections
+  /// 목적: 탈퇴 때 지우는 하위 모음 목록.
+  ///       `userCollections`는 `users/{uid}` 아래, `bookNoteCollections`는
+  ///       `users/{uid}/bookNotes/{bookId}` 아래 모음이다. 새 하위 모음을
+  ///       만들면 여기에도 넣는다.
+  static const userCollections = [books, reviews, bookNotes, sessions, savedQuotes];
+  static const bookNoteCollections = [predictions, sessions]; // 책 노트 아래
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 함수: _db
+  /// 목적: 넘겨받은 Firestore가 없으면 기본 Firestore를 쓴다.
+  /// 인자: db — 테스트에서 바꿔 넣을 Firestore. 없으면 null
+  static FirebaseFirestore _db(FirebaseFirestore? db) => db ?? FirebaseFirestore.instance;
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 함수: user
+  /// 목적: 사용자 문서 위치를 돌려준다.
+  /// 인자: uid — 사용자 id
+  ///       db — 테스트에서 바꿔 넣을 Firestore
+  /// 반환: `users/{uid}` 문서
+  static DocumentReference<Map<String, dynamic>> user(String uid, [FirebaseFirestore? db]) =>
+      _db(db).collection(users).doc(uid);
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 함수: userCollection
+  /// 목적: 사용자 문서 아래 모음 위치를 돌려준다.
+  /// 인자: uid — 사용자 id
+  ///       name — 모음 이름(`userCollections`의 값)
+  ///       db — 테스트에서 바꿔 넣을 Firestore
+  /// 반환: `users/{uid}/{name}` 모음
+  static CollectionReference<Map<String, dynamic>> userCollection(String uid, String name,
+      [FirebaseFirestore? db]) => user(uid, db).collection(name);
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 함수: child
+  /// 목적: 문서 아래 모음 위치를 돌려준다(책 노트의 `sessions` 등).
+  /// 인자: parent — 위 문서
+  ///       name — 모음 이름
+  /// 반환: `{parent}/{name}` 모음
+  static CollectionReference<Map<String, dynamic>> child(
+      DocumentReference<Map<String, dynamic>> parent, String name) => parent.collection(name);
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 함수: newId
+  /// 목적: Firestore 자동 id 하나를 만든다. 문서는 만들지 않는다.
+  /// 인자: uid — 사용자 id
+  ///       db — 테스트에서 바꿔 넣을 Firestore
+  /// 반환: 20자 자동 id
+  static String newId(String uid, [FirebaseFirestore? db]) =>
+      userCollection(uid, ids, db).doc().id;
+
+  /// 작성: 2026-11-29 16:20 · 박건준
+  /// 함수: bookDossier
+  /// 목적: 책 배경 자료 문서 위치를 돌려준다. 앱은 읽기만 한다.
+  /// 인자: bookId — 책 id
+  ///       db — 테스트에서 바꿔 넣을 Firestore
+  /// 반환: `bookDossiers/{bookId}` 문서
+  static DocumentReference<Map<String, dynamic>> bookDossier(String bookId,
+      [FirebaseFirestore? db]) => _db(db).collection(bookDossiers).doc(bookId);
+}

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../core/data/firestore_paths.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: signupTopics
@@ -30,8 +31,9 @@ class SignupPreferences {
   final bool completed;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: SignupPreferences.fromMap
-  /// 목적: `readingProfiles` 문서를 읽어 값으로 바꾼다. 목록에 없는 항목은
+  /// 목적: `users/{uid}` 문서를 읽어 값으로 바꾼다. 목록에 없는 항목은
   ///       버린다.
   /// 인자: data — 문서 필드
   /// 반환: 가입 정보
@@ -55,16 +57,18 @@ class SignupPreferences {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: SignupPreferenceStore
-/// 목적: 가입 정보를 `readingProfiles/{uid}` 문서에 읽고 쓴다.
+/// 목적: 가입 정보를 `users/{uid}` 문서에 읽고 쓴다.
 class SignupPreferenceStore {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _ref
   /// 목적: 사용자의 가입 정보 문서 위치를 돌려준다.
   /// 인자: uid — 사용자 id
-  /// 반환: `readingProfiles/{uid}` 문서
+  /// 반환: `users/{uid}` 문서
   static DocumentReference<Map<String, dynamic>> _ref(String uid) =>
-    FirebaseFirestore.instance.collection('readingProfiles').doc(uid);
+    FirestorePaths.user(uid);
 
   /// 작성: 기존 개발팀
   /// 함수: _owner
@@ -112,9 +116,9 @@ class SignupPreferenceStore {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:31 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: save
-  /// 목적: 가입 정보를 `readingProfiles/{uid}`에 저장한다. 완료 저장이면
+  /// 목적: 가입 정보를 `users/{uid}`에 저장한다. 완료 저장이면
   ///       Firebase 사용자 표시 이름도 닉네임으로 바꾼다.
   /// 인자: uid — 사용자 id
   ///       data — 저장할 가입 정보

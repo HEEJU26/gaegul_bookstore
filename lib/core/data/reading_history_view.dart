@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'reading_history.dart';
+import 'firestore_paths.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ReadingHistoryState
@@ -31,10 +32,11 @@ class ReadingHistoryState {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: ReadingHistoryView
 /// 목적: 한 사용자의 서재 책과 이야기를 실시간으로 받아 `ReadingHistory`로
 ///       이어 붙여 화면에 넘긴다.
-///       - 읽는 경로: `readingUsers/{uid}/books`, `readingUsers/{uid}/reviews`
+///       - 읽는 경로: `users/{uid}/books`, `users/{uid}/reviews`
 ///       - 두 모음을 각각 한 번씩만 구독하고 메모리에서 연결한다. Firestore
 ///         필드·규칙 변경이나 추가 패키지가 필요 없다
 class ReadingHistoryView extends StatefulWidget {
@@ -74,12 +76,12 @@ class _ReadingHistoryViewState extends State<ReadingHistoryView> {
     if (widget.uid != oldWidget.uid) _subscribe();
   }
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _subscribe
-  /// 목적: `readingUsers/{uid}`의 `reviews`, `books` 모음 구독을 만든다.
+  /// 목적: `users/{uid}`의 `reviews`, `books` 모음 구독을 만든다.
   void _subscribe() {
-    final root = FirebaseFirestore.instance.collection('readingUsers').doc(widget.uid);
-    _reviews = root.collection('reviews').snapshots();
-    _books = root.collection('books').snapshots();
+    _reviews = FirestorePaths.userCollection(widget.uid, FirestorePaths.reviews).snapshots();
+    _books = FirestorePaths.userCollection(widget.uid, FirestorePaths.books).snapshots();
   }
   /// 작성: 기존 개발팀
   /// 함수: _documents

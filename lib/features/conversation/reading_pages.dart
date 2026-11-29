@@ -17,6 +17,7 @@ import '../../core/design/story_card_style.dart';
 import '../story/story_save_feedback.dart';
 import '../../app/app_navigation.dart';
 import '../story/review_repository.dart';
+import '../library/shelf_repository.dart';
 import '../story/review_version.dart';
 import 'reply_reveal.dart';
 import 'frog_pose_controller.dart';
@@ -220,9 +221,9 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _load
-  /// 목적: 서버에서 `readingUsers/{uid}/reviews/{reviewId}`를 읽어 화면을
+  /// 목적: 서버에서 `users/{uid}/reviews/{reviewId}`를 읽어 화면을
   ///       맞춘다. 대화 중이면 책 배경 자료도 준비하고, 저장된 이야기면 카드
   ///       보기로 연다.
   /// 반환: 없음. 실패하면 `_error`에 문구를 채운다
@@ -230,7 +231,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     setState(() { _busy = true; _error = null; });
     try {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
-      final snap = await ReadingApi.reviews(widget.uid).doc(widget.reviewId).get(const GetOptions(source: Source.server));
+      final snap = await ReviewRepository().reviews(widget.uid).doc(widget.reviewId).get(const GetOptions(source: Source.server));
       if (!snap.exists) throw StateError('missing');
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       if (!mounted) return;
@@ -256,7 +257,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:30 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _run
   /// 목적: 요청 하나(chat·draft·save)를 보내고 결과를 서버에서 다시 읽어 화면을
   ///       맞춘다.
@@ -269,7 +270,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   Future<void> _run(String action, [Map<String, dynamic> fields = const {}]) async {
     if (_busy || _doc == null) return;
     _reveal.finish();
-    _pending ??= {'action': action, 'reviewId': widget.reviewId, 'requestId': ReadingApi.id(),
+    _pending ??= {'action': action, 'reviewId': widget.reviewId, 'requestId': ReadingApi.id(widget.uid),
       'revision': _doc!['revision'], 'expectedCreatedAt': _doc!['createdAt'], ...fields};
     setState(() {
       _busy = true; _error = null;
@@ -282,7 +283,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       await ReadingApi.call(_pending!, onDraftProgress: (stage) {
         if (mounted && _busy && _pending?['action'] == 'draft') setState(() => _draftStage = stage);
       });
-      final snap = await ReadingApi.reviews(widget.uid).doc(widget.reviewId).get(const GetOptions(source: Source.server));
+      final snap = await ReviewRepository().reviews(widget.uid).doc(widget.reviewId).get(const GetOptions(source: Source.server));
       if (!snap.exists) throw StateError('missing');
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       ReviewVersion.fromMap(_doc!).requireSameCreation(snap.data());
@@ -728,7 +729,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       : value is DateTime ? value.toLocal() : null;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _bookInfo
   /// 목적: 이 이야기와 연결된 서재 책 문서를 읽는다. 첫 메시지의
   ///       `bookDocumentId`(또는 넘겨받은 `bookId`)로 찾고, 없으면 책 문서의
@@ -737,7 +738,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   Future<Map<String, dynamic>> _bookInfo() async {
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return {};
     try {
-      final books = FirebaseFirestore.instance.collection('readingUsers').doc(widget.uid).collection('books');
+      final books = ShelfRepository().books(widget.uid);
       Map<String, dynamic>? data;
       final messages = _doc?['messages'];
       final first = messages is List && messages.isNotEmpty && messages.first is Map ? messages.first as Map : const {};

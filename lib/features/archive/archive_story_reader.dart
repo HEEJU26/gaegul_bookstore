@@ -9,6 +9,8 @@ import '../conversation/reading_pages.dart';
 import '../story/story_details.dart';
 import '../story/story_highlight.dart';
 import '../../core/design/app_colors.dart';
+import '../library/shelf_repository.dart';
+import '../story/review_repository.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ArchiveReaderAction
@@ -36,8 +38,9 @@ class ArchiveStoryReader extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: _ArchiveStoryReaderState
-/// 목적: `readingUsers/{uid}`의 `books`, `reviews` 구독을 관리하고 연 묶음을 다시
+/// 목적: `users/{uid}`의 `books`, `reviews` 구독을 관리하고 연 묶음을 다시
 ///       찾는다.
 class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
   /// 다시 불러올 때마다 늘려 구독 위젯을 새로 만든다
@@ -52,12 +55,12 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
   @override void initState() { super.initState(); _subscribe(); }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _subscribe
-  /// 목적: `readingUsers/{uid}/books`, `reviews` 구독을 만든다.
+  /// 목적: `users/{uid}/books`, `reviews` 구독을 만든다.
   void _subscribe() {
-    final root = FirebaseFirestore.instance.collection('readingUsers').doc(widget.uid);
-    _books = root.collection('books').snapshots();
-    _reviews = root.collection('reviews').snapshots();
+    _books = ShelfRepository().books(widget.uid).snapshots();
+    _reviews = ReviewRepository().reviews(widget.uid).snapshots();
   }
 
   /// 작성: 기존 개발팀

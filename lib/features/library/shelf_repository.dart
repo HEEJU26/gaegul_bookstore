@@ -2,10 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'kakao_book_api.dart';
+import '../../core/data/firestore_paths.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-29 16:22 · 박건준
 /// 클래스: ShelfRepository
-/// 목적: 서재 책을 `readingUsers/{uid}/books`에 저장한다. 카카오 검색 결과
+/// 목적: 서재 책을 `users/{uid}/books`에 저장한다. 카카오 검색 결과
 ///       전체는 저장하지 않고 고른 책 한 권의 정보만 쓴다.
 class ShelfRepository {
   /// 작성: 기존 개발팀
@@ -21,12 +23,13 @@ class ShelfRepository {
   final FirebaseAuth _auth;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: books
   /// 목적: 사용자의 서재 책 모음 위치를 돌려준다.
   /// 인자: uid — 사용자 id
-  /// 반환: `readingUsers/{uid}/books` 모음
+  /// 반환: `users/{uid}/books` 모음
   CollectionReference<Map<String, dynamic>> books(String uid) =>
-      _db.collection('readingUsers').doc(uid).collection('books');
+      FirestorePaths.userCollection(uid, FirestorePaths.books, _db);
 
   /// 작성: 기존 개발팀
   /// 함수: _checkOwner
@@ -40,9 +43,10 @@ class ShelfRepository {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: register
   /// 목적: 책을 서재에 등록한다. 트랜잭션으로 문서가 이미 있는지 보고, 없을
-  ///       때만 `readingUsers/{uid}/books/{documentId}`에 책 정보·`reading`
+  ///       때만 `users/{uid}/books/{documentId}`에 책 정보·`reading`
   ///       상태·등록 시각·새 `reviewId`를 쓴다. 이미 있으면 완독·대화 정보를
   ///       그대로 둔다.
   /// 인자: uid — 사용자 id
@@ -52,7 +56,7 @@ class ShelfRepository {
     _checkOwner(uid);
     if (book.title.trim().isEmpty) throw StateError('책 제목이 비어 있어요.');
     final ref = books(uid).doc(book.documentId);
-    final reviewId = _db.collection('readingUsers').doc(uid).collection('reviews').doc().id;
+    final reviewId = FirestorePaths.userCollection(uid, FirestorePaths.reviews, _db).doc().id;
     return _db.runTransaction<bool>((tx) async {
       _checkOwner(uid);
       final existing = await tx.get(ref);

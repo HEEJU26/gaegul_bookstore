@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'social_auth.dart';
+import '../../core/data/firestore_paths.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: AccountDeletionException
@@ -34,15 +35,16 @@ class AccountDeletion {
   static bool _running = false;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:31 · 박건준
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: deleteCurrentAccount
   /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다.
   ///       1. Google로 본인을 다시 확인한다. 취소하거나 다른 계정을 고르면
   ///          아무것도 지우지 않는다
   ///       2. 서버에서 문서를 한 번씩 읽어 권한·연결을 확인한다
-  ///       3. `readingUsers/{uid}`의 `books`, `reviews`, `bookNotes`
-  ///          (`predictions`, `sessions` 포함), `savedQuotes`를 묶음으로 지운다
-  ///       4. `readingProfiles/{uid}`와 `readingUsers/{uid}`를 지운다
+  ///       3. `users/{uid}` 아래 모음(`FirestorePaths.userCollections`: `books`,
+  ///          `reviews`, `bookNotes`, `sessions`, `savedQuotes`)을 묶음으로
+  ///          지운다. 책 노트는 아래 `predictions`·`sessions`를 먼저 지운다
+  ///       4. `users/{uid}` 문서(가입 정보·프로필 사진)를 지운다
   ///       5. 다른 기기가 새로 쓴 기록이 없을 때만 로그인 계정을 지운다
   ///       6. 기기에 남은 검색 기록을 지우고 로그아웃한다
   ///       단계마다 로그인 계정이 바뀌지 않았는지 확인한다.
@@ -72,22 +74,21 @@ class AccountDeletion {
       checkUser();
       await user.getIdToken(true);
       final db = FirebaseFirestore.instance;
-      final root = db.collection('readingUsers').doc(uid);
-      final profile = db.collection('readingProfiles').doc(uid);
+      final root = FirestorePaths.user(uid, db);
       // 캐시가 아니라 서버에서 읽는다. 인증·읽기 실패는 삭제 전에 멈춘다
       await root.get(const GetOptions(source: Source.server));
-      await profile.get(const GetOptions(source: Source.server));
-      for (final name in ['books', 'reviews', 'bookNotes', 'savedQuotes']) {
-        await root.collection(name).limit(1).get(const GetOptions(source: Source.server));
+      for (final name in FirestorePaths.userCollections) {
+        await FirestorePaths.child(root, name).limit(1).get(const GetOptions(source: Source.server));
       }
       checkUser();
       deletionStarted = true;
       // 매번 남아 있는 첫 묶음을 읽으므로 일부만 지운 뒤 다시 시도해도 안전하다
-      for (final name in ['books', 'reviews', 'bookNotes', 'savedQuotes']) {
+      for (final name in FirestorePaths.userCollections) {
         var batches = 0;
         while (true) {
           checkUser();
-          final rows = await root.collection(name).limit(name == 'savedQuotes' ? 20 : 200)
+          final rows = await FirestorePaths.child(root, name)
+            .limit(name == FirestorePaths.savedQuotes ? 20 : 200)
             .get(const GetOptions(source: Source.server));
           if (rows.docs.isEmpty) break;
           if (++batches > 1000) {
@@ -97,11 +98,12 @@ class AccountDeletion {
           final batch = db.batch();
           for (final row in rows.docs) {
             // 책 노트는 아래 모음(예측·대화 세션)을 먼저 지운다
-            if (name == 'bookNotes') {
-              for (final child in ['predictions', 'sessions']) {
+            if (name == FirestorePaths.bookNotes) {
+              for (final child in FirestorePaths.bookNoteCollections) {
                 while (true) {
                   checkUser();
-                  final children = await row.reference.collection(child).limit(200).get(const GetOptions(source: Source.server));
+                  final children = await FirestorePaths.child(row.reference, child).limit(200)
+                    .get(const GetOptions(source: Source.server));
                   if (children.docs.isEmpty) break;
                   final childBatch = db.batch();
                   for (final item in children.docs) { childBatch.delete(item.reference); }
@@ -115,13 +117,10 @@ class AccountDeletion {
         }
       }
       checkUser();
-      final batch = db.batch();
-      batch.delete(profile);
-      batch.delete(root);
-      await batch.commit();
+      await root.delete();
       // 다른 기기의 새 기록이 보이면 계정을 먼저 지우지 않는다
-      for (final name in ['books', 'reviews', 'bookNotes', 'savedQuotes']) {
-        final left = await root.collection(name).limit(1)
+      for (final name in FirestorePaths.userCollections) {
+        final left = await FirestorePaths.child(root, name).limit(1)
           .get(const GetOptions(source: Source.server));
         if (left.docs.isNotEmpty) {
           throw const AccountDeletionException('다른 기기에서 새 기록이 저장됐어요. 다른 기기를 닫고 탈퇴를 다시 시도해 주세요.');

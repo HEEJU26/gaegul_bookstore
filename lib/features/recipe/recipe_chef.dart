@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import '../../core/config/ai_config.dart';
 import '../library/kakao_book_api.dart';
+import '../library/shelf_repository.dart';
 
 
 /// 작성: 기존 개발팀
@@ -208,14 +209,14 @@ class RecipeChef {
   void close() => _api.close();
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: loadRecentBooks
-  /// 목적: `readingUsers/{uid}/books`에서 최근 읽은 책 최대 3권을 읽는다. 다 읽은
+  /// 목적: `users/{uid}/books`에서 최근 읽은 책 최대 3권을 읽는다. 다 읽은
   ///       책을 먼저, 그 안에서는 완독(없으면 등록) 시각이 최근인 순서다.
   /// 인자: uid — 사용자 id
   /// 반환: 제목이 있는 최근 책 목록
   static Future<List<RecentBook>> loadRecentBooks(String uid) async {
-    final snap = await FirebaseFirestore.instance.collection('readingUsers').doc(uid)
-      .collection('books').get();
+    final snap = await ShelfRepository().books(uid).get();
     int time(Map<String, dynamic> d) {
       final t = d['completedAt'] ?? d['registeredAt'];
       return t is Timestamp ? t.millisecondsSinceEpoch : 0;
@@ -232,13 +233,13 @@ class RecipeChef {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:22 · 박건준
   /// 함수: _shelfTitles
   /// 목적: 서재에 이미 있는 책 제목 열쇠를 읽는다(추천에서 뺀다).
   /// 인자: uid — 사용자 id
   /// 반환: 제목 열쇠 모음
   static Future<Set<String>> _shelfTitles(String uid) async {
-    final snap = await FirebaseFirestore.instance.collection('readingUsers').doc(uid)
-      .collection('books').get();
+    final snap = await ShelfRepository().books(uid).get();
     return snap.docs.map((d) => _norm(d.data()['title'] as String? ?? '')).toSet();
   }
 
