@@ -13,11 +13,12 @@ import 'core/design/app_colors.dart';
 import 'core/design/app_theme.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 21:33 · 박건준
+/// 수정: 2026-11-29 16:13 · 박건준
 /// 함수: main
 /// 목적: Firebase와 App Check를 준비한 뒤 앱을 띄운다.
 /// 근거: 표준 — Firebase App Check 문서. 디버그 빌드는 debug provider,
-///       출시 빌드는 Play Integrity로 기기를 확인한다
+///       출시 빌드는 Android Play Integrity, iOS App Attest(지원하지 않는
+///       기기는 DeviceCheck)로 기기를 확인한다
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
@@ -25,8 +26,12 @@ void main() async {
   );
   // → 외부 API: Firebase App Check
   await FirebaseAppCheck.instance.activate(
-    androidProvider:
-    kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
+    providerAndroid: kDebugMode
+        ? const AndroidDebugProvider()
+        : const AndroidPlayIntegrityProvider(),
+    providerApple: kDebugMode
+        ? const AppleDebugProvider()
+        : const AppleAppAttestWithDeviceCheckFallbackProvider(),
   );
   runApp(const BookApp());
 }
