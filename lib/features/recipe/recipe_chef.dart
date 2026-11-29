@@ -249,7 +249,7 @@ class RecipeChef {
   static String _norm(String s) => s.replaceAll(RegExp(r'[\s\(\)\[\]·:,.\-]'), '').toLowerCase();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 15:17 · 박건준
+  /// 수정: 2026-11-29 16:14 · 박건준
   /// 함수: cook
   /// 목적: 레시피로 책을 요리한다.
   ///       1. 주재료×양념, 주재료×소스 검색어를 섞어 카카오에서 후보를 넓게
@@ -302,7 +302,7 @@ class RecipeChef {
 
     // 2. Gemini에게 고르게 하기
     final model = FirebaseAI.googleAI().generativeModel(
-      model: geminiModel,
+      model: AiModels.recipe,
       systemInstruction: Content.system(_chefRules),
       generationConfig: GenerationConfig(maxOutputTokens: 2000,
         responseMimeType: 'application/json', responseSchema: Schema.object(properties: {

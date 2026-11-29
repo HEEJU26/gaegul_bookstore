@@ -273,7 +273,7 @@ String _turnInstruction(ConversationTurnPlan plan,
             : '\n이번에는 정리나 이야기 만들기를 권하지 마.');
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 21:23 · 박건준
+/// 수정: 2026-11-29 16:14 · 박건준
 /// 함수: requestConversationReply
 /// 목적: 지금까지의 대화로 개굴이의 다음 답을 Gemini에 요청한다.
 ///       1. 이번 차례 계획과 반대편 허락·필수를 정한다
@@ -297,7 +297,7 @@ Future<Map<String, dynamic>> requestConversationReply({required List<Map<String,
   final oppositeAllowed = oppositeRequired || _oppositeAllowed(plan, messages, userAsked);
   // → 외부 API: Gemini
   final model = FirebaseAI.googleAI().generativeModel(
-      model: geminiModel,
+      model: AiModels.chat,
       systemInstruction: Content.system(
           _conversationInstruction + _toneInstruction(tone) +
               _turnInstruction(plan, userAsked, oppositeAllowed, oppositeRequired)),

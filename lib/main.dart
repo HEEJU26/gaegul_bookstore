@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -11,11 +12,13 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'core/design/app_colors.dart';
 import 'core/design/app_theme.dart';
+import 'core/config/ai_config.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 16:13 · 박건준
+/// 수정: 2026-11-29 16:14 · 박건준
 /// 함수: main
-/// 목적: Firebase와 App Check를 준비한 뒤 앱을 띄운다.
+/// 목적: Firebase와 App Check를 준비한 뒤 앱을 띄운다. Remote Config(AI 모델
+///       이름)는 기다리지 않고 가져온다.
 /// 근거: 표준 — Firebase App Check 문서. 디버그 빌드는 debug provider,
 ///       출시 빌드는 Android Play Integrity, iOS App Attest(지원하지 않는
 ///       기기는 DeviceCheck)로 기기를 확인한다
@@ -33,6 +36,8 @@ void main() async {
         ? const AppleDebugProvider()
         : const AppleAppAttestWithDeviceCheckFallbackProvider(),
   );
+  // → 로직 이동: AiModels.load()
+  unawaited(AiModels.load());
   runApp(const BookApp());
 }
 
