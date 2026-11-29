@@ -446,6 +446,7 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 16:12 · 박건준
   /// 함수: error
   /// 목적: 요청 오류를 화면 안내 문구로 바꾼다. App Check·권한·연결·API
   ///       설정·지역·사용 한도·모델 없음·안전 차단 등을 글자로 구분한다.
@@ -475,7 +476,7 @@ class ReadingApi {
     if (text.contains('serviceapinotenabled') || text.contains('service_disabled') ||
         text.contains('has not been used') || text.contains('api is not enabled') ||
         text.contains('api has not been enabled') || text.contains('api has not been used')) {
-      return 'AI API가 활성화되지 않았어요. gaegul-library의 Firebase AI Logic에서 Gemini Developer API 설정을 완료해 주세요.';
+      return 'AI API가 활성화되지 않았어요. gaegulbook-app의 Firebase AI Logic에서 Gemini Developer API 설정을 완료해 주세요.';
     }
     if (text.contains('invalidapikey') || text.contains('api_key_invalid') ||
         text.contains('api key not valid') || text.contains('api key was reported as leaked')) {
