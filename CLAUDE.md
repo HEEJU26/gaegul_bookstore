@@ -27,6 +27,7 @@ lib/
     config/             앱 전체 설정(ai_config: Gemini 모델명. Remote Config 값, 없으면 앱 안 기본값)
     data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
                         book_notes_repository), 독서 기록 모델·구독(reading_history)
+    server/             서버 함수 호출(server_api: 모든 서버 호출이 거친다)
     design/             디자인 기초: 색(app_colors), 글자(app_text, 글꼴 이름 자리), 반경·주 버튼
                         (app_shapes), 테마(app_theme), 이야기 카드 보기 설정·배경 색(story_card_style)
     widgets/            공용 위젯(app_artwork, book_cover)
@@ -46,6 +47,15 @@ test/                   lib/와 같은 구조
 tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
 config/                 실행 설정(dev.json은 gitignore 대상, dev.example.json이 예시)
 android/ ios/           플랫폼 프로젝트(패키지·번들 ID kr.westone.gaegulbook)
+functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
+  src/index.ts          전역 옵션(asia-northeast3, maxInstances 10)과 함수 내보내기
+  src/core/             공통 안전장치: guarded_call(모든 callable을 감싼다), limits(제한값), params,
+                        kill_switch, rate_limit, dedupe, usage, paths(서버 전용 경로), errors
+  src/kakao/            카카오 책 검색 프록시(kakaoSearch)
+  src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
+  test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
+  test/emulator/        Firestore 에뮬레이터 테스트
+  .env                  배포 매개변수(DAILY_CALL_LIMIT, ENFORCE_APP_CHECK). 비밀값은 넣지 않는다
 firestore.rules         Firestore 보안 규칙. firestore.indexes.json(인덱스)과 함께 배포한다
 firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
 remoteconfig.template.json  Remote Config 기본값(AI 모델명)
@@ -53,6 +63,7 @@ assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는�
 ```
 
 - 패키지 이름은 `gaegulbook`이다. 테스트에서는 `package:gaegulbook/features/...`로 import한다.
+- 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
 - Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `ReviewRepository`, `BookNotesRepository`, `UserRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다.
 - `lib/` 안에서는 상대 경로 import를 쓴다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
@@ -77,7 +88,11 @@ flutter test
 | 연결 | Auth(Google), Firestore, AI Logic, App Check, Remote Config, Crashlytics, Analytics |
 
 - `firebase` 명령은 westone 계정(`westone251113@gmail.com`)으로 쓴다. 이 저장소에는 `firebase login:use westone251113@gmail.com`으로 기본 계정을 정해 두었고, `flutterfire`는 `--account=westone251113@gmail.com`을 붙인다.
-- 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app`
+- `firebase` 명령에는 `--account westone251113@gmail.com`도 붙인다. 디렉터리 기본 계정만으로는 Secret Manager 같은 일부 명령이 다른 계정으로 불려 403이 난 적이 있다.
+- 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app --account westone251113@gmail.com`
+- 서버 함수 배포: `firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com`(predeploy가 빌드와 단위 테스트를 돈다)
+- 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`. 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
+- 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false). 바꾸면 함수를 다시 배포한다
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 
@@ -88,6 +103,15 @@ flutter test
 - 켜기: Firebase 콘솔 → Firestore → `system/guard` 문서에서 `killed`를 `true`, `killedBy`를 `manual`, `reason`에 이유를 적는다(문서가 없으면 만든다)
 - 끄기: 같은 문서의 `killed`를 `false`로 바꾼다. 예산(`killedBy: budget`)이나 일일 임계치(`killedBy: daily`)로 켜진 경우에도 원인을 확인한 뒤 같은 방법으로 끈다
 - 바꾼 값은 인스턴스마다 최대 30초 뒤에 적용된다. 문서가 없으면 꺼진 것으로 본다
+
+서버(functions)는 다음으로 검사한다. 에뮬레이터 테스트에는 Java가 필요하다(Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다).
+
+```sh
+npm --prefix functions install
+npm --prefix functions run typecheck
+npm --prefix functions run test:unit    # 에뮬레이터 없이
+npm --prefix functions test             # 타입 검사 + Firestore 에뮬레이터 테스트
+```
 
 주석을 달거나 고친 뒤에는 아래 두 검사를 돌린다.
 

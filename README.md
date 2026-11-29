@@ -26,12 +26,12 @@
 
    | 키 | 필수 | 설명 |
    |---|---|---|
-   | `KAKAO_REST_API_KEY` | 예 | 카카오 책 검색 REST API 키 |
    | `GOOGLE_WEB_CLIENT_ID` | 예 | 구글 로그인 웹 클라이언트 ID(`google-services.json`의 `client_type: 3`). 예시 파일에 실제 값이 있습니다 |
    | `BOOK_REASON_AI_MODEL` | 아니오 | 취향 저격 추천 이유를 쓰는 Gemini 모델. 비우면 Remote Config `ai_model_recommendation`, 그것도 없으면 `lib/core/config/ai_config.dart`의 기본 모델을 씁니다 |
    | `GAEGUL_CHAT_DEMO` | 아니오 | `true`면 시연용으로 이야기 만들기 권장 턴 수를 5에서 3으로 줄입니다 |
 
 키를 새로 받거나 바꿀 때는 `config/dev.json`만 고치고, `config/dev.example.json`에는 비밀이 아닌 값과 자리표시자만 둡니다.
+카카오 REST API 키는 앱에 넣지 않습니다. 서버(Secret Manager `KAKAO_REST_API_KEY`)에만 있고, 앱은 서버 함수 `kakaoSearch`로 책을 검색합니다.
 
 ## 실행과 검사
 
@@ -42,10 +42,24 @@ flutter analyze
 flutter test
 ```
 
+## 서버(Cloud Functions)
+
+`functions/`는 TypeScript(Node 22), 서울 리전(`asia-northeast3`)입니다.
+
+```sh
+npm --prefix functions install
+npm --prefix functions test       # 타입 검사 + Firestore 에뮬레이터 테스트(Java 필요)
+```
+
+- 앱의 모든 서버 호출은 `lib/core/server/server_api.dart`를 거칩니다.
+- 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감쌉니다.
+- 서버 전체 멈춤(kill switch) 방법은 `CLAUDE.md`의 "kill switch"에 있습니다.
+
 ## Firebase 배포
 
 ```sh
-firebase deploy --only firestore,remoteconfig --project gaegulbook-app
+firebase deploy --only firestore,remoteconfig --project gaegulbook-app --account westone251113@gmail.com
+firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com
 ```
 
 - 규칙 `firestore.rules`, 인덱스 `firestore.indexes.json`, Remote Config 기본값 `remoteconfig.template.json`을 배포합니다.
@@ -63,6 +77,7 @@ lib/
     recommendation/ recipe/ calendar/ profile/
 test/              lib/와 같은 구조
 config/            실행 설정(dev.example.json)
+functions/         Cloud Functions(TypeScript)
 assets/images/     이미지 에셋
 docs/              기획서, 개발 로드맵, 단계별 보고서
 ```
