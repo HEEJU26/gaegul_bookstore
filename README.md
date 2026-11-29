@@ -46,11 +46,11 @@ flutter test
 ```
 lib/
   main.dart        앱 시작, 스플래시, 로그인, 가입 확인
-  app/             하단 탭, 화면 이동
+  app/             앱 셸, 하단 탭, 화면 이동
   core/            공용 설정·데이터 모델·디자인·위젯
   features/        기능별 화면과 로직
     auth/ home/ library/ conversation/ story/ archive/
-    recommendation/ recipe/ monthly_story/ profile/ minigame/
+    recommendation/ recipe/ calendar/ profile/
 test/              lib/와 같은 구조
 config/            실행 설정(dev.example.json)
 assets/images/     이미지 에셋
@@ -61,7 +61,8 @@ docs/              기획서, 개발 로드맵, 단계별 보고서
 
 ## 브랜치
 
-- `stage/NN-이름`: 단계별 작업 브랜치입니다. 각 단계는 직전 단계 브랜치에서 새 브랜치를 만듭니다. main에는 병합하지 않습니다.
+- `develop`: 작업 브랜치입니다. 03단계부터 모든 단계를 이 브랜치 하나에서 이어서 합니다. main에는 병합하지 않고, 모든 단계가 끝난 뒤 사용자가 push합니다.
+- `stage/01-cleanup`, `stage/02-comments`: 01·02단계 기록용 브랜치입니다.
 - `main`: 넘겨받은 원본 커밋 그대로입니다.
 - `archive/original`: 넘겨받은 원본 보관용입니다. 수정하지 않습니다.
 
