@@ -65,3 +65,4 @@
 | kill switch 메일 알림 | 로그 기반 알림 "개굴책방 kill switch 켜짐" (`severity>=ERROR AND jsonPayload.message="kill switch 켜짐"`), 채널 westone251113@gmail.com, 간격 1시간 |
 | `system/guard` | 문서 생성, `killed: false` |
 | Agent Platform(Vertex AI) API | 사용 설정(06 서버 Gemini·임베딩용) |
+| 결제 계정 | 2026-11-30 무료 체험 → 정식 계정 전환(크레딧 ₩402,977·잔여 기간 유지). Vertex AI 403 해결용 |
