@@ -26,7 +26,8 @@ lib/
     analytics/          Analytics 핵심 이벤트(app_events)
     config/             앱 전체 설정(ai_config: Gemini 모델명. Remote Config 값, 없으면 앱 안 기본값)
     data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
-                        book_notes_repository), 독서 기록 모델·구독(reading_history)
+                        book_notes_repository), 독서 기록 모델·구독(reading_history), 대화 세션
+                        읽기(session_repository)
     server/             서버 함수 호출(server_api: 모든 서버 호출이 거친다)
     design/             디자인 기초: 색(app_colors), 글자(app_text, 글꼴 이름 자리), 반경·주 버튼
                         (app_shapes), 테마(app_theme), 이야기 카드 보기 설정·배경 색(story_card_style)
@@ -35,8 +36,9 @@ lib/
     auth/               구글 로그인, 가입 절차·취향 저장, 가입 때 책 추천, 회원탈퇴
     home/               홈(reading_hub: 홈·기록 보관소 탭과 책 상세), 추천 카드, 첫 책 안내
     library/            책 검색·등록(library_flow), 카카오 책 API, 책장 저장소
-    conversation/       대화 화면(reading_pages의 ReviewWorkspace), 대화 AI·턴 규칙, 성격(gaegul_tone),
-                        개굴이 연출, 대화·이야기 서버 호출(reading_service)
+    conversation/       대화 화면(reading_pages의 ReviewWorkspace, conversation_chat), 앱에 남은 메시지
+                        판단(conversation_turn), 성격(gaegul_tone), 개굴이 연출, 대화 서버 호출·
+                        이야기 초안(reading_service)
     story/              이야기 카드·편집·저장·하이라이트·이미지 내보내기
     archive/            기록 보관소 대시보드·이야기 읽기
     recommendation/     취향 저격 추천
@@ -52,23 +54,28 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
   src/core/             공통 안전장치: guarded_call(모든 callable을 감싼다), limits(제한값), params,
                         kill_switch, rate_limit, dedupe, usage, paths(서버 전용 경로), errors
   src/kakao/            카카오 책 검색 프록시(kakaoSearch)
-  src/books/            책 정보 dossier(createDossier 트리거, 국립중앙도서관 서지정보 nl_seoji, prompts/)
+  src/books/            책 정보 dossier(createDossier 트리거, 대화가 부르는 requestDossier 트리거,
+                        국립중앙도서관 서지정보 nl_seoji, prompts/)
+  src/chat/             대화(callables: startSession·chatTurn·endSession, session: 한 턴 처리,
+                        turn_rules: 답 검사, turn_policy: 진행 계획, book_context: 책갈피·로어북,
+                        memory_book, crisis·crisis_messages: 위기 대응, prompts/chat)
   src/ai/               서버 AI(gemini: @google/genai Vertex AI, 위치 global)
-  scripts/              실제 확인 스크립트(try_dossier.ts, 배포에 넣지 않는다)
+  scripts/              실제 확인 스크립트(try_dossier.ts, try_chat.ts, eval_crisis.ts. 배포에 넣지 않는다)
   src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
   test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
+  test/fixtures/crisis/ 위기 판정 테스트 세트(정탐 30, 오탐 30, 1단계 예시)
   test/emulator/        Firestore 에뮬레이터 테스트
   .env                  배포 매개변수(DAILY_CALL_LIMIT, ENFORCE_APP_CHECK, AI_MODEL_DOSSIER,
-                        AI_MODEL_EMBEDDING). 비밀값은 넣지 않는다
+                        AI_MODEL_EMBEDDING, AI_MODEL_CHAT, AI_MODEL_CRISIS). 비밀값은 넣지 않는다
 firestore.rules         Firestore 보안 규칙. firestore.indexes.json(인덱스)과 함께 배포한다
 firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
-remoteconfig.template.json  Remote Config 기본값(AI 모델명)
+remoteconfig.template.json  Remote Config 기본값(앱이 직접 부르는 AI 모델명: 초안·레시피·추천 이유)
 assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다)
 ```
 
 - 패키지 이름은 `gaegulbook`이다. 테스트에서는 `package:gaegulbook/features/...`로 import한다.
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
-- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `ReviewRepository`, `BookNotesRepository`, `UserRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다.
+- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `ReviewRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다.
 - `lib/` 안에서는 상대 경로 import를 쓴다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
@@ -96,7 +103,7 @@ flutter test
 - 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app --account westone251113@gmail.com`
 - 서버 함수 배포: `firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com`(predeploy가 빌드와 단위 테스트를 돈다)
 - 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
-- 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델). 바꾸면 함수를 다시 배포한다
+- 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델), `AI_MODEL_CHAT`(대화 모델), `AI_MODEL_CRISIS`(위기 판정 모델). 바꾸면 함수를 다시 배포한다
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 
@@ -109,8 +116,31 @@ flutter test
 - 문서: `status`, `isbn`, `title`, `authors`, `publisher`, `source`(nl·ai), `totalPages`(국립중앙도서관 `PAGE`, 없으면 null), `summary`, `characters`, `themes`, `moods`, `plotSegments`(`order`, `approxStartPercent`, `title`, `summary`), `confidence`(high·medium·low), `sources`, `embedding`(1536차원, 벡터 인덱스), `model`, `embeddingModel`, `version`, `createdAt`, `updatedAt`
 - 스포일러는 `bookDossiers/{isbn}/private/spoilers`에만 둔다. 앱은 규칙으로 읽지 못하고 서버만 읽는다
 - 상태: `pending`(만드는 중) · `ready`(완성) · `unknown`(책을 모름, 확신도 low. 내용·임베딩을 비운다) · `failed`(AI·검증 실패) · `deferred`(kill switch나 사용자 하루 30권 한도로 미룸)
+- 대화를 시작했는데 dossier가 없거나 다시 만들 때가 지났으면 서버가 `dossierRequests/{isbn}`을 만들고, `requestDossier` 트리거가 같은 방법으로 만든다(이미 등록된 책용)
 - 다시 만들기: `bookDossiers/{isbn}` 문서(와 `private/spoilers`)를 콘솔에서 지우면 그 책이 다음에 등록될 때 새로 만든다. `failed`·`deferred`는 1시간, `pending`은 10분이 지나면 다음 등록 때 저절로 다시 만든다
 - 실제 확인: `npx --prefix functions tsx functions/scripts/try_dossier.ts <ISBN> ...`(이 PC의 ADC 필요: `gcloud auth application-default login` 후 `gcloud auth application-default set-quota-project gaegulbook-app`. 동의 화면에서 Google Cloud 권한 체크박스를 체크해야 한다). Firestore에는 쓰지 않는다
+
+### 대화(서버)
+
+앱은 대화 턴을 서버 함수로만 보낸다(`reading_service.dart` → `startSession`·`chatTurn`·`endSession`). 대화 프롬프트는 서버에만 있다. 이야기 초안(draft)은 아직 앱이 Firebase AI Logic으로 직접 부른다(09에서 옮긴다).
+
+- 흐름: 책을 열면 앱이 이야기 문서(`reviews/{id}`, `sessionId`는 이야기 id와 같다)를 만들고 `startSession`(첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼낸다) → 말할 때마다 `chatTurn` → 화면을 떠나거나 초안을 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다)
+- `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·책갈피·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시) → 사용자 말·답·세션·이야기 문서 미리보기(`conversationPreview`)를 한 배치로 저장
+- 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `reviewId`, `isbn`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`. 메시지는 `.../messages/{순서 6자리}`. 서버만 쓰고, 앱은 읽기와 회원탈퇴 때 지우기만 한다(규칙)
+- 대화 길이 제한은 없다. 이야기 만들기 제안은 실제 감상 5개부터(`RECOMMENDED_TURNS`)
+- 책갈피 스포일러: 읽은 위치 앞 구간만 준다. 뒤 구간은 사용자가 결말이 아닌 뒷내용을 직접 물은 차례에만 주고 마지막 구간은 빼며, 책 전체 요약과 결말(`private/spoilers`)은 다 읽은 뒤에만 준다(위치를 모르면 요약만)
+- 고치는 곳: 프롬프트 `functions/src/chat/prompts/chat.ts`, 진행 계획 `turn_policy.ts`, 답 검사 `turn_rules.ts`(입버릇 `CATCHPHRASES`도 여기), 책 맥락 `book_context.ts`
+- 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_chat.ts --out <결과.json>"`(이 PC의 ADC 필요. Firestore는 에뮬레이터만 쓰고 끝나면 지운다)
+
+카카오 값 AI 입력 규칙: 카카오 책 검색 결과 중 AI 입력에 넣는 것은 제목·저자뿐이다(소개·출판사·표지 등은 넣지 않는다). 대화와 dossier는 서재 문서의 `title`·`author`만 읽는다.
+
+### 위기 대응
+
+- 사용자 말마다 키워드 프리필터(`functions/src/chat/crisis.ts`)로 후보를 고르고, 후보만 AI로 0~3단계를 판정한다. AI가 실패하면 강한 표현은 2단계, 약한 표현은 1단계로 본다
+- 1단계: 짧은 공감, 해석·반대편·상징 질문을 멈춘다. 안내는 하지 않는다
+- 2단계 이상: 대화 생성을 멈추고 캐릭터 연출 없는 안내(연락처)를 세션당 한 번 보낸다. 3단계로 오르면 다시 안내한다. 세션에 `crisisFlagged`를 남기고, 화면은 입력을 잠그고 "대화 마치기"만 둔다
+- 안내 문구·연락처를 고치는 곳: `functions/src/chat/crisis_messages.ts`(자살예방상담전화 109, 마들랜, 112, 119. 마지막 확인 2026-11-30). 고치면 확인 날짜를 바꾸고 `npm --prefix functions test`와 실제 모델 평가 `npx tsx scripts/eval_crisis.ts`(functions 폴더, ADC 필요)를 다시 돌린다
+- 테스트 세트는 `functions/test/fixtures/crisis/`. 목표는 정탐 놓침 0이다. 테스트 문장에 자해·자살의 방법·수단을 쓰지 않고, 로그에는 사용자 문장을 남기지 않는다
 
 ### kill switch(서버 전체 멈춤)
 

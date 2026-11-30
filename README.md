@@ -28,7 +28,7 @@
    |---|---|---|
    | `GOOGLE_WEB_CLIENT_ID` | 예 | 구글 로그인 웹 클라이언트 ID(`google-services.json`의 `client_type: 3`). 예시 파일에 실제 값이 있습니다 |
    | `BOOK_REASON_AI_MODEL` | 아니오 | 취향 저격 추천 이유를 쓰는 Gemini 모델. 비우면 Remote Config `ai_model_recommendation`, 그것도 없으면 `lib/core/config/ai_config.dart`의 기본 모델을 씁니다 |
-   | `GAEGUL_CHAT_DEMO` | 아니오 | `true`면 시연용으로 이야기 만들기 권장 턴 수를 5에서 3으로 줄입니다 |
+   | `GAEGUL_CHAT_DEMO` | 아니오 | `true`면 이야기 만들기 버튼의 재료 표시를 5개에서 3개 기준으로 바꿉니다. 이야기 만들기 제안 시점은 서버가 정하므로(실제 감상 5개) 07단계부터는 표시만 바뀝니다 |
 
 키를 새로 받거나 바꿀 때는 `config/dev.json`만 고치고, `config/dev.example.json`에는 비밀이 아닌 값과 자리표시자만 둡니다.
 카카오 REST API 키는 앱에 넣지 않습니다. 서버(Secret Manager `KAKAO_REST_API_KEY`)에만 있고, 앱은 서버 함수 `kakaoSearch`로 책을 검색합니다.
@@ -55,6 +55,7 @@ npm --prefix functions test       # 타입 검사 + Firestore 에뮬레이터 �
 - 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감쌉니다.
 - 서버 전체 멈춤(kill switch) 방법은 `CLAUDE.md`의 "kill switch"에 있습니다.
 - 책을 등록하면 서버가 책 정보(dossier)를 `bookDossiers/{isbn}`에 만듭니다. 구조와 다시 만드는 방법은 `CLAUDE.md`의 "책 정보(dossier)"에 있습니다.
+- 개굴이 대화는 서버 함수(`startSession`·`chatTurn`·`endSession`)가 처리하고 `users/{uid}/sessions`에 저장합니다. 흐름·위기 대응은 `CLAUDE.md`의 "대화(서버)"·"위기 대응"에 있습니다.
 
 ## Firebase 배포
 
