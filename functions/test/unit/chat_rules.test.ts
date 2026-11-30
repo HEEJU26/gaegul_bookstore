@@ -1,14 +1,17 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { asksLaterPart, buildBookContext, bookMode, DossierView, loreFor, readingPosition } from '../../src/chat/book_context';
 import { splitMemory } from '../../src/chat/memory_book';
 import { catchphraseRule, replySchema, systemPrompt } from '../../src/chat/prompts/chat';
-import { allowedQuestionTypes, planTurn } from '../../src/chat/turn_policy';
-import { ChatMessage, CONTINUE_REQUEST, isMaterial, OPENING_CHOICES, parseReply, QUESTION_REQUEST,
+import { allowConnection, allowedQuestionTypes, planTurn } from '../../src/chat/turn_policy';
+import { ChatMessage, CONNECTION_DENY, CONTINUE_REQUEST, isDenial, isMaterial, OPENING_CHOICES, parseReply, QUESTION_REQUEST,
   ReplyFormatError, shouldSuggestStory } from '../../src/chat/turn_rules';
 
 // 작성: 2026-11-30 19:06 · 박건준
+// 수정: 2026-11-30 22:08 · 박건준
 // 목적: 대화 규칙(앱 conversation_flow_test에서 옮긴 것)과 진행 규칙·책 맥락·
-//       메모리북을 확인한다.
+//       메모리북·지난 기록 연결 규칙을 확인한다.
 
 let order = 0;
 /** 사용자 메시지 */
@@ -221,5 +224,63 @@ describe('메모리북', () => {
     const split = splitMemory(many(31));
     expect(split.older).toHaveLength(11);
     expect(split.recent).toHaveLength(20);
+  });
+});
+
+describe('지난 기록 연결 규칙', () => {
+  const memories = [{ id: 'session_old_0', said: '친구를 끝까지 도운 장면이 따뜻했어', bookTitle: '어린 왕자' }];
+  const connect = (text: string, memoryQuote: string, memoryId = 'session_old_0') => JSON.stringify({ reply: text, quote: '',
+    choices: ['응 비슷했어'], perspective: 'normal', questionType: 'connection', memoryId, memoryQuote });
+  const connectOpts = { ...opts, allowedTypes: ['connection', 'emotion'], memories };
+
+  it('기억 원문의 말과 책 제목을 넣은 연결만 통과하고, "그건 좀 달라"를 붙인다', () => {
+    const parsed = parseReply(connect("지난번 『어린 왕자』 이야기할 때 '친구를 끝까지 도운'이라고 했잖아. 이번에도 그랬어?",
+      '친구를 끝까지 도운'), [user('영혜를 도와주고 싶었어')], connectOpts);
+    expect(parsed.connection).toBe('session_old_0');
+    expect(parsed.choices.map((c) => c.label)).toEqual(['응 비슷했어', CONNECTION_DENY, '잘 모르겠어']);
+  });
+
+  it('원문에 없는 말, 다른 책 제목, 받지 않은 기억 id, 기억 없이 "지난번 …했잖아"는 다시 요청한다', () => {
+    const said = [user('영혜를 도와주고 싶었어')];
+    for (const raw of [
+      connect("지난번 『어린 왕자』 이야기할 때 '친구가 미웠어'라고 했잖아. 이번엔?", '친구가 미웠어'),
+      connect("지난번 『데미안』 이야기할 때 '친구를 끝까지 도운'이라고 했잖아. 이번엔?", '친구를 끝까지 도운'),
+      connect("지난번 『어린 왕자』 이야기할 때 '친구를 끝까지 도운'이라고 했잖아. 이번엔?", '친구를 끝까지 도운', 'other_0'),
+    ]) {
+      expect(() => parseReply(raw, said, connectOpts)).toThrow(ReplyFormatError);
+    }
+    expect(() => parseReply(reply({ text: '지난번에 네가 슬펐다고 했잖아. 이번엔 어때?' }), said, opts)).toThrow(ReplyFormatError);
+  });
+
+  it('부정하는 말을 알아본다', () => {
+    for (const t of [CONNECTION_DENY, '그거 아닌데', '상관없어', '별로 관련 없는 것 같아', '아니야 달라']) expect(isDenial(t)).toBe(true);
+    for (const t of ['응 비슷했어', '맞아 그런 느낌이었어']) expect(isDenial(t)).toBe(false);
+    expect(isMaterial(user(CONNECTION_DENY))).toBe(false);
+  });
+
+  it('연결 차례: 세 번째 턴부터, 세션당 1회, 위기 0단계, 질문한 차례가 아닐 때만', () => {
+    const talk = [user('영혜가 답답했어요 정말'), bot('어땠어?'), user('가족들이 너무했어요'), bot('그랬구나?'),
+      user('그래도 영혜가 끝까지 버틴 게 대단했어')];
+    const base = { ...session, turnCount: 2, memorySearches: 0 };
+    expect(planTurn(talk, base).connectionEligible).toBe(true);
+    expect(planTurn(talk, { ...base, turnCount: 1 }).connectionEligible).toBe(false);
+    expect(planTurn(talk, { ...base, connectionUsed: true }).connectionEligible).toBe(false);
+    expect(planTurn(talk, { ...base, crisisLevel: 1 }).connectionEligible).toBe(false);
+    expect(planTurn(talk, { ...base, memorySearches: 3 }).connectionEligible).toBe(false);
+    expect(planTurn([...talk, bot('응?'), user('넌 어떻게 생각해?')], base).connectionEligible).toBe(false);
+    // 반대편을 아직 안 썼으면 감상 2개째 차례는 반대편에 먼저 준다
+    expect(planTurn(talk.slice(0, 3), { ...base }).connectionEligible).toBe(false);
+    const plan = allowConnection(planTurn(talk, base));
+    expect(plan.allowedTypes[0]).toBe('connection');
+    expect(plan.counterpointAllowed).toBe(false);
+    expect(allowedQuestionTypes('high', [], 1, 0).types).not.toContain('connection');
+  });
+
+  it('기억 검색·대화 코드에는 다른 사용자 기록으로 가는 경로(collectionGroup)가 없다', () => {
+    for (const dir of ['src/memory', 'src/chat']) {
+      for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+        expect(readFileSync(join(dir, file), 'utf8')).not.toMatch(/collectionGroup\(/);
+      }
+    }
   });
 });

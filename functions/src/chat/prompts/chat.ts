@@ -164,6 +164,35 @@ export function counterpointRules(plan: TurnPlan, context: BookContext): string 
 }
 
 /**
+ * 작성: 2026-11-30 21:58 · 박건준
+ * 함수: connectionRules
+ * 목적: 연결 질문 규칙. 연결을 켠 차례에는 근거 문장 규칙을, 사용자가 방금
+ *       연결을 부정했으면 받아 넘기는 규칙을 만든다. 지난 기록 자료는
+ *       `chatPrompt`가 [지난 기록(사용자 본인)]으로 따로 넣는다.
+ * 인자: plan — 이번 차례 계획
+ * 반환: 프롬프트 글(해당 없으면 빈 글)
+ * 근거: 기획 — 최종기획서 4-1 "연결(지난 기록 활용)", 08단계 결정 "연결 질문"
+ */
+export function connectionRules(plan: TurnPlan): string {
+  if (plan.connectionDenied) {
+    return `
+[연결을 부정함]
+- 사용자가 방금 네 연결 질문을 아니라고 했어. "그렇구나" 정도로 짧게 받고, 그 지난 기록은 다시 꺼내지 마.
+- 사과·해명을 길게 하지 말고 지금 책 이야기로 돌아가 질문 하나를 해.`;
+  }
+  if (!plan.connectionAllowed) return '';
+  return `
+[연결 질문: 이번 차례에 쓸 수 있어. 이 세션에서 한 번만]
+- 아래 [지난 기록(사용자 본인)]은 이 사용자가 예전에 직접 남긴 말이야. 다른 사람 기록은 없어.
+- 지금 사용자 말과 감정·생각이 정말 이어지는 기록이 있을 때만 questionType="connection"으로 연결 질문을 해.
+- 형식: "지난번 『책 제목』 이야기할 때 '…'라고 했잖아"로 근거를 대고, 지금 책과 이어 묻는 질문 하나로 끝내.
+- '…'에는 그 기록의 said에서 그대로 따온 말(2~40자)만 넣어. memoryId에 그 기록의 id, memoryQuote에 따온 말을 그대로 써.
+- 주제만 비슷하고 감정·생각이 다르거나, 억지로 이어 붙여야 하면 연결하지 마. 그때는 다른 유형으로 묻고 memoryId·memoryQuote는 빈 문자열이야.
+- 기록에 없는 내용을 지어내거나, 그때 말하지 않은 감정을 붙이지 마. 기록의 책 내용을 지금 책 내용처럼 말하지 마.
+- 선택지는 하나만 만들어. 서버가 "그건 좀 달라"를 붙여.`;
+}
+
+/**
  * 작성: 2026-11-30 19:06 · 박건준
  * 함수: questionTypeRules
  * 목적: 이번 차례에 쓸 수 있는 질문 유형 목록과 고르는 방법을 만든다.
@@ -221,6 +250,7 @@ export function catchphraseRule(tone: string, recent: ChatMessage[]): string {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 21:32 · 박건준
  * 함수: systemPrompt
  * 목적: 한 차례의 시스템 프롬프트를 만든다(기본 규칙 + 성격 + 책 지식 + 반대편 +
  *       질문 유형 + 이번 차례).
@@ -233,14 +263,17 @@ export function catchphraseRule(tone: string, recent: ChatMessage[]): string {
 export function systemPrompt(tone: string, plan: TurnPlan, context: BookContext, crisisLevel: number): string {
   return [BASE_RULES, TONE_RULES[tone] ?? TONE_RULES.basic,
     '이 개굴이의 말투와 진행은 위 [말투] 규칙보다 우선해. 단, 질문에 먼저 답하기·책 지식·반대편·출력 형식은 그대로 지켜.',
-    knowledgeRules(context), counterpointRules(plan, context), questionTypeRules(plan), turnRules(plan, crisisLevel),
-  ].join('\n');
+    knowledgeRules(context), counterpointRules(plan, context), connectionRules(plan), questionTypeRules(plan),
+    turnRules(plan, crisisLevel),
+  ].filter(Boolean).join('\n');
 }
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 21:32 · 박건준
  * 함수: replySchema
  * 목적: 답 JSON 스키마. 반대편이 허락되지 않으면 perspective는 normal만.
+ *       연결을 켠 차례에는 memoryId·memoryQuote를 더한다.
  * 인자: plan — 이번 차례 계획
  * 반환: JSON 스키마
  */
@@ -253,7 +286,9 @@ export function replySchema(plan: TurnPlan): object {
       choices: { type: 'array', items: { type: 'string' } },
       perspective: { type: 'string', enum: plan.counterpointAllowed ? ['normal', 'opposite'] : ['normal'] },
       questionType: { type: 'string', enum: [...plan.allowedTypes, 'none'] },
+      ...(plan.connectionAllowed ? { memoryId: { type: 'string' }, memoryQuote: { type: 'string' } } : {}),
     },
-    required: ['reply', 'quote', 'choices', 'perspective', 'questionType'],
+    required: ['reply', 'quote', 'choices', 'perspective', 'questionType',
+      ...(plan.connectionAllowed ? ['memoryId', 'memoryQuote'] : [])],
   };
 }

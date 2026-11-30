@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ChatMessage } from '../../src/chat/turn_rules';
-import { cardChunks, chunkHash, CONNECTION_DENY, sessionChunks } from '../../src/memory/chunker';
+import { ChatMessage, CONNECTION_DENY } from '../../src/chat/turn_rules';
+import { cardChunks, chunkHash, sessionChunks } from '../../src/memory/chunker';
 import { cardDecision, sessionDecision } from '../../src/memory/triggers';
 
 // 작성: 2026-11-30 21:33 · 박건준

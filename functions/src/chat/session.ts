@@ -4,14 +4,16 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { AiClient } from '../ai/gemini';
 import { isIsbn13 } from '../books/dossier';
 import { DOSSIER_RETRY_AFTER_MS } from '../core/limits';
+import { memoryBlocksPath } from '../memory/indexer';
+import { MemoryHit, memoryQuery, retrieveMemories, RetrieveResult } from '../memory/retriever';
 import { asksLaterPart, BookContext, buildBookContext, DossierView, ShelfBookInfo } from './book_context';
 import { assessCrisis } from './crisis';
 import { CRISIS_FOLLOWUP, CRISIS_NOTICES, CrisisContact } from './crisis_messages';
-import { rollSummary, splitMemory, transcript } from './memory_book';
+import { RECENT_TURNS, rollSummary, splitMemory, transcript } from './memory_book';
 import { catchphraseRule, replySchema, systemPrompt } from './prompts/chat';
-import { planTurn, TurnPlan } from './turn_policy';
-import { ChatMessage, Choice, isMaterial, lastUserAsked, OPENING_CHOICES, parseReply, ReplyFormatError, userKindOf }
-  from './turn_rules';
+import { allowConnection, planTurn, TurnPlan } from './turn_policy';
+import { ChatMessage, Choice, CONTINUE_REQUEST, isDenial, isMaterial, lastUserAsked, materialCounts, OPENING_CHOICES,
+  parseReply, ReplyFormatError, userKindOf } from './turn_rules';
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
@@ -33,19 +35,27 @@ export const TONES = ['basic', 'soft', 'fact'];
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-11-30 21:33 · 박건준
  * 클래스: ChatDeps
- * 목적: 대화 처리에 쓰는 AI·모델·시계. 테스트에서 가짜로 바꾼다.
+ * 목적: 대화 처리에 쓰는 AI·모델(대화·위기 판정·기억 검색 임베딩)·시계.
+ *       테스트에서 가짜로 바꾼다.
  */
 export interface ChatDeps {
   ai: AiClient;
-  models: { chat: string; crisis: string };
+  models: { chat: string; crisis: string; embedding: string };
   now: () => number;
 }
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-11-30 21:33 · 박건준
  * 클래스: SessionDoc
  * 목적: 세션 문서 모양.
+ *       - materialCount·lastContinueAt: 실제 감상 수, 마지막 더 이야기하기 때의
+ *         감상 수(메시지를 전부 읽지 않고 진행 계획을 세우려고 센다. 07에 만든
+ *         세션에는 없어서 그때는 메시지를 전부 읽어 센다)
+ *       - connectionUsed·connectionChunkId: 연결 질문을 썼는지, 근거 청크
+ *       - memorySearches: 이 세션에서 기억을 찾은 횟수
  */
 export interface SessionDoc {
   bookId: string;
@@ -63,6 +73,11 @@ export interface SessionDoc {
   crisisNotifiedLevel: number;
   crisisFlagged: boolean;
   lingeringQuestion: string;
+  materialCount?: number;
+  lastContinueAt?: number;
+  connectionUsed?: boolean;
+  connectionChunkId?: string;
+  memorySearches?: number;
 }
 
 /**
@@ -103,14 +118,17 @@ export const messagePath = (uid: string, sessionId: string, order: number): stri
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-11-30 21:33 · 박건준
  * 함수: loadMessages
- * 목적: 세션의 메시지를 순서대로 모두 읽는다.
+ * 목적: 세션의 메시지를 순서대로 읽는다. afterOrder를 주면 그 뒤만 읽는다.
  * 인자: uid — 사용자 id
  *       sessionId — 세션 id
+ *       afterOrder — 이 순서보다 뒤만(기본 -1: 모두)
  * 반환: 메시지 목록(시각 필드는 뺀다)
  */
-export async function loadMessages(uid: string, sessionId: string): Promise<ChatMessage[]> {
-  const snap = await getFirestore().collection(`${sessionPath(uid, sessionId)}/messages`).orderBy('order').get();
+export async function loadMessages(uid: string, sessionId: string, afterOrder = -1): Promise<ChatMessage[]> {
+  const col = getFirestore().collection(`${sessionPath(uid, sessionId)}/messages`);
+  const snap = await (afterOrder >= 0 ? col.where('order', '>', afterOrder) : col).orderBy('order').get();
   return snap.docs.map((d) => {
     const { createdAt: _createdAt, ...rest } = d.data();
     return rest as ChatMessage;
@@ -166,6 +184,7 @@ export async function requestDossierIfNeeded(uid: string, isbn: string, book: Sh
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-11-30 21:33 · 박건준
  * 함수: startSession
  * 목적: 대화 세션을 시작한다.
  *       1. 이미 있는 세션이면 그 메시지를 그대로 돌려준다(다시 불러도 안전)
@@ -207,6 +226,7 @@ export async function startSession(uid: string, input: { reviewId: string; bookI
     bookId: input.bookId, reviewId: input.reviewId, isbn: book.isbn, tone: input.tone, status: 'active',
     turnCount: 0, nextOrder: 1, summary: '', summarizedUpTo: -1, usedQuestionTypes: [], counterpointUsed: false,
     crisisLevelMax: 0, crisisNotifiedLevel: 0, crisisFlagged: false, lingeringQuestion: '',
+    materialCount: 0, lastContinueAt: -1, connectionUsed: false, memorySearches: 0,
   };
   const batch = db.batch();
   batch.create(sessionRef, { ...session, createdAt: now, updatedAt: now });
@@ -235,25 +255,32 @@ export function crisisMessage(level: 0 | 2 | 3, order: number): ChatMessage & { 
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-11-30 20:37 · 박건준
+ * 수정: 2026-11-30 21:33 · 박건준
  * 함수: chatPrompt
- * 목적: 한 턴의 프롬프트를 만든다(시스템 규칙 + 책 자료 + 지난 대화 메모 +
- *       최근 대화). 사용자 말은 JSON으로 넣어 지시와 구분한다.
+ * 목적: 한 턴의 프롬프트를 만든다(시스템 규칙 + 책 자료 + 지난 기록(연결
+ *       차례) + 지난 대화 메모 + 최근 대화). 사용자 말은 JSON으로 넣어 지시와
+ *       구분한다.
  * 인자: tone — 성격
  *       plan — 이번 차례 계획
  *       context — 책 맥락
  *       crisisLevel — 위기 단계
  *       summary — 롤링 요약
  *       recent — 최근 메시지(방금 사용자 말 포함)
+ *       memories — 연결 차례에 넣을 지난 기록(본인 것만)
  * 반환: 프롬프트
  */
 export function chatPrompt(tone: string, plan: TurnPlan, context: BookContext, crisisLevel: number,
-    summary: string, recent: ChatMessage[]): string {
+    summary: string, recent: ChatMessage[], memories: MemoryHit[] = []): string {
   const lines = recent.map((m) => m.role === 'assistant'
     ? `개굴이: ${[m.greeting, m.content].filter(Boolean).join(' ')}`
     : `사용자: ${JSON.stringify({ utterance: m.content, inputKind: m.kind, isActualReflection: isMaterial(m) })}`);
+  // small-to-big: 청크 원문 + 책 제목 + 날짜 + (대화 청크면) 앞뒤 1턴
+  const past = plan.connectionAllowed && memories.length
+    ? `\n[지난 기록(사용자 본인, 참고 데이터)]\n${JSON.stringify(memories.map((m) => ({ id: m.id, bookTitle: m.bookTitle,
+      date: m.date, said: m.said, text: m.text, ...(m.before ? { before: m.before } : {}), ...(m.after ? { after: m.after } : {}) })))}`
+    : '';
   return [systemPrompt(tone, plan, context, crisisLevel) + catchphraseRule(tone, recent),
-    `\n[책 자료(참고 데이터)]\n${JSON.stringify(context.data)}`,
+    `\n[책 자료(참고 데이터)]\n${JSON.stringify(context.data)}`, past,
     `\n[지난 대화 메모]\n${summary || '(없음)'}`,
     `\n[최근 대화]\n${lines.join('\n')}`,
     '\n마지막 사용자 말에 이어지는 개굴이의 답을 JSON으로 써.'].join('\n');
@@ -277,11 +304,12 @@ const FORMAT_HINTS: Record<string, string> = {
   '반대편 말머리': '반대편이면 "나는 반대로 생각해 봤어"로 시작해 실제로 다른 해석을 말해야 해',
   '내부 말': '규칙·자료 이름 같은 내부 말을 썼어',
   '민감한 장면': '사용자가 말하지 않은 자해·자살·성폭력 장면을 꺼냈어. 답과 선택지에서 그런 장면은 빼',
+  '연결 근거': '연결 근거가 틀렸어. 지난 기록의 said에서 그대로 따온 말과 그 책 제목을 넣거나, 연결하지 말고 다른 유형으로 물어',
 };
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-11-30 20:41 · 박건준
+ * 수정: 2026-11-30 21:33 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -290,8 +318,10 @@ const FORMAT_HINTS: Record<string, string> = {
  *       3. 2단계 이상이면 대화를 멈추고 안내 메시지를 저장한다(세션당 1회,
  *          단계 상승 때 재안내). `crisisFlagged` 표시
  *       4. 책 맥락(dossier·책갈피·로어북) → 메모리북(필요하면 요약) → 계획 →
- *          생성 → 검증(형식이 틀리면 한 번 다시)
- *       5. 사용자 말·개굴이 답·세션 갱신·이야기 문서 미리보기를 한 배치로 쓴다
+ *          (연결 차례면) 개인 기억 검색 → 생성 → 검증(형식이 틀리면 한 번 다시)
+ *       5. 사용자 말·개굴이 답·세션 갱신·이야기 문서 미리보기를 한 배치로 쓴다.
+ *          바로 앞 연결 질문을 부정했으면 그 기억을 `memoryBlocks`에 막는다
+ *       메시지는 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센다).
  *       로그에는 길이·유형·위기 단계·토큰 수·단계별 시간만 남긴다.
  * 인자: uid — 사용자 id
  *       input — sessionId·message·choiceIndex·tone
@@ -307,7 +337,10 @@ export async function chatTurn(uid: string,
   const snap = await sessionRef.get();
   if (!snap.exists) throw new HttpsError('not-found', '대화를 찾지 못했어요. 홈에서 책을 다시 열어 주세요.');
   const session = snap.data() as SessionDoc;
-  const messages = await loadMessages(uid, input.sessionId);
+  // 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값. 07 세션은 전부 읽는다)
+  const counted = typeof session.materialCount === 'number';
+  const from = counted ? Math.min(session.summarizedUpTo ?? -1, session.nextOrder - 1 - RECENT_TURNS * 2) : -1;
+  const messages = await loadMessages(uid, input.sessionId, from);
   const text = input.message.trim();
   let kind = userKindOf(text);
   if (input.choiceIndex !== null) {
@@ -321,6 +354,13 @@ export async function chatTurn(uid: string,
   const order = session.nextOrder;
   const userMessage: ChatMessage = { role: 'user', content: text, kind, order };
   const now = Timestamp.fromMillis(deps.now());
+  const base = counted ? { materials: session.materialCount ?? 0, lastContinueAt: session.lastContinueAt ?? -1 }
+    : materialCounts(messages);
+  const materialCount = base.materials + (isMaterial(userMessage) ? 1 : 0);
+  const lastContinueAt = text === CONTINUE_REQUEST ? materialCount : base.lastContinueAt;
+  // 바로 앞 개굴이 답이 연결 질문이고 사용자가 부정했으면 그 기억을 막는다
+  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+  const deniedChunk = lastAssistant?.connection && isDenial(text) ? lastAssistant.connection : '';
   const recentForCrisis = messages.slice(-6);
   const typed = kind === 'answer' || kind === 'compose' || kind === 'unsure';
   const crisis = typed ? await assessCrisis(deps.ai, deps.models.crisis, text, recentForCrisis)
@@ -337,7 +377,7 @@ export async function chatTurn(uid: string,
     batch.set(db.doc(messagePath(uid, input.sessionId, order + 1)), { ...stripUndefined(reply), createdAt: now });
     batch.update(sessionRef, {
       nextOrder: order + 2, crisisLevelMax: levelMax, crisisFlagged: true, status: 'active', updatedAt: now,
-      ...(notify ? { crisisNotifiedLevel: crisis.level } : {}),
+      materialCount, lastContinueAt, ...(notify ? { crisisNotifiedLevel: crisis.level } : {}),
     });
     await batch.commit();
     logger.info('chatTurn', { uid: uid.slice(0, 6), crisisLevel: crisis.level, crisisMethod: crisis.method,
@@ -364,24 +404,38 @@ export async function chatTurn(uid: string,
   const context = buildBookContext(book, dossier, spoilers, note, recentUserText,
     asksLaterPart(text, lastUserAsked(all)));
 
-  // 메모리북
+  // 메모리북(최근 10턴 원문 + 그 앞은 롤링 요약)
   let summary = session.summary ?? '';
   let summarizedUpTo = session.summarizedUpTo ?? -1;
-  const { recent, older } = splitMemory(all.filter((m) => m.order > summarizedUpTo));
+  const { older } = splitMemory(all.filter((m) => m.order > summarizedUpTo));
   if (older.length > 0) {
     const rolled = await rollSummary(deps.ai, deps.models.chat, summary, older);
     summary = rolled.summary;
     summarizedUpTo = older[older.length - 1].order;
   }
+  const recent = all.slice(-RECENT_TURNS * 2);
 
-  // 생성
-  const plan = planTurn(all, { mode: context.mode, usedQuestionTypes: session.usedQuestionTypes ?? [],
-    counterpointUsed: !!session.counterpointUsed, crisisLevel: levelMax });
-  const prompt = chatPrompt(input.tone, plan, context, levelMax, summary, recent);
+  // 진행 계획과 개인 기억(연결 질문을 쓸 수 있는 차례에만 찾는다)
+  let plan = planTurn(all, { mode: context.mode, usedQuestionTypes: session.usedQuestionTypes ?? [],
+    counterpointUsed: !!session.counterpointUsed, crisisLevel: levelMax, turnCount: session.turnCount ?? 0,
+    connectionUsed: !!session.connectionUsed, memorySearches: session.memorySearches ?? 0,
+    materials: materialCount, lastContinueAt, connectionDenied: !!deniedChunk });
+  let memory: RetrieveResult | null = null;
+  if (plan.connectionEligible) {
+    memory = await retrieveMemories(uid, {
+      query: memoryQuery(all.filter(isMaterial).map((m) => m.content), summary),
+      sessionId: input.sessionId, bookKey: book.isbn ?? `book:${session.bookId}`,
+      position: context.position, completed: book.completed,
+    }, { ai: deps.ai, embeddingModel: deps.models.embedding, now: deps.now });
+    if (memory.hits.length > 0) plan = allowConnection(plan);
+  }
+  const memories = memory?.hits ?? [];
+  const prompt = chatPrompt(input.tone, plan, context, levelMax, summary, recent, memories);
   const tContext = deps.now();
   const schema = replySchema(plan);
   const options = { allowCounterpoint: plan.counterpointAllowed, suggestStory: plan.suggestStory,
-    allowedTypes: plan.allowedTypes as string[] };
+    allowedTypes: plan.allowedTypes as string[],
+    memories: plan.connectionAllowed ? memories.map((m) => ({ id: m.id, said: m.said, bookTitle: m.bookTitle })) : [] };
   let parsed;
   let tokens = 0;
   try {
@@ -394,7 +448,8 @@ export async function chatTurn(uid: string,
     logger.info('대화 답 형식 다시 요청', { reason });
     const retry = await deps.ai.json(deps.models.chat, `${prompt}\n방금 답은 형식이 틀렸어(${FORMAT_HINTS[reason] ?? reason}). ` +
       '출력 형식을 다시 확인해 줘. 입버릇 빼고 2~3문장, 최대 300자, 질문 하나, ' +
-      '앞에서 했던 질문 반복 금지, 정리 차례가 아니면 서로 다른 선택지 두 개(각 30자 이내). reply/quote/choices/perspective/questionType JSON.', schema);
+      '앞에서 했던 질문 반복 금지, 정리 차례가 아니면 서로 다른 선택지 두 개(각 30자 이내). ' +
+      `reply/quote/choices/perspective/questionType${plan.connectionAllowed ? '/memoryId/memoryQuote' : ''} JSON.`, schema);
     tokens += retry.usage.totalTokens;
     try {
       parsed = parseReply(retry.text, all, options);
@@ -411,11 +466,11 @@ export async function chatTurn(uid: string,
     role: 'assistant', kind: 'reply', order: order + 1, content: parsed.content, quote: parsed.quote,
     choices: parsed.choices, perspective: parsed.counterpoint ? 'opposite' : 'normal', counterpoint: parsed.counterpoint,
     suggestStory: plan.suggestStory, tone: input.tone, questionType: parsed.questionType,
+    ...(parsed.connection ? { connection: parsed.connection } : {}),
   };
 
   // 저장
-  const materials = all.filter(isMaterial);
-  const lastWords = materials.length ? materials[materials.length - 1].content.slice(0, 200) : '';
+  const lastMaterial = [...all].reverse().find(isMaterial);
   const batch = db.batch();
   batch.set(db.doc(messagePath(uid, input.sessionId, order)), { ...userMessage, createdAt: now });
   batch.set(db.doc(messagePath(uid, input.sessionId, order + 1)), { ...reply, createdAt: now });
@@ -424,10 +479,16 @@ export async function chatTurn(uid: string,
     usedQuestionTypes: parsed.questionType === 'none' ? session.usedQuestionTypes ?? []
       : [...(session.usedQuestionTypes ?? []), parsed.questionType],
     counterpointUsed: !!session.counterpointUsed || parsed.counterpoint,
-    crisisLevelMax: levelMax, summary, summarizedUpTo, updatedAt: now,
+    crisisLevelMax: levelMax, summary, summarizedUpTo, updatedAt: now, materialCount, lastContinueAt,
+    connectionUsed: !!session.connectionUsed || !!parsed.connection,
+    ...(parsed.connection ? { connectionChunkId: parsed.connection } : {}),
+    ...(memory ? { memorySearches: (session.memorySearches ?? 0) + 1 } : {}),
   });
+  // 부정당한 연결은 다시 쓰지 않는다(서버 전용 memoryBlocks)
+  if (deniedChunk) batch.set(db.doc(`${memoryBlocksPath(uid)}/${deniedChunk}`), { sessionId: input.sessionId, createdAt: now });
   batch.set(db.doc(`users/${uid}/reviews/${session.reviewId}`), {
-    conversationPreview: { lastUserWords: lastWords, materialCount: materials.length, lastTalkAt: now },
+    conversationPreview: { ...(lastMaterial ? { lastUserWords: lastMaterial.content.slice(0, 200) } : {}),
+      materialCount, lastTalkAt: now },
     updatedAt: now,
   }, { merge: true });
   await batch.commit();
@@ -435,7 +496,9 @@ export async function chatTurn(uid: string,
   logger.info('chatTurn', {
     uid: uid.slice(0, 6), inputLength: text.length, inputKind: kind, replyLength: parsed.content.length,
     questionType: parsed.questionType, counterpoint: parsed.counterpoint, crisisLevel: crisis.level,
-    crisisMethod: crisis.method, mode: context.mode, summarized: older.length > 0, tokens,
+    crisisMethod: crisis.method, mode: context.mode, summarized: older.length > 0, tokens, loaded: messages.length,
+    memory: memory ? { reason: memory.reason, candidates: memory.candidates, hits: memory.hits.length,
+      top: memory.hits[0]?.score ?? null, ms: memory.ms } : null, connection: !!parsed.connection, denied: !!deniedChunk,
     msCrisis: tCrisis - t0, msContext: tContext - tCrisis, msGenerate: tGenerate - tContext, msSave: tSave - tGenerate,
     ms: tSave - t0,
   });

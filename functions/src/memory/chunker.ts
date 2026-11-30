@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { ChatMessage, isMaterial } from '../chat/turn_rules';
+import { ChatMessage, CONNECTION_DENY, isMaterial } from '../chat/turn_rules';
 import { MEMORY_CONTEXT_MAX, MEMORY_MIN_ANSWER_CHARS, MEMORY_SAID_MAX, MEMORY_TEXT_MAX } from '../core/limits';
 
 /**
@@ -25,14 +25,6 @@ export interface ChunkDraft {
   before: string;
   after: string;
 }
-
-/**
- * 작성: 2026-11-30 21:23 · 박건준
- * 변수: CONNECTION_DENY
- * 목적: 연결 질문에 붙는 "아니야" 선택지. 감상이 아니라 조작으로 본다.
- * 근거: 기획 — 08단계 결정 "선택지 '그건 좀 달라'"
- */
-export const CONNECTION_DENY = '그건 좀 달라';
 
 /**
  * 작성: 2026-11-30 21:23 · 박건준

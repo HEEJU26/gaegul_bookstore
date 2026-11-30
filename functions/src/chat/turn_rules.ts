@@ -36,6 +36,7 @@ export type UserKind = 'answer' | 'topic' | 'skip' | 'continue' | 'unsure' | 'co
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 21:31 · 박건준
  * 클래스: ChatMessage
  * 목적: 세션 메시지 하나(`users/{uid}/sessions/{sessionId}/messages`).
  *       - role: user·assistant
@@ -59,6 +60,7 @@ export interface ChatMessage {
   questionType?: string;
   crisis?: number;
   bookDocumentId?: string;
+  connection?: string; // 연결 질문이면 근거로 쓴 기억 청크 id(앱은 쓰지 않는다)
 }
 
 /**
@@ -129,6 +131,29 @@ export function usedCatchphrase(tone: string, text: string): boolean {
 }
 
 /**
+ * 작성: 2026-11-30 21:50 · 박건준
+ * 변수: CONNECTION_DENY
+ * 목적: 연결 질문에 붙는 "아니야" 선택지. 고르면 그 연결을 막고, 감상으로 세지
+ *       않는다(`isControl`). 앱의 `conversation_turn.dart`와 같은 문구다.
+ * 근거: 기획 — 08단계 결정 "선택지 '그건 좀 달라'"
+ */
+export const CONNECTION_DENY = '그건 좀 달라';
+
+/**
+ * 작성: 2026-11-30 21:50 · 박건준
+ * 함수: isDenial
+ * 목적: 연결 질문 바로 다음 사용자 말이 그 연결을 부정하는지 본다.
+ * 인자: text — 사용자 말
+ * 반환: "그건 좀 달라"를 골랐거나 "아닌데·상관없어·관련 없어" 같은 말이면 true
+ * 근거: 기획 — 08단계 결정 "부정 예: '그거 아닌데', '상관없어'"
+ */
+export function isDenial(text: string): boolean {
+  const t = text.trim();
+  return t === CONNECTION_DENY ||
+    /(아닌데|아니야|아니거든|아닌\s*것\s*같|그거\s*아니|그건\s*아니|상관\s*없|관련\s*없|관계\s*없|안\s*비슷|별로\s*안\s*비슷|다른\s*얘기|그건\s*좀\s*달라)/u.test(t);
+}
+
+/**
  * 작성: 2026-11-30 19:06 · 박건준
  * 변수: RECOMMENDED_TURNS
  * 목적: 이야기 만들기를 제안하는 실제 감상 수.
@@ -161,6 +186,7 @@ export function isUncertain(text: string): boolean {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 21:31 · 박건준
  * 함수: isControl
  * 목적: 사용자 메시지가 감상이 아닌 조작인지 판단한다(주제 칩·건너뛰기·더
  *       이야기하기·잘 모르겠어·짧은 맞장구·ㅋㅋ만 있는 말).
@@ -172,7 +198,7 @@ export function isControl(message: Pick<ChatMessage, 'content' | 'kind'>): boole
   if (['topic', 'skip', 'continue', 'unsure', 'compose'].includes(message.kind)) return true;
   const text = message.content.trim();
   const short = plain(text);
-  return text === QUESTION_REQUEST || text === CONTINUE_REQUEST ||
+  return text === QUESTION_REQUEST || text === CONTINUE_REQUEST || text === CONNECTION_DENY ||
     OPENING_CHOICES.some((c) => c.value === text || c.label === text) || isUncertain(text) ||
     ['다른질문', '다른질문해줘', '응', '응응', '네', '넵', '예', 'ㅇㅇ', '어', '그래', '알겠어', '알겠어요', '오케이']
       .includes(short) ||
@@ -240,6 +266,7 @@ export function lastUserAsked(messages: ChatMessage[]): boolean {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 21:31 · 박건준
  * 함수: shouldSuggestStory
  * 목적: 이번 차례에 이야기 만들기를 제안할지 정한다. 마지막 말이 실제 감상이고
  *       감상이 5개 이상일 때. "더 이야기하기"를 눌렀으면 그 뒤로 2개 더 쌓였을 때.
@@ -248,14 +275,43 @@ export function lastUserAsked(messages: ChatMessage[]): boolean {
  */
 export function shouldSuggestStory(messages: ChatMessage[], recommended = RECOMMENDED_TURNS): boolean {
   const last = messages[messages.length - 1];
-  if (!last || !isMaterial(last)) return false;
-  let material = 0;
+  const counts = materialCounts(messages);
+  return suggestFromCounts(!!last && isMaterial(last), counts.materials, counts.lastContinueAt, recommended);
+}
+
+/**
+ * 작성: 2026-11-30 21:50 · 박건준
+ * 함수: materialCounts
+ * 목적: 메시지에서 실제 감상 수와 마지막 "더 이야기하기" 때의 감상 수를 센다.
+ *       서버는 이 값을 세션(`materialCount`, `lastContinueAt`)에 들고 다녀
+ *       메시지를 전부 읽지 않는다.
+ * 인자: messages — 메시지
+ * 반환: 감상 수, 마지막 더 이야기하기 때의 감상 수(없으면 -1)
+ */
+export function materialCounts(messages: ChatMessage[]): { materials: number; lastContinueAt: number } {
+  let materials = 0;
   let lastContinueAt = -1;
   for (const m of messages) {
-    if (isMaterial(m)) material++;
-    if (m.role === 'user' && m.content === CONTINUE_REQUEST) lastContinueAt = material;
+    if (isMaterial(m)) materials++;
+    if (m.role === 'user' && m.content === CONTINUE_REQUEST) lastContinueAt = materials;
   }
-  return material >= recommended && (lastContinueAt < 0 || material >= lastContinueAt + 2);
+  return { materials, lastContinueAt };
+}
+
+/**
+ * 작성: 2026-11-30 21:50 · 박건준
+ * 함수: suggestFromCounts
+ * 목적: 센 값으로 이야기 만들기를 제안할지 정한다(`shouldSuggestStory`와 같은
+ *       규칙).
+ * 인자: lastIsMaterial — 마지막 말이 실제 감상인지
+ *       materials — 실제 감상 수
+ *       lastContinueAt — 마지막 더 이야기하기 때의 감상 수(없으면 -1)
+ *       recommended — 제안 기준 수
+ * 반환: 제안하면 true
+ */
+export function suggestFromCounts(lastIsMaterial: boolean, materials: number, lastContinueAt: number,
+    recommended = RECOMMENDED_TURNS): boolean {
+  return lastIsMaterial && materials >= recommended && (lastContinueAt < 0 || materials >= lastContinueAt + 2);
 }
 
 /**
@@ -308,6 +364,7 @@ export class ReplyFormatError extends Error {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 21:31 · 박건준
  * 클래스: ParsedReply
  * 목적: 검사를 마친 개굴이 답.
  */
@@ -317,6 +374,18 @@ export interface ParsedReply {
   choices: Choice[];
   counterpoint: boolean;
   questionType: string;
+  connection: string;
+}
+
+/**
+ * 작성: 2026-11-30 21:50 · 박건준
+ * 클래스: MemoryRef
+ * 목적: 답 검사에 넘기는 기억(연결 근거 확인용). said는 사용자가 그때 한 말이다.
+ */
+export interface MemoryRef {
+  id: string;
+  said: string;
+  bookTitle: string;
 }
 
 /**
@@ -331,6 +400,31 @@ export interface ParsedReply {
  */
 const INTERNAL_WORDS = /(readSegments|askOnly|readingPosition|summary|ending|규칙에 따라|반대편 규칙|책 자료)/iu;
 const SENSITIVE_SCENES = /(자해|자살|손목을?\s*(긋|그었|그은|그어)|목을?\s*매|투신|성폭행|성폭력|강간)/u;
+
+/**
+ * 작성: 2026-11-30 21:50 · 박건준
+ * 함수: connectionChunk
+ * 목적: 연결 질문의 근거를 검사한다. 모두 맞아야 통과한다.
+ *       - memoryId가 이번에 받은 기억 중 하나
+ *       - memoryQuote(2~60자)가 그 기억의 사용자 말(said) 안에 그대로 있다
+ *       - 답에 memoryQuote와 그 기억의 책 제목이 들어 있다
+ * 인자: text — 개굴이 답
+ *       o — AI 응답 객체(memoryId, memoryQuote)
+ *       memories — 이번에 받은 기억
+ * 반환: 근거로 쓴 청크 id. 틀리면 `ReplyFormatError('연결 근거')`
+ * 근거: 기획 — 최종기획서 4-1 "연결 근거 문장 생성, 근거가 약하면 폐기",
+ *       08단계 결정 "기억 원문에 없는 내용이면 버린다"
+ */
+function connectionChunk(text: string, o: Record<string, unknown>, memories: MemoryRef[]): string {
+  const bare = (s: string) => s.replace(/[\s.,!?…~'"“”‘’「」『』]/gu, '');
+  const memory = memories.find((m) => m.id === o.memoryId);
+  const quote = typeof o.memoryQuote === 'string' ? o.memoryQuote.trim() : '';
+  if (!memory || [...quote].length < 2 || [...quote].length > 60 || !bare(memory.said).includes(bare(quote)) ||
+      !bare(text).includes(bare(quote)) || !bare(text).includes(bare(memory.bookTitle))) {
+    throw new ReplyFormatError('연결 근거');
+  }
+  return memory.id;
+}
 
 /**
  * 작성: 2026-11-30 20:37 · 박건준
@@ -376,7 +470,7 @@ function distance(a: string, b: string): number {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-11-30 20:37 · 박건준
+ * 수정: 2026-11-30 21:31 · 박건준
  * 함수: parseReply
  * 목적: AI 답(JSON)을 검사해 저장할 개굴이 답으로 만든다. 기존 앱의
  *       `parseConversationReply` 규칙을 옮겼다.
@@ -392,6 +486,9 @@ function distance(a: string, b: string): number {
  *       - 인용: 2~28자이고 마지막 사용자 말과 답 안에 그대로 있을 때만
  *       - 질문 유형: 허락된 목록 안의 값만(아니면 none)
  *       - 반대편 답의 선택지는 `COUNTERPOINT_CHOICES`로 바꾼다
+ *       - 연결 질문: 근거 문장이 받은 기억의 사용자 말에서 그대로 따온 것이고
+ *         책 제목이 답에 있어야 한다(`connectionChunk`). 기억을 받지 않았는데
+ *         "지난번 …했잖아"라고 하면 다시 요청한다
  * 인자: raw — AI 응답 글
  *       messages — 대화(마지막이 방금 사용자 말)
  *       options — 반대편 허락, 이야기 제안, 허락된 질문 유형
@@ -402,7 +499,7 @@ function distance(a: string, b: string): number {
  *       그대로 권한다
  */
 export function parseReply(raw: string, messages: ChatMessage[],
-    options: { allowCounterpoint: boolean; suggestStory: boolean; allowedTypes: string[] }): ParsedReply {
+    options: { allowCounterpoint: boolean; suggestStory: boolean; allowedTypes: string[]; memories?: MemoryRef[] }): ParsedReply {
   if (raw.length > 16000) throw new ReplyFormatError('너무 김');
   let decoded: unknown;
   try {
@@ -454,20 +551,29 @@ export function parseReply(raw: string, messages: ChatMessage[],
     if (clean.some((c) => c.value === label) || isUncertain(label)) continue;
     clean.push({ label, value: label, kind: label === '직접 이야기할게' ? 'compose' : 'answer' });
   }
-  if (!options.suggestStory && clean.length < 2) throw new ReplyFormatError('선택지 부족');
+  // 연결 질문은 선택지 하나면 된다(둘째 자리에 "그건 좀 달라"를 붙인다)
+  const needed = o.questionType === 'connection' && (options.memories ?? []).length > 0 ? 1 : 2;
+  if (!options.suggestStory && clean.length < needed) throw new ReplyFormatError('선택지 부족');
   const quote = rawQuote.trim();
   const last = messages[messages.length - 1];
   const actualQuote = canQuote(messages) && [...quote].length >= 2 && [...quote].length <= 28 &&
     last.content.includes(quote) && text.includes(quote) ? quote : '';
   const type = typeof o.questionType === 'string' && options.allowedTypes.includes(o.questionType) ? o.questionType : 'none';
   const counterpoint = options.allowCounterpoint && perspective === 'opposite';
-  // 반대편 개굴이의 선택지는 생각 변화를 강요하지 않는 두 개로 정해 둔다
-  const picked = counterpoint ? COUNTERPOINT_CHOICES : clean.slice(0, 2);
+  const connection = type === 'connection' ? connectionChunk(text, o, options.memories ?? []) : '';
+  // 받은 기억 없이 "지난번 …했잖아"처럼 지난 기록을 지어내면 다시 요청한다
+  if (!connection && /지난번.{0,60}(했잖아|말했잖아|그랬잖아|했었잖아)/u.test(text)) throw new ReplyFormatError('연결 근거');
+  // 반대편 개굴이의 선택지는 생각 변화를 강요하지 않는 두 개로 정해 둔다.
+  // 연결 질문은 둘째 선택지 자리에 "그건 좀 달라"를 둔다
+  const picked: Choice[] = counterpoint ? COUNTERPOINT_CHOICES
+    : connection ? [...clean.slice(0, 1), { label: CONNECTION_DENY, value: CONNECTION_DENY, kind: 'answer' }]
+    : clean.slice(0, 2);
   return {
     content: text,
     quote: actualQuote,
     choices: [...picked, { label: '잘 모르겠어', value: '잘 모르겠어', kind: 'unsure' }],
     counterpoint,
     questionType: type,
+    connection,
   };
 }

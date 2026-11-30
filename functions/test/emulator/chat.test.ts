@@ -47,7 +47,7 @@ function fakeAi(options: { crisisLevel?: number; opposite?: boolean } = {}) {
 }
 
 /** 테스트용 의존성 */
-const deps = (ai: AiClient): ChatDeps => ({ ai, models: { chat: 'chat-model', crisis: 'crisis-model' }, now: () => Date.now() });
+const deps = (ai: AiClient): ChatDeps => ({ ai, models: { chat: 'chat-model', crisis: 'crisis-model', embedding: 'embed-model' }, now: () => Date.now() });
 
 /** 서재 책·이야기 문서·dossier를 준비한다 */
 async function seed(options: { completed?: boolean; page?: number } = {}) {

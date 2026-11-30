@@ -209,7 +209,7 @@ async function main(): Promise<void> {
   }
   if (getApps().length === 0) initializeApp({ projectId: 'demo-gaegulbook' });
   const ai = countingAi(vertexClient(project));
-  const deps: ChatDeps = { ai, models: { chat: models.chat, crisis: models.crisis }, now: () => Date.now() };
+  const deps: ChatDeps = { ai, models: { chat: models.chat, crisis: models.crisis, embedding: models.embedding }, now: () => Date.now() };
   const result: Record<string, unknown> = { models, books: {}, conversations: [] };
   try {
     for (const book of BOOKS) {

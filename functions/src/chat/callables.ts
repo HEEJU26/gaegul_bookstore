@@ -1,7 +1,7 @@
 import { invalidArgument } from '../core/errors';
 import { guardedCall } from '../core/guarded_call';
 import { RATE_LIMITS } from '../core/limits';
-import { readChatModels } from '../core/params';
+import { readAiModels, readChatModels } from '../core/params';
 import { vertexClient } from '../ai/gemini';
 import { chatTurn as runChatTurn, ChatDeps, endSession as runEndSession, normalizeTone,
   startSession as runStartSession } from './session';
@@ -18,12 +18,13 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-11-30 21:33 · 박건준
  * 함수: chatDeps
- * 목적: 실제 AI·모델·시계를 묶는다.
+ * 목적: 실제 AI·모델(대화·위기 판정·기억 검색 임베딩)·시계를 묶는다.
  * 반환: 대화 처리 의존성
  */
 function chatDeps(): ChatDeps {
-  return { ai: vertexClient(), models: readChatModels(), now: () => Date.now() };
+  return { ai: vertexClient(), models: { ...readChatModels(), embedding: readAiModels().embedding }, now: () => Date.now() };
 }
 
 /**
