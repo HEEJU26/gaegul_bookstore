@@ -26,18 +26,27 @@ export interface AiResult {
 
 /**
  * 작성: 2026-11-30 14:57 · 박건준
- * 수정: 2026-11-30 19:01 · 박건준
+ * 수정: 2026-11-30 21:22 · 박건준
  * 클래스: AiClient
  * 목적: 서버가 쓰는 AI 기능. 테스트에서는 가짜로 바꾼다.
  *       - searchText: Google Search grounding으로 글을 만든다(출처 주소 포함)
  *       - json: JSON 스키마로만 만든다(검색 없음)
- *       - embed: 임베딩 벡터를 만든다
+ *       - embed: 임베딩 벡터를 만든다. 저장할 글은 RETRIEVAL_DOCUMENT(기본),
+ *         검색 질의는 RETRIEVAL_QUERY
  */
 export interface AiClient {
   searchText(model: string, prompt: string): Promise<AiResult>;
   json(model: string, prompt: string, schema: object): Promise<AiResult>;
-  embed(model: string, text: string, dimensions: number): Promise<number[]>;
+  embed(model: string, text: string, dimensions: number, taskType?: EmbedTask): Promise<number[]>;
 }
+
+/**
+ * 작성: 2026-11-30 21:20 · 박건준
+ * 변수: EmbedTask
+ * 목적: 임베딩 작업 종류. 저장하는 글과 검색 질의를 나눠 만든다.
+ * 근거: 기획 — 최종기획서 5장 RAG "RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY"
+ */
+export type EmbedTask = 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY';
 
 /**
  * 작성: 2026-11-30 14:57 · 박건준
@@ -109,7 +118,7 @@ const AI_RETRY = { attempts: 3, initialDelay: 1, maxDelay: 4, httpStatusCodes: [
 
 /**
  * 작성: 2026-11-30 14:57 · 박건준
- * 수정: 2026-11-30 19:00 · 박건준
+ * 수정: 2026-11-30 21:22 · 박건준
  * 함수: vertexClient
  * 목적: Vertex AI(Agent Platform) 방식의 `@google/genai` 클라이언트로
  *       `AiClient`를 만든다. 인증은 함수의 서비스 계정(ADC), 위치는
@@ -149,13 +158,13 @@ export function vertexClient(project = process.env.GCLOUD_PROJECT ?? process.env
       { tools: [{ googleSearch: {} }], temperature: 0.2 }),
     json: (model, prompt, schema) => generate(model, prompt, 'json',
       { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0.2 }),
-    embed: async (model, text, dimensions) => {
+    embed: async (model, text, dimensions, taskType = 'RETRIEVAL_DOCUMENT') => {
       try {
         // → 외부 API: Vertex AI 임베딩
         const response = await ai.models.embedContent({ model, contents: text,
-          config: { taskType: 'RETRIEVAL_DOCUMENT', outputDimensionality: dimensions } });
+          config: { taskType, outputDimensionality: dimensions } });
         const values = response.embeddings?.[0]?.values ?? [];
-        logger.info('ai usage', { model, purpose: 'embedding', dimensions: values.length });
+        logger.info('ai usage', { model, purpose: 'embedding', taskType, dimensions: values.length });
         if (values.length !== dimensions) throw new AiError('failed');
         return values;
       } catch (error) {

@@ -4,6 +4,7 @@ import { MAX_INSTANCES, REGION } from './core/limits';
 
 /**
  * 작성: 2026-11-29 16:57 · 박건준
+ * 수정: 2026-11-30 21:31 · 박건준
  * 목적: 개굴책방 Cloud Functions 진입점. 전역 옵션(서울 리전, 인스턴스 상한)을
  *       정하고 Admin SDK를 한 번만 초기화한 뒤 함수들을 내보낸다.
  *       - 모든 callable 함수는 `core/guarded_call.ts`의 `guardedCall`로 감싼다
@@ -17,3 +18,4 @@ export { kakaoSearch } from './kakao/search';
 export { createDossier } from './books/dossier';
 export { requestDossier } from './books/dossier_request';
 export { startSession, chatTurn, endSession } from './chat/callables';
+export { indexMemorySession, indexMemoryCard, purgeMemory } from './memory/triggers';
