@@ -37,19 +37,27 @@ export interface RankConfig {
 
 /**
  * 작성: 2026-11-30 21:41 · 박건준
+ * 수정: 2026-11-30 22:35 · 박건준
  * 변수: RANK_CONFIG
  * 목적: 지금 쓰는 조정값.
- * 근거: 미확인 — 처음 값(평가 세트 조정 전). 조정 결과는 08 보고서 3장
+ * 근거: 평가 세트(질의 30개, gemini-embedding-001 1536차원) 결과로 정했다.
+ *       - 임계값 0.725: 부적절 연결(주제만 비슷하고 감정이 반대인 기록)이
+ *         검색 단계에서 0개가 되는 가장 낮은 값. 처음 값 0.65는 recall@3
+ *         22/22였지만 반대 감정 기록 3개가 상위 3개에 들어왔다(0.697~0.721)
+ *       - 0.725의 recall@3은 18/22(0.82). 놓친 4개는 유사도 0.702~0.722로
+ *         반대 감정 기록과 겹쳐 임계값으로는 나눌 수 없다
+ *       - 최근성·같은 책 가중은 임계값(유사도)에 영향이 없고 순서만 바꾼다
+ *       자세한 값은 08 보고서 3장
  */
 export const RANK_CONFIG: RankConfig = {
   sameBookK: 10,
   otherBookK: 10,
   otherFetch: 30,
   topK: 3,
-  weights: { similarity: 1, recency: 0.1, sameBook: 0.05 },
+  weights: { similarity: 1, recency: 0.05, sameBook: 0.05 },
   recencyHalfLifeDays: 30,
   mmrLambda: 0.7,
-  minSimilarity: 0.65,
-  minSimilarityOther: 0.65,
+  minSimilarity: 0.725,
+  minSimilarityOther: 0.725,
   spoilerMarginPercent: 5,
 };
