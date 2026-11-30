@@ -54,6 +54,7 @@ npm --prefix functions test       # 타입 검사 + Firestore 에뮬레이터 �
 - 앱의 모든 서버 호출은 `lib/core/server/server_api.dart`를 거칩니다.
 - 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감쌉니다.
 - 서버 전체 멈춤(kill switch) 방법은 `CLAUDE.md`의 "kill switch"에 있습니다.
+- 책을 등록하면 서버가 책 정보(dossier)를 `bookDossiers/{isbn}`에 만듭니다. 구조와 다시 만드는 방법은 `CLAUDE.md`의 "책 정보(dossier)"에 있습니다.
 
 ## Firebase 배포
 

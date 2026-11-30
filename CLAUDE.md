@@ -52,10 +52,14 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
   src/core/             공통 안전장치: guarded_call(모든 callable을 감싼다), limits(제한값), params,
                         kill_switch, rate_limit, dedupe, usage, paths(서버 전용 경로), errors
   src/kakao/            카카오 책 검색 프록시(kakaoSearch)
+  src/books/            책 정보 dossier(createDossier 트리거, 국립중앙도서관 서지정보 nl_seoji, prompts/)
+  src/ai/               서버 AI(gemini: @google/genai Vertex AI, 위치 global)
+  scripts/              실제 확인 스크립트(try_dossier.ts, 배포에 넣지 않는다)
   src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
   test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
   test/emulator/        Firestore 에뮬레이터 테스트
-  .env                  배포 매개변수(DAILY_CALL_LIMIT, ENFORCE_APP_CHECK). 비밀값은 넣지 않는다
+  .env                  배포 매개변수(DAILY_CALL_LIMIT, ENFORCE_APP_CHECK, AI_MODEL_DOSSIER,
+                        AI_MODEL_EMBEDDING). 비밀값은 넣지 않는다
 firestore.rules         Firestore 보안 규칙. firestore.indexes.json(인덱스)과 함께 배포한다
 firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
 remoteconfig.template.json  Remote Config 기본값(AI 모델명)
@@ -91,10 +95,22 @@ flutter test
 - `firebase` 명령에는 `--account westone251113@gmail.com`도 붙인다. 디렉터리 기본 계정만으로는 Secret Manager 같은 일부 명령이 다른 계정으로 불려 403이 난 적이 있다.
 - 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app --account westone251113@gmail.com`
 - 서버 함수 배포: `firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com`(predeploy가 빌드와 단위 테스트를 돈다)
-- 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`. 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
-- 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false). 바꾸면 함수를 다시 배포한다
+- 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
+- 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델). 바꾸면 함수를 다시 배포한다
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
+
+### 책 정보(dossier)
+
+사용자가 책을 등록하면(`users/{uid}/books/{bookId}` 생성) 서버 `createDossier`가 그 책의 공용 정보를 `bookDossiers/{isbn}`에 한 번만 만든다(`functions/src/books/dossier.ts`).
+
+- 키는 ISBN-13(등록 문서의 `bookId` 필드). ISBN이 없는 책(`kakao:`, `manual:`)은 만들지 않는다
+- AI 입력은 ISBN과 국립중앙도서관 서지정보뿐이다. 카카오 검색 결과(제목·저자·소개)는 AI에 넣지 않는다
+- 문서: `status`, `isbn`, `title`, `authors`, `publisher`, `source`(nl·ai), `totalPages`(국립중앙도서관 `PAGE`, 없으면 null), `summary`, `characters`, `themes`, `moods`, `plotSegments`(`order`, `approxStartPercent`, `title`, `summary`), `confidence`(high·medium·low), `sources`, `embedding`(1536차원, 벡터 인덱스), `model`, `embeddingModel`, `version`, `createdAt`, `updatedAt`
+- 스포일러는 `bookDossiers/{isbn}/private/spoilers`에만 둔다. 앱은 규칙으로 읽지 못하고 서버만 읽는다
+- 상태: `pending`(만드는 중) · `ready`(완성) · `unknown`(책을 모름, 확신도 low. 내용·임베딩을 비운다) · `failed`(AI·검증 실패) · `deferred`(kill switch나 사용자 하루 30권 한도로 미룸)
+- 다시 만들기: `bookDossiers/{isbn}` 문서(와 `private/spoilers`)를 콘솔에서 지우면 그 책이 다음에 등록될 때 새로 만든다. `failed`·`deferred`는 1시간, `pending`은 10분이 지나면 다음 등록 때 저절로 다시 만든다
+- 실제 확인: `npx --prefix functions tsx functions/scripts/try_dossier.ts <ISBN> ...`(이 PC의 ADC 필요: `gcloud auth application-default login` 후 `gcloud auth application-default set-quota-project gaegulbook-app`. 동의 화면에서 Google Cloud 권한 체크박스를 체크해야 한다). Firestore에는 쓰지 않는다
 
 ### kill switch(서버 전체 멈춤)
 
