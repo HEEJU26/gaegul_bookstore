@@ -11,14 +11,18 @@ import { readAiModels, readSettings } from '../core/params';
 import { kstDateKey, rateLimitDoc } from '../core/paths';
 import { recordUsage } from '../core/usage';
 import { lookupSeoji, NL_CERT_KEY, SeojiBook } from './nl_seoji';
-import { DOSSIER_SCHEMA, dossierPrompt, researchPrompt, structurePrompt } from './prompts/dossier';
+import { DOSSIER_SCHEMA, researchPrompt, structurePrompt } from './prompts/dossier';
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-11-30 19:01 · 박건준
  * 변수: DOSSIER_VERSION
- * 목적: dossier 문서 모양 버전. 모양을 바꾸면 올린다.
+ * 목적: dossier 문서 모양·프롬프트 버전. 바꾸면 올린다.
+ *       - 1: 첫 버전(06)
+ *       - 2: 구간 결말 금지, 검색 강제(두 번 호출), 출처 0개면 확신도 하향,
+ *         서재 제목·저자 입력(07)
  */
-export const DOSSIER_VERSION = 1;
+export const DOSSIER_VERSION = 2;
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
@@ -153,90 +157,105 @@ export function validateDossier(raw: unknown): DossierContent {
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-11-30 19:01 · 박건준
  * 클래스: BuiltDossier
  * 목적: `buildDossier` 결과. Firestore에 쓰기 전의 값이다.
+ *       `searched`는 검색 출처를 하나라도 받았는지다.
  */
 export interface BuiltDossier {
   status: 'ready' | 'unknown';
   content: DossierContent;
   seoji: SeojiBook | null;
   sources: string[];
+  searched: boolean;
   embedding: number[] | null;
   usage: AiUsage;
   calls: number;
-  mode: 'combined' | 'two-step';
+}
+
+/**
+ * 작성: 2026-11-30 19:01 · 박건준
+ * 클래스: ShelfTitle
+ * 목적: 사용자 서재 문서의 제목·저자. 카카오 값 중 AI에 넣는 것은 이 둘뿐이다.
+ * 근거: 결정(2026-11-30, 대표) — 카카오 값 중 제목·저자는 AI에 넣는다
+ */
+export interface ShelfTitle {
+  title: string;
+  author: string;
 }
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-11-30 19:01 · 박건준
  * 클래스: BuildDeps
  * 목적: dossier를 만드는 데 쓰는 외부 기능. 테스트에서 가짜로 바꾼다.
+ *       `shelf`는 등록 문서의 제목·저자(없으면 null)다.
  */
 export interface BuildDeps {
   ai: AiClient;
   seoji: (isbn: string) => Promise<SeojiBook | null>;
   models: { dossier: string; embedding: string };
+  shelf?: ShelfTitle | null;
 }
 
-/** 검색+JSON을 한 번에 받지 못하는 모델인지 기억한다(인스턴스 메모리) */
-let combinedUnsupported = false;
+/**
+ * 작성: 2026-11-30 19:01 · 박건준
+ * 함수: lowerConfidence
+ * 목적: 검색 출처가 하나도 없으면 확신도를 한 단계 낮춘다(high → medium,
+ *       medium → low). 모델 기억만으로 쓴 내용을 덜 믿게 한다.
+ * 인자: confidence — AI가 정한 확신도
+ * 반환: 낮춘 확신도
+ * 근거: 기획 — 07단계 결정 "출처가 0개면 확신도를 낮춘다"
+ */
+export function lowerConfidence(confidence: DossierContent['confidence']): DossierContent['confidence'] {
+  return confidence === 'high' ? 'medium' : 'low';
+}
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-11-30 19:01 · 박건준
  * 함수: buildDossier
  * 목적: ISBN 하나로 dossier 내용을 만든다(Firestore에는 쓰지 않는다).
  *       1. 국립중앙도서관 서지정보(키가 없거나 실패하면 null)
- *       2. Google Search grounding + JSON 스키마로 한 번에 생성. 모델이 이
- *          조합을 받지 않으면(400) 검색 요약 → 구조화 두 번으로 나눈다
- *       3. 스키마 검증(`validateDossier`). 확신도 low면 unknown으로 두고 내용을
- *          비운다
- *       4. ready면 `요약 + 주제 + 분위기` 한 덩어리를 1536차원으로 임베딩
- *       AI 입력은 ISBN과 서지정보뿐이다(카카오 데이터는 받지도 않는다).
+ *       2. 검색 요약: Google Search grounding으로 책을 찾아 정리한다. 이
+ *          호출에서 출처 주소를 받는다
+ *       3. 구조화: 검색 요약만 자료로 JSON 스키마에 맞춰 쓴다
+ *       4. 스키마 검증(`validateDossier`). 검색 출처가 0개면 확신도를 한 단계
+ *          낮추고, low면 unknown으로 두고 내용을 비운다
+ *       5. ready면 `요약 + 주제 + 분위기` 한 덩어리를 1536차원으로 임베딩
+ *       AI 입력은 ISBN, 국립중앙도서관 값, 서재 문서의 제목·저자뿐이다.
  * 인자: isbn — ISBN-13
- *       deps — AI·서지정보·모델 이름
+ *       deps — AI·서지정보·모델 이름·서재 제목과 저자
  * 반환: 만든 내용. AI 실패·검증 실패는 예외
+ * 근거: 미확인 — 검색과 JSON 스키마를 한 번에 부르면 검색은 하지만 출처가
+ *       돌아오지 않았다(2026-11-30 확인). 그래서 늘 두 번으로 나눈다
  */
 export async function buildDossier(isbn: string, deps: BuildDeps): Promise<BuiltDossier> {
   const seoji = await deps.seoji(isbn);
+  const shelf = deps.shelf ?? null;
   const usage: AiUsage = { promptTokens: 0, outputTokens: 0, totalTokens: 0 };
   const add = (result: AiResult) => {
     usage.promptTokens += result.usage.promptTokens;
     usage.outputTokens += result.usage.outputTokens;
     usage.totalTokens += result.usage.totalTokens;
   };
-  let result: AiResult | null = null;
-  let mode: BuiltDossier['mode'] = 'combined';
-  let calls = 0;
-  let sources: string[] = [];
-  if (!combinedUnsupported) {
-    try {
-      calls++;
-      result = await deps.ai.searchJson(deps.models.dossier, dossierPrompt(isbn, seoji), DOSSIER_SCHEMA);
-      add(result);
-      sources = result.sources;
-    } catch (error) {
-      if (!(error instanceof AiError && error.kind === 'unsupported')) throw error;
-      combinedUnsupported = true;
-      logger.warn('검색+JSON 동시 사용 불가, 두 번으로 나눈다', { model: deps.models.dossier });
-    }
-  }
-  if (!result) {
-    mode = 'two-step';
-    calls++;
-    const research = await deps.ai.searchText(deps.models.dossier, researchPrompt(isbn, seoji));
-    add(research);
-    sources = research.sources;
-    calls++;
-    result = await deps.ai.json(deps.models.dossier, structurePrompt(isbn, seoji, research.text), DOSSIER_SCHEMA);
-    add(result);
-  }
+  const research = await deps.ai.searchText(deps.models.dossier, researchPrompt(isbn, seoji, shelf));
+  add(research);
+  const result = await deps.ai.json(deps.models.dossier, structurePrompt(isbn, seoji, shelf, research.text),
+    DOSSIER_SCHEMA);
+  add(result);
+  let calls = 2;
   let parsed: unknown;
   try {
     parsed = JSON.parse(result.text);
   } catch {
     throw new Error('dossier 검증 실패: JSON 아님');
   }
-  const content = validateDossier(parsed);
+  const searched = research.sources.length > 0;
+  let content = validateDossier(parsed);
+  if (!searched && content.confidence !== 'low') {
+    content = validateDossier({ ...(parsed as object), confidence: lowerConfidence(content.confidence) });
+  }
   const status = content.confidence === 'low' ? 'unknown' : 'ready';
   let embedding: number[] | null = null;
   if (status === 'ready') {
@@ -244,16 +263,8 @@ export async function buildDossier(isbn: string, deps: BuildDeps): Promise<Built
     calls++;
     embedding = await deps.ai.embed(deps.models.embedding, chunk, EMBEDDING_DIMENSIONS);
   }
-  return { status, content, seoji, sources: status === 'ready' ? sources.slice(0, 5) : [], embedding, usage, calls, mode };
-}
-
-/**
- * 작성: 2026-11-30 15:05 · 박건준
- * 함수: resetDossierModeForTest
- * 목적: 검색+JSON 동시 사용 불가 기억을 지운다. 테스트에서만 쓴다.
- */
-export function resetDossierModeForTest(): void {
-  combinedUnsupported = false;
+  return { status, content, seoji, sources: status === 'ready' ? research.sources.slice(0, 5) : [], searched,
+    embedding, usage, calls };
 }
 
 /**
@@ -339,6 +350,7 @@ export interface CreateDeps extends BuildDeps {
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-11-30 19:01 · 박건준
  * 함수: createDossierFor
  * 목적: 책 등록 하나에 대해 dossier를 만든다.
  *       순서: ISBN 확인 → 중복 방지 트랜잭션 → kill switch·사용자 한도 →
@@ -397,6 +409,7 @@ export async function createDossierFor(bookId: unknown, uid: string, deps: Creat
     plotSegments: content.plotSegments,
     confidence: content.confidence,
     sources: built.sources,
+    searched: built.searched,
     embedding: built.embedding ? FieldValue.vector(built.embedding) : null,
     model: deps.models.dossier,
     embeddingModel: built.embedding ? deps.models.embedding : null,
@@ -409,17 +422,19 @@ export async function createDossierFor(bookId: unknown, uid: string, deps: Creat
     version: DOSSIER_VERSION, updatedAt: now });
   await batch.commit();
   logger.info('dossier 완성', { isbnPrefix: isbn.slice(0, 3), status: built.status, confidence: content.confidence,
-    segments: content.plotSegments.length, totalPages: seoji?.totalPages ?? null, mode: built.mode,
+    segments: content.plotSegments.length, totalPages: seoji?.totalPages ?? null, searched: built.searched,
     calls: built.calls, ...built.usage });
   return built.status;
 }
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-11-30 19:01 · 박건준
  * 함수: createDossier
  * 목적: `users/{uid}/books/{bookId}` 문서가 생기면 그 책의 dossier를 만든다.
  *       - 책 id는 문서의 `bookId` 필드(ISBN-13이 아니면 건너뛴다)
- *       - 등록 문서의 제목·저자·소개(카카오 데이터)는 읽지 않는다
+ *       - 등록 문서에서는 `bookId`·`title`·`author`만 읽는다. 표지·출판사 등
+ *         다른 카카오 값은 읽지 않는다
  *       - 인스턴스 5, 재시도 없음, 시간 제한 300초
  * 근거: 기획 — 06단계 결정 "트리거: users/{uid}/books/{bookId} 생성"
  */
@@ -428,9 +443,12 @@ export const createDossier = onDocumentCreated({
   retry: false, secrets: [NL_CERT_KEY], timeoutSeconds: 300, memory: '512MiB',
 }, async (event) => {
   const bookId = event.data?.get('bookId');
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 500) : '');
+  const shelf = { title: text(event.data?.get('title')), author: text(event.data?.get('author')) };
   const key = NL_CERT_KEY.value();
   const result = await createDossierFor(bookId, event.params.uid, {
     ai: vertexClient(),
+    shelf: shelf.title ? shelf : null,
     seoji: (isbn) => lookupSeoji(isbn, key),
     models: readAiModels(),
     now: () => Date.now(),

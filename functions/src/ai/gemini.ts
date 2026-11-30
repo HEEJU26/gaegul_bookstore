@@ -26,16 +26,15 @@ export interface AiResult {
 
 /**
  * 작성: 2026-11-30 14:57 · 박건준
+ * 수정: 2026-11-30 19:01 · 박건준
  * 클래스: AiClient
  * 목적: 서버가 쓰는 AI 기능. 테스트에서는 가짜로 바꾼다.
- *       - searchText: Google Search grounding으로 글을 만든다
- *       - searchJson: grounding과 JSON 스키마를 함께 쓴다(모델이 지원할 때)
+ *       - searchText: Google Search grounding으로 글을 만든다(출처 주소 포함)
  *       - json: JSON 스키마로만 만든다(검색 없음)
  *       - embed: 임베딩 벡터를 만든다
  */
 export interface AiClient {
   searchText(model: string, prompt: string): Promise<AiResult>;
-  searchJson(model: string, prompt: string, schema: object): Promise<AiResult>;
   json(model: string, prompt: string, schema: object): Promise<AiResult>;
   embed(model: string, text: string, dimensions: number): Promise<number[]>;
 }
@@ -98,18 +97,31 @@ function logUsage(model: string, purpose: string, usage: AiUsage): void {
 }
 
 /**
+ * 작성: 2026-11-30 19:00 · 박건준
+ * 변수: AI_RETRY
+ * 목적: AI 호출 재시도 설정. 최대 3번(처음 포함), 1초부터 최대 4초 간격.
+ *       408·429·5xx에 더해 403도 다시 부른다.
+ * 근거: 미확인 — 결제 계정 정식 전환(2026-11-30) 뒤에도 Vertex AI가
+ *       "eligible paid billing account" 403을 6번 중 1번꼴로 돌려줬다.
+ *       전환이 다 퍼지면 403은 빼도 된다(07 보고서 0장)
+ */
+const AI_RETRY = { attempts: 3, initialDelay: 1, maxDelay: 4, httpStatusCodes: [403, 408, 429, 500, 502, 503, 504] };
+
+/**
  * 작성: 2026-11-30 14:57 · 박건준
+ * 수정: 2026-11-30 19:00 · 박건준
  * 함수: vertexClient
  * 목적: Vertex AI(Agent Platform) 방식의 `@google/genai` 클라이언트로
  *       `AiClient`를 만든다. 인증은 함수의 서비스 계정(ADC), 위치는
- *       `global`, 호출마다 시간 제한 90초.
+ *       `global`, 호출마다 시간 제한 90초, 실패하면 `AI_RETRY`대로 다시
+ *       부른다.
  * 인자: project — Google Cloud 프로젝트 id. 없으면 실행 환경 값
  * 반환: AI 클라이언트
  * 근거: 기획 — 06단계 결정 "`@google/genai`를 Vertex AI 방식으로, 위치 global"
  */
 export function vertexClient(project = process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT): AiClient {
   const ai = new GoogleGenAI({ vertexai: true, project, location: 'global',
-    httpOptions: { timeout: AI_TIMEOUT_MS } });
+    httpOptions: { timeout: AI_TIMEOUT_MS, retryOptions: AI_RETRY } });
 
   /** 생성 요청 하나를 보내고 글·출처·사용량을 꺼낸다 */
   async function generate(model: string, prompt: string, purpose: string,
@@ -135,9 +147,6 @@ export function vertexClient(project = process.env.GCLOUD_PROJECT ?? process.env
   return {
     searchText: (model, prompt) => generate(model, prompt, 'search',
       { tools: [{ googleSearch: {} }], temperature: 0.2 }),
-    searchJson: (model, prompt, schema) => generate(model, prompt, 'search-json',
-      { tools: [{ googleSearch: {} }], responseMimeType: 'application/json', responseJsonSchema: schema,
-        temperature: 0.2 }),
     json: (model, prompt, schema) => generate(model, prompt, 'json',
       { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0.2 }),
     embed: async (model, text, dimensions) => {

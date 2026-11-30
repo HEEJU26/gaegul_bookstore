@@ -1,7 +1,7 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AiClient, AiError } from '../../src/ai/gemini';
-import { CreateDeps, createDossierFor, isIsbn13, resetDossierModeForTest, validateDossier } from '../../src/books/dossier';
+import { AiClient } from '../../src/ai/gemini';
+import { CreateDeps, createDossierFor, isIsbn13, validateDossier } from '../../src/books/dossier';
 import { DOSSIER_DAILY_PER_USER } from '../../src/core/limits';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
@@ -24,18 +24,19 @@ function content(confidence: 'high' | 'medium' | 'low') {
   };
 }
 
-/** 부른 횟수를 세는 가짜 AI */
-function fakeAi(confidence: 'high' | 'medium' | 'low' = 'high', options: { combined?: boolean } = {}) {
-  const calls = { searchJson: 0, searchText: 0, json: 0, embed: 0, prompts: [] as string[] };
-  const result = (text: string) => ({ text, sources: ['https://example.com/a'], usage: { promptTokens: 10, outputTokens: 20, totalTokens: 30 } });
+/** 부른 횟수를 세는 가짜 AI. searched가 false면 검색 출처 없이 돌려준다 */
+function fakeAi(confidence: 'high' | 'medium' | 'low' = 'high', options: { searched?: boolean } = {}) {
+  const calls = { searchText: 0, json: 0, embed: 0, prompts: [] as string[] };
+  const usage = { promptTokens: 10, outputTokens: 20, totalTokens: 30 };
   const ai: AiClient = {
-    searchJson: async (_m, prompt) => {
-      calls.searchJson++; calls.prompts.push(prompt);
-      if (options.combined === false) throw new AiError('unsupported', 400);
-      return result(JSON.stringify(content(confidence)));
+    searchText: async (_m, prompt) => {
+      calls.searchText++; calls.prompts.push(prompt);
+      return { text: '조사 내용', sources: options.searched === false ? [] : ['https://example.com/a'], usage };
     },
-    searchText: async (_m, prompt) => { calls.searchText++; calls.prompts.push(prompt); return result('조사 내용'); },
-    json: async (_m, prompt) => { calls.json++; calls.prompts.push(prompt); return result(JSON.stringify(content(confidence))); },
+    json: async (_m, prompt) => {
+      calls.json++; calls.prompts.push(prompt);
+      return { text: JSON.stringify(content(confidence)), sources: [], usage };
+    },
     embed: async (_m, _t, dims) => { calls.embed++; return Array.from({ length: dims }, (_, i) => (i % 7) / 7); },
   };
   return { ai, calls };
@@ -55,7 +56,7 @@ function deps(ai: AiClient, options: { pages?: number | null } = {}): CreateDeps
 
 describe('dossier 생성', () => {
   beforeAll(() => setUpAdmin());
-  beforeEach(async () => { await resetFirestore(); resetDossierModeForTest(); });
+  beforeEach(async () => { await resetFirestore(); });
 
   it('첫 등록에 ready로 만들고 임베딩 1536차원을 저장한다', async () => {
     const { ai, calls } = fakeAi('high');
@@ -87,7 +88,7 @@ describe('dossier 생성', () => {
     const results = await Promise.all([
       createDossierFor(ISBN, 'user-a', deps(ai)), createDossierFor(ISBN, 'user-b', deps(ai))]);
     expect(results.sort()).toEqual(['exists', 'ready']);
-    expect(calls.searchJson).toBe(1);
+    expect(calls.searchText).toBe(1);
     expect(await createDossierFor(ISBN, 'user-c', deps(ai))).toBe('exists');
   });
 
@@ -96,7 +97,7 @@ describe('dossier 생성', () => {
     expect(await createDossierFor('kakao:abc', 'user-a', deps(ai))).toBe('skipped');
     expect(await createDossierFor('9788936434121', 'user-a', deps(ai))).toBe('skipped');
     expect(isIsbn13(ISBN)).toBe(true);
-    expect(calls.searchJson).toBe(0);
+    expect(calls.searchText).toBe(0);
   });
 
   it('kill switch가 켜져 있으면 deferred로 두고 AI를 부르지 않는다', async () => {
@@ -104,7 +105,7 @@ describe('dossier 생성', () => {
     const { ai, calls } = fakeAi();
     expect(await createDossierFor(ISBN, 'user-a', deps(ai))).toBe('deferred');
     expect((await readDoc(`bookDossiers/${ISBN}`))?.status).toBe('deferred');
-    expect(calls.searchJson).toBe(0);
+    expect(calls.searchText).toBe(0);
   });
 
   it('사용자 하루 한도를 넘으면 deferred로 둔다', async () => {
@@ -125,23 +126,41 @@ describe('dossier 생성', () => {
     expect(calls.embed).toBe(0);
   });
 
-  it('검색+JSON을 함께 못 쓰는 모델이면 검색 요약 → 구조화 두 번으로 나눈다', async () => {
-    const { ai, calls } = fakeAi('high', { combined: false });
+  it('검색은 검색 요약 → 구조화 두 번으로 나눠 부르고 출처를 저장한다', async () => {
+    const { ai, calls } = fakeAi('high');
     expect(await createDossierFor(ISBN, 'user-a', deps(ai))).toBe('ready');
     expect(calls.searchText).toBe(1);
     expect(calls.json).toBe(1);
+    const doc = await readDoc(`bookDossiers/${ISBN}`);
+    expect(doc?.sources).toEqual(['https://example.com/a']);
+    expect(doc?.searched).toBe(true);
+    expect(doc?.version).toBe(2);
   });
 
-  it('AI 입력에는 ISBN과 국립중앙도서관 값만 들어간다', async () => {
-    const { ai, calls } = fakeAi('high');
-    await createDossierFor(ISBN, 'user-a', deps(ai, { pages: 247 }));
-    expect(calls.prompts[0]).toContain(`ISBN: ${ISBN}`);
-    expect(calls.prompts[0]).toContain('국립중앙도서관 서지정보');
+  it('검색 출처가 0개면 확신도를 한 단계 낮춘다(high → medium, medium → unknown)', async () => {
+    expect(await createDossierFor(ISBN, 'user-a', deps(fakeAi('high', { searched: false }).ai))).toBe('ready');
+    expect((await readDoc(`bookDossiers/${ISBN}`))?.confidence).toBe('medium');
+    await resetFirestore();
+    expect(await createDossierFor(ISBN, 'user-a', deps(fakeAi('medium', { searched: false }).ai))).toBe('unknown');
+  });
+
+  it('AI 입력에는 ISBN과 국립중앙도서관 값을 먼저 넣고, 없으면 서재 제목·저자만 넣는다', async () => {
+    const withNl = fakeAi('high');
+    await createDossierFor(ISBN, 'user-a', { ...deps(withNl.ai, { pages: 247 }),
+      shelf: { title: '서재 제목', author: '서재 저자' } });
+    expect(withNl.calls.prompts[0]).toContain(`ISBN: ${ISBN}`);
+    expect(withNl.calls.prompts[0]).toContain('국립중앙도서관 서지정보');
+    expect(withNl.calls.prompts[0]).not.toContain('서재 제목');
+    await resetFirestore();
+    const shelfOnly = fakeAi('high');
+    await createDossierFor(ISBN, 'user-a', { ...deps(shelfOnly.ai), shelf: { title: '채식주의자', author: '한강' } });
+    expect(shelfOnly.calls.prompts[0]).toContain('제목: 채식주의자');
+    expect(shelfOnly.calls.prompts[0]).toContain('사용자 서재 정보');
   });
 
   it('AI 출력이 검증을 통과하지 못하면 failed로 남기고 1시간 안에는 다시 만들지 않는다', async () => {
     const { ai } = fakeAi('high');
-    const broken: AiClient = { ...ai, searchJson: async () => ({ text: '{"confidence":"high"}', sources: [],
+    const broken: AiClient = { ...ai, json: async () => ({ text: '{"confidence":"high"}', sources: [],
       usage: { promptTokens: 1, outputTokens: 1, totalTokens: 2 } }) };
     expect(await createDossierFor(ISBN, 'user-a', deps(broken))).toBe('failed');
     expect((await readDoc(`bookDossiers/${ISBN}`))?.status).toBe('failed');
