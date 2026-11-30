@@ -12,6 +12,36 @@
           }
         }
       ]
+    },
+    {
+      "collectionGroup": "memoryChunks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "embedding",
+          "vectorConfig": {
+            "dimension": 1536,
+            "flat": {}
+          }
+        }
+      ]
+    },
+    {
+      "collectionGroup": "memoryChunks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "bookKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "embedding",
+          "vectorConfig": {
+            "dimension": 1536,
+            "flat": {}
+          }
+        }
+      ]
     }
   ],
   "fieldOverrides": [
