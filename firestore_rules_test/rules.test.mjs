@@ -3,6 +3,7 @@
 //       - 본인 문서 읽기·쓰기 허용
 //       - 남의 문서 거부, 로그인하지 않으면 거부
 //       - bookDossiers는 로그인 사용자 읽기만 허용, 쓰기 거부
+//       - bookDossiers/{isbn}/private(스포일러)는 앱 읽기·쓰기 거부
 //       - 정하지 않은 경로 거부
 //       - 서버 전용 경로(system, rateLimits, requests)는 로그인해도 거부
 // 실행: 저장소 루트에서
@@ -86,4 +87,15 @@ test('서버 전용 경로(system, rateLimits, requests)는 로그인한 본인�
     await assertFails(getDoc(doc(db, path)));
     await assertFails(setDoc(doc(db, path), { changed: true }));
   }
+});
+
+test('bookDossiers/{isbn}/private/spoilers는 로그인한 사용자도 읽고 쓰지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'bookDossiers/9788936434120'), { status: 'ready', summary: '소개' });
+    await setDoc(doc(ctx.firestore(), 'bookDossiers/9788936434120/private/spoilers'), { spoilers: ['결말'] });
+  });
+  const db = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(getDoc(doc(db, 'bookDossiers/9788936434120')));
+  await assertFails(getDoc(doc(db, 'bookDossiers/9788936434120/private/spoilers')));
+  await assertFails(setDoc(doc(db, 'bookDossiers/9788936434120/private/spoilers'), { spoilers: [] }));
 });
