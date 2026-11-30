@@ -14,3 +14,4 @@ initializeApp();
 
 export { onBudgetAlert } from './guard/budget';
 export { kakaoSearch } from './kakao/search';
+export { createDossier } from './books/dossier';
