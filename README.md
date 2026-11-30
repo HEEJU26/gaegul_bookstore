@@ -56,6 +56,7 @@ npm --prefix functions test       # 타입 검사 + Firestore 에뮬레이터 �
 - 서버 전체 멈춤(kill switch) 방법은 `CLAUDE.md`의 "kill switch"에 있습니다.
 - 책을 등록하면 서버가 책 정보(dossier)를 `bookDossiers/{isbn}`에 만듭니다. 구조와 다시 만드는 방법은 `CLAUDE.md`의 "책 정보(dossier)"에 있습니다.
 - 개굴이 대화는 서버 함수(`startSession`·`chatTurn`·`endSession`)가 처리하고 `users/{uid}/sessions`에 저장합니다. 흐름·위기 대응은 `CLAUDE.md`의 "대화(서버)"·"위기 대응"에 있습니다.
+- 개굴이가 지난 기록과 이어 묻는 "연결" 질문은 서버가 본인 기록만 색인·검색해서 만듭니다. 구조와 조정 방법은 `CLAUDE.md`의 "개인 기억(RAG)"에 있습니다.
 
 ## Firebase 배포
 

@@ -59,11 +59,15 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
   src/chat/             대화(callables: startSession·chatTurn·endSession, session: 한 턴 처리,
                         turn_rules: 답 검사, turn_policy: 진행 계획, book_context: 책갈피·로어북,
                         memory_book, crisis·crisis_messages: 위기 대응, prompts/chat)
+  src/memory/           개인 기억 RAG(chunker: 청킹, indexer: 색인, triggers: indexMemorySession·
+                        indexMemoryCard·purgeMemory, retriever: 검색·리랭킹, rank_config: 조정값)
   src/ai/               서버 AI(gemini: @google/genai Vertex AI, 위치 global)
-  scripts/              실제 확인 스크립트(try_dossier.ts, try_chat.ts, eval_crisis.ts. 배포에 넣지 않는다)
+  scripts/              실제 확인 스크립트(try_dossier.ts, try_chat.ts, eval_crisis.ts, eval_memory.ts.
+                        배포에 넣지 않는다)
   src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
   test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
   test/fixtures/crisis/ 위기 판정 테스트 세트(정탐 30, 오탐 30, 1단계 예시)
+  test/fixtures/memory_eval/ 기억 검색 평가 세트(가상 사용자 기록, 질의 30개)
   test/emulator/        Firestore 에뮬레이터 테스트
   .env                  배포 매개변수(DAILY_CALL_LIMIT, ENFORCE_APP_CHECK, AI_MODEL_DOSSIER,
                         AI_MODEL_EMBEDDING, AI_MODEL_CHAT, AI_MODEL_CRISIS). 비밀값은 넣지 않는다
@@ -75,7 +79,7 @@ assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는�
 
 - 패키지 이름은 `gaegulbook`이다. 테스트에서는 `package:gaegulbook/features/...`로 import한다.
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
-- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `ReviewRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다.
+- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `ReviewRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다(회원탈퇴 때 사용자 문서가 지워지면 서버 `purgeMemory`가 지운다).
 - `lib/` 안에서는 상대 경로 import를 쓴다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
@@ -126,13 +130,32 @@ flutter test
 
 - 흐름: 책을 열면 앱이 이야기 문서(`reviews/{id}`, `sessionId`는 이야기 id와 같다)를 만들고 `startSession`(첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼낸다) → 말할 때마다 `chatTurn` → 화면을 떠나거나 초안을 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다)
 - `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·책갈피·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시) → 사용자 말·답·세션·이야기 문서 미리보기(`conversationPreview`)를 한 배치로 저장
-- 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `reviewId`, `isbn`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`. 메시지는 `.../messages/{순서 6자리}`. 서버만 쓰고, 앱은 읽기와 회원탈퇴 때 지우기만 한다(규칙)
+- 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `reviewId`, `isbn`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고, 앱은 읽기와 회원탈퇴 때 지우기만 한다(규칙)
+- `chatTurn`은 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값)
 - 대화 길이 제한은 없다. 이야기 만들기 제안은 실제 감상 5개부터(`RECOMMENDED_TURNS`)
 - 책갈피 스포일러: 읽은 위치 앞 구간만 준다. 뒤 구간은 사용자가 결말이 아닌 뒷내용을 직접 물은 차례에만 주고 마지막 구간은 빼며, 책 전체 요약과 결말(`private/spoilers`)은 다 읽은 뒤에만 준다(위치를 모르면 요약만)
 - 고치는 곳: 프롬프트 `functions/src/chat/prompts/chat.ts`, 진행 계획 `turn_policy.ts`, 답 검사 `turn_rules.ts`(입버릇 `CATCHPHRASES`도 여기), 책 맥락 `book_context.ts`
 - 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_chat.ts --out <결과.json>"`(이 PC의 ADC 필요. Firestore는 에뮬레이터만 쓰고 끝나면 지운다)
 
 카카오 값 AI 입력 규칙: 카카오 책 검색 결과 중 AI 입력에 넣는 것은 제목·저자뿐이다(소개·출판사·표지 등은 넣지 않는다). 대화와 dossier는 서재 문서의 `title`·`author`만 읽는다.
+
+### 개인 기억(RAG)
+
+개굴이가 사용자의 지난 기록을 기억해 "연결" 질문을 한다(`functions/src/memory/`).
+
+- 색인(`indexMemorySession`·`indexMemoryCard` 트리거): 세션이 `ended`가 될 때 개굴이 질문 + 사용자 답 쌍을, 이야기가 draft·completed로 저장될 때 요약 1개 + 문단마다 1개(앞뒤 한 문장 겹침)를 `users/{uid}/memoryChunks/{원천종류_원천id_순번}`에 임베딩(1536, RETRIEVAL_DOCUMENT)과 함께 쓴다
+  - 제외: 주제 칩·건너뛰기·더 이야기하기·잘 모르겠어·맞장구(6자 미만)·연결 부정, 위기 세션(`crisisFlagged`)과 그 카드
+  - 원문 해시가 바뀐 청크만 다시 임베딩, 없어진 청크는 지운다. 세션·이야기를 지우면 청크도 지운다(이야기를 지우면 같은 이야기의 대화 청크까지)
+  - kill switch가 켜졌거나 사용자 하루 임베딩 300개를 넘으면 미루고 다음 저장 때 다시 한다. 재시도는 없다
+- 검색(`chatTurn`, 연결 질문을 쓸 수 있는 차례에만): 질의 임베딩 → 같은 책 10 + 다른 책 10 벡터 검색 → 거르기(지금 세션, 막힌 연결, 다 읽지 않은 같은 책에서 지금 위치보다 뒤에서 남긴 기록) → 점수(유사도 + 최근성 + 같은 책) → MMR → 상위 3 → 유사도 임계값. 1.5초를 넘거나 실패하면 기억 없이 답한다
+- 연결 질문: 3번째 턴부터, 세션당 1회, 위기 0단계, 질문한 차례·쉬운 선택지·이야기 제안 차례 제외(세션당 검색 3번까지). 근거 문장("지난번 『책』 이야기할 때 '…'라고 했잖아")의 '…'는 기억의 사용자 말에 그대로 있어야 한다(답 검사). 선택지에 "그건 좀 달라"가 붙고, 이를 고르거나 "아닌데·상관없어"처럼 부정하면 `memoryBlocks/{청크id}`에 막아 다시 쓰지 않는다
+- 조정값(가중치·임계값)은 `functions/src/memory/rank_config.ts` 한곳에 둔다. 바꾸면 평가를 다시 돌린다: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/eval_memory.ts --out <결과.json>"`(ADC 필요, Firestore는 에뮬레이터만). 목표는 recall@3 0.8 이상, 부적절 연결 0
+- 실제 대화 확인: `npx tsx scripts/try_chat.ts --memory`(같은 에뮬레이터 방식)
+- 개인정보 원칙
+  - 본인 기록만 쓴다. 검색은 늘 `users/{uid}/memoryChunks` 안에서만 하고 `collectionGroup`을 쓰지 않는다(단위 테스트로 막는다)
+  - 위기 세션은 색인하지 않는다
+  - 로그에 청크 원문·질의문을 남기지 않는다(개수·점수·시간만)
+  - 앱은 기억 데이터를 읽지도 쓰지도 못한다(규칙). 회원탈퇴는 서버 `purgeMemory`가 지운다
 
 ### 위기 대응
 
