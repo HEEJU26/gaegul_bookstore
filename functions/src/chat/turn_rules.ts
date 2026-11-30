@@ -1,0 +1,362 @@
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 목적: 대화 메시지 규칙. 앱의 `conversation_turn.dart`(기존 개발팀)를 서버로
+ *       옮겼다. 메시지 모양은 지금 대화 화면(`conversation_chat.dart`)이 읽는
+ *       필드(role, content, kind, choices, quote, perspective, greeting,
+ *       suggestStory, tone)를 그대로 쓴다.
+ * 근거: 기획 — 최종기획서 4-1(대화), 4-2 "사용자가 실제로 한 말만 사용"
+ */
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 클래스: ChoiceKind
+ * 목적: 선택지 종류. answer(답), topic(주제), unsure(잘 모르겠어),
+ *       compose(직접 쓰기).
+ */
+export type ChoiceKind = 'answer' | 'topic' | 'unsure' | 'compose';
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 클래스: Choice
+ * 목적: 선택지 칩 하나. `value`는 누르면 보내는 글이다.
+ */
+export interface Choice {
+  label: string;
+  value: string;
+  kind: ChoiceKind;
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 클래스: UserKind
+ * 목적: 사용자 말 종류. answer(답), topic(주제 칩), skip(다른 질문),
+ *       continue(더 이야기하기), unsure(잘 모르겠어), compose(직접 쓰기).
+ */
+export type UserKind = 'answer' | 'topic' | 'skip' | 'continue' | 'unsure' | 'compose';
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 클래스: ChatMessage
+ * 목적: 세션 메시지 하나(`users/{uid}/sessions/{sessionId}/messages`).
+ *       - role: user·assistant
+ *       - kind: 사용자 말 종류, 개굴이는 opening·reply·crisis
+ *       - counterpoint: 반대편 개굴이 답이면 true(`perspective: opposite`와 같다)
+ *       - crisis: 위기 안내 메시지면 그 단계(2·3)
+ *       - order: 세션 안 순서(0부터)
+ */
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  kind: string;
+  order: number;
+  choices?: Choice[];
+  quote?: string;
+  perspective?: 'normal' | 'opposite';
+  counterpoint?: boolean;
+  greeting?: string;
+  suggestStory?: boolean;
+  tone?: string;
+  questionType?: string;
+  crisis?: number;
+  bookDocumentId?: string;
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 변수: QUESTION_REQUEST, CONTINUE_REQUEST
+ * 목적: 앱 버튼이 보내는 조작 문구. 감상으로 세지 않는다. 앱의
+ *       `conversationQuestionRequest`·`conversationContinueRequest`와 같아야 한다.
+ */
+export const QUESTION_REQUEST = '이 질문은 건너뛸게. 다른 질문을 해 줘.'; // "다른 질문" 버튼
+export const CONTINUE_REQUEST = '조금 더 이야기하고 싶어.'; // "더 이야기하기" 버튼
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 변수: OPENING_CHOICES
+ * 목적: 첫 질문의 주제 칩 세 개.
+ */
+export const OPENING_CHOICES: Choice[] = [
+  { label: '💗 마음이 움직인 장면', value: '마음이 움직인 장면부터 이야기할래.', kind: 'topic' },
+  { label: '👤 신경 쓰인 인물', value: '신경 쓰인 인물이나 글쓴이의 생각부터 이야기할래.', kind: 'topic' },
+  { label: '💡 나라면?', value: '나라면 어땠을지 이야기할래.', kind: 'topic' },
+];
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 변수: COUNTERPOINT_CHOICES
+ * 목적: 반대편 개굴이 답의 선택지. 생각을 바꾸라고 요구하지 않게 양쪽을 연다.
+ * 근거: 기획 — 최종기획서 4-1 반대편 개굴이 "선택지"
+ */
+export const COUNTERPOINT_CHOICES: Choice[] = [
+  { label: '다른 해석도 이해돼', value: '다른 해석도 이해돼', kind: 'answer' },
+  { label: '내 생각은 그대로야', value: '내 생각은 그대로야', kind: 'answer' },
+];
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 변수: RECOMMENDED_TURNS
+ * 목적: 이야기 만들기를 제안하는 실제 감상 수.
+ * 근거: 미확인 — 기존 앱 값 5개를 그대로 옮겼다(09단계 카드 개편에서 바뀐다)
+ */
+export const RECOMMENDED_TURNS = 5;
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: plain
+ * 목적: 끝 문장부호·공백을 지우고 비교용 글로 만든다.
+ * 인자: text — 글
+ * 반환: 공백 없는 글
+ */
+function plain(text: string): string {
+  return text.trim().replace(/[.!?…ㅠㅜ\s]+$/u, '').replace(/\s+/gu, '');
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: isUncertain
+ * 목적: "잘 모르겠어", "기억 안 나" 같은 확신 없는 답인지 판단한다.
+ * 인자: text — 사용자 글
+ * 반환: 정해 둔 표현이면 true
+ */
+export function isUncertain(text: string): boolean {
+  return ['잘모르겠어', '모르겠어', '모르겠어요', '잘모르겠어요', '몰라', '몰라요', '잘모르겠는데',
+    '생각이안나', '생각안나', '기억이안나', '기억안나'].includes(plain(text));
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: isControl
+ * 목적: 사용자 메시지가 감상이 아닌 조작인지 판단한다(주제 칩·건너뛰기·더
+ *       이야기하기·잘 모르겠어·짧은 맞장구·ㅋㅋ만 있는 말).
+ * 인자: message — 메시지
+ * 반환: 조작이면 true
+ */
+export function isControl(message: Pick<ChatMessage, 'content' | 'kind'>): boolean {
+  if (typeof message.content !== 'string') return true;
+  if (['topic', 'skip', 'continue', 'unsure', 'compose'].includes(message.kind)) return true;
+  const text = message.content.trim();
+  const short = plain(text);
+  return text === QUESTION_REQUEST || text === CONTINUE_REQUEST ||
+    OPENING_CHOICES.some((c) => c.value === text || c.label === text) || isUncertain(text) ||
+    ['다른질문', '다른질문해줘', '응', '응응', '네', '넵', '예', 'ㅇㅇ', '어', '그래', '알겠어', '알겠어요', '오케이']
+      .includes(short) ||
+    /^[ㅋㅎㅠㅜ\s.!?…]+$/u.test(text);
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: isMaterial
+ * 목적: 이야기 카드 재료가 되는 실제 감상인지 판단한다.
+ * 인자: message — 메시지
+ * 반환: 사용자의 조작 아닌 말이면 true
+ */
+export function isMaterial(message: Pick<ChatMessage, 'role' | 'content' | 'kind'>): boolean {
+  return message.role === 'user' && typeof message.content === 'string' && message.content.trim().length > 0 &&
+    !isControl(message);
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: userKindOf
+ * 목적: 사용자 글의 종류를 정한다(버튼 문구·잘 모르겠어·그 밖 답).
+ * 인자: text — 사용자 글
+ * 반환: 종류
+ */
+export function userKindOf(text: string): UserKind {
+  if (text === QUESTION_REQUEST) return 'skip';
+  if (text === CONTINUE_REQUEST) return 'continue';
+  return isUncertain(text) ? 'unsure' : 'answer';
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: needsGentle
+ * 목적: 마지막 답이 짧거나(12자 이하) 확신이 없어 쉬운 양자택일이 필요한지
+ *       판단한다.
+ * 인자: messages — 대화(마지막이 방금 사용자 말)
+ * 반환: 필요하면 true
+ * 근거: 미확인 — 짧은 답 기준 12자(기존 앱 값)
+ */
+export function needsGentle(messages: ChatMessage[]): boolean {
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== 'user') return false;
+  if (last.kind === 'unsure' || isUncertain(last.content)) return true;
+  if (['topic', 'skip', 'continue'].includes(last.kind)) return false;
+  return [...last.content.trim()].length <= 12;
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: lastUserAsked
+ * 목적: 마지막 사용자 말이 개굴이에게 묻는 질문인지 판단한다. 질문이면 답이
+ *       먼저고 반대편 개굴이는 쓰지 않는다.
+ * 인자: messages — 대화
+ * 반환: 물음표로 끝나거나 "알아·기억나·왜·넌·어떻게 생각"이 있으면 true
+ */
+export function lastUserAsked(messages: ChatMessage[]): boolean {
+  const last = [...messages].reverse().find((m) => m.role === 'user');
+  if (!last || last.kind !== 'answer') return false;
+  const text = last.content.trim();
+  if (!text) return false;
+  if (/[?？]$/u.test(text)) return true;
+  return /(알아|기억나|어때|일까|을까|니\s*$|냐\s*$|왜(?!냐)|넌|너는|네 생각|어떻게 생각)/u.test(text);
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: shouldSuggestStory
+ * 목적: 이번 차례에 이야기 만들기를 제안할지 정한다. 마지막 말이 실제 감상이고
+ *       감상이 5개 이상일 때. "더 이야기하기"를 눌렀으면 그 뒤로 2개 더 쌓였을 때.
+ * 인자: messages — 대화
+ * 반환: 제안하면 true
+ */
+export function shouldSuggestStory(messages: ChatMessage[], recommended = RECOMMENDED_TURNS): boolean {
+  const last = messages[messages.length - 1];
+  if (!last || !isMaterial(last)) return false;
+  let material = 0;
+  let lastContinueAt = -1;
+  for (const m of messages) {
+    if (isMaterial(m)) material++;
+    if (m.role === 'user' && m.content === CONTINUE_REQUEST) lastContinueAt = material;
+  }
+  return material >= recommended && (lastContinueAt < 0 || material >= lastContinueAt + 2);
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: canQuote
+ * 목적: 이번 답에서 사용자 말을 인용해도 되는지 판단한다. 가장 최근 실제 답만,
+ *       바로 앞 개굴이 답이 인용하지 않았을 때만.
+ * 인자: messages — 대화
+ * 반환: 인용해도 되면 true
+ */
+export function canQuote(messages: ChatMessage[]): boolean {
+  const last = messages[messages.length - 1];
+  if (!last || !isMaterial(last) || needsGentle(messages)) return false;
+  for (let i = messages.length - 2; i >= 0; i--) {
+    if (messages[i].role !== 'assistant') continue;
+    return !(messages[i].quote ?? '').trim();
+  }
+  return true;
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: lastQuestion
+ * 목적: 글의 마지막 질문 문장을 공백 없이 뽑는다.
+ * 인자: text — 개굴이 답
+ * 반환: 마지막 질문. 없으면 빈 문자열
+ */
+function lastQuestion(text: string): string {
+  const matches = text.match(/[^.!?。？！]*[?？]/gu);
+  return matches ? matches[matches.length - 1].replace(/\s+/gu, '') : '';
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 클래스: ReplyFormatError
+ * 목적: AI 답이 정해진 형식에 맞지 않을 때 던지는 오류.
+ */
+export class ReplyFormatError extends Error {
+  /**
+   * 작성: 2026-11-30 19:06 · 박건준
+   * 함수: constructor
+   * 목적: 오류를 만든다.
+   * 인자: reason — 틀린 이유(로그용, 사용자 글 없음)
+   */
+  constructor(reason: string) {
+    super(`대화 답 형식 오류: ${reason}`);
+    this.name = 'ReplyFormatError';
+  }
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 클래스: ParsedReply
+ * 목적: 검사를 마친 개굴이 답.
+ */
+export interface ParsedReply {
+  content: string;
+  quote: string;
+  choices: Choice[];
+  counterpoint: boolean;
+  questionType: string;
+}
+
+/**
+ * 작성: 2026-11-30 19:06 · 박건준
+ * 함수: parseReply
+ * 목적: AI 답(JSON)을 검사해 저장할 개굴이 답으로 만든다. 기존 앱의
+ *       `parseConversationReply` 규칙을 옮겼다.
+ *       - 답: 1~3문장(질문에 답할 때는 4문장), 360자 이하, 물음표 하나 이하,
+ *         마크다운 없음, 직전 두 답의 질문 반복 없음
+ *       - 반대편: 허락된 차례에만, 질문 하나와 함께
+ *       - 선택지: 30자 이하 두 개까지, 이야기 제안 차례가 아니면 두 개 필수.
+ *         끝에 '잘 모르겠어'를 늘 붙인다
+ *       - 인용: 2~28자이고 마지막 사용자 말과 답 안에 그대로 있을 때만
+ *       - 질문 유형: 허락된 목록 안의 값만(아니면 none)
+ *       - 반대편 답의 선택지는 `COUNTERPOINT_CHOICES`로 바꾼다
+ * 인자: raw — AI 응답 글
+ *       messages — 대화(마지막이 방금 사용자 말)
+ *       options — 반대편 허락, 이야기 제안, 허락된 질문 유형
+ * 반환: 검사를 마친 답. 틀리면 `ReplyFormatError`
+ * 근거: 기획 — 최종기획서 4-2 "질문·선택지·개굴이의 해석은 사용자 생각으로
+ *       쓰지 않음"
+ */
+export function parseReply(raw: string, messages: ChatMessage[],
+    options: { allowCounterpoint: boolean; suggestStory: boolean; allowedTypes: string[] }): ParsedReply {
+  if (raw.length > 16000) throw new ReplyFormatError('너무 김');
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(raw);
+  } catch {
+    throw new ReplyFormatError('JSON 아님');
+  }
+  if (typeof decoded !== 'object' || decoded === null) throw new ReplyFormatError('객체 아님');
+  const o = decoded as Record<string, unknown>;
+  const reply = o.reply, rawQuote = o.quote ?? '', choices = o.choices ?? [];
+  const perspective = o.perspective ?? 'normal';
+  if (typeof reply !== 'string' || !reply.trim() || [...reply].length > 360) throw new ReplyFormatError('reply');
+  if (typeof rawQuote !== 'string' || rawQuote.length > 100) throw new ReplyFormatError('quote');
+  if (!Array.isArray(choices) || choices.length > 3) throw new ReplyFormatError('choices');
+  if (perspective !== 'normal' && perspective !== 'opposite') throw new ReplyFormatError('perspective');
+  const text = reply.replace(/\s+/gu, ' ').trim();
+  const questions = (text.match(/[?？]/gu) ?? []).length;
+  const sentences = (text.match(/[^.!?。？！]+[.!?。？！]*/gu) ?? []).filter((s) => /[가-힣a-zA-Z0-9]/u.test(s)).length;
+  const asked = lastUserAsked(messages);
+  if (questions > 1 || sentences < 1 || sentences > (asked ? 4 : 3)) throw new ReplyFormatError('문장 수');
+  if (perspective === 'opposite' && (!options.allowCounterpoint || questions !== 1)) {
+    throw new ReplyFormatError('반대편 차례 아님');
+  }
+  if (text.includes('```') || text.includes('**')) throw new ReplyFormatError('마크다운');
+  const question = lastQuestion(text);
+  if (question && messages.filter((m) => m.role === 'assistant').slice(-2)
+    .some((m) => lastQuestion(m.content) === question)) {
+    throw new ReplyFormatError('질문 반복');
+  }
+  const clean: Choice[] = [];
+  for (const choice of choices) {
+    if (typeof choice !== 'string' || !choice.trim() || choice.includes('\n') || [...choice.trim()].length > 30) {
+      throw new ReplyFormatError('선택지 형식');
+    }
+    const label = choice.trim();
+    if (clean.some((c) => c.value === label) || isUncertain(label)) continue;
+    clean.push({ label, value: label, kind: label === '직접 이야기할게' ? 'compose' : 'answer' });
+  }
+  if (!options.suggestStory && clean.length < 2) throw new ReplyFormatError('선택지 부족');
+  const quote = rawQuote.trim();
+  const last = messages[messages.length - 1];
+  const actualQuote = canQuote(messages) && [...quote].length >= 2 && [...quote].length <= 28 &&
+    last.content.includes(quote) && text.includes(quote) ? quote : '';
+  const type = typeof o.questionType === 'string' && options.allowedTypes.includes(o.questionType) ? o.questionType : 'none';
+  const counterpoint = options.allowCounterpoint && perspective === 'opposite';
+  // 반대편 개굴이의 선택지는 생각 변화를 강요하지 않는 두 개로 정해 둔다
+  const picked = counterpoint ? COUNTERPOINT_CHOICES : clean.slice(0, 2);
+  return {
+    content: text,
+    quote: actualQuote,
+    choices: [...picked, { label: '잘 모르겠어', value: '잘 모르겠어', kind: 'unsure' }],
+    counterpoint,
+    questionType: type,
+  };
+}

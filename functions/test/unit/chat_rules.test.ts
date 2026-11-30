@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import { buildBookContext, bookMode, DossierView, loreFor, readingPosition } from '../../src/chat/book_context';
+import { splitMemory } from '../../src/chat/memory_book';
+import { replySchema, systemPrompt } from '../../src/chat/prompts/chat';
+import { allowedQuestionTypes, planTurn } from '../../src/chat/turn_policy';
+import { ChatMessage, CONTINUE_REQUEST, isMaterial, OPENING_CHOICES, parseReply, QUESTION_REQUEST,
+  ReplyFormatError, shouldSuggestStory } from '../../src/chat/turn_rules';
+
+// 작성: 2026-11-30 19:06 · 박건준
+// 목적: 대화 규칙(앱 conversation_flow_test에서 옮긴 것)과 진행 규칙·책 맥락·
+//       메모리북을 확인한다.
+
+let order = 0;
+/** 사용자 메시지 */
+const user = (content: string, kind = 'answer'): ChatMessage => ({ role: 'user', content, kind, order: order++ });
+/** 개굴이 메시지 */
+const bot = (content: string, extra: Partial<ChatMessage> = {}): ChatMessage =>
+  ({ role: 'assistant', content, kind: 'reply', order: order++, ...extra });
+/** AI 답 JSON */
+const reply = (o: { text?: string; quote?: string; perspective?: string; choices?: unknown[]; type?: string } = {}) =>
+  JSON.stringify({ reply: o.text ?? '그 장면이 남았구나. 그때 어떤 마음이었어?', quote: o.quote ?? '',
+    choices: o.choices ?? ['슬펐어', '기뻤어'], perspective: o.perspective ?? 'normal', questionType: o.type ?? 'emotion' });
+const opts = { allowCounterpoint: false, suggestStory: false, allowedTypes: ['emotion', 'scene'] };
+
+const session = { mode: 'high' as const, usedQuestionTypes: [] as string[], counterpointUsed: false, crisisLevel: 0 };
+
+describe('대화 메시지 규칙(앱에서 옮김)', () => {
+  it('주제·건너뛰기·잘 모르겠어·맞장구는 실제 감상으로 세지 않는다', () => {
+    expect(isMaterial(user(OPENING_CHOICES[0].value, 'topic'))).toBe(false);
+    expect(isMaterial(user(QUESTION_REQUEST, 'skip'))).toBe(false);
+    expect(isMaterial(user('잘 모르겠어ㅠㅠ'))).toBe(false);
+    expect(isMaterial(user('응'))).toBe(false);
+    expect(isMaterial(user('ㅋㅋㅋ'))).toBe(false);
+    expect(isMaterial(user('슬펐어'))).toBe(true);
+  });
+
+  it('지어낸 인용은 버리고 사용자가 한 말 그대로의 인용만 남긴다', () => {
+    const messages = [user('친구를 도운 장면이 좋았어')];
+    const good = parseReply(reply({ quote: '친구를 도운 장면', text: '친구를 도운 장면이 특히 남았네. 도움받은 친구는 어떤 기분이었을까?' }), messages, opts);
+    const invented = parseReply(reply({ quote: '나도 왕따를 당했어' }), messages, opts);
+    expect(good.quote).toBe('친구를 도운 장면');
+    expect(invented.quote).toBe('');
+    expect(good.choices[good.choices.length - 1].kind).toBe('unsure');
+  });
+
+  it('실제 감상 5개에서 이야기를 제안하고 더 이야기하면 다음 제안을 미룬다', () => {
+    const messages = [0, 1, 2, 3].map((i) => user(`내 생각 ${i}`));
+    messages.push(user('잘 모르겠어', 'unsure'));
+    expect(shouldSuggestStory(messages)).toBe(false);
+    messages.push(user('나중에는 생각이 조금 달라졌어'));
+    expect(shouldSuggestStory(messages)).toBe(true);
+    messages.push(user(CONTINUE_REQUEST, 'continue'));
+    messages.push(user('아직 한 가지 더 이야기하고 싶어'));
+    expect(shouldSuggestStory(messages)).toBe(false);
+    messages.push(user('이제 다른 선택도 이해가 돼'));
+    expect(shouldSuggestStory(messages)).toBe(true);
+  });
+
+  it('형식이 틀린 AI 답은 저장하지 않는다', () => {
+    for (const raw of ['[]', 'not json', '{"reply":""}', reply({ choices: ['a\nb', 'c'] })]) {
+      expect(() => parseReply(raw, [user('좋았어')], opts)).toThrow(ReplyFormatError);
+    }
+  });
+
+  it('질문이 여럿이거나 되풀이되거나 너무 긴 답은 다시 요청한다', () => {
+    const messages = [bot('어떤 기분이 들었어?'), user('기뻤어')];
+    for (const text of ['왜 기뻤어? 어떤 장면이었어?', '기뻤구나. 어떤 기분이 들었어?', '하나야. 둘이야. 셋이야. 넷이야.', '가'.repeat(361)]) {
+      expect(() => parseReply(reply({ text }), messages, opts)).toThrow(ReplyFormatError);
+    }
+    expect(() => parseReply(reply({ perspective: 'opposite', text: '다르게 볼 수도 있지 않을까?' }), messages, opts))
+      .toThrow(ReplyFormatError);
+  });
+
+  it('반대편 답의 선택지는 "다른 해석도 이해돼"·"내 생각은 그대로야"로 정해진다', () => {
+    const parsed = parseReply(reply({ perspective: 'opposite', text: '나는 반대로 생각해 봤어. 그렇게 보면 서툴렀던 거 아닐까?' }),
+      [user('장미가 너무 이기적이었어')], { ...opts, allowCounterpoint: true });
+    expect(parsed.counterpoint).toBe(true);
+    expect(parsed.choices.map((c) => c.label)).toEqual(['다른 해석도 이해돼', '내 생각은 그대로야', '잘 모르겠어']);
+  });
+
+  it('허락되지 않은 질문 유형은 none으로 바꾼다', () => {
+    expect(parseReply(reply({ type: 'intent' }), [user('좋았어')], opts).questionType).toBe('none');
+  });
+});
+
+describe('진행 규칙', () => {
+  it('같은 질문 유형을 연속으로 쓰지 않고, 제목 기반 모드는 해석·작가 의도를 뺀다', () => {
+    expect(allowedQuestionTypes('high', ['scene'], 1, 0).types).not.toContain('scene');
+    expect(allowedQuestionTypes('title', [], 1, 0).types).toEqual(['emotion', 'character', 'scene', 'change']);
+    expect(allowedQuestionTypes('medium', [], 1, 0).types).not.toContain('intent');
+    expect(allowedQuestionTypes('high', [], 1, 1).types).not.toContain('symbol');
+  });
+
+  it('감상 3개가 넘었는데 한 유형만 썼으면 새 유형만 허락한다', () => {
+    const { types, preferNewType } = allowedQuestionTypes('high', ['emotion', 'emotion'], 3, 0);
+    expect(preferNewType).toBe(true);
+    expect(types).not.toContain('emotion');
+  });
+
+  it('반대편은 실제 생각 2개 뒤에, 질문 차례·위기·이미 쓴 세션에서는 허락하지 않는다', () => {
+    const messages = [user('인물 이야기', 'topic'), user('안타까웠어')];
+    expect(planTurn(messages, session).counterpointAllowed).toBe(false);
+    messages.push(user('도와줄 친구가 있었으면 좋겠어'));
+    expect(planTurn(messages, session).counterpointAllowed).toBe(true);
+    expect(planTurn([...messages, user('넌 어떻게 생각해?')], session).counterpointAllowed).toBe(false);
+    expect(planTurn(messages, { ...session, crisisLevel: 1 }).counterpointAllowed).toBe(false);
+    expect(planTurn(messages, { ...session, counterpointUsed: true }).counterpointAllowed).toBe(false);
+  });
+
+  it('반대편이 허락되지 않으면 답 스키마에 opposite가 없다', () => {
+    const plan = planTurn([user('좋았어')], session);
+    expect(JSON.stringify(replySchema(plan))).not.toContain('opposite');
+  });
+});
+
+describe('책 맥락과 책갈피', () => {
+  const dossier: DossierView = {
+    status: 'ready', confidence: 'high', summary: '소개', themes: ['우정'], moods: ['따뜻함'], totalPages: 200,
+    characters: [{ name: '영혜', role: '주인공', description: '고기를 먹지 않는다' }, { name: '인혜', role: '언니', description: '가게를 한다' }],
+    plotSegments: [0, 20, 40, 60, 80].map((p, i) => ({ order: i + 1, approxStartPercent: p, title: `구간${i + 1}`, summary: `요약${i + 1}` })),
+  };
+  const book = { title: '책', author: '저자', isbn: '9788936433598', completed: false };
+
+  it('dossier 상태·확신도로 대화 방식을 정한다', () => {
+    expect(bookMode(dossier)).toBe('high');
+    expect(bookMode({ ...dossier, confidence: 'medium' })).toBe('medium');
+    expect(bookMode({ ...dossier, status: 'unknown' })).toBe('title');
+    expect(bookMode(null)).toBe('title');
+  });
+
+  it('읽은 위치보다 앞 구간만 readSegments로, 뒤 구간은 askOnly로 나누고 결말은 주지 않는다', () => {
+    const ctx = buildBookContext(book, dossier, ['결말'], { page: 90, total: 200 }, '');
+    expect(ctx.position).toBe(45);
+    expect((ctx.data.readSegments as unknown[]).length).toBe(3);
+    expect((ctx.data.askOnlySegments as unknown[]).length).toBe(2);
+    expect(ctx.data.ending).toBeUndefined();
+  });
+
+  it('위치를 모르면 구간이 없고, 다 읽었으면 구간 전부와 결말을 준다', () => {
+    const unknown = buildBookContext(book, dossier, [], { page: 0, total: 0 }, '');
+    expect(unknown.data.readSegments).toBeUndefined();
+    expect(unknown.data.readingPosition).toBe('unknown');
+    const done = buildBookContext({ ...book, completed: true }, dossier, ['결말'], null, '');
+    expect((done.data.readSegments as unknown[]).length).toBe(5);
+    expect(done.data.ending).toEqual(['결말']);
+  });
+
+  it('총 쪽수는 책 노트 값, 없으면 dossier 값을 쓴다', () => {
+    expect(readingPosition(50, 0, 200)).toBe(25);
+    expect(readingPosition(50, 100, 200)).toBe(50);
+    expect(readingPosition(50, 0, null)).toBeNull();
+  });
+
+  it('로어북은 사용자 말에 이름이 나온 인물만 넣는다', () => {
+    expect(loreFor(dossier.characters, '영혜가 안쓰러웠어').map((c) => c.name)).toEqual(['영혜']);
+    const ctx = buildBookContext(book, dossier, [], { page: 90, total: 200 }, '영혜가 안쓰러웠어');
+    expect((ctx.data.characters as { name: string }[]).map((c) => c.name)).toEqual(['영혜']);
+  });
+
+  it('제목 기반 모드에서는 제목·저자만 넣는다', () => {
+    const ctx = buildBookContext(book, { ...dossier, status: 'unknown' }, [], null, '');
+    expect(ctx.data).toEqual({ title: '책', author: '저자', mode: 'title' });
+    expect(systemPrompt('basic', planTurn([user('좋았어')], { ...session, mode: 'title' }), ctx, 0)).toContain('제목 기반 모드');
+  });
+});
+
+describe('메모리북', () => {
+  it('최근 10턴(20개)은 그대로 두고, 그 앞이 10개 넘게 쌓이면 요약으로 넘긴다', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => (i % 2 ? bot(`답${i}`) : user(`말${i}`)));
+    expect(splitMemory(many(20)).older).toHaveLength(0);
+    expect(splitMemory(many(28)).older).toHaveLength(0);
+    const split = splitMemory(many(31));
+    expect(split.older).toHaveLength(11);
+    expect(split.recent).toHaveLength(20);
+  });
+});
