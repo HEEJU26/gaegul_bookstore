@@ -36,3 +36,21 @@ export const REQUEST_TTL_MS = 24 * 60 * 60_000; // 중복 요청 결과 보관
 export const PENDING_STALE_MS = 10 * 60_000; // 이보다 오래된 처리 중 표시는 무시
 export const DEFAULT_DAILY_CALL_LIMIT = 5000; // 하루 전체 호출 임계치 기본값
 export const KAKAO_TIMEOUT_MS = 10_000; // 카카오 응답 대기
+
+/**
+ * 작성: 2026-11-30 14:57 · 박건준
+ * 변수: DOSSIER_DAILY_PER_USER, DOSSIER_MAX_INSTANCES, DOSSIER_RETRY_AFTER_MS,
+ *       DOSSIER_PENDING_STALE_MS, NL_TIMEOUT_MS, AI_TIMEOUT_MS,
+ *       EMBEDDING_DIMENSIONS
+ * 목적: 책 정보(dossier) 생성 값.
+ * 근거: 기획 — 06단계 결정(사용자별 하루 30권, 인스턴스 5, 실패·미룸은
+ *       1시간 뒤 다시, 처리 중 10분, 국립중앙도서관 8초, 임베딩 1536차원).
+ *       미확인 — AI 응답 대기 90초는 검색 grounding이 느릴 때를 보고 둔 값
+ */
+export const DOSSIER_DAILY_PER_USER = 30; // 사용자별 하루 새 dossier 생성 한도
+export const DOSSIER_MAX_INSTANCES = 5; // createDossier 동시 인스턴스
+export const DOSSIER_RETRY_AFTER_MS = 60 * 60_000; // failed·deferred를 다시 만들 수 있는 시간
+export const DOSSIER_PENDING_STALE_MS = 10 * 60_000; // 이보다 오래된 pending은 새로 시작
+export const NL_TIMEOUT_MS = 8_000; // 국립중앙도서관 서지정보 응답 대기
+export const AI_TIMEOUT_MS = 90_000; // Gemini 호출 하나의 응답 대기
+export const EMBEDDING_DIMENSIONS = 1536; // dossier 임베딩 차원

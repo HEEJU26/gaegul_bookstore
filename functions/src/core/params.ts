@@ -1,4 +1,4 @@
-import { defineBoolean, defineInt } from 'firebase-functions/params';
+import { defineBoolean, defineInt, defineString } from 'firebase-functions/params';
 import { DEFAULT_DAILY_CALL_LIMIT } from './limits';
 
 /**
@@ -36,5 +36,28 @@ export function readSettings(): GuardSettings {
   return {
     dailyLimit: process.env.DAILY_CALL_LIMIT ? DAILY_CALL_LIMIT.value() : DEFAULT_DAILY_CALL_LIMIT,
     enforceAppCheck: process.env.ENFORCE_APP_CHECK ? ENFORCE_APP_CHECK.value() : false,
+  };
+}
+
+/**
+ * 작성: 2026-11-30 14:57 · 박건준
+ * 변수: AI_MODEL_DOSSIER, AI_MODEL_EMBEDDING
+ * 목적: 서버 AI 모델 이름(배포 매개변수, `functions/.env`). 생성은 앱과 같은
+ *       모델, 임베딩은 `gemini-embedding-001`이 기본이다.
+ * 근거: 기획 — 06단계 결정 "모델명은 배포 매개변수"
+ */
+export const AI_MODEL_DOSSIER = defineString('AI_MODEL_DOSSIER', { default: 'gemini-3.5-flash-lite' });
+export const AI_MODEL_EMBEDDING = defineString('AI_MODEL_EMBEDDING', { default: 'gemini-embedding-001' });
+
+/**
+ * 작성: 2026-11-30 14:57 · 박건준
+ * 함수: readAiModels
+ * 목적: 서버 AI 모델 이름을 읽는다. 값이 없으면(테스트 등) 기본값을 쓴다.
+ * 반환: 생성 모델과 임베딩 모델 이름
+ */
+export function readAiModels(): { dossier: string; embedding: string } {
+  return {
+    dossier: process.env.AI_MODEL_DOSSIER ? AI_MODEL_DOSSIER.value() : 'gemini-3.5-flash-lite',
+    embedding: process.env.AI_MODEL_EMBEDDING ? AI_MODEL_EMBEDDING.value() : 'gemini-embedding-001',
   };
 }
