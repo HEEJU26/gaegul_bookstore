@@ -35,7 +35,7 @@ class AccountDeletion {
   static bool _running = false;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: deleteCurrentAccount
   /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다.
   ///       1. Google로 본인을 다시 확인한다. 취소하거나 다른 계정을 고르면
@@ -43,7 +43,8 @@ class AccountDeletion {
   ///       2. 서버에서 문서를 한 번씩 읽어 권한·연결을 확인한다
   ///       3. `users/{uid}` 아래 모음(`FirestorePaths.userCollections`: `books`,
   ///          `reviews`, `bookNotes`, `sessions`, `savedQuotes`)을 묶음으로
-  ///          지운다. 책 노트는 아래 `predictions`·`sessions`를 먼저 지운다
+  ///          지운다. 문서 아래 모음(`childCollections`: 책 노트의 예측·대화
+  ///          연결, 세션의 메시지)을 먼저 지운다
   ///       4. `users/{uid}` 문서(가입 정보·프로필 사진)를 지운다
   ///       5. 다른 기기가 새로 쓴 기록이 없을 때만 로그인 계정을 지운다
   ///       6. 기기에 남은 검색 기록을 지우고 로그아웃한다
@@ -97,18 +98,16 @@ class AccountDeletion {
           checkUser();
           final batch = db.batch();
           for (final row in rows.docs) {
-            // 책 노트는 아래 모음(예측·대화 세션)을 먼저 지운다
-            if (name == FirestorePaths.bookNotes) {
-              for (final child in FirestorePaths.bookNoteCollections) {
-                while (true) {
-                  checkUser();
-                  final children = await FirestorePaths.child(row.reference, child).limit(200)
-                    .get(const GetOptions(source: Source.server));
-                  if (children.docs.isEmpty) break;
-                  final childBatch = db.batch();
-                  for (final item in children.docs) { childBatch.delete(item.reference); }
-                  await childBatch.commit();
-                }
+            // 문서 아래 모음(책 노트의 예측·대화 연결, 세션의 메시지)을 먼저 지운다
+            for (final child in FirestorePaths.childCollections[name] ?? const <String>[]) {
+              while (true) {
+                checkUser();
+                final children = await FirestorePaths.child(row.reference, child).limit(200)
+                  .get(const GetOptions(source: Source.server));
+                if (children.docs.isEmpty) break;
+                final childBatch = db.batch();
+                for (final item in children.docs) { childBatch.delete(item.reference); }
+                await childBatch.commit();
               }
             }
             batch.delete(row.reference);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/widgets/book_cover.dart';
 import 'reply_reveal.dart';
 import 'frog_pose_controller.dart';
@@ -16,13 +17,15 @@ export 'conversation_turn.dart' show conversationQuestionRequest;
 bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversationMaterial);
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-30 20:29 · 박건준
 /// 클래스: ConversationChat
 /// 목적: 개굴이 대화 화면. 책 머리말, 대화 기록(개굴이 첫 인사 연출, 말풍선,
-///       반대편 표시, 인용 강조), 선택지 칩, 다른 질문·이야기 만들기 버튼,
-///       입력창을 그린다. 데이터 저장은 부르는 쪽(`ReviewWorkspace`)이 맡는다.
+///       반대편 표시, 인용 강조, 위기 안내), 선택지 칩, 다른 질문·이야기
+///       만들기 버튼, 입력창을 그린다. 위기 안내로 잠기면 입력 대신 "대화
+///       마치기"만 보인다. 데이터 저장은 부르는 쪽(`ReviewWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -36,29 +39,30 @@ class ConversationChat extends StatefulWidget {
   ///       onDraft — "이야기 만들기"를 누르면 부른다
   ///       onChoice — 선택지 칩을 누르면 그 순번으로 부른다
   ///       onContinue — 이야기 제안 뒤 "조금 더 이야기할래"를 누르면 부른다
-  ///       onRetryBook — 책 소개를 다시 확인할 때 부른다
   ///       onRetry — 실패한 답을 다시 보낼 때 부른다
   ///       `bookTitle`, `author`, `publisher`, `coverUrl` — 책 머리말 정보
   ///       pendingText — 보냈지만 아직 저장되지 않은 사용자 말
   ///       failed — 마지막 요청이 실패했으면 true
-  ///       bookNotice — 책 소개가 부족할 때의 안내
   ///       failureText — 실패 안내 문구
+  ///       locked — 위기 안내로 대화를 멈췄으면 true(입력·칩·버튼 대신 "대화
+  ///       마치기")
+  ///       onFinish — "대화 마치기"를 누르면 부른다
   const ConversationChat({super.key, required this.messages, required this.controller,
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
-    this.onChoice, this.onContinue, this.onRetryBook, this.onRetry,
+    this.onChoice, this.onContinue, this.onRetry,
     this.bookTitle = '', this.author = '', this.publisher = '', this.coverUrl = '',
-    this.pendingText, this.failed = false, this.bookNotice = '', this.failureText = ''});
+    this.pendingText, this.failed = false, this.failureText = '', this.locked = false, this.onFinish});
   final List<Map> messages;
   final TextEditingController controller;
   final ReplyRevealController reveal;
   final FrogPoseController poses;
-  final bool blocked, thinking, failed;
-  final String bookTitle, author, publisher, coverUrl, bookNotice, failureText;
+  final bool blocked, thinking, failed, locked;
+  final String bookTitle, author, publisher, coverUrl, failureText;
   final String? pendingText;
   final VoidCallback onSend, onTopic, onDraft;
   final ValueChanged<int>? onChoice;
-  final VoidCallback? onContinue, onRetryBook, onRetry;
+  final VoidCallback? onContinue, onRetry, onFinish;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -87,11 +91,6 @@ class _ConversationChatState extends State<ConversationChat> {
   /// `_follow`: 맨 아래를 따라가면 true. `_scrollScheduled`: 맨 아래 이동을
   /// 예약했다. `_openingReady`: 첫 질문까지 보였다. `_slow`: 답이 늦다
   bool _follow = true, _scrollScheduled = false, _openingReady = true, _slow = false;
-
-  /// 작성: 기존 개발팀
-  /// 함수: _canAppend
-  /// 목적: 대화를 한 차례 더 저장할 수 있는지 알려 준다(41메시지 제한).
-  bool get _canAppend => canAppendConversationTurn(widget.messages);
 
   /// 작성: 기존 개발팀
   /// 함수: _opening
@@ -225,21 +224,23 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: _send
   /// 목적: 입력한 답을 보낸다. 막혀 있거나 첫 질문 전이거나 글이 비면 무시한다.
   void _send() {
-    if (widget.blocked || !_canAppend || !_openingReady || widget.controller.text.trim().isEmpty) return;
+    if (widget.blocked || widget.locked || !_openingReady || widget.controller.text.trim().isEmpty) return;
     _follow = true; widget.onSend(); _bottom();
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: _choose
   /// 목적: 선택지 칩을 누른 것을 처리한다. "직접 이야기할게"는 입력창으로
   ///       옮기고, 입력 중인 글이 있으면 먼저 보내라고 안내한다.
   /// 인자: index — 칩 순번
   ///       choice — 누른 칩
   void _choose(int index, ConversationChoice choice) {
-    if (widget.blocked || !_canAppend) return;
+    if (widget.blocked || widget.locked) return;
     if (choice.kind == 'compose') { _focus.requestFocus(); return; }
     if (widget.controller.text.trim().isNotEmpty) {
       _focus.requestFocus();
@@ -250,7 +251,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 화면이 작거나 글자가 크면 전체를 스크롤로
   ///       감싸 버튼까지 닿게 한다.
@@ -260,20 +261,13 @@ class _ConversationChatState extends State<ConversationChat> {
     final choices = conversationChoices(last);
     final materials = conversationMaterialCount(widget.messages);
     final canDraft = !widget.blocked && materials > 0;
-    final recommend = materials > 0 &&
-      (last['suggestStory'] == true || !_canAppend);
-    final chipsReady = !widget.blocked && _canAppend && _openingReady && !widget.reveal.isRevealing;
+    final recommend = materials > 0 && last['suggestStory'] == true;
+    final chipsReady = !widget.blocked && !widget.locked && _openingReady && !widget.reveal.isRevealing;
     return ColoredBox(color: AppColors.background, child: LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxHeight < 340;
       final content = Column(children: [
-        // 책 머리말과 책 소개 안내
+        // 책 머리말
         _bookHeading(),
-        if (widget.bookNotice.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
-          child: Row(children: [
-            Expanded(child: Text(widget.bookNotice, style: const TextStyle(fontSize: 11, height: 1.4, color: AppColors.mutedGreen))),
-            if (widget.onRetryBook != null) TextButton(onPressed: widget.blocked ? null : widget.onRetryBook,
-              child: const Text('다시 확인', style: TextStyle(fontSize: 11))),
-          ])),
         // 대화 기록: 사용자가 위로 스크롤하면 맨 아래 따라가기를 멈춘다
         Expanded(child: NotificationListener<ScrollMetricsNotification>(
           onNotification: (_) { if (_follow) _bottom(); return false; },
@@ -318,7 +312,7 @@ class _ConversationChatState extends State<ConversationChat> {
                     style: const TextStyle(fontSize: 12, color: AppColors.accentGreen, height: 1.5)))),
                 // 선택지 칩
                 if (choices.isNotEmpty && widget.onChoice != null && !recommend && _openingReady &&
-                    widget.pendingText == null)
+                    widget.pendingText == null && !widget.locked)
                   Align(alignment: Alignment.centerRight, child: Wrap(alignment: WrapAlignment.end, spacing: 7, runSpacing: 7,
                     children: [for (var i = 0; i < choices.length; i++) OutlinedButton(
                       key: ValueKey('conversation-choice-$i'),
@@ -332,17 +326,21 @@ class _ConversationChatState extends State<ConversationChat> {
                     ])),
               ]))))),
         )),
-        if (!_canAppend && materials == 0) const Padding(padding: EdgeInsets.symmetric(horizontal: 18),
-          child: Text('아직 남길 감상이 없어. 홈에서 새 이야기를 시작해 줘.', style: TextStyle(fontSize: 12, color: AppColors.mutedGreen))),
+        // 위기 안내로 멈춘 대화: 입력 대신 마치기만 남긴다
+        if (widget.locked) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(key: const ValueKey('conversation-finish'), onPressed: widget.onFinish,
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(46), shape: const StadiumBorder()),
+            child: const Text('대화 마치기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)))),
         // 이야기 만들기를 권할 때의 표시
         if (recommend && !widget.thinking && !widget.failed) const Align(alignment: Alignment.centerRight,
           child: Padding(padding: EdgeInsets.only(right: 26, top: 4),
             child: Text('🐸 개굴이 추천', key: ValueKey('conversation-story-recommendation'),
               style: TextStyle(fontSize: 11, color: AppColors.accentGreen, fontWeight: FontWeight.w600)))),
         // 아래 버튼: 다른 질문(또는 조금 더 이야기), 이야기 만들기
-        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 7), child: Row(children: [
+        if (!widget.locked) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 7), child: Row(children: [
           Expanded(flex: 2, child: OutlinedButton(
-            onPressed: widget.blocked || !_canAppend || !_openingReady ? null : () {
+            onPressed: widget.blocked || !_openingReady ? null : () {
               _follow = true;
               if (recommend && widget.onContinue != null) { widget.onContinue!(); } else { widget.onTopic(); }
             },
@@ -368,21 +366,21 @@ class _ConversationChatState extends State<ConversationChat> {
                 style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600))))),
         ])),
         // 입력창과 보내기 버튼
-        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Container(
+        if (!widget.locked) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Container(
           padding: const EdgeInsets.fromLTRB(15, 3, 5, 3),
           decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.lineGreen), borderRadius: BorderRadius.circular(25)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: TextField(key: const ValueKey('conversation-input'), controller: widget.controller, focusNode: _focus,
-              enabled: !widget.blocked && _canAppend, minLines: 1, maxLines: compact ? 2 : 4, maxLength: 1500,
+              enabled: !widget.blocked, minLines: 1, maxLines: compact ? 2 : 4, maxLength: 1500,
               keyboardType: TextInputType.multiline, textInputAction: TextInputAction.newline,
               style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.inkGreen),
-              decoration: InputDecoration(hintText: _canAppend ? '답변을 입력해 주세요' : '이야기 만들기로 남겨 줘',
+              decoration: InputDecoration(hintText: '답변을 입력해 주세요',
                 hintStyle: const TextStyle(fontSize: 13, color: AppColors.mutedGreen), counterText: '', isDense: true,
                 filled: false, border: InputBorder.none, enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none, disabledBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12)))),
             ValueListenableBuilder<TextEditingValue>(valueListenable: widget.controller, builder: (_, value, _) {
-              final enabled = !widget.blocked && _canAppend && _openingReady && value.text.trim().isNotEmpty;
+              final enabled = !widget.blocked && _openingReady && value.text.trim().isNotEmpty;
               return IconButton(tooltip: '답변 보내기', onPressed: enabled ? _send : null,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44), padding: const EdgeInsets.all(6),
                 icon: Container(width: 32, height: 32,
@@ -465,6 +463,38 @@ class _ConversationChatState extends State<ConversationChat> {
         ]))),
     ]));
 
+  /// 작성: 2026-11-30 19:24 · 박건준
+  /// 함수: _crisis
+  /// 목적: 위기 안내 메시지를 그린다. 캐릭터 연출(개굴이 그림·성격·이모지)
+  ///       없이 차분한 말풍선에 안내 글과 연락처를 둔다. 전화번호가 있는
+  ///       연락처는 누르면 전화 앱이 열린다.
+  /// 인자: message — 위기 안내 메시지(`content`, `contacts`)
+  /// 근거: 기획 — 최종기획서 4-1 위기 대응 "캐릭터 연출 off"
+  Widget _crisis(Map message) {
+    final contacts = message['contacts'] is List ? (message['contacts'] as List).whereType<Map>() : const <Map>[];
+    return Padding(padding: const EdgeInsets.only(bottom: 16), child: Container(
+      key: const ValueKey('conversation-crisis'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.lineGreen),
+        borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(message['content'] as String? ?? '', style: _messageStyle),
+        const SizedBox(height: 8),
+        for (final contact in contacts)
+          if (contact['dial'] is String)
+            TextButton.icon(
+              // → 외부 API: 전화 앱
+              onPressed: () => launchUrl(Uri(scheme: 'tel', path: contact['dial'] as String)),
+              style: TextButton.styleFrom(foregroundColor: AppColors.primary, alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(vertical: 6), minimumSize: const Size(0, 44)),
+              icon: const Icon(Icons.call_outlined, size: 18),
+              label: Text('${contact['label']} · ${contact['note']}', style: const TextStyle(fontSize: 13)))
+          else Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('${contact['label']} · ${contact['note']}',
+              style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkGreen))),
+      ])));
+  }
+
   /// 작성: 기존 개발팀
   /// 함수: _user
   /// 목적: 사용자 말풍선(오른쪽)을 그린다.
@@ -479,10 +509,10 @@ class _ConversationChatState extends State<ConversationChat> {
         child: SelectableText(text, style: _messageStyle)))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: _bubble
   /// 목적: 메시지 하나를 말풍선으로 그린다. "다른 질문" 요청은 작은 안내로,
-  ///       마지막 개굴이 답은 글자씩 보여 준다.
+  ///       위기 안내는 `_crisis`로, 마지막 개굴이 답은 글자씩 보여 준다.
   /// 인자: index — 메시지 순번
   ///       lastAi — 마지막 개굴이 메시지 순번
   ///       width — 대화 기록 너비
@@ -495,6 +525,7 @@ class _ConversationChatState extends State<ConversationChat> {
       }
       return _user(text);
     }
+    if (message['kind'] == 'crisis') return _crisis(message);
     final quote = message['quote'] as String? ?? '';
     // 답 전체가 대화다. 확인된 인용 구절은 문장 안 강조로만 보인다.
     // 예전의 따로 떨어진 인용 블록은 말풍선 위에 다시 보이지 않게 한다.

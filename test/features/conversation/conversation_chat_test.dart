@@ -6,13 +6,17 @@ import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-30 20:29 · 박건준
 /// 함수: main
-/// 목적: 대화 화면의 칩·입력·버튼 동작과 작은 화면 배치를 확인한다.
+/// 목적: 대화 화면의 칩·입력·버튼 동작, 작은 화면 배치, 위기 안내 잠금을
+///       확인한다.
 void main() {
   testWidgets('주제 칩과 직접 입력을 모두 쓸 수 있고 감상이 없으면 이야기 만들기가 꺼져 있다', (tester) async {
     final input = TextEditingController();
     final reveal = ReplyRevealController();
-    final messages = conversationOpening('테스트 책');
+    final messages = <Map>[{'role': 'assistant', 'kind': 'opening', 'greeting': '왔구나!',
+      'content': '오늘은 어떤 이야기부터 해 볼까?',
+      'choices': conversationOpeningChoices.map((choice) => choice.toMap()).toList()}];
     reveal.show(id: 'first', text: messages.first['content'] as String, animate: false);
     var selected = -1, sent = 0, drafted = 0;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConversationChat(
@@ -76,6 +80,34 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('conversation-input')));
     await tester.enterText(find.byKey(const ValueKey('conversation-input')), '내 생각');
     expect(input.text, '내 생각');
+    await tester.pumpWidget(const SizedBox());
+    input.dispose(); reveal.dispose();
+  });
+
+  testWidgets('위기 안내로 잠기면 입력·칩 대신 대화 마치기와 연락처만 보인다', (tester) async {
+    final input = TextEditingController();
+    final reveal = ReplyRevealController();
+    var finished = 0;
+    final messages = <Map>[
+      {'role': 'assistant', 'content': '어떤 마음이었어?', 'choices': [const ConversationChoice('아쉬웠어').toMap()]},
+      {'role': 'user', 'content': '테스트 문장', 'kind': 'answer'},
+      {'role': 'assistant', 'kind': 'crisis', 'crisis': 2, 'content': '말해 줘서 고마워. 지금 많이 힘든 것 같아서 걱정돼.',
+        'contacts': [{'label': '자살예방상담전화 109', 'dial': '109', 'note': '24시간, 전화·문자'},
+          {'label': '마들랜(자살예방 SNS 상담)', 'dial': null, 'note': '카카오톡 채널 "마들랜" 또는 앱, 24시간'}]},
+    ];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConversationChat(
+      messages: messages, controller: input, reveal: reveal, poses: FrogPoseController(),
+      blocked: false, thinking: false, locked: true, onFinish: () => finished++,
+      onSend: () {}, onTopic: () {}, onDraft: () {}, onChoice: (_) {}))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('conversation-crisis')), findsOneWidget);
+    expect(find.textContaining('자살예방상담전화 109'), findsOneWidget);
+    expect(find.textContaining('마들랜'), findsOneWidget);
+    expect(find.byKey(const ValueKey('conversation-input')), findsNothing);
+    expect(find.byKey(const ValueKey('conversation-choice-0')), findsNothing);
+    expect(find.byKey(const ValueKey('conversation-make-story')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('conversation-finish')));
+    expect(finished, 1);
     await tester.pumpWidget(const SizedBox());
     input.dispose(); reveal.dispose();
   });

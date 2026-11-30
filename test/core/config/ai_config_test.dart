@@ -20,7 +20,7 @@ void main() {
   });
 
   test('Firebase가 준비되지 않으면 기능별 모델은 앱 안 기본값을 쓴다', () {
-    expect([AiModels.chat, AiModels.draft, AiModels.recipe, AiModels.recommendation],
+    expect([AiModels.draft, AiModels.recipe, AiModels.recommendation],
         everyElement(geminiModel));
   });
 }

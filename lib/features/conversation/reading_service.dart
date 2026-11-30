@@ -4,11 +4,13 @@ import 'gaegul_tone.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_ai/firebase_ai.dart' hide ServerException;
 import '../../core/config/ai_config.dart';
 import '../../core/analytics/app_events.dart';
 import '../../core/data/book_notes_repository.dart';
 import '../../core/data/firestore_paths.dart';
+import '../../core/data/session_repository.dart';
+import '../../core/server/server_api.dart';
 import '../library/shelf_repository.dart';
 import '../story/review_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -16,20 +18,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../story/review_version.dart';
 import '../story/story_details.dart';
 import 'conversation_turn.dart';
-import 'conversation_ai.dart';
-import 'book_conversation_context.dart';
 
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-30 20:29 · 박건준
 /// 클래스: ReadingApi
-/// 목적: 대화·이야기 요청 처리. 앱 안에서 Firestore와 Gemini를 직접 부른다.
-///       - start: 이야기 문서를 만들고 첫 메시지를 넣는다
-///       - chat: 사용자 말을 넣고 개굴이 답을 받아 저장한다
-///       - draft: 대화로 이야기 초안을 만든다
+/// 목적: 대화·이야기 요청 처리.
+///       - start: 이야기 문서를 만들고 서버 `startSession`으로 대화 세션을 연다
+///       - chat: 서버 `chatTurn`이 위기 판정·답 생성·저장을 한다
+///       - draft: 세션 메시지로 이야기 초안을 만든다(09단계에서 서버로 옮긴다)
 ///       - save: 이야기 제목·본문·형광펜·카드 설정을 저장한다
-///       같은 요청 id는 한 번만 처리하고, 생성 결과는 저장에 실패해도 이번
-///       실행 동안 기억해 다시 생성하지 않는다.
-/// 근거: 기획 — 최종기획서 3장 "AI 호출: 서버 경유". 07단계에서 서버로 옮긴다
+///       대화 메시지는 이야기 문서가 아니라 세션(`users/{uid}/sessions`)에 있고,
+///       `loadConversation`이 둘을 합쳐 화면에 준다.
+/// 근거: 기획 — 최종기획서 3장 "AI 호출: 서버 경유", 07단계 결정
 class ReadingApi {
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-29 16:22 · 박건준
@@ -45,90 +46,54 @@ class ReadingApi {
   static final Map<String, Future<void>> _running = {};
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 변수: _generated
-  /// 목적: 이번 실행에서 만든 AI 결과(요청별, 최대 20개). Firestore 저장이
+  /// 목적: 이번 실행에서 만든 초안(요청별, 최대 20개). Firestore 저장이
   ///       실패해도 다시 시도할 때 같은 결과를 쓴다.
   static final Map<String, Map<String, dynamic>> _generated = {};
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: clearReviewCache
-  /// 목적: 이야기 하나의 생성 결과와 책 배경 자료 기억을 지운다.
+  /// 목적: 이야기 하나의 초안 기억을 지운다.
   /// 인자: uid — 사용자 id
   ///       reviewId — 이야기 id
   static void clearReviewCache(String uid, String reviewId) {
     final prefix = '$uid/$reviewId/';
     _generated.removeWhere((key, _) => key.startsWith(prefix));
-    _contexts.remove('$uid/$reviewId');
   }
 
-  /// 작성: 기존 개발팀
-  /// 변수: _contexts
-  /// 목적: 이야기별 책 배경 자료 기억(최대 20개).
-  static final Map<String, BookConversationContext> _contexts = {};
-
-  /// 작성: 기존 개발팀
-  /// 변수: _contextLoads
-  /// 목적: 불러오는 중인 책 배경 자료. 같은 이야기 요청이 겹치면 함께 기다린다.
-  static final Map<String, Future<BookConversationContext>> _contextLoads = {};
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
-  /// 함수: prepareConversation
-  /// 목적: 이야기의 책 배경 자료를 준비한다.
-  ///       1. 연결된 서재 책을 찾는다(첫 메시지의 `bookDocumentId` 또는 책 문서의
-  ///          `reviewId`). 제목·저자가 이야기와 같을 때만 쓴다
-  ///       2. 책을 못 찾거나 8초 안에 읽지 못해도 대화는 그대로 이어 간다
-  ///       3. 카카오 검색으로 판본과 소개를 찾는다
+  /// 작성: 2026-11-30 19:21 · 박건준
+  /// 함수: loadConversation
+  /// 목적: 서버에서 이야기 문서와 그 대화 세션 메시지를 읽어 하나로 합친다.
+  ///       화면은 지금처럼 `messages`와 이야기 필드를 한 맵에서 읽는다.
+  ///       - `messages`: 세션 메시지(순서대로). 세션이 아직 없으면 빈 목록
+  ///       - `crisisLocked`: 위기 안내로 대화가 잠겼으면 true
   /// 인자: uid — 사용자 id
   ///       reviewId — 이야기 id
-  ///       review — 이야기 문서 필드
-  ///       bookId — 서재 책 문서 id. 모르면 null
-  ///       refresh — 기억한 자료를 버리고 다시 찾으면 true
-  /// 반환: 책 배경 자료. 로그인 계정이 바뀌면 `StateError('signed out')`
-  static Future<BookConversationContext> prepareConversation({required String uid,
-    required String reviewId, required Map<String, dynamic> review, String? bookId,
-    bool refresh = false}) async {
-    if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
-    final key = '$uid/$reviewId';
-    if (refresh) _contexts.remove(key);
-    if (_contexts.containsKey(key)) return _contexts[key]!;
-    if (_contextLoads.containsKey(key)) return _contextLoads[key]!;
-    Future<BookConversationContext> load() async {
-      final source = <String, dynamic>{'title': review['bookTitle'], 'author': review['author']};
-      final messages = review['messages'];
-      final first = messages is List && messages.isNotEmpty && messages.first is Map
-          ? messages.first as Map : const <String, dynamic>{};
-      final linked = bookId ?? (first['bookDocumentId'] is String ? first['bookDocumentId'] as String : null);
-      final books = ShelfRepository().books(uid);
-      try {
-        Map<String, dynamic>? book;
-        if (linked != null && linked.isNotEmpty && !linked.contains('/')) {
-          book = (await books.doc(linked).get(const GetOptions(source: Source.server))
-              .timeout(const Duration(seconds: 8))).data();
-        } else {
-          final matches = await books.where('reviewId', isEqualTo: reviewId).limit(2)
-              .get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 8));
-          if (matches.docs.length == 1) book = matches.docs.single.data();
-        }
-        if (book != null && book['title'] == review['bookTitle'] && book['author'] == review['author']) {
-          source.addAll(book);
-        }
-      } on FirebaseException {
-      // 서재 책이 없거나 지워졌어도 저장된 대화를 지우지 않는다
-      } on TimeoutException {
-      // 예전 기록은 제목·저자가 정확히 같을 때 계속 연결된다
-      }
-      if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
-      // → 로직 이동: BookConversationContextLoader.load()
-      final result = await BookConversationContextLoader().load(source);
-      if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
-      if (_contexts.length >= 20) _contexts.remove(_contexts.keys.first);
-      _contexts[key] = result;
-      return result;
+  /// 반환: 합친 맵. 이야기 문서가 없으면 null
+  static Future<Map<String, dynamic>?> loadConversation(String uid, String reviewId) async {
+    final snap = await ReviewRepository().reviews(uid).doc(reviewId).get(const GetOptions(source: Source.server));
+    final review = snap.data();
+    if (review == null) return null;
+    final sessionId = review['sessionId'] is String ? review['sessionId'] as String : reviewId;
+    final session = await SessionRepository().read(uid, sessionId);
+    return {...review, 'messages': session.messages, 'crisisLocked': session.locked};
+  }
+
+  /// 작성: 2026-11-30 19:21 · 박건준
+  /// 함수: endSession
+  /// 목적: 대화 세션을 마친다(서버가 여운 질문과 최종 요약을 저장한다). 대화
+  ///       화면을 떠날 때와 초안을 만들 때 부른다. 실패해도 화면 흐름을 막지
+  ///       않도록 오류를 밖으로 던지지 않는다.
+  /// 인자: sessionId — 세션 id
+  static Future<void> endSession(String sessionId) async {
+    try {
+      // → 외부 API: 서버 endSession
+      await ServerApi.call('endSession', {'sessionId': sessionId});
+    } catch (e) {
+      if (kDebugMode) debugPrint('[READING_AI] endSession 실패 ${e.runtimeType}');
     }
-    final work = load();
-    _contextLoads[key] = work;
-    try { return await work; } finally { _contextLoads.remove(key); }
   }
 
   /// 작성: 기존 개발팀
@@ -171,20 +136,22 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: _call
-  /// 목적: 요청 동작별로 이야기 문서를 바꾼다.
-  ///       - start: 문서가 이미 있으면 아무것도 하지 않는다. 없으면 책 문서를
-  ///         확인하고 첫 메시지와 함께 트랜잭션으로 만든다. 책 대화면
-  ///         `bookNotes/{bookId}/sessions/{reviewId}` 연결도 쓴다
-  ///       - 그 밖: 문서 버전(`revision`·`createdAt`)이 요청과 같은지 확인하고,
-  ///         같은 요청 id면 건너뛴다. 저장을 마친 이야기는 save만 받는다
+  /// 목적: 요청 동작별로 처리한다.
+  ///       - start: 이야기 문서가 없으면 책 문서를 확인하고 트랜잭션으로 만든다
+  ///         (`sessionId` = 이야기 id, `bookNotes/{bookId}/sessions/{reviewId}`
+  ///         연결도). 그 뒤 서버 `startSession`으로 세션과 첫 메시지를 만든다
+  ///       - 그 밖: 문서 버전(`revision`·`createdAt`)이 요청과 같은지 확인한다.
+  ///         저장을 마친 이야기는 save만 받는다
+  ///       - chat: 서버 `chatTurn`에 보낸다(위기 판정·답 생성·저장은 서버).
+  ///         다시 보낼 때는 같은 requestId를 써서 한 번만 처리된다. 이야기
+  ///         문서는 바꾸지 않는다
   ///       - save: 제목(150자)·본문(12,000자)·상태·형광펜·카드 설정·내 말을
   ///         검사해 쓴다
-  ///       - chat: 사용자 말(1,500자)과 고른 선택지를 검사해 넣고, 책 배경
-  ///         자료·성격으로 개굴이 답을 받아 붙인다
-  ///       - draft: 실제 감상만으로 이야기 초안을 만든다
-  ///       마지막에 트랜잭션으로 버전을 다시 확인하고 `revision`을 1 올려 쓴다.
+  ///       - draft: 세션을 마치고(기다리지 않음) 실제 감상만으로 초안을 만든다
+  ///       save·draft는 마지막에 트랜잭션으로 버전을 다시 확인하고 `revision`을
+  ///       1 올려 쓴다.
   ///       초안 프롬프트 규칙:
   ///       - 사용자가 실제로 말한 감상만 1인칭 글로 잇는다. 개굴이의 질문·
   ///         해석·반대 의견, 고르지 않은 선택지는 사용자 생각으로 쓰지 않는다
@@ -202,65 +169,62 @@ class ReadingApi {
     if (p['action'] == 'draft') onDraftProgress?.call(StoryDraftStage.collecting);
     final ref = ReviewRepository().reviews(uid).doc(p['reviewId'] as String);
     _trace('FIRESTORE_READ_BEGIN');
-    final snap = await ref.get(const GetOptions(source: Source.server));
+    final old = p['action'] == 'start'
+        ? (await ref.get(const GetOptions(source: Source.server))).data()
+        : await loadConversation(uid, ref.id);
     _trace('FIRESTORE_READ_OK');
-    final old = snap.data(); final action = p['action'];
+    final action = p['action'];
+    final tone = await GaegulTone.load(); // 사용자가 고른 개굴이 성격(기기 저장)
     if (action == 'start') {
-      // 같은 시작 요청을 다시 보내도 진행 중인 대화를 처음으로 되돌리지 않는다
-      if (old != null) {
-        if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
-        return;
-      }
-      var title = (p['bookTitle'] as String? ?? '').trim();
-      var author = (p['author'] as String? ?? '').trim();
       final bookId = p['bookId'] as String?;
-      DocumentReference<Map<String, dynamic>>? bookRef;
-      if (bookId != null) {
-        if (bookId.isEmpty || bookId.contains('/') || bookId.length > 1500) throw StateError('책 연결 정보를 확인해 주세요.');
-        bookRef = ShelfRepository().books(uid).doc(bookId);
+      if (bookId == null || bookId.isEmpty || bookId.contains('/') || bookId.length > 1500) {
+        throw StateError('책 연결 정보를 확인해 주세요.');
+      }
+      if (old == null) {
+        final bookRef = ShelfRepository().books(uid).doc(bookId);
         final book = (await bookRef.get(const GetOptions(source: Source.server))).data();
         if (book == null) throw StateError('책장에서 이 책을 찾지 못했어요.');
-        title = book['title'] as String;
-        author = book['author'] as String;
-      }
-      if (title.isEmpty || title.length > 500 || author.length > 1000) {
-        throw StateError('책 제목과 저자 정보를 확인해 주세요.');
-      }
-      final opening = conversationOpening(title, bookDocumentId: bookId);
-      await prepareConversation(uid: uid, reviewId: ref.id,
-          review: {'bookTitle': title, 'author': author, 'messages': opening}, bookId: bookId);
-      final linkedBookRef = bookRef;
-      final notes = linkedBookRef == null ? null
-          : BookNotesRepository().note(uid, bookId!);
-      // 이야기 문서와 책별 대화 연결을 한 트랜잭션으로 만든다
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final current = await tx.get(ref);
-        if (current.exists) return;
-        final book = linkedBookRef == null ? null : await tx.get(linkedBookRef);
-        final parent = notes == null ? null : await tx.get(notes);
-        if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요.');
-        if (linkedBookRef != null && (book == null || !book.exists)) throw StateError('책장에서 이 책을 찾지 못했어요.');
-        tx.set(ref, {'bookTitle': title, 'author': author,
-          'title': '', 'body': '', 'status': 'chat', 'revision': 1, 'messages': opening,
-          'createdAt': FieldValue.serverTimestamp(), 'updatedAt': FieldValue.serverTimestamp(),
-          'lastRequestId': p['requestId']});
-        if (notes != null) {
-          if (parent == null || !parent.exists) tx.set(notes, {'page': 0, 'total': 0, 'updatedAt': FieldValue.serverTimestamp()});
-          tx.set(FirestorePaths.child(notes, FirestorePaths.sessions).doc(ref.id), {'reviewId': ref.id, 'createdAt': FieldValue.serverTimestamp()});
+        final title = (book['title'] as String? ?? '').trim();
+        final author = (book['author'] as String? ?? '').trim();
+        if (title.isEmpty || title.length > 500 || author.length > 1000) {
+          throw StateError('책 제목과 저자 정보를 확인해 주세요.');
         }
-      }); return;
+        final notes = BookNotesRepository().note(uid, bookId);
+        // 이야기 문서와 책별 대화 연결을 한 트랜잭션으로 만든다. 대화 메시지는
+        // 서버가 세션에 쓴다(세션 id는 이야기 id와 같다)
+        await FirebaseFirestore.instance.runTransaction((tx) async {
+          final current = await tx.get(ref);
+          if (current.exists) return;
+          final latest = await tx.get(bookRef);
+          final parent = await tx.get(notes);
+          if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요.');
+          if (!latest.exists) throw StateError('책장에서 이 책을 찾지 못했어요.');
+          tx.set(ref, {'bookTitle': title, 'author': author, 'sessionId': ref.id,
+            'title': '', 'body': '', 'status': 'chat', 'revision': 1,
+            'createdAt': FieldValue.serverTimestamp(), 'updatedAt': FieldValue.serverTimestamp(),
+            'lastRequestId': p['requestId']});
+          if (!parent.exists) tx.set(notes, {'page': 0, 'total': 0, 'updatedAt': FieldValue.serverTimestamp()});
+          tx.set(FirestorePaths.child(notes, FirestorePaths.sessions).doc(ref.id),
+              {'reviewId': ref.id, 'createdAt': FieldValue.serverTimestamp()});
+        });
+      }
+      if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
+      // → 외부 API: 서버 startSession(이미 있는 세션이면 그대로 돌려준다)
+      await ServerApi.call('startSession', {'reviewId': ref.id, 'bookId': bookId, 'tone': tone.id});
+      return;
     }
     if (old == null) throw StateError('대화 기록을 찾지 못했어요.');
     final expected = ReviewVersion.fromMap({
       'revision': p['revision'], 'createdAt': p['expectedCreatedAt'],
     });
     expected.requireSameCreation(old);
-    if (old['lastRequestId'] == p['requestId']) return;
+    if (action != 'chat' && old['lastRequestId'] == p['requestId']) return;
     expected.requireUnchanged(old);
     if (old['status'] == 'completed' && action != 'save') {
       throw StateError('완성한 독후감은 수정하기에서 고쳐 주세요.');
     }
     final messages = (old['messages'] as List).map((m) => Map<String, dynamic>.from(m as Map)).toList();
+    final sessionId = old['sessionId'] is String ? old['sessionId'] as String : ref.id;
     Map<String, dynamic> changes;
     if (action == 'save') {
       final title = (p['title'] as String).trim(); final body = (p['body'] as String).trim();
@@ -277,42 +241,19 @@ class ReadingApi {
         changes['storyDetails'] = details.toMap();
       }
     } else if (action == 'chat') {
-      if (!canAppendConversationTurn(messages)) throw StateError('대화를 충분히 나눴어. 이제 이야기로 남겨 볼까?');
-      final cached = _generated[key];
-      if (cached != null) {
-        changes = cached;
-      } else {
-        final text = (p['message'] as String? ?? '').trim();
-        if (text.isEmpty || text.length > 1500) throw StateError('답변은 1~1500자로 입력해 주세요.');
-        var kind = text == conversationQuestionRequest ? 'skip'
-            : text == conversationContinueRequest ? 'continue'
-            : isUncertainConversationAnswer(text) ? 'unsure' : 'answer';
-        final choiceIndex = p['choiceIndex'];
-        if (choiceIndex != null) {
-          final last = messages.lastWhere((message) => message['role'] == 'assistant');
-          final choices = conversationChoices(last);
-          if (choiceIndex is! int || choiceIndex < 0 || choiceIndex >= choices.length ||
-              choices[choiceIndex].value != text || choices[choiceIndex].kind == 'compose') {
-            throw StateError('선택지가 바뀌었어. 대화를 다시 열고 골라 줘.');
-          }
-          kind = choices[choiceIndex].kind;
-        }
-        messages.add({'role': 'user', 'content': text, 'kind': kind});
-        final context = await prepareConversation(
-            uid: uid, reviewId: ref.id, review: old);
-        final tone = await GaegulTone.load(); // 사용자가 고른 개굴이 성격(기기 저장)
-        // → 로직 이동: requestConversationReply()
-        final reply = await requestConversationReply(messages: messages,
-            context: context, tone: tone.id);
-        if (FirebaseAuth.instance.currentUser?.uid != uid) throw StateError('signed out');
-        reply['tone'] = tone.id; // 말풍선마다 어떤 개굴이가 말했는지 남긴다
-        messages.add(reply);
-        changes = {'messages': messages, 'status': 'chat'};
-        if (_generated.length >= 20) _generated.remove(_generated.keys.first);
-        _generated[key] = changes;
-      }
+      if (old['crisisLocked'] == true) throw StateError('오늘 대화는 여기서 멈췄어. 대화 마치기를 눌러 줘.');
+      final text = (p['message'] as String? ?? '').trim();
+      if (text.isEmpty || text.length > 1500) throw StateError('답변은 1~1500자로 입력해 주세요.');
+      // 같은 요청을 다시 보내면 같은 requestId를 써서 서버가 한 번만 처리한다
+      // → 외부 API: 서버 chatTurn
+      await ServerApi.call('chatTurn', {'sessionId': sessionId, 'message': text,
+        'choiceIndex': ?p['choiceIndex'], 'tone': tone.id},
+        requestId: p['requestId'] as String, timeout: const Duration(seconds: 60));
+      return;
     } else if (action == 'draft') {
       if (!messages.any(isStoryUserMessage)) throw StateError('생각이나 느낌을 먼저 들려줘. 그 말로 이야기를 만들어 줄게.');
+      // 초안을 만들 때 대화 세션을 마친다(여운 질문 저장). 기다리지 않는다
+      unawaited(endSession(sessionId));
       final cached = _generated[key];
       if (cached != null) { changes = cached; }
       else {
@@ -428,27 +369,30 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: canRetry
   /// 목적: 같은 요청을 다시 보내면 해결될 수 있는 오류인지 판단한다. 입력·기록
   ///       충돌(`StateError`)은 다시 보내도 같으므로 입력 잠금을 푼다.
   /// 인자: e — 받은 오류
   /// 반환: 다시 보낼 만하면 true
-  static bool canRetry(Object e) => e is! StateError;
+  static bool canRetry(Object e) => e is! StateError && !(e is ServerException &&
+      const ['invalid-argument', 'failed-precondition', 'not-found', 'unauthenticated'].contains(e.code));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: conversationError
   /// 목적: 대화 중 오류를 개굴이 말투(반말) 안내로 바꾼다. 사용자가 쓴 말은
   ///       화면에 남아 있다고 알린다.
   /// 인자: e — 받은 오류
   /// 반환: 안내 문구
   static String conversationError(Object e) {
+    if (e is ServerException) return e.message;
     if (e is StateError) {
       if (e.message == 'signed out') return '로그인이 바뀌었어. 홈에서 다시 열어 줘.';
       if (e.message == 'missing') return '이 대화를 찾지 못했어. 홈에서 다시 열어 줄래?';
       return e.message.toString();
     }
     if (e is TimeoutException) return '답이 늦어서 잠깐 멈췄어. 네 말은 이 화면에 그대로 있어.';
-    if (e is ConversationReplyFormatException) return '내 말을 잘 잇지 못했어. 네 답은 그대로 두었으니 다시 보내 줘.';
     if (e is FirebaseException && e.code == 'permission-denied') {
       return '대화를 저장할 수 없었어. 네 말은 이 화면에 그대로 있어.';
     }
@@ -456,14 +400,14 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: error
   /// 목적: 요청 오류를 화면 안내 문구로 바꾼다. App Check·권한·연결·API
   ///       설정·지역·사용 한도·모델 없음·안전 차단 등을 글자로 구분한다.
   /// 인자: e — 받은 오류
   /// 반환: 안내 문구
   static String error(Object e) {
-    if (e is ConversationReplyFormatException) return '답변을 제대로 정리하지 못했어. 네 말은 남아 있으니 다시 보내기를 눌러 줘.';
+    if (e is ServerException) return e.message;
     if (e is FormatException) return '요약·독후감·한줄평을 완성하지 못했어요. 같은 요청을 다시 시도해 주세요.';
     if (e is StateError) {
       if (e.message == 'signed out') return '로그인 계정이 바뀌었어요. 홈에서 다시 로그인해 주세요.';

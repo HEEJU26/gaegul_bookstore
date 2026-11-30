@@ -11,7 +11,6 @@ import '../conversation/reading_pages.dart';
 import '../library/shelf_repository.dart';
 import '../profile/profile_photo.dart';
 import 'first_book_home.dart';
-import '../conversation/conversation_turn.dart';
 import '../recipe/recipe_pot_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
@@ -871,7 +870,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-11-30 20:29 · 박건준
   /// 함수: _findLatest
   /// 목적: 이 책으로 이어 갈 대화를 서버에서 찾는다.
   ///       1. 책의 처음 `reviewId` 대화를 읽는다
@@ -918,10 +917,11 @@ class _StoryLauncherState extends State<_StoryLauncher> {
         });
       DateTime? lastTalkAt;
       for (final doc in active) {
-        final data = doc.data()!;
-        final raw = data['messages'];
-        final time = data['updatedAt'];
-        if (raw is List && raw.whereType<Map>().any(isConversationMaterial) && time is Timestamp) {
+        // 대화 미리보기는 서버(`chatTurn`)가 이야기 문서에 남긴다
+        final preview = doc.data()!['conversationPreview'];
+        final time = preview is Map ? preview['lastTalkAt'] : null;
+        final materials = preview is Map ? preview['materialCount'] : null;
+        if (materials is int && materials > 0 && time is Timestamp) {
           lastTalkAt = time.toDate().toLocal();
           break; // `active`는 이미 최근순이다
         }
@@ -930,9 +930,9 @@ class _StoryLauncherState extends State<_StoryLauncher> {
       setState(() {
         _lastTalkAt = lastTalkAt;
         _resumeId = active.isEmpty ? null : active.first.id;
-        final raw = active.isEmpty ? null : active.first.data()?['messages'];
-        final words = raw is List ? raw.whereType<Map>().where(isConversationMaterial).toList() : <Map>[];
-        _resumePreview = words.isEmpty ? null : words.last['content'] as String?;
+        final preview = active.isEmpty ? null : active.first.data()?['conversationPreview'];
+        final words = preview is Map ? preview['lastUserWords'] : null;
+        _resumePreview = words is String && words.trim().isNotEmpty ? words : null;
         _sessionsReady = sessionsReady;
         _lookupWarning = warning;
         _loadError = null;

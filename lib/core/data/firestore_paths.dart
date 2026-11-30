@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// 작성: 2026-11-29 16:20 · 박건준
+/// 수정: 2026-11-30 19:21 · 박건준
 /// 클래스: FirestorePaths
 /// 목적: 앱이 쓰는 Firestore 경로를 한곳에서 정한다. 화면·서비스 코드는
 ///       `collection(...)`을 직접 쓰지 않고 이 클래스나 저장소 클래스
@@ -11,20 +12,23 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 ///       - `users/{uid}/reviews`: 이야기(대화·카드)
 ///       - `users/{uid}/bookNotes/{bookId}`: 책 노트. 아래에 `sessions`(그
 ///         책의 대화 연결), `predictions`(다음 이야기 예상)
-///       - `users/{uid}/sessions`, `users/{uid}/savedQuotes`: 지금은 쓰는
-///         화면이 없다. 탈퇴 때 함께 지운다
+///       - `users/{uid}/sessions/{sessionId}`: 대화 세션(서버가 쓰고 앱은
+///         읽기·탈퇴 때 삭제만). 아래에 `messages`
+///       - `users/{uid}/savedQuotes`: 지금은 쓰는 화면이 없다. 탈퇴 때 지운다
 ///       - `bookDossiers/{bookId}`: 책 배경 자료(서버가 쓰고 앱은 읽기만)
 /// 근거: 기획 — 최종기획서 5장 Firestore 구조, 04단계 경로 이전 표
 ///       (`readingUsers`·`readingProfiles` → `users`)
 abstract final class FirestorePaths {
   /// 작성: 2026-11-29 16:20 · 박건준
-  /// 변수: users, books, reviews, bookNotes, sessions, predictions
+  /// 수정: 2026-11-30 19:21 · 박건준
+  /// 변수: users, books, reviews, bookNotes, sessions, messages, predictions
   /// 목적: 모음 이름.
   static const users = 'users'; // 사용자 문서
   static const books = 'books'; // 서재 책
   static const reviews = 'reviews'; // 이야기
   static const bookNotes = 'bookNotes'; // 책 노트
-  static const sessions = 'sessions'; // 대화 연결
+  static const sessions = 'sessions'; // 대화 세션, 책 노트 아래에서는 대화 연결
+  static const messages = 'messages'; // 세션 메시지
   static const predictions = 'predictions'; // 다음 이야기 예상
 
   /// 작성: 2026-11-29 16:20 · 박건준
@@ -35,13 +39,17 @@ abstract final class FirestorePaths {
   static const bookDossiers = 'bookDossiers'; // 책 배경 자료(서버 전용 쓰기)
 
   /// 작성: 2026-11-29 16:20 · 박건준
-  /// 변수: userCollections, bookNoteCollections
+  /// 변수: userCollections, childCollections
   /// 목적: 탈퇴 때 지우는 하위 모음 목록.
-  ///       `userCollections`는 `users/{uid}` 아래, `bookNoteCollections`는
-  ///       `users/{uid}/bookNotes/{bookId}` 아래 모음이다. 새 하위 모음을
-  ///       만들면 여기에도 넣는다.
+  ///       `userCollections`는 `users/{uid}` 아래 모음이고,
+  ///       `childCollections`는 그 모음의 문서마다 아래에 있는 모음이다
+  ///       (책 노트의 예측·대화 연결, 세션의 메시지). 새 하위 모음을 만들면
+  ///       여기에도 넣는다.
   static const userCollections = [books, reviews, bookNotes, sessions, savedQuotes];
-  static const bookNoteCollections = [predictions, sessions]; // 책 노트 아래
+  static const childCollections = { // 모음 이름 → 문서 아래 모음
+    bookNotes: [predictions, sessions],
+    sessions: [messages],
+  };
 
   /// 작성: 2026-11-29 16:20 · 박건준
   /// 함수: _db

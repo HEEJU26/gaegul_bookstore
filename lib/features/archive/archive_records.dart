@@ -185,17 +185,16 @@ String archiveStoryTitle(ArchiveDocument story) => story.text('title').isNotEmpt
   ? story.text('title') : story.text('status') == 'chat' ? '나누던 이야기 이어가기' : '제목 없는 이야기';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-30 20:29 · 박건준
 /// 함수: archiveUserWords
-/// 목적: 이야기의 마지막 사용자 말을 꺼낸다.
+/// 목적: 이야기의 마지막 사용자 말을 꺼낸다. 대화 메시지는 세션에 있으므로
+///       서버가 이야기 문서에 남긴 미리보기(`conversationPreview.lastUserWords`)를
+///       쓴다.
 /// 인자: story — 이야기 문서
 /// 반환: 마지막 사용자 말. 없으면 빈 문자열
 String archiveUserWords(ArchiveDocument story) {
-  final messages = story.data['messages'];
-  if (messages is! List) return '';
-  for (final message in messages.reversed.whereType<Map>()) {
-    if (message['role'] == 'user' && archiveText(message['content']).isNotEmpty) return archiveText(message['content']);
-  }
-  return '';
+  final preview = story.data['conversationPreview'];
+  return preview is Map ? archiveText(preview['lastUserWords']) : '';
 }
 
 /// 작성: 기존 개발팀

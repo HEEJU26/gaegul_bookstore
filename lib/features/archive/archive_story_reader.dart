@@ -311,7 +311,6 @@ class _StoryPagerState extends State<_StoryPager> {
     final group = widget.group;
     final storedBody = story.text('body');
     final body = storedBody.trim().isNotEmpty ? storedBody : archiveUserWords(story);
-    final messages = story.data['messages'];
     return SingleChildScrollView(key: PageStorageKey('archive-story-${story.id}'),
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 340),
@@ -320,7 +319,6 @@ class _StoryPagerState extends State<_StoryPager> {
           cardCaption: '${index + 1}번째 이야기 카드',
           details: StoryDetails.read(story.data['storyDetails']),
           style: StoryCardStyle.read(story.data['storyStyle']),
-          messages: messages is List ? messages : const [],
           highlights: StoryHighlight.read(story.data['highlights'], storedBody)))));
   }
 }
