@@ -38,6 +38,17 @@ abstract final class FirestorePaths {
   static const ids = '_ids'; // 자동 id를 만들 때만 쓰는 이름(읽거나 쓰지 않는다)
   static const bookDossiers = 'bookDossiers'; // 책 배경 자료(서버 전용 쓰기)
 
+  /// 작성: 2026-11-30 22:40 · 박건준
+  /// 변수: memoryChunks, memoryBlocks, serverDeletedCollections
+  /// 목적: 서버 전용 개인 기억 모음 이름(`users/{uid}` 아래). 앱은 규칙으로
+  ///       읽지도 지우지도 못한다. 회원탈퇴 때 앱이 사용자 문서를 지우면 서버
+  ///       `purgeMemory`가 이 모음을 지운다(`userCollections`에 넣지 않는다).
+  /// 근거: 기획 — 08단계 결정 "memoryChunks는 앱 읽기·쓰기 모두 거부. 탈퇴는
+  ///       서버 경로로 지운다"
+  static const memoryChunks = 'memoryChunks'; // 기억 청크(임베딩)
+  static const memoryBlocks = 'memoryBlocks'; // 사용자가 부정한 연결
+  static const serverDeletedCollections = [memoryChunks, memoryBlocks];
+
   /// 작성: 2026-11-29 16:20 · 박건준
   /// 변수: userCollections, childCollections
   /// 목적: 탈퇴 때 지우는 하위 모음 목록.

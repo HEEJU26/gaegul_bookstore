@@ -4,7 +4,7 @@ import 'package:gaegulbook/features/conversation/conversation_turn.dart';
 import 'package:gaegulbook/features/story/story_details.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-30 20:29 · 박건준
+/// 수정: 2026-11-30 22:41 · 박건준
 /// 함수: main
 /// 목적: 앱에 남은 대화 메시지 판단(감상 세기, 선택지 읽기)을 확인한다.
 ///       진행 규칙(인용·반대편·이야기 제안·답 형식 검사)은 07단계에서 서버로
@@ -29,13 +29,14 @@ void main() {
     'choices': conversationOpeningChoices.map((choice) => choice.toMap()).toList(),
   };
 
-  test('주제·건너뛰기·잘 모르겠어·더 이야기하기는 실제 감상으로 세지 않는다', () {
+  test('주제·건너뛰기·잘 모르겠어·더 이야기하기·연결 부정은 실제 감상으로 세지 않는다', () {
     final messages = <Map>[
       opening('테스트 책'),
       user(conversationOpeningChoices.first.value, kind: 'topic'),
       user(conversationQuestionRequest, kind: 'skip'),
       user('잘 모르겠어', kind: 'unsure'), user('모르겠어요...'),
       user(conversationContinueRequest, kind: 'continue'), user('응'), user('ㅋㅋㅋ'),
+      user(conversationConnectionDeny),
     ];
     expect(conversationMaterialCount(messages), 0);
     expect(storyUserWords(messages), isEmpty);

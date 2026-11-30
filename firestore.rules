@@ -3,6 +3,8 @@ rules_version = '2';
 // 개굴책방 Firestore 보안 규칙
 // - users/{uid}와 그 아래 books·reviews·bookNotes·savedQuotes는 본인만 읽고 쓴다
 // - users/{uid}/sessions(대화 세션·메시지)는 본인 읽기·삭제만, 쓰기는 서버만
+// - users/{uid}/memoryChunks·memoryBlocks(개인 기억)는 서버 전용. 회원탈퇴 때는
+//   사용자 문서가 지워지면 서버(purgeMemory)가 지운다
 // - bookDossiers는 로그인 사용자 읽기만 허용한다(쓰기는 서버만). 그 아래
 //   private(스포일러)는 앱이 읽지 못한다
 // - dossierRequests(dossier 다시 만들기 요청)는 서버 전용
@@ -37,6 +39,14 @@ service cloud.firestore {
       match /sessions/{document=**} {
         allow read, delete: if isOwner(uid);
         allow create, update: if false;
+      }
+
+      // 개인 기억(청크·막힌 연결): 서버 전용. 본인도 읽기·쓰기·삭제 모두 거부
+      match /memoryChunks/{document=**} {
+        allow read, write: if false;
+      }
+      match /memoryBlocks/{document=**} {
+        allow read, write: if false;
       }
     }
 

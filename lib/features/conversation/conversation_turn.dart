@@ -10,6 +10,14 @@
 const conversationQuestionRequest = '이 질문은 건너뛸게. 다른 질문을 해 줘.'; // "다른 질문" 버튼
 const conversationContinueRequest = '조금 더 이야기하고 싶어.'; // "더 이야기하기" 버튼
 
+/// 작성: 2026-11-30 22:40 · 박건준
+/// 변수: conversationConnectionDeny
+/// 목적: 연결 질문에 서버가 붙이는 "아니야" 선택지. 감상이 아니라 조작으로
+///       본다(이야기 카드에 넣지 않는다). 서버 `turn_rules.ts`의
+///       `CONNECTION_DENY`와 같은 문구다.
+/// 근거: 기획 — 08단계 결정 "선택지 '그건 좀 달라'"
+const conversationConnectionDeny = '그건 좀 달라';
+
 /// 작성: 기존 개발팀
 /// 변수: conversationDemoMode
 /// 목적: 시연 모드. `--dart-define`(`GAEGUL_CHAT_DEMO=true`)으로 켠다.
@@ -81,10 +89,11 @@ List<ConversationChoice> conversationChoices(Map message) => message['choices'] 
     : const [];
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-11-30 21:47 · 박건준
 /// 함수: isConversationControl
 /// 목적: 사용자 메시지가 감상이 아닌 조작인지 판단한다. 주제 칩·건너뛰기·
-///       더 이야기하기·잘 모르겠어, 짧은 맞장구(응·네·그래 등), ㅋㅋ·ㅠㅠ만
-///       있는 말은 조작으로 본다.
+///       더 이야기하기·잘 모르겠어·연결 부정("그건 좀 달라"), 짧은 맞장구
+///       (응·네·그래 등), ㅋㅋ·ㅠㅠ만 있는 말은 조작으로 본다.
 /// 인자: message — 메시지
 /// 반환: 조작이면 true. 글이 없어도 true
 bool isConversationControl(Map message) {
@@ -94,6 +103,7 @@ bool isConversationControl(Map message) {
   final plain = text.trim();
   final short = plain.replaceAll(RegExp(r'[.!?…ㅠㅜ\s]+$'), '').replaceAll(RegExp(r'\s+'), '');
   return plain == conversationQuestionRequest || plain == conversationContinueRequest ||
+      plain == conversationConnectionDeny ||
       conversationOpeningChoices.any((choice) => choice.value == plain || choice.label == plain) ||
       isUncertainConversationAnswer(plain) ||
       const ['다른질문', '다른질문해줘', '응', '응응', '네', '넵', '예', 'ㅇㅇ', '어',

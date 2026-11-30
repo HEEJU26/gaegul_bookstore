@@ -6,10 +6,10 @@ import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-30 20:29 · 박건준
+/// 수정: 2026-11-30 21:48 · 박건준
 /// 함수: main
-/// 목적: 대화 화면의 칩·입력·버튼 동작, 작은 화면 배치, 위기 안내 잠금을
-///       확인한다.
+/// 목적: 대화 화면의 칩·입력·버튼 동작, 작은 화면 배치, 위기 안내 잠금,
+///       연결 질문의 "그건 좀 달라" 칩을 확인한다.
 void main() {
   testWidgets('주제 칩과 직접 입력을 모두 쓸 수 있고 감상이 없으면 이야기 만들기가 꺼져 있다', (tester) async {
     final input = TextEditingController();
@@ -36,6 +36,28 @@ void main() {
     final draft = tester.widget<FilledButton>(find.byKey(const ValueKey('conversation-make-story')));
     expect(draft.onPressed, isNull);
     expect(drafted, 0);
+    await tester.pumpWidget(const SizedBox());
+    input.dispose(); reveal.dispose();
+  });
+
+  testWidgets('연결 질문의 "그건 좀 달라"는 기존 칩으로 보이고 눌러서 보낼 수 있다', (tester) async {
+    final input = TextEditingController();
+    final reveal = ReplyRevealController();
+    const text = "지난번 『어린 왕자』 이야기할 때 '친구를 도운 장면이 따뜻했어'라고 했잖아. 이번에도 그랬어?";
+    final messages = <Map>[{'role': 'assistant', 'kind': 'reply', 'questionType': 'connection', 'content': text,
+      'connection': 'session_old_0', 'choices': [const ConversationChoice('응 비슷했어').toMap(),
+        const ConversationChoice(conversationConnectionDeny).toMap(),
+        const ConversationChoice('잘 모르겠어', kind: 'unsure').toMap()]}];
+    reveal.show(id: 'reply', text: text, animate: false);
+    var selected = -1;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConversationChat(
+      messages: messages, controller: input, reveal: reveal, poses: FrogPoseController(),
+      blocked: false, thinking: false, onSend: () {}, onTopic: () {}, onDraft: () {},
+      onChoice: (index) => selected = index))));
+    await tester.pumpAndSettle();
+    expect(find.text(conversationConnectionDeny), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('conversation-choice-1')));
+    expect(selected, 1);
     await tester.pumpWidget(const SizedBox());
     input.dispose(); reveal.dispose();
   });

@@ -118,6 +118,21 @@ test('대화 세션·메시지는 본인이 읽고 지울 수만 있고 만들�
   await assertFails(getDoc(doc(bob, 'users/alice/sessions/s1')));
 });
 
+test('개인 기억(memoryChunks·memoryBlocks)은 본인도 읽고 쓰고 지우지 못한다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users/alice/memoryChunks/session_s1_0'), { text: '테스트' });
+    await setDoc(doc(ctx.firestore(), 'users/alice/memoryBlocks/session_s1_0'), { sessionId: 's1' });
+  });
+  const alice = env.authenticatedContext('alice').firestore();
+  for (const path of ['users/alice/memoryChunks/session_s1_0', 'users/alice/memoryBlocks/session_s1_0']) {
+    await assertFails(getDoc(doc(alice, path)));
+    await assertFails(setDoc(doc(alice, path), { text: '가짜' }));
+    await assertFails(deleteDoc(doc(alice, path)));
+  }
+  const bob = env.authenticatedContext('bob').firestore();
+  await assertFails(getDoc(doc(bob, 'users/alice/memoryChunks/session_s1_0')));
+});
+
 test('dossier 다시 만들기 요청은 앱이 읽고 쓰지 못한다', async () => {
   const db = env.authenticatedContext('alice').firestore();
   await assertFails(setDoc(doc(db, 'dossierRequests/9788936433598'), { uid: 'alice' }));
