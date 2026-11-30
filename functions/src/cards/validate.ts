@@ -5,7 +5,9 @@ import { Material } from './evidence';
  * 목적: 이야기 카드 작성 원칙 검증(서버). AI 출력이 사용자가 실제로 한 말만
  *       쓰는지 본다.
  *       - 인용(하루 카드 quotes, 책 카드 처음의 나·지금의 나·달라진 생각)은 한
- *         사용자 말의 연속 부분 문자열이어야 한다(공백만 맞춰 비교)
+ *         사용자 말의 연속 부분 문자열이어야 한다(공백만 맞춰 비교). 하루 카드
+ *         인용과 처음의 나·지금의 나는 한 말 전체를 문장부호나 조사만 틀리게
+ *         옮겼으면 그 말의 원문으로 바꿔 저장한다(`locateQuote`)
  *       - 글(한 줄·본문·섹션)에 개굴이 말이나 선택지 문구가 사용자 말에 없는
  *         채로 들어가면 안 된다(12자 이상 이어진 부분, 선택지는 통째로)
  *       - 글자 수 상한, 빈 섹션 없음
@@ -70,6 +72,58 @@ export function findSource(quote: string, materials: Material[]): Material | nul
   const q = spaced(quote);
   if ([...q].length < 2) return null;
   return materials.find((m) => spaced(m.said).includes(q)) ?? null;
+}
+
+/**
+ * 작성: 2026-12-01 02:37 · 박건준
+ * 변수: PARTICLES
+ * 목적: 인용을 바로잡을 때 서로 바뀌어도 되는 조사 글자. 뜻을 바꿀 수 있는
+ *       "도·만"과 부정("안·못")은 넣지 않는다.
+ */
+const PARTICLES = new Set([...'은는이가을를와과의에']);
+
+/**
+ * 작성: 2026-12-01 02:37 · 박건준
+ * 함수: particleSwaps
+ * 목적: 두 글(공백·문장부호 뺀 것)이 같은 길이이고 다른 글자가 조사끼리
+ *       바뀐 것뿐이면 바뀐 자리 수를, 아니면 -1을 돌려준다.
+ * 인자: a·b — 비교할 글
+ */
+function particleSwaps(a: string, b: string): number {
+  const x = [...a], y = [...b];
+  if (x.length !== y.length) return -1;
+  let swaps = 0;
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] === y[i]) continue;
+    if (!PARTICLES.has(x[i]) || !PARTICLES.has(y[i])) return -1;
+    swaps++;
+  }
+  return swaps;
+}
+
+/**
+ * 작성: 2026-12-01 02:37 · 박건준
+ * 함수: locateQuote
+ * 목적: 인용의 원문 위치를 찾는다. 이어진 원문이면 그대로 두고, 한 말
+ *       전체를 문장부호나 조사만 다르게 옮겼으면(공백·문장부호 뺀 글자가
+ *       같은 길이, 조사끼리 바뀐 자리 2곳 이하) 그 말의 원문으로 바꾼다.
+ *       글자를 넣거나 뺀 것(부정 "안" 등)은 바로잡지 않는다.
+ * 인자: quote — 인용
+ *       materials — 사용자 말
+ * 반환: 찾은 사용자 말과 저장할 원문. 없으면 null
+ * 근거: 실제 확인(try_card) — 모델이 "데미안은"을 "데미안이"로 옮기는 식으로
+ *       조사 하나를 바꿔 8번 중 3번 인용 검사에 걸렸다. 저장하는 글은 늘
+ *       사용자 원문이라 원칙은 그대로다
+ */
+export function locateQuote(quote: string, materials: Material[]): { source: Material; text: string } | null {
+  const exact = findSource(quote, materials);
+  if (exact) return { source: exact, text: spaced(quote) };
+  const q = bare(quote);
+  const source = materials.find((m) => {
+    const swaps = particleSwaps(q, bare(m.said));
+    return swaps >= 0 && swaps <= 2;
+  });
+  return source ? { source, text: spaced(source.said) } : null;
 }
 
 /**
@@ -153,7 +207,7 @@ export interface DailyContent {
  * 함수: validateDaily
  * 목적: 하루 카드 출력을 검증한다.
  *       - oneLine 1~80자, body 1~1,200자, comment 60자 이하·물음표 없음
- *       - quotes 1~3개, 각 2~120자, 사용자 말 원문 그대로
+ *       - quotes 1~3개, 각 2~120자, 사용자 말 원문 그대로(`locateQuote`)
  *       - oneLine·body에 개굴이 말·선택지가 베껴 들어가지 않음
  * 인자: raw — AI 응답 글
  *       materials — 사용자 말
@@ -169,14 +223,33 @@ export function validateDaily(raw: string, materials: Material[], forbidden: str
   const quotes = Array.isArray(o.quotes) ? o.quotes.filter((q): q is string => typeof q === 'string' && !!q.trim()) : [];
   if (quotes.length < 1 || quotes.length > 3) throw new CardFormatError('quotes: 1~3개');
   const located = quotes.map((q) => {
-    if ([...q.trim()].length > 120) throw new CardFormatError('quotes: 120자 넘음');
-    const source = findSource(q, materials);
-    if (!source) throw new CardFormatError('quotes: 사용자 원문 아님');
-    return { text: spaced(q), sessionId: source.sessionId, order: source.order };
+    const found = locateQuote(q, materials);
+    if (!found) throw new CardFormatError('quotes: 사용자 원문 아님');
+    if ([...found.text].length > 120) throw new CardFormatError('quotes: 120자 넘음');
+    return { text: found.text, sessionId: found.source.sessionId, order: found.source.order };
   });
   checkForbidden('oneLine', oneLine, forbidden, materials);
   checkForbidden('body', body, forbidden, materials);
   return { oneLine, body, comment, quotes: located };
+}
+
+/**
+ * 작성: 2026-12-01 02:35 · 박건준
+ * 함수: changeOrdered
+ * 목적: 달라진 생각의 전·후 순서를 본다. 다른 말이면 앞의 말이 전, 같은
+ *       말이면 그 말 안에서 전이 후보다 앞에 있고 겹치지 않아야 한다.
+ * 인자: b·before — 전 원문이 있는 말과 전 원문
+ *       a·after — 후 원문이 있는 말과 후 원문
+ *       index — 말의 순서
+ * 근거: 실제 확인(try_card) — "처음엔 무서웠는데 지금은 …라고 생각해"처럼 한
+ *       말에서 바뀐 생각을 밝히면 같은 말에서 전·후를 고른다
+ */
+function changeOrdered(b: Material, before: string, a: Material, after: string,
+  index: (m: Material) => number): boolean {
+  if (b !== a) return index(b) < index(a);
+  const said = spaced(b.said);
+  const at = said.indexOf(before);
+  return said.indexOf(after, at + before.length) >= 0;
 }
 
 /**
@@ -201,11 +274,13 @@ export interface BookContent {
  * 함수: validateBook
  * 목적: 책 카드 출력을 검증한다.
  *       - title 1~60자, summary 1~300자, body 1~2,000자
- *       - firstSelf·nowSelf: 서로 다른 사용자 말의 원문, 처음이 지금보다 앞
+ *       - firstSelf·nowSelf: 서로 다른 사용자 말의 원문(`locateQuote`), 처음이
+ *         지금보다 앞
  *       - 섹션: scene·comment는 늘, character·ifMe·change는 감상 7개 이상일
  *         때만. 빈 섹션은 넣지 않는다(각 300자 이하)
- *       - change: before·after 둘 다 있거나 둘 다 없음, 서로 다른 말의 원문,
- *         before가 after보다 앞
+ *       - change: before·after 둘 다 있거나 둘 다 없음, 사용자 말의 원문,
+ *         before가 after보다 앞(한 말 안에서 "처음엔 …했는데 지금은 …"처럼
+ *         밝힌 변화는 같은 말에서 before가 앞에 있고 겹치지 않으면 된다)
  *       - 글에 개굴이 말·선택지가 베껴 들어가지 않음(comment는 개굴이 말이라
  *         제외)
  * 인자: raw — AI 응답 글
@@ -220,10 +295,11 @@ export function validateBook(raw: string, materials: Material[], forbidden: stri
   const body = text(o, 'body', 2000, true);
   const index = (m: Material) => materials.indexOf(m);
   const quoteOf = (key: string) => {
-    const value = text(o, key, 160, true);
-    const source = findSource(value, materials);
-    if (!source) throw new CardFormatError(`${key}: 사용자 원문 아님`);
-    return { source, value: { text: spaced(value), sessionId: source.sessionId, order: source.order, date: source.date } };
+    const found = locateQuote(text(o, key, 160, true), materials);
+    if (!found) throw new CardFormatError(`${key}: 사용자 원문 아님`);
+    if ([...found.text].length > 160) throw new CardFormatError(`${key}: 160자 넘음`);
+    const { source } = found;
+    return { source, value: { text: found.text, sessionId: source.sessionId, order: source.order, date: source.date } };
   };
   const first = quoteOf('firstSelf');
   const now = quoteOf('nowSelf');
@@ -241,7 +317,9 @@ export function validateBook(raw: string, materials: Material[], forbidden: stri
     if (before) {
       const b = findSource(before, materials), a = findSource(after, materials);
       if (!b || !a) throw new CardFormatError('change: 사용자 원문 아님');
-      if (index(b) >= index(a)) throw new CardFormatError('change: 처음 생각이 나중 생각보다 앞이어야 함');
+      if (!changeOrdered(b, spaced(before), a, spaced(after), index)) {
+        throw new CardFormatError('change: 처음 생각이 나중 생각보다 앞이어야 함');
+      }
       sections.change = { before: spaced(before), after: spaced(after) };
     }
   }

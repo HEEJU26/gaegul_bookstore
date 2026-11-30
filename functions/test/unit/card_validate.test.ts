@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Material } from '../../src/cards/evidence';
-import { CardFormatError, checkForbidden, validateBook, validateDaily } from '../../src/cards/validate';
+import { CardFormatError, checkForbidden, locateQuote, validateBook, validateDaily } from '../../src/cards/validate';
 
 // 작성: 2026-12-01 02:45 · 박건준
 // 목적: 이야기 카드 작성 원칙 검증(인용 원문 일치, 금지 출처, 섹션 규칙)을
@@ -47,6 +47,25 @@ describe('하루 카드 검증', () => {
   });
 });
 
+describe('인용 바로잡기', () => {
+  const said = [m(1, '데미안은 친구라기보다 나를 비추는 거울 같은 사람이라고 생각해')];
+
+  it('한 말 전체를 조사 하나 틀리게 옮기면 그 말의 원문으로 바꿔 저장한다', () => {
+    const content = validateDaily(JSON.stringify({ oneLine: '거울 같은 친구', body: '데미안은 거울 같았다.', comment: '좋았어',
+      quotes: ['데미안이 친구라기보다 나를 비추는 거울 같은 사람이라고 생각해.'] }), said, []);
+    expect(content.quotes[0].text).toBe('데미안은 친구라기보다 나를 비추는 거울 같은 사람이라고 생각해');
+  });
+
+  it('뜻이 바뀌거나 여러 글자가 다르면 바로잡지 않고 거절한다', () => {
+    expect(locateQuote('데미안은 친구가 아니라 나를 비추는 거울이라고 생각해', said)).toBeNull();
+    expect(locateQuote('데미안은 친구라기보다 나를 비추는 거울 같은 사람이 아니라고 생각해', said)).toBeNull();
+    expect(locateQuote('데미안도 친구라기보다 나를 비추는 거울 같은 사람이라고 생각해', said)).toBeNull(); // 도·만은 뜻이 바뀐다
+    expect(locateQuote('데미안은 친구라기보다 나를 비추는 거울 같은 사람이라고 생각해!', said)?.text)
+      .toBe('데미안은 친구라기보다 나를 비추는 거울 같은 사람이라고 생각해'); // 문장부호만 다르면 원문으로
+    expect(locateQuote('나를 비추는 거울 같은', said)?.text).toBe('나를 비추는 거울 같은'); // 이어진 원문은 그대로
+  });
+});
+
 describe('책 카드 검증', () => {
   const book = (o: Record<string, unknown>) => JSON.stringify({ title: '영혜를 이해하기까지', summary: '답답함이 이해로 바뀌었다.',
     body: '처음엔 답답했다.\n\n끝내 영혜 편이 됐다.', firstSelf: '영혜가 고기를 거부하는 장면이 답답했어',
@@ -73,5 +92,13 @@ describe('책 카드 검증', () => {
       expect(() => validateBook(raw, materials, forbidden)).toThrow(CardFormatError);
     }
     expect(() => validateBook(book({ changeBefore: '답답했어' }), seven, forbidden)).toThrow(CardFormatError);
+  });
+
+  it('한 말 안에서 밝힌 변화는 같은 말의 앞부분을 전, 뒷부분을 후로 받는다(거꾸로면 거절)', () => {
+    const seven = [...materials, ...[4, 5, 6].map((i) => m(i, `생각 ${i}번`)), m(7, '처음엔 무서웠는데 지금은 고마운 사람이라고 생각해')];
+    const content = validateBook(book({ changeBefore: '처음엔 무서웠는데', changeAfter: '지금은 고마운 사람이라고 생각해' }), seven, forbidden);
+    expect(content.sections.change).toEqual({ before: '처음엔 무서웠는데', after: '지금은 고마운 사람이라고 생각해' });
+    expect(() => validateBook(book({ changeBefore: '지금은 고마운 사람이라고 생각해', changeAfter: '처음엔 무서웠는데' }), seven, forbidden))
+      .toThrow(CardFormatError);
   });
 });
