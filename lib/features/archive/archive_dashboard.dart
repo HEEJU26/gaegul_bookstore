@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'archive_book_style.dart';
 import 'archive_records.dart';
 import 'archive_story_reader.dart';
+import '../story/book_card_repository.dart';
 import '../story/daily_entry_repository.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
@@ -102,6 +103,9 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   /// 검색창을 열었는지, 이야기 읽기 화면을 여는 중인지
   bool _searchOpen = false, _openingGroup = false;
 
+  /// 책 카드(다 읽은 이야기) 구독. 다 만든 카드가 있는 서재 책을 표시한다
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _bookCards = BookCardRepository().cards(widget.uid).snapshots();
+
   /// 검색어 입력칸
   final _search = TextEditingController();
 
@@ -117,6 +121,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   @override void didUpdateWidget(covariant ArchiveDashboard old) {
     super.didUpdateWidget(old);
     if (old.uid != widget.uid) {
+      _bookCards = BookCardRepository().cards(widget.uid).snapshots();
       _search.clear(); _query = ''; _searchOpen = false; _filter = 'all'; _tab = widget.initialStories ? 1 : 0;
     }
   }
@@ -400,13 +405,25 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:26 · 박건준
   /// 함수: _storyCard
   /// 목적: 책별 이야기 묶음 카드(표지, 제목, 상태, 대표 이야기 제목·미리보기,
   ///       장 수). 두 장 이상이면 뒤에 종이를 한 장 더 겹쳐 그린다. 누르면 읽기
-  ///       화면을 연다.
+  ///       화면을 연다. 책 카드 구독으로 다 읽은 이야기 표시를 정한다
+  ///       (`_storyCardBody`).
   /// 인자: group — 이야기 묶음
-  Widget _storyCard(ArchiveStoryGroup group) {
+  Widget _storyCard(ArchiveStoryGroup group) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: _bookCards,
+    builder: (context, cards) => _storyCardBody(group, hasBookCard: group.book != null &&
+        (cards.data?.docs ?? const []).any((c) => c.data()['bookId'] == group.book!.id && c.data()['status'] == 'ready')));
+
+  /// 작성: 2026-12-01 02:24 · 박건준
+  /// 함수: _storyCardBody
+  /// 목적: 책별 이야기 묶음 카드 하나를 그린다. 다 읽은 이야기(책 카드)가
+  ///       있으면 "다 읽은 이야기" 표시를 붙인다.
+  /// 인자: group — 책별 이야기 묶음
+  ///       hasBookCard — 이 책의 책 카드가 있으면 true
+  Widget _storyCardBody(ArchiveStoryGroup group, {required bool hasBookCard}) {
     final story = group.representative;
     final complete = group.completedBook;
     final color = archiveBookColor(bookId: group.book?.id ?? group.key, reviewId: group.colorSeed);
@@ -433,6 +450,10 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
                   decoration: BoxDecoration(color: complete ? const Color(0xFFF1E7BB) : const Color(0xFFE6ECD9),
                     borderRadius: BorderRadius.circular(10)),
                   child: Text(status, style: const TextStyle(fontSize: 10, color: AppColors.primary))),
+                if (hasBookCard) Container(key: ValueKey('archive-book-card-${group.book!.id}'),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
+                  child: const Text('다 읽은 이야기', style: TextStyle(fontSize: 10, color: Colors.white))),
               ]),
               const SizedBox(height: 6),
               Text(archiveStoryTitle(story), maxLines: 2, overflow: TextOverflow.ellipsis,

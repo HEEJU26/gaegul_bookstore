@@ -46,13 +46,14 @@ class StoryCardStyle {
     'showChangedThought': showChangedThought, 'showFrogComment': showFrogComment};
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:04 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: read
-  /// 목적: 저장된 값을 읽어 설정으로 바꾼다. 값이 없으면 기본 설정이다.
+  /// 목적: 저장된 값을 읽어 설정으로 바꾼다. 값이 없거나 빈 맵(서버가 새 카드에
+  ///       넣는 처음 값)이면 기본 설정이다.
   /// 인자: value — 문서의 카드 설정 값
   /// 반환: 설정. 키 수·버전·타입·배경 범위가 맞지 않으면 `FormatException`
   static StoryCardStyle read(Object? value) {
-    if (value == null) return const StoryCardStyle();
+    if (value == null || value is Map && value.isEmpty) return const StoryCardStyle();
     if (value is! Map || value.length != 4 || value['version'] is! int || value['version'] != 1 ||
         value['background'] is! int || (value['background'] as int) < 0 ||
         (value['background'] as int) >= storyFrameColors.length || value['showChangedThought'] is! bool ||

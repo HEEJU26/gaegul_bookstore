@@ -39,6 +39,8 @@ void main() {
 
   test('예전 이야기는 기본 설정을 쓰고 형식이 틀린 설정은 거절한다', () {
     expect(StoryCardStyle.read(null).background, 0);
+    // 서버가 새 카드에 넣는 빈 설정은 기본 설정으로 읽는다
+    expect(StoryCardStyle.read(<String, dynamic>{}).background, 0);
     final legacy = details.toMap()..remove('thoughtBefore')..remove('thoughtAfter');
     expect(StoryDetails.read(legacy)!.hasChangedThought, isFalse);
     for (final bad in [

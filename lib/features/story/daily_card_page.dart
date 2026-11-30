@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
@@ -31,9 +30,12 @@ class DailyCardPage extends StatefulWidget {
   ///       entryId — 하루 카드 id
   ///       coverUrl — 책 표지 주소
   ///       build — 들어오면서 카드를 만들면 true
-  const DailyCardPage({super.key, required this.uid, required this.entryId, this.coverUrl = '', this.build = false});
+  ///       repository — 하루 카드 저장소(테스트에서 바꿔 넣을 때만 넘긴다)
+  const DailyCardPage({super.key, required this.uid, required this.entryId, this.coverUrl = '', this.build = false,
+    this.repository});
   final String uid, entryId, coverUrl;
   final bool build;
+  final DailyEntryRepository? repository;
 
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: createState
@@ -48,8 +50,9 @@ class DailyCardPage extends StatefulWidget {
 ///       관리한다.
 class _DailyCardPageState extends State<DailyCardPage> {
   /// 하루 카드 문서 구독
+  late final DailyEntryRepository _repository = widget.repository ?? DailyEntryRepository();
   late final Stream<DocumentSnapshot<Map<String, dynamic>>> _stream =
-      DailyEntryRepository().entry(widget.uid, widget.entryId).snapshots();
+      _repository.entry(widget.uid, widget.entryId).snapshots();
 
   /// `_requesting`: 서버에 만들기를 요청 중. `_saving`: 편집 저장 중.
   /// `_editing`: 한 줄·본문 고치는 중. `_dirty`: 저장하지 않은 편집이 있다.
@@ -135,9 +138,8 @@ class _DailyCardPageState extends State<DailyCardPage> {
     if (_saving) return;
     setState(() { _saving = true; _error = null; });
     try {
-      if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
-      // → 로직 이동: DailyEntryRepository.saveEdits()
-      await DailyEntryRepository().saveEdits(widget.uid, widget.entryId,
+      // → 로직 이동: DailyEntryRepository.saveEdits()(로그인 계정도 확인한다)
+      await _repository.saveEdits(widget.uid, widget.entryId,
           highlights: StoryHighlight.trimmed(_highlights, _body).map((h) => h.toMap()).toList(),
           style: _style.toMap(), oneLine: _oneLine, body: _body);
       if (mounted) setState(() { _dirty = false; _saveSequence++; });
@@ -192,7 +194,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
     if (!yes || !mounted) return;
     try {
       // → 로직 이동: DailyEntryRepository.delete()
-      await DailyEntryRepository().delete(widget.uid, widget.entryId);
+      await _repository.delete(widget.uid, widget.entryId);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => _error = ReadingApi.error(e));

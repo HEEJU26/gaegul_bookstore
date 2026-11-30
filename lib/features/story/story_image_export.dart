@@ -12,7 +12,7 @@ import '../../core/design/app_colors.dart';
 /// 목적: 이야기 카드를 PNG로 그려 휴대폰 사진에 저장한다.
 class StoryImageExport {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:26 · 박건준
   /// 함수: save
   /// 목적: 카드를 이미지로 저장한다.
   ///       1. 사진 저장 권한을 확인하고 없으면 요청한다
@@ -91,7 +91,7 @@ class StoryImageExport {
         if (bytes == null) throw StateError('이미지를 만들지 못했어요. 다시 시도해 주세요.');
         // → 외부 API: 기기 사진 저장소(gal)
         await Gal.putImageBytes(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-          name: 'gaegul_story_${DateTime.now().microsecondsSinceEpoch}');
+          name: 'gaegul_story_${DateTime.now().microsecondsSinceEpoch}', album: '개굴책방');
       } finally {
         image?.dispose();
         entry.remove(); entry.dispose();
