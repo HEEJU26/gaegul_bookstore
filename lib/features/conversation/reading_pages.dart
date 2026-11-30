@@ -3,7 +3,6 @@ import 'conversation_chat.dart';
 import 'conversation_entry.dart';
 import 'conversation_turn.dart';
 import '../../core/server/server_api.dart';
-import '../story/story_highlight.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -12,140 +11,80 @@ export 'reading_service.dart' show ReadingApi;
 import '../profile/my_page.dart';
 import '../../core/data/reading_history.dart';
 import '../../core/data/reading_history_view.dart';
-import '../story/story_drafting_scene.dart';
-import '../story/story_details.dart';
-import '../../core/design/story_card_style.dart';
-import '../story/story_save_feedback.dart';
-import '../../app/app_navigation.dart';
-import '../story/review_repository.dart';
 import '../library/shelf_repository.dart';
-import '../story/review_version.dart';
+import '../story/book_card_page.dart';
+import '../story/daily_card_page.dart';
 import 'reply_reveal.dart';
 import 'frog_pose_controller.dart';
-import '../story/review_story_view.dart';
 import 'gaegul_tone.dart';
 import 'tone_picker_sheet.dart';
 import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
-/// 클래스: ReviewWorkspace
-/// 목적: 대화·이야기 작업 화면. 이야기 문서 하나의 상태에 따라 아래 중 하나를
+/// 수정: 2026-12-01 02:24 · 박건준
+/// 클래스: ConversationWorkspace
+/// 목적: 개굴이 대화 화면(09단계 전 이름 `ReviewWorkspace`). 대화 세션 하나를
 ///       보여 준다.
-///       - 책 이야기 입구(`ConversationEntry`)
-///       - 개굴이 대화(`ConversationChat`)
-///       - 초안 만드는 연출(`StoryDraftingScene`)
-///       - 이야기 카드 보기(`ReviewStoryView`)
-///       - 이야기 편집(`ReviewStoryEditor`)
-///       요청은 `ReadingApi.call`로 보내고, 저장 뒤 서버 문서를 다시 읽어
-///       화면을 맞춘다.
-class ReviewWorkspace extends StatefulWidget {
+///       - 책 이야기 입구(`ConversationEntry`) → 개굴이 대화(`ConversationChat`)
+///       - "이야기 만들기"를 누르면 하루 카드 화면(`DailyCardPage`)으로,
+///         마무리 대화(completion)면 다 읽은 이야기 화면(`BookCardPage`)으로
+///         가서 서버가 카드를 만든다
+///       카드 보기·편집·삭제는 카드 화면이 맡는다. 요청은 `ReadingApi`로 보내고
+///       저장 뒤 서버의 세션을 다시 읽어 화면을 맞춘다.
+class ConversationWorkspace extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 함수: ReviewWorkspace
-  /// 목적: 작업 화면을 만든다.
+  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 함수: ConversationWorkspace
+  /// 목적: 대화 화면을 만든다.
   /// 인자: uid — 사용자 id
-  ///       reviewId — 이야기 id
+  ///       sessionId — 대화 세션 id
   ///       initialCoverUrl — 처음 보일 표지 주소
-  ///       bookId — 서재 책 문서 id. 모르면 null
+  ///       bookId — 서재 책 문서 id. 모르면 null(세션 값을 쓴다)
   ///       previousConversationAt — 마지막으로 감상을 나눈 시각. 입구에 보인다
-  const ReviewWorkspace({super.key, required this.uid, required this.reviewId, this.initialCoverUrl = '', this.bookId, this.previousConversationAt});
-  final String uid, reviewId;
+  const ConversationWorkspace({super.key, required this.uid, required this.sessionId, this.initialCoverUrl = '',
+    this.bookId, this.previousConversationAt});
+  final String uid, sessionId;
   final String initialCoverUrl;
   final String? bookId;
   final DateTime? previousConversationAt;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
-  /// 목적: 이야기 작업 상태를 가진 `_ReviewWorkspaceState`를 만든다.
+  /// 목적: 대화 상태를 가진 `_ConversationWorkspaceState`를 만든다.
   @override
-  State<ReviewWorkspace> createState() => _ReviewWorkspaceState();
+  State<ConversationWorkspace> createState() => _ConversationWorkspaceState();
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-30 20:29 · 박건준
-/// 클래스: _ReviewWorkspaceState
-/// 목적: 이야기 문서, 입력·편집 글, 보낼 요청, 화면 단계(입구·대화·보기·
-///       편집), 성격을 관리한다.
-class _ReviewWorkspaceState extends State<ReviewWorkspace> {
+/// 수정: 2026-12-01 02:24 · 박건준
+/// 클래스: _ConversationWorkspaceState
+/// 목적: 세션(메시지 포함), 입력 글, 보낼 요청, 입구·대화 단계, 성격을
+///       관리한다.
+class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   /// 마지막 개굴이 답을 글자씩 보여 주는 제어기
   final _reveal = ReplyRevealController();
 
   /// 답마다 개굴이 그림을 고르는 고르개
   final _poses = FrogPoseController();
 
-  /// `_loadedOnce`: 한 번이라도 문서를 읽었다. `_enteredChat`: 입구에서 대화로
+  /// `_loadedOnce`: 한 번이라도 세션을 읽었다. `_enteredChat`: 입구에서 대화로
   /// 들어왔다
   bool _loadedOnce = false, _enteredChat = false;
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
-  /// 함수: _showConversationEntry
-  /// 목적: 책 이야기 입구를 보여 줄지 알려 준다(책 대화이고 아직 들어오기 전,
-  ///       보기·편집 중이 아닐 때).
-  bool get _showConversationEntry => !_enteredChat && !_editing && !_viewing;
 
   /// 대화 입력칸
   final _answer = TextEditingController();
 
-  /// 이야기 편집 글: 제목, 본문, 내 말 요약, 처음의 나, 지금의 나
-  final _title = TextEditingController();
-  final _body = TextEditingController();
-  final _summary = TextEditingController();
-  final _thoughtBefore = TextEditingController();
-  final _thoughtAfter = TextEditingController();
-
-  /// 카드의 내 말·개굴이 한마디·달라진 생각. 초안 전이면 null
-  StoryDetails? _storyDetails;
-
-  /// 카드 보기 설정(배경·섹션 표시)
-  StoryCardStyle _storyStyle = const StoryCardStyle();
-
-  /// 카드를 이미지로 내보내는 중이면 true
-  bool _exportingCard = false;
-
-  /// 저장 성공 안내를 띄울 때마다 늘리는 번호
-  int _saveSequence = 0;
-
-  /// 편집을 시작할 때의 글(취소하면 되돌린다). 편집 중이 아니면 null
-  ({String title, String body, String summary, String before, String after,
-  List<StoryHighlight> highlights, bool dirty})? _editBefore;
-
-  /// 작성: 기존 개발팀
-  /// 함수: _restoreStoryFields
-  /// 목적: 문서에 저장된 제목·본문·형광펜·카드 정보·설정으로 편집 글을
-  ///       되돌린다. 카드 정보가 없으면 대화에서 내 말을 뽑아 채운다.
-  void _restoreStoryFields() {
-    _title.text = _doc!['title'] as String? ?? '';
-    _body.text = _doc!['body'] as String? ?? '';
-    _highlightBody = _body.text;
-    _highlights = StoryHighlight.read(_doc!['highlights'], _body.text);
-    _storyDetails = StoryDetails.read(_doc!['storyDetails']);
-    _storyStyle = StoryCardStyle.read(_doc!['storyStyle']);
-    _summary.text = _storyDetails?.summary ?? storyConversationExcerpt((_doc!['messages'] as List));
-    _thoughtBefore.text = _storyDetails?.thoughtBefore ?? '';
-    _thoughtAfter.text = _storyDetails?.thoughtAfter ?? '';
-    _editBefore = null;
-  }
-
-  /// 형광펜 표시와 그 표시를 만든 본문
-  List<StoryHighlight> _highlights = [];
-  String _highlightBody = '';
-
-  /// 서버에서 마지막으로 읽은 이야기 문서. 읽기 전이면 null
+  /// 서버에서 마지막으로 읽은 세션(메시지 포함). 읽기 전이면 null
   Map<String, dynamic>? _doc;
 
-  /// 보냈지만 결과를 확인하지 못한 요청. 다시 시도할 때 같은 요청 id로 보낸다
+  /// 보냈지만 결과를 확인하지 못한 대화 요청. 다시 보낼 때 같은 요청 id를 쓴다
   Map<String, dynamic>? _pending;
 
-  /// 카드 표지·서재 책 정보를 한 번만 읽는 작업
-  Future<String>? _savedCoverFuture;
+  /// 서재 책 정보를 한 번만 읽는 작업
   Future<Map<String, dynamic>>? _bookInfoFuture;
 
-  /// 초안 만드는 연출의 지금 단계
-  StoryDraftStage _draftStage = StoryDraftStage.collecting;
-
-  /// `_busy`: 요청 중. `_editing`: 편집 중. `_viewing`: 카드 보는 중.
-  /// `_dirty`: 저장하지 않은 수정이 있다. `_allowPop`: 뒤로 가기를 허락했다
-  bool _busy = false, _editing = false, _viewing = false, _dirty = false, _allowPop = false;
+  /// `_busy`: 요청 중. `_allowPop`: 뒤로 가기를 허락했다
+  bool _busy = false, _allowPop = false;
 
   /// 마지막 오류 문구
   String? _error;
@@ -158,7 +97,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
 
   /// 작성: 기존 개발팀
   /// 함수: initState
-  /// 목적: 이야기 문서와 저장된 성격을 읽기 시작한다.
+  /// 목적: 세션과 저장된 성격을 읽기 시작한다.
   @override
   void initState() { super.initState(); _load(); _loadTone(); }
 
@@ -200,123 +139,95 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: dispose
   /// 목적: 제어기와 입력칸을 정리한다. 대화에 들어왔던 화면이면 대화 세션을
-  ///       마친다(서버가 여운 질문을 저장한다. 기다리지 않고 실패해도 무시).
+  ///       마친다(서버가 여운 질문을 저장하고 하루 카드를 만든다. 기다리지 않고
+  ///       실패해도 무시).
   @override
   void dispose() {
-    if (_enteredChat && _doc?['status'] == 'chat') {
+    if (_enteredChat && _doc?['status'] == 'active') {
       // → 로직 이동: ReadingApi.endSession()
-      unawaited(ReadingApi.endSession(_doc?['sessionId'] as String? ?? widget.reviewId));
+      unawaited(ReadingApi.endSession(widget.sessionId));
     }
-    _reveal.dispose(); _answer.dispose(); _title.dispose(); _body.dispose(); _summary.dispose(); _thoughtBefore.dispose(); _thoughtAfter.dispose(); super.dispose(); }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _showReply
-  /// 목적: 마지막 개굴이 답을 보여 주기 제어기에 넘긴다. 답 id는 이야기·문서
-  ///       생성 시각·메시지 수·입장 여부로 만든다.
-  /// 인자: doc — 이야기 문서
-  ///       animate — 글자씩 보여 주면 true
-  void _showReply(Map<String, dynamic> doc, {required bool animate}) {
-    final messages = (doc['messages'] as List).cast<Map>();
-    final last = messages.lastWhere((m) => m['role'] == 'assistant');
-    _reveal.show(id: [widget.reviewId, doc['createdAt'], messages.length, _enteredChat].join('/'),
-        text: last['content'] as String, animate: animate);
+    _reveal.dispose(); _answer.dispose(); super.dispose();
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 함수: _completion
+  /// 목적: 다 읽은 뒤 마무리 대화인지 알려 준다.
+  bool get _completion => _doc?['mode'] == 'completion';
+
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 함수: _showReply
+  /// 목적: 마지막 개굴이 답을 보여 주기 제어기에 넘긴다. 답 id는 세션·메시지
+  ///       수·입장 여부로 만든다.
+  /// 인자: doc — 세션(메시지 포함)
+  ///       animate — 글자씩 보여 주면 true
+  void _showReply(Map<String, dynamic> doc, {required bool animate}) {
+    final messages = (doc['messages'] as List).cast<Map>();
+    if (messages.isEmpty) return;
+    final last = messages.lastWhere((m) => m['role'] == 'assistant', orElse: () => messages.last);
+    _reveal.show(id: [widget.sessionId, messages.length, _enteredChat].join('/'),
+        text: last['content'] as String? ?? '', animate: animate);
+  }
+
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _load
-  /// 목적: 서버에서 이야기 문서와 대화 세션 메시지를 읽어 화면을 맞춘다
-  ///       (`ReadingApi.loadConversation`). 저장된 이야기면 카드 보기로 연다.
+  /// 목적: 서버에서 세션과 메시지를 읽어 화면을 맞춘다
+  ///       (`ReadingApi.loadConversation`).
   /// 반환: 없음. 실패하면 `_error`에 문구를 채운다
   Future<void> _load() async {
     setState(() { _busy = true; _error = null; });
     try {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       // → 로직 이동: ReadingApi.loadConversation()
-      final loaded = await ReadingApi.loadConversation(widget.uid, widget.reviewId);
+      final loaded = await ReadingApi.loadConversation(widget.uid, widget.sessionId);
       if (loaded == null) throw StateError('missing');
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       if (!mounted) return;
-      _showReply(loaded, animate: _enteredChat && !_loadedOnce && (loaded['messages'] as List).length == 1 &&
-          loaded['status'] == 'chat');
+      _showReply(loaded, animate: _enteredChat && !_loadedOnce && (loaded['messages'] as List).length == 1);
       _loadedOnce = true;
-      setState(() {
-        _doc = loaded;
-        _restoreStoryFields();
-        _editing = _doc!['status'] != 'chat';
-        _viewing = _doc!['status'] != 'chat' && _body.text.trim().isNotEmpty;
-        _dirty = false;
-      });
+      setState(() => _doc = loaded);
     } catch (e) { if (mounted) setState(() => _error = ReadingApi.error(e)); }
     finally { if (mounted) setState(() => _busy = false); }
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
-  /// 함수: _run
-  /// 목적: 요청 하나(chat·draft·save)를 보내고 결과를 서버에서 다시 읽어 화면을
-  ///       맞춘다.
-  ///       - 같은 요청을 다시 시도하면 처음 만든 요청 id와 문서 버전을 쓴다
-  ///       - 저장 뒤 문서가 다른 곳에서 바뀌었으면 오류로 알린다
-  /// 인자: action — 요청 동작
-  ///       fields — 동작별 값(메시지, 제목·본문 등)
+  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 함수: _send
+  /// 목적: 대화 요청 하나를 보내고 결과를 서버에서 다시 읽어 화면을 맞춘다.
+  ///       다시 시도하면 처음 만든 요청 id를 쓴다.
+  /// 인자: fields — 보낼 말(`message`)과 선택지 순번(`choiceIndex`)
   /// 반환: 없음. 실패하면 `_error`에 문구를 채우고, 다시 보내도 안 되는
   ///       오류면 요청을 버린다
-  Future<void> _run(String action, [Map<String, dynamic> fields = const {}]) async {
+  Future<void> _send([Map<String, dynamic> fields = const {}]) async {
     if (_busy || _doc == null) return;
     _reveal.finish();
     // 서버 중복 요청 처리에 쓰는 UUID. 다시 보낼 때는 `_pending`의 같은 값을 쓴다
-    _pending ??= {'action': action, 'reviewId': widget.reviewId, 'requestId': ServerApi.newRequestId(),
-      'revision': _doc!['revision'], 'expectedCreatedAt': _doc!['createdAt'], ...fields};
-    setState(() {
-      _busy = true; _error = null;
-      if (_pending?['action'] == 'draft') _draftStage = StoryDraftStage.collecting;
-    });
+    _pending ??= {'requestId': ServerApi.newRequestId(), ...fields};
+    setState(() { _busy = true; _error = null; });
     try {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
-      final pendingAction = _pending!['action'];
-      // → 로직 이동: ReadingApi.call()
-      await ReadingApi.call(_pending!, onDraftProgress: (stage) {
-        if (mounted && _busy && _pending?['action'] == 'draft') setState(() => _draftStage = stage);
-      });
-      // → 로직 이동: ReadingApi.loadConversation()
-      final loaded = await ReadingApi.loadConversation(widget.uid, widget.reviewId);
+      // → 로직 이동: ReadingApi.chat()
+      await ReadingApi.chat(sessionId: widget.sessionId, message: _pending!['message'] as String,
+        choiceIndex: _pending!['choiceIndex'] as int?, requestId: _pending!['requestId'] as String,
+        locked: _doc!['crisisLocked'] == true);
+      final loaded = await ReadingApi.loadConversation(widget.uid, widget.sessionId);
       if (loaded == null) throw StateError('missing');
-      if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
-      ReviewVersion.fromMap(_doc!).requireSameCreation(loaded);
       if (!mounted) return;
-      final savedCompleted = storyBookmarkAcknowledged(_pending, loaded);
-      if (pendingAction == 'save' && _pending!['status'] == 'completed' && !savedCompleted) {
-        throw StateError('저장 후 기록이 다른 화면에서 바뀌었어요. 저장된 기록을 다시 불러와 확인해 주세요.');
-      }
-      _showReply(loaded, animate: pendingAction == 'chat');
-      setState(() {
-        _doc = loaded;
-        _restoreStoryFields();
-        if (savedCompleted) _saveSequence++;
-        _editing = pendingAction != 'chat';
-        _viewing = pendingAction != 'chat' && _body.text.trim().isNotEmpty;
-        _dirty = false;
-        if (pendingAction == 'chat' || savedCompleted) _answer.clear();
-        _pending = null;
-      });
-      if (pendingAction == 'save' && _doc!['status'] == 'draft') {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('초안을 저장했어요.')));
-      }
+      _showReply(loaded, animate: true);
+      setState(() { _doc = loaded; _answer.clear(); _pending = null; });
     } catch (e) {
       if (mounted) {
         setState(() {
-        _error = _pending?['action'] == 'chat' ? ReadingApi.conversationError(e) : ReadingApi.error(e);
-        if (!ReadingApi.canRetry(e)) {
-          _pending = null;
-        }
-      });
+          _error = ReadingApi.conversationError(e);
+          if (!ReadingApi.canRetry(e)) _pending = null;
+        });
       }
-    }
-    finally { if (mounted) setState(() => _busy = false); }
+    } finally { if (mounted) setState(() => _busy = false); }
   }
 
   /// 작성: 기존 개발팀
@@ -331,22 +242,17 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       ])) ?? false;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _recoverAfterFailure
-  /// 목적: 실패 뒤 서버에 저장된 기록을 다시 읽는다. 저장하지 않은 수정이 있으면
-  ///       버릴지 먼저 묻는다. 요청이 실제로는 저장됐으면 그 결과를 반영한다.
+  /// 목적: 실패 뒤 서버에 저장된 대화를 다시 읽는다. 요청이 실제로는 저장됐으면
+  ///       입력칸을 비운다.
   Future<void> _recoverAfterFailure() async {
     if (_busy) return;
-    if (_dirty && !await _confirm('저장 전 수정 내용을 버리고 서버에 저장된 기록을 다시 불러올까요?')) return;
-    if (!mounted) return;
     final pending = _pending;
     await _load();
     if (!mounted || _error != null) return;
     setState(() {
-      if (storyBookmarkAcknowledged(pending, _doc)) _saveSequence++;
-      if (pending != null && pending['action'] == 'chat' && _lastUserSaid(pending['message'])) {
-        _answer.clear();
-      }
+      if (pending != null && _lastUserSaid(pending['message'])) _answer.clear();
       _pending = null;
     });
   }
@@ -365,11 +271,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
 
   /// 작성: 기존 개발팀
   /// 함수: _leave
-  /// 목적: 화면을 떠난다. 보내지 않은 글·수정·요청이 있으면 먼저 묻는다.
+  /// 목적: 화면을 떠난다. 보내지 않은 글·요청이 있으면 먼저 묻는다.
   Future<void> _leave() async {
-    if (_busy || _exportingCard) return;
-    if ((_dirty || _answer.text.trim().isNotEmpty || _pending != null) &&
-        !await _confirm('저장하거나 전송하지 않은 내용은 사라질 수 있어요. 목록으로 돌아갈까요?')) {
+    if (_busy) return;
+    if ((_answer.text.trim().isNotEmpty || _pending != null) &&
+        !await _confirm('전송하지 않은 내용은 사라질 수 있어요. 목록으로 돌아갈까요?')) {
       return;
     }
     if (!mounted) return;
@@ -379,9 +285,12 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _draft
-  /// 목적: 대화로 이야기 초안 만들기를 요청한다. 감상이 없거나 입력 중인 글이
-  ///       있으면 안내만 한다. 기존 본문이 있으면 바꿀지 묻는다.
+  /// 목적: 카드 화면으로 가서 서버가 카드를 만들게 한다. 감상이 없거나 입력 중인
+  ///       글이 있으면 안내만 한다.
+  ///       - 읽는 동안의 대화: 하루 카드(`DailyCardPage`)
+  ///       - 마무리 대화: 다 읽은 이야기(`BookCardPage`)
   Future<void> _draft() async {
     if (_busy || _pending != null || _doc == null) return;
     if (!hasConversationReply((_doc!['messages'] as List).cast<Map>())) {
@@ -392,162 +301,15 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       setState(() => _error = '입력 중인 답변을 먼저 보내거나 지운 뒤 정리해 주세요.');
       return;
     }
-    if (_body.text.isNotEmpty && !await _confirm('새 초안으로 기존 본문을 바꿀까요?')) return;
-    if (mounted) {
-      FocusScope.of(context).unfocus();
-      await _run('draft');
-    }
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _editStory
-  /// 목적: 카드 편집을 시작한다. 지금 글을 기억해 취소할 때 되돌린다.
-  void _editStory() {
-    if (_busy || _pending != null || _exportingCard) return;
     FocusScope.of(context).unfocus();
-    _editBefore = (title: _title.text, body: _body.text, summary: _summary.text,
-    before: _thoughtBefore.text, after: _thoughtAfter.text,
-    highlights: List<StoryHighlight>.of(_highlights), dirty: _dirty);
-    setState(() { _editing = true; _viewing = false; _saveSequence = 0; _error = null; });
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _cancelEdit
-  /// 목적: 편집을 취소하고 카드 보기로 돌아간다. 바뀐 글이 있으면 먼저 묻는다.
-  Future<void> _cancelEdit() async {
-    if (_busy || _pending != null) return;
-    final snapshot = _editBefore;
-    if (snapshot != null && (_title.text != snapshot.title || _body.text != snapshot.body ||
-        _summary.text != snapshot.summary || _thoughtBefore.text != snapshot.before ||
-        _thoughtAfter.text != snapshot.after) &&
-        !await _confirm('이번 수정을 취소하고 카드로 돌아갈까요?')) {
-      return;
-    }
+    final cover = widget.initialCoverUrl.isNotEmpty ? widget.initialCoverUrl
+        : readingText((await (_bookInfoFuture ??= _bookInfo()))['cover']);
     if (!mounted) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      if (snapshot != null) {
-        _title.text = snapshot.title; _body.text = snapshot.body;
-        _summary.text = snapshot.summary; _thoughtBefore.text = snapshot.before;
-        _thoughtAfter.text = snapshot.after; _highlights = snapshot.highlights;
-        _highlightBody = snapshot.body; _dirty = snapshot.dirty;
-      }
-      _editBefore = null; _viewing = true; _error = null;
-    });
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _finishEdit
-  /// 목적: 편집 글을 검사하고 카드 정보에 반영한 뒤 카드 보기로 돌아간다(아직
-  ///       저장하지 않음).
-  /// 근거: 미확인 — 길이 기준(제목 150, 본문 12,000, 내 말 500, 달라진 생각
-  ///       160자)
-  void _finishEdit() {
-    if (_busy || _pending != null) return;
-    final summary = _summary.text.trim();
-    final before = _thoughtBefore.text.trim(), after = _thoughtAfter.text.trim();
-    if (_title.text.trim().isEmpty || _title.text.trim().length > 150 ||
-        _body.text.trim().isEmpty || _body.text.trim().length > 12000 ||
-        summary.isEmpty || summary.length > 500 || before.length > 160 || after.length > 160 ||
-        before.isEmpty != after.isEmpty) {
-      setState(() => _error = '제목·내 말·본문을 확인해 주세요. 달라진 생각은 처음과 지금을 함께 쓰거나 둘 다 비워 주세요.');
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _storyDetails = StoryDetails(summary: summary,
-          comment: _storyDetails?.comment ?? legacyStoryComment(widget.reviewId),
-          frogIndex: _storyDetails?.frogIndex ?? legacyStoryFrogIndex(widget.reviewId),
-          thoughtBefore: before, thoughtAfter: after);
-      _editBefore = null; _viewing = true; _dirty = true; _error = null;
-    });
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
-  /// 함수: _save
-  /// 목적: 이야기 저장을 요청한다(제목·본문·형광펜·카드 설정·카드 정보).
-  /// 인자: completed — 책갈피로 저장(완성)이면 true, 초안이면 false
-  void _save(bool completed) {
-    if (_busy || _pending != null) return;
-    if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
-      setState(() => _error = '독후감 제목과 본문을 입력해 주세요.'); return;
-    }
-    FocusScope.of(context).unfocus();
-    _run('save', {'title': _title.text.trim(), 'body': _body.text.trim(),
-      'highlights': StoryHighlight.trimmed(_highlights, _body.text).map((h) => h.toMap()).toList(),
-      'storyStyle': _storyStyle.toMap(),
-      if (_storyDetails != null) 'storyDetails': _storyDetails!.toMap(),
-      'status': completed ? 'completed' : 'draft'});
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
-  /// 함수: _navigateTo
-  /// 목적: 하단 탭 목적지로 이동한다. 저장하지 않은 수정이 있으면 먼저 묻는다.
-  ///       앱 셸 밖이면 첫 화면까지 닫는다.
-  /// 인자: destination — 목적지
-  Future<void> _navigateTo(AppDestination destination) async {
-    if (!mounted || _busy || _exportingCard) return;
-    FocusScope.of(context).unfocus();
-    if (_dirty && !await _confirm('저장하지 않은 강조 또는 수정 내용을 버리고 이동할까요?')) return;
-    if (!mounted) return;
-    final navigation = AppNavigationScope.maybeOf(context);
-    setState(() => _allowPop = true);
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    if (navigation != null) {
-      // → 로직 이동: AppShell._select()
-      navigation.open(destination);
-    } else {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    }
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
-  /// 함수: _deleteReview
-  /// 목적: 이야기와 그 대화를 삭제한다. 확인 창을 거치고, 문서 버전이 같을
-  ///       때만 지운다. 서재 책은 남긴다. 지우면 기록 보관소로 간다.
-  Future<void> _deleteReview() async {
-    if (_busy || _pending != null || _doc == null) return;
-    late final ReviewVersion version;
-    try {
-      version = ReviewVersion.fromMap(_doc!);
-    } catch (e) {
-      setState(() => _error = ReadingApi.error(e));
-      return;
-    }
-    final accepted = await showDialog<bool>(context: context, builder: (dialogContext) =>
-        AlertDialog(backgroundColor: AppColors.background,
-            title: const Text('이 독후감을 삭제할까요?'),
-            content: const Text('독후감과 이 기록의 대화가 함께 삭제돼요.\n'
-                '서재에 등록한 책은 남아 있어요.\n\n삭제한 기록은 되돌릴 수 없어요.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('취소')),
-              TextButton(onPressed: () => Navigator.pop(dialogContext, true),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.dangerText),
-                  child: const Text('삭제하기')),
-            ])) ?? false;
-    if (!accepted || !mounted) return;
-    setState(() { _busy = true; _error = null; });
-    var deleted = false;
-    try {
-      // → 로직 이동: ReviewRepository.delete()
-      await ReviewRepository().delete(uid: widget.uid, reviewId: widget.reviewId, expected: version);
-      ReadingApi.clearReviewCache(widget.uid, widget.reviewId);
-      if (!mounted) return;
-      deleted = true;
-      _dirty = false;
-      _answer.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('독후감을 삭제했어요. 서재의 책은 그대로 있어요.')));
-    } catch (e) {
-      if (mounted) setState(() => _error = ReadingApi.error(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (mounted && deleted) await _navigateTo(AppDestination.records);
+    final bookId = widget.bookId ?? readingText(_doc!['bookId']);
+    // → 로직 이동: DailyCardPage() / BookCardPage()
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _completion
+        ? BookCardPage(uid: widget.uid, bookKey: readingText(_doc!['bookKey']), bookId: bookId, coverUrl: cover, build: true)
+        : DailyCardPage(uid: widget.uid, entryId: readingText(_doc!['entryId']), coverUrl: cover, build: true)));
   }
 
   /// 작성: 기존 개발팀
@@ -567,84 +329,62 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: build
-  /// 목적: 앱 바(뒤로, 제목, 기록 메뉴)와 지금 단계의 화면을 그린다. 초안 만드는
-  ///       중·카드 보기·편집 중에는 하단 탭을 숨긴다. 뒤로 가기는 `_leave`로
-  ///       확인한다.
+  /// 목적: 앱 바(뒤로, 제목, 기록 메뉴)와 입구 또는 대화 화면을 그린다. 뒤로
+  ///       가기는 `_leave`로 확인한다.
   @override
   Widget build(BuildContext context) {
-    final blocked = _busy || _pending != null || _exportingCard;
-    final organizing = _busy && _pending?['action'] == 'draft';
-    final background = _viewing || _editing ? AppColors.background : AppColors.background;
-    final cardScale = storyLayoutScale(MediaQuery.sizeOf(context).width);
-    final inlineChatError = !_viewing && !_editing && !_showConversationEntry &&
-        _pending?['action'] == 'chat';
-    return StoryPageMode(active: organizing || _viewing || _editing,
-        child: PopScope(canPop: _allowPop,
-            onPopInvokedWithResult: (didPop, result) { if (!didPop) _leave(); },
-            child: Scaffold(backgroundColor: background,
-              resizeToAvoidBottomInset: true,
-              appBar: organizing ? null : AppBar(backgroundColor: background, surfaceTintColor: Colors.transparent,
-                  elevation: 0, scrolledUnderElevation: 0,
-                  centerTitle: true,
-                  foregroundColor: _editing || _viewing ? const Color(0xFF38382F) : AppColors.inkBrown,
-                  leadingWidth: _editing || _viewing ? 40 * cardScale : null,
-                  leading: IconButton(onPressed: _busy ? null : _leave,
-                      icon: Icon(Icons.chevron_left, size: _editing || _viewing ? 24 * cardScale : 24)),
-                  toolbarHeight: _editing || _viewing ? 60 * cardScale : 54,
-                  shape: _showConversationEntry || _editing || _viewing ? null : const Border(bottom: BorderSide(color: AppColors.line)),
-                  title: !_editing && !_viewing
-                      ? Text(_showConversationEntry ? '책 이야기' : '이야기 나누기',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF393B34)))
-                      : Text('나의 이야기', style: TextStyle(fontSize: 15 * cardScale, color: const Color(0xFF87925F))),
-                  actions: [
-                    // 기록 메뉴: 개굴이 바꾸기, 이전 대화 보기, 삭제
-                    if (_doc != null && !_showConversationEntry && !_viewing) PopupMenuButton<String>(enabled: !blocked, tooltip: '기록 메뉴',
-                        onSelected: (value) { if (value == 'delete') {
-                          _deleteReview();
-                        } else if (value == 'history') { _history(); } else if (value == 'tone') { _changeTone(); } },
-                        itemBuilder: (_) => [
-                          if (!_editing && !_viewing) PopupMenuItem(value: 'tone', child: Text('${_tone.emoji} 개굴이 바꾸기')),
-                          if (_editing || _viewing) const PopupMenuItem(value: 'history', child: Text('이전 대화 보기')),
-                          PopupMenuItem(value: 'delete',
-                              child: const Text('독후감 삭제',
-                                  style: TextStyle(color: AppColors.dangerText)))]),
-                  ]),
-              // 문서를 읽기 전: 준비 중 또는 다시 불러오기
-              body: _doc == null
-                  ? Center(child: _error == null ? Column(mainAxisSize: MainAxisSize.min, children: [
-                Image.asset('assets/images/frog_reading.png', width: 100, height: 100,
-                    errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: AppColors.sage)),
-                const SizedBox(height: 16),
-                const Text('책과 대화를 준비하고 있어…', style: TextStyle(color: AppColors.inkBrown)),
-                const SizedBox(height: 16), const CircularProgressIndicator(color: AppColors.sage),
-              ]) : Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: const TextStyle(color: AppColors.inkBrown))),
-                TextButton(onPressed: _load, child: const Text('다시 불러오기'))]))
-                  : SafeArea(top: organizing, child: LayoutBuilder(builder: (context, bounds) => Column(children: [
-                if (_busy && !organizing) const LinearProgressIndicator(minHeight: 3, color: AppColors.sage),
-                // 오류 안내와 다시 시도·다시 불러오기
-                if (_error != null && !inlineChatError) ConstrainedBox(constraints: BoxConstraints(maxHeight: bounds.maxHeight * .42),
-                    child: SingleChildScrollView(child: Container(width: double.infinity, color: AppColors.background,
-                        padding: const EdgeInsets.all(12), child: Column(children: [
-                          Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
-                          Wrap(alignment: WrapAlignment.center, children: [
-                            if (_pending != null) TextButton(onPressed: _busy ? null : () => _run(_pending!['action'] as String), child: Text(_pending?['action'] == 'chat' ? '다시 보내기' : '같은 요청 다시 시도')),
-                            TextButton(onPressed: _busy ? null : _recoverAfterFailure, child: const Text('저장된 기록 다시 불러오기')),
-                          ]),
-                        ])))),
-                // → 로직 이동: StoryDraftingScene() / ReviewStoryView() /
-                // ReviewStoryEditor()
-                // / ConversationEntry() / ConversationChat()
-                Expanded(child: organizing ? StoryDraftingScene(stage: _draftStage)
-                    : _viewing ? _savedReview(blocked) : _editing ? _editor(blocked)
-                    : _showConversationEntry ? _conversationEntry(blocked) : _chat(blocked)),
-              ]))),
-            )));
+    final blocked = _busy || _pending != null;
+    final entry = !_enteredChat;
+    return PopScope(canPop: _allowPop,
+        onPopInvokedWithResult: (didPop, result) { if (!didPop) _leave(); },
+        child: Scaffold(backgroundColor: AppColors.background,
+          resizeToAvoidBottomInset: true,
+          appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
+              elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown,
+              leading: IconButton(onPressed: _busy ? null : _leave, icon: const Icon(Icons.chevron_left)),
+              toolbarHeight: 54,
+              shape: entry ? null : const Border(bottom: BorderSide(color: AppColors.line)),
+              title: Text(entry ? '책 이야기' : _completion ? '다 읽은 이야기 나누기' : '이야기 나누기',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF393B34))),
+              actions: [
+                // 기록 메뉴: 개굴이 바꾸기, 이전 대화 보기
+                if (_doc != null && !entry) PopupMenuButton<String>(enabled: !blocked, tooltip: '기록 메뉴',
+                    onSelected: (value) { if (value == 'history') { _history(); } else if (value == 'tone') { _changeTone(); } },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'tone', child: Text('${_tone.emoji} 개굴이 바꾸기')),
+                      const PopupMenuItem(value: 'history', child: Text('이전 대화 보기')),
+                    ]),
+              ]),
+          // 세션을 읽기 전: 준비 중 또는 다시 불러오기
+          body: _doc == null
+              ? Center(child: _error == null ? Column(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/images/frog_reading.png', width: 100, height: 100,
+                errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: AppColors.sage)),
+            const SizedBox(height: 16),
+            const Text('책과 대화를 준비하고 있어…', style: TextStyle(color: AppColors.inkBrown)),
+            const SizedBox(height: 16), const CircularProgressIndicator(color: AppColors.sage),
+          ]) : Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: const TextStyle(color: AppColors.inkBrown))),
+            TextButton(onPressed: _load, child: const Text('다시 불러오기'))]))
+              : SafeArea(top: false, child: LayoutBuilder(builder: (context, bounds) => Column(children: [
+            if (_busy) const LinearProgressIndicator(minHeight: 3, color: AppColors.sage),
+            // 대화 밖 오류 안내와 다시 불러오기(대화 요청 실패는 대화 화면 안에 보인다)
+            if (_error != null && _pending == null) ConstrainedBox(constraints: BoxConstraints(maxHeight: bounds.maxHeight * .42),
+                child: SingleChildScrollView(child: Container(width: double.infinity, color: AppColors.background,
+                    padding: const EdgeInsets.all(12), child: Column(children: [
+                      Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                      TextButton(onPressed: _busy ? null : _recoverAfterFailure, child: const Text('저장된 대화 다시 불러오기')),
+                    ])))),
+            // → 로직 이동: ConversationEntry() / ConversationChat()
+            Expanded(child: entry ? _conversationEntry(blocked) : _chat(blocked)),
+          ]))),
+        ));
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _conversationEntry
   /// 목적: 책 이야기 입구를 그린다. 서재 책 정보로 표지와 읽음 상태를 채운다.
   /// 인자: blocked — 요청 처리 중이면 true
@@ -653,10 +393,10 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       builder: (context, snapshot) {
         final book = snapshot.data ?? const <String, dynamic>{};
         final messages = (_doc!['messages'] as List).cast<Map>();
-        // 대화의 `updatedAt`은 마지막으로 저장한 답 시각이다. 저장한 이야기를 고친
-        // 시각은 새 대화 날로 보이지 않게 한다.
-        final last = messages.any(isConversationMaterial) && _doc!['status'] == 'chat'
-            ? _bookDate(_doc!['updatedAt']) : widget.previousConversationAt;
+        // 세션 미리보기의 마지막 감상 시각. 감상이 없으면 넘겨받은 시각
+        final preview = _doc!['preview'];
+        final last = messages.any(isConversationMaterial) && preview is Map
+            ? _bookDate(preview['lastTalkAt']) : widget.previousConversationAt;
         // → 로직 이동: ConversationEntry()
         return ConversationEntry(bookTitle: readingText(_doc!['bookTitle']),
             coverUrl: widget.initialCoverUrl.isNotEmpty ? widget.initialCoverUrl : readingText(book['cover']),
@@ -680,7 +420,7 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _chat
   /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다.
   /// 인자: blocked — 요청 처리 중이면 true
@@ -695,17 +435,18 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
             _toneBar(blocked),
             // → 로직 이동: ConversationChat()
             Expanded(child: ConversationChat(messages: messages, controller: _answer, reveal: _reveal, poses: _poses,
-                blocked: blocked, thinking: _busy && _pending?['action'] == 'chat',
-                pendingText: _pending?['action'] == 'chat' ? _pending!['message'] as String? : null,
-                failed: _error != null && !_busy,
+                blocked: blocked, thinking: _busy && _pending != null,
+                pendingText: _pending?['message'] as String?,
+                failed: _error != null && !_busy && _pending != null,
                 failureText: _error ?? '',
-                onRetry: _pending?['action'] == 'chat' ? () => _run('chat') : null,
+                onRetry: _pending != null ? () => _send() : null,
                 locked: _doc!['crisisLocked'] == true, onFinish: _leave,
                 onChoice: _sendChoice, onContinue: _continueConversation,
                 bookTitle: readingText(_doc!['bookTitle']), author: readingText(_doc!['author']),
                 publisher: readingText(book['publisher']),
                 coverUrl: widget.initialCoverUrl.isNotEmpty ? widget.initialCoverUrl : cover,
-                onSend: () => _run('chat', {'message': _answer.text.trim()}),
+                draftLabel: _completion ? '다 읽은 이야기 만들기' : '이야기 만들기',
+                onSend: () => _send({'message': _answer.text.trim()}),
                 onTopic: _differentQuestion, onDraft: _draft)),
           ]);
         });
@@ -741,37 +482,27 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       : value is DateTime ? value.toLocal() : null;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _bookInfo
-  /// 목적: 이 이야기와 연결된 서재 책 문서를 읽는다. 첫 메시지의
-  ///       `bookDocumentId`(또는 넘겨받은 `bookId`)로 찾고, 없으면 책 문서의
-  ///       `reviewId`로 찾는다. 10초 안에 읽지 못하면 빈 값이다.
+  /// 목적: 이 대화와 연결된 서재 책 문서를 읽는다(넘겨받은 `bookId` → 세션의
+  ///       `bookId`). 10초 안에 읽지 못하면 빈 값이다.
   /// 반환: 책 문서 필드. 읽지 못하면 빈 맵
   Future<Map<String, dynamic>> _bookInfo() async {
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return {};
     try {
-      final books = ShelfRepository().books(widget.uid);
-      Map<String, dynamic>? data;
-      final messages = _doc?['messages'];
-      final first = messages is List && messages.isNotEmpty && messages.first is Map ? messages.first as Map : const {};
-      final linkedId = widget.bookId ?? (first['bookDocumentId'] is String ? first['bookDocumentId'] as String : null);
-      if (linkedId != null && linkedId.isNotEmpty && !linkedId.contains('/')) {
-        final book = await books.doc(linkedId).get().timeout(const Duration(seconds: 10));
-        data = book.data();
-      } else {
-        final matches = await books.where('reviewId', isEqualTo: widget.reviewId).limit(2)
-            .get().timeout(const Duration(seconds: 10));
-        if (matches.docs.length == 1) data = matches.docs.single.data();
-      }
+      final id = widget.bookId ?? readingText(_doc?['bookId']);
+      if (id.isEmpty || id.contains('/')) return {};
+      final book = await ShelfRepository().books(widget.uid).doc(id).get().timeout(const Duration(seconds: 10));
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return {};
-      return data ?? {};
+      return book.data() ?? {};
     } catch (_) {
-      // 머리말용 정보가 없어도 대화를 막거나 `bookNotes` 권한을 요구하지 않는다
+      // 머리말용 정보가 없어도 대화를 막지 않는다
       return {};
     }
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _sendChoice
   /// 목적: 선택지 칩의 글을 순번과 함께 보낸다. 입력 중인 글이 있으면 보내지
   ///       않는다.
@@ -782,10 +513,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
     final last = messages.lastWhere((message) => message['role'] == 'assistant');
     final choices = conversationChoices(last);
     if (index < 0 || index >= choices.length) return;
-    await _run('chat', {'message': choices[index].value, 'choiceIndex': index});
+    await _send({'message': choices[index].value, 'choiceIndex': index});
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _continueConversation
   /// 목적: 이야기 제안 뒤 "조금 더 이야기하고 싶어"를 보낸다.
   Future<void> _continueConversation() async {
@@ -793,10 +525,11 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       setState(() => _error = '입력 중인 답변을 먼저 보내 줘.');
       return;
     }
-    await _run('chat', {'message': conversationContinueRequest});
+    await _send({'message': conversationContinueRequest});
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _differentQuestion
   /// 목적: "다른 질문을 해 줘"를 보낸다. 입력 중인 글이 있으면 버릴지 묻는다.
   Future<void> _differentQuestion() async {
@@ -805,68 +538,8 @@ class _ReviewWorkspaceState extends State<ReviewWorkspace> {
       return;
     }
     if (!mounted) return;
-    await _run('chat', {'message': conversationQuestionRequest});
+    await _send({'message': conversationQuestionRequest});
   }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _editor
-  /// 목적: 이야기 편집 화면을 그린다. 본문이 바뀌면 형광펜 표시를 지우고
-  ///       안내한다.
-  /// 인자: blocked — 요청 처리 중이면 true
-  // → 로직 이동: ReviewStoryEditor()
-  Widget _editor(bool blocked) => ReviewStoryEditor(
-      bookTitle: _doc!['bookTitle'] as String, author: _doc!['author'] as String? ?? '',
-      titleController: _title, bodyController: _body, summaryController: _summary,
-      beforeController: _thoughtBefore, afterController: _thoughtAfter, blocked: blocked,
-      onChanged: () {
-        _dirty = true;
-        if (_body.text != _highlightBody) {
-          if (_highlights.isNotEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('본문을 수정해서 기존 강조를 초기화했어요. 카드에서 다시 표시해 주세요.')));
-          }
-          _highlights = []; _highlightBody = _body.text;
-        }
-      }, onBack: _cancelEdit, onDone: _finishEdit);
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:24 · 박건준
-  /// 함수: _savedCover
-  /// 목적: 카드에 쓸 표지 주소를 정한다(넘겨받은 주소 → 서재 책 표지).
-  /// 반환: 표지 주소. 로그인 계정이 바뀌었으면 빈 문자열
-  Future<String> _savedCover() async {
-    if (widget.initialCoverUrl.isNotEmpty) return widget.initialCoverUrl;
-    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return '';
-    final book = await (_bookInfoFuture ??= _bookInfo());
-    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return '';
-    return readingText(book['cover']);
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
-  /// 함수: _savedReview
-  /// 목적: 이야기 카드 보기 화면을 그리고 카드의 버튼을 저장·편집·이동으로
-  ///       잇는다.
-  /// 인자: blocked — 요청 처리 중이면 true
-  Widget _savedReview(bool blocked) => FutureBuilder<String>(
-      future: _savedCoverFuture ??= _savedCover(), initialData: widget.initialCoverUrl,
-      // → 로직 이동: ReviewStoryView()
-      builder: (context, cover) => ReviewStoryView(
-          bookTitle: _doc!['bookTitle'] as String? ?? '나의 책',
-          author: _doc!['author'] as String? ?? '',
-          highlights: _highlights,
-          onHighlightsChanged: (marks) => setState(() { _highlights = marks; _dirty = true; }),
-          hasUnsavedHighlights: _dirty, saveSequence: _saveSequence,
-          body: _body.text, coverUrl: cover.data ?? '',
-          storyId: widget.reviewId,
-          storyDetails: _storyDetails, style: _storyStyle,
-          onStyleChanged: (style) => setState(() { _storyStyle = style; _dirty = true; }),
-          onExportingChanged: (exporting) => setState(() => _exportingCard = exporting),
-          messages: (_doc!['messages'] as List).cast<Map>(),
-          completed: _doc!['status'] == 'completed', blocked: blocked,
-          onEdit: _editStory, onSave: () => _save(true),
-          onRecords: () => _navigateTo(AppDestination.stories)));
-
 }
 
 /// 작성: 기존 개발팀
@@ -909,16 +582,16 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _page
   /// 목적: 독서 기록으로 마이페이지 값을 계산한다.
-  ///       - 남긴 이야기: 저장을 마친 이야기 수
+  ///       - 남긴 이야기: 다 만든 하루 카드 수
   ///       - 다 읽은 책: 서재에서 다 읽음 상태인 책 수(같은 책은 한 번)
   /// 인자: context — 화면 위치
   ///       state — 독서 기록 읽기 상태
   Widget _page(BuildContext context, ReadingHistoryState state) {
     final saved = state.history.saved;
-    final error = state.reviewsError != null ? '독후감 목록을 불러오지 못했어요. ${ReadingApi.error(state.reviewsError!)}'
+    final error = state.reviewsError != null ? '이야기 목록을 불러오지 못했어요. ${ReadingApi.error(state.reviewsError!)}'
         : state.booksError != null ? '책 표지를 불러오지 못했어요. ${ReadingApi.error(state.booksError!)}' : null;
     // → 로직 이동: MyPage()
     return MyPage(onLogin: widget.onLogin, onLogout: widget.onLogout,

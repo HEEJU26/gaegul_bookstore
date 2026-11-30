@@ -1,11 +1,22 @@
-import 'dart:convert';
 import '../conversation/conversation_turn.dart';
-import 'dart:math' as math;
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 클래스: StoryDraftStage
-/// 목적: 초안 만들기 진행 단계(내 말 고르기 → 글 쓰기 → 저장).
-enum StoryDraftStage { collecting, writing, saving }
+/// 목적: 카드 만들기 진행 단계(대화에서 네가 한 말 고르기 → 글로 엮기 →
+///       확인하기 → 저장). 서버 카드 문서의 `buildStage`(collect·write·check·
+///       save)와 같다.
+/// 근거: 기획 — 09단계 결정 "'이야기 쓰는 중' 단계"
+enum StoryDraftStage { collecting, writing, checking, saving;
+
+  /// 작성: 2026-12-01 02:24 · 박건준
+  /// 함수: fromBuildStage
+  /// 목적: 서버 `buildStage` 값을 단계로 바꾼다. 모르는 값은 첫 단계다.
+  /// 인자: value — `buildStage` 값
+  static StoryDraftStage fromBuildStage(Object? value) => switch (value) {
+    'write' => writing, 'check' => checking, 'save' || 'done' => saving, _ => collecting,
+  };
+}
 
 /// 작성: 기존 개발팀
 /// 변수: storyFrogAssets
@@ -82,19 +93,6 @@ String legacyStoryComment(String storyId) {
 }
 
 /// 작성: 기존 개발팀
-/// 함수: pickStoryFrogIndex
-/// 목적: 새 초안의 개굴이 그림을 무작위로 고른다. 이전 그림과는 다르게 고른다.
-/// 인자: previous — 이전 그림 순번. 없으면 null
-///       random — 난수 생성기. 테스트에서만 넘긴다
-/// 반환: `storyFrogAssets` 순번
-int pickStoryFrogIndex({int? previous, math.Random? random}) {
-  final rng = random ?? math.Random();
-  final count = storyFrogAssets.length;
-  if (previous == null || previous < 0 || previous >= count) return rng.nextInt(count);
-  return (previous + 1 + rng.nextInt(count - 1)) % count;
-}
-
-/// 작성: 기존 개발팀
 /// 클래스: StoryDetails
 /// 목적: 이야기 카드의 내 말 요약, 개굴이 한마디, 그림 번호, 달라진 생각.
 ///       본문과 따로 저장해 형광펜 위치가 바뀌지 않게 하고, 한 번 저장하면
@@ -166,73 +164,4 @@ class StoryDetails {
     return StoryDetails(summary: summary.trim(), comment: comment.trim(), frogIndex: index,
       thoughtBefore: before.trim(), thoughtAfter: after.trim());
   }
-}
-
-/// 작성: 기존 개발팀
-/// 클래스: GeneratedStory
-/// 목적: AI가 만든 이야기 초안(제목·본문·카드 정보).
-class GeneratedStory {
-  /// 작성: 기존 개발팀
-  /// 함수: GeneratedStory
-  /// 목적: 초안 값을 만든다.
-  /// 인자: title — 제목
-  ///       body — 본문
-  ///       details — 카드 정보
-  const GeneratedStory({required this.title, required this.body, required this.details});
-  final String title, body;
-  final StoryDetails details;
-
-}
-
-/// 작성: 기존 개발팀
-/// 함수: parseGeneratedStory
-/// 목적: AI 초안(JSON)을 검사해 이야기 초안으로 만든다.
-///       - 제목 150자, 본문 12,000자, 요약 500자, 한마디 160자 이하, 비면 안 됨
-///       - 달라진 생각은 처음·지금이 사용자 말에 그대로 있고, 처음이 지금보다
-///         앞선 말일 때만 쓴다. AI 질문, 고르지 않은 칩, 반대 의견은 근거가 되지
-///         않는다
-/// 인자: raw — AI 응답 글
-///       frogIndex — 개굴이 그림 순번
-///       messages — 대화 메시지(달라진 생각 확인용)
-/// 반환: 이야기 초안. 형식이 맞지 않으면 `FormatException`
-/// 근거: 기획 — 최종기획서 4-2 "달라진 생각: 같은 주제에서 사용자가 생각을
-///       바꿨다고 표현한 경우만, 원문 인용"
-GeneratedStory parseGeneratedStory(String raw, {required int frogIndex,
-    Iterable<dynamic> messages = const []}) {
-  if (raw.length > 30000 || frogIndex < 0 || frogIndex >= storyFrogAssets.length) {
-    throw const FormatException('이야기 응답 형식을 확인하지 못했어요. 다시 시도해 주세요.');
-  }
-  final Object? decoded;
-  try { decoded = jsonDecode(raw); }
-  on FormatException { throw const FormatException('이야기 응답 형식을 확인하지 못했어요. 다시 시도해 주세요.'); }
-  if (decoded is! Map) throw const FormatException('요약과 독후감을 다시 만들어 주세요.');
-  // 검사한 맵 타입을 지역 함수가 쓸 수 있게 이름을 붙여 둔다
-  final Map<dynamic, dynamic> data = decoded;
-  // 필드를 꺼내 길이를 검사한다. 한 문단 필드는 공백을 하나로 줄인다
-  String field(String key, int limit, {bool singleParagraph = false}) {
-    final value = data[key];
-    if (value is! String || value.trim().isEmpty || value.length > limit) {
-      throw const FormatException('요약·본문·한줄평을 모두 만들지 못했어요. 다시 시도해 주세요.');
-    }
-    final text = value.replaceAll('\r\n', '\n').trim();
-    return singleParagraph ? text.replaceAll(RegExp(r'\s+'), ' ') : text;
-  }
-  // 시간 순서가 다른 두 사용자 감상의 원문 발췌만 받는다.
-  // AI 질문, 고르지 않은 칩, AI의 반대 의견은 근거가 되지 않는다.
-  final before = data['thoughtBefore'], after = data['thoughtAfter'];
-  final words = storyUserWords(messages);
-  var verifiedChange = false;
-  if (before is String && after is String && before.trim().isNotEmpty &&
-      after.trim().isNotEmpty && before.length <= 160 && after.length <= 160 &&
-      before.trim() != after.trim()) {
-    for (var i = 0; i < words.length && !verifiedChange; i++) {
-      if (!words[i].contains(before.trim())) continue;
-      verifiedChange = words.skip(i + 1).any((word) => word.contains(after.trim()));
-    }
-  }
-  return GeneratedStory(title: field('title', 150, singleParagraph: true), body: field('body', 12000),
-    details: StoryDetails(summary: field('summary', 500, singleParagraph: true),
-      comment: field('comment', 160, singleParagraph: true), frogIndex: frogIndex,
-      thoughtBefore: verifiedChange ? (before as String).trim() : '',
-      thoughtAfter: verifiedChange ? (after as String).trim() : ''));
 }

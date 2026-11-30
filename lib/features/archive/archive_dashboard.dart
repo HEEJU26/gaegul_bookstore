@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'archive_book_style.dart';
 import 'archive_records.dart';
 import 'archive_story_reader.dart';
+import '../story/daily_entry_repository.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 
@@ -121,11 +122,12 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _groups
   /// 목적: 서재·이야기 문서로 책별 이야기 묶음을 만든다.
   List<ArchiveStoryGroup> get _groups => groupArchiveStories(
     books: widget.books.map((d) => ArchiveDocument(d.id, d.data())).toList(),
-    reviews: widget.reviews.map((d) => ArchiveDocument(d.id, d.data())).toList());
+    reviews: widget.reviews.map((d) => ArchiveDocument(d.id, dailyEntryAsStory(d.data()))).toList());
 
   /// 작성: 기존 개발팀
   /// 함수: _openGroup

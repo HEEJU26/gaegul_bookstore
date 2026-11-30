@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../recommendation/book_recommendation_page.dart';
 import '../../core/data/reading_history.dart';
 import '../archive/archive_dashboard.dart';
@@ -14,7 +15,12 @@ import 'first_book_home.dart';
 import '../recipe/recipe_pot_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
-import '../story/review_repository.dart';
+import '../story/book_card_page.dart';
+import '../story/book_card_repository.dart';
+import '../story/completion_page.dart';
+import '../story/daily_card_page.dart';
+import '../story/daily_entry_repository.dart';
+import '../../core/data/session_repository.dart';
 import '../../core/data/book_notes_repository.dart';
 
 /// 작성: 기존 개발팀
@@ -74,18 +80,19 @@ Widget _button(String label, VoidCallback? action, {bool light = false}) => Size
 void _notice(BuildContext c, Object e) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(ReadingApi.error(e))));
 
 /// 작성: 기존 개발팀
-/// 함수: _review
-/// 목적: 대화·이야기 작업 화면을 연다.
+/// 수정: 2026-12-01 02:24 · 박건준
+/// 함수: _conversation
+/// 목적: 개굴이 대화 화면을 연다.
 /// 인자: c — 화면 이동에 쓸 위치
 ///       uid — 사용자 id
-///       id — 이야기(`reviews` 문서) id
+///       sessionId — 대화 세션 id
 ///       cover — 표지 주소
 ///       bookId — 서재 책 문서 id. 모르면 null
 ///       previousConversationAt — 마지막으로 감상을 나눈 시각. 이어서 할 때
 ///       인사말에 쓴다
-void _review(BuildContext c, String uid, String id, String cover, {String? bookId, DateTime? previousConversationAt}) => Navigator.push(c,
-    // → 로직 이동: ReviewWorkspace()
-    MaterialPageRoute<void>(builder: (_) => ReviewWorkspace(uid: uid, reviewId: id, initialCoverUrl: cover, bookId: bookId, previousConversationAt: previousConversationAt)));
+void _conversation(BuildContext c, String uid, String sessionId, String cover, {String? bookId, DateTime? previousConversationAt}) => Navigator.push(c,
+    // → 로직 이동: ConversationWorkspace()
+    MaterialPageRoute<void>(builder: (_) => ConversationWorkspace(uid: uid, sessionId: sessionId, initialCoverUrl: cover, bookId: bookId, previousConversationAt: previousConversationAt)));
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-11-27 21:22 · 박건준
@@ -124,11 +131,11 @@ class ReadingHub extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 16:22 · 박건준
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 클래스: _ReadingHubState
 /// 목적: 서재·이야기 구독을 관리한다.
 class _ReadingHubState extends State<ReadingHub> {
-  /// `users/{uid}`의 `books`, `reviews` 실시간 구독. 로그아웃이면 null
+  /// `users/{uid}`의 `books`, `dailyEntries`(하루 카드) 실시간 구독. 로그아웃이면 null
   Stream<QuerySnapshot<Map<String, dynamic>>>? booksStream, reviewsStream;
 
   /// 작성: 기존 개발팀
@@ -143,18 +150,18 @@ class _ReadingHubState extends State<ReadingHub> {
   @override void didUpdateWidget(covariant ReadingHub old) { super.didUpdateWidget(old); if (old.uid != widget.uid) _subscribe(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _subscribe
-  /// 목적: `users/{uid}/books`와 `reviews` 구독을 만든다.
+  /// 목적: `users/{uid}/books`와 `dailyEntries`(하루 카드) 구독을 만든다.
   void _subscribe() {
     final uid = widget.uid;
     if (uid == null) { booksStream = null; reviewsStream = null; return; }
     booksStream = ShelfRepository().books(uid).snapshots();
-    reviewsStream = ReviewRepository().reviews(uid).snapshots();
+    reviewsStream = DailyEntryRepository().entries(uid).snapshots();
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: build
   /// 목적: 로그아웃이면 로그인 안내, 로그인이면 두 구독을 받아 최근순으로
   ///       정렬한 뒤 홈 또는 보관소를 그린다.
@@ -173,7 +180,9 @@ class _ReadingHubState extends State<ReadingHub> {
           }
           if (!b.hasData || !r.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
           final books = [...b.data!.docs]..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
-          final reviews = [...r.data!.docs]..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
+          // 이야기는 다 만든 하루 카드만 센다(만드는 중·실패는 카드 화면에서 본다)
+          final reviews = r.data!.docs.where((e) => e.data()['status'] == 'ready').toList()
+            ..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
           return ColoredBox(color: AppColors.background, child: SafeArea(bottom: false,
               child: widget.archive ? _archive(books, reviews) : _home(books, reviews)));
         }));
@@ -190,13 +199,13 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 인사말, 지금 읽는 책
   ///       (읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서 추천, 내 책장을
   ///       차례로 그린다.
   /// 인자: books — 서재 책(최근순)
-  ///       reviews — 이야기(최근순)
+  ///       reviews — 하루 카드(최근순)
   Widget _home(List<HubDoc> books, List<HubDoc> reviews) {
     if (books.isEmpty) {
       // → 로직 이동: FirstBookHome()
@@ -246,7 +255,7 @@ class _ReadingHubState extends State<ReadingHub> {
       // 도서 추천 카드: 취향 저격, AI 도서 레시피
       HomeRecommendationCards(onTaste: () {
         final history = ReadingHistory.merge(
-            reviews: reviews.map((d) => HistoryDocument(d.id, d.data())).toList(),
+            reviews: reviews.map((d) => HistoryDocument(d.id, dailyEntryAsStory(d.data()))).toList(),
             shelf: books.map((d) => HistoryDocument(d.id, d.data())).toList());
         // → 로직 이동: BookRecommendationPage()
         Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
@@ -317,11 +326,11 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _archive
   /// 목적: 기록 보관소 탭을 그린다.
   /// 인자: books — 서재 책(최근순)
-  ///       reviews — 이야기(최근순)
+  ///       reviews — 하루 카드(최근순)
   // → 로직 이동: ArchiveDashboard()
   Widget _archive(List<HubDoc> books, List<HubDoc> reviews) => ArchiveDashboard(
     key: ValueKey('archive-${widget.uid}'), uid: widget.uid!, books: books, reviews: reviews,
@@ -463,7 +472,7 @@ class HubBookDetail extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 16:22 · 박건준
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 클래스: _HubBookDetailState
 /// 목적: 책 문서와 이야기 구독, 상태 변경·삭제 진행 상태를 관리한다.
 class _HubBookDetailState extends State<HubBookDetail> {
@@ -476,48 +485,48 @@ class _HubBookDetailState extends State<HubBookDetail> {
   /// 책 문서 실시간 구독
   late final bookStream = bookRef.snapshots();
 
-  /// `users/{uid}/reviews` 실시간 구독
-  late final reviewsStream = ReviewRepository().reviews(widget.uid).snapshots();
+  /// 이 책의 하루 카드 실시간 구독
+  late final reviewsStream = DailyEntryRepository().forBook(widget.uid, widget.bookId).snapshots();
 
-  /// 시작 확인을 받지 못한 새 이야기 id. 다시 시도할 때 같은 id를 쓴다
+  /// 시작 확인을 받지 못한 새 대화 세션 id. 다시 시도할 때 같은 id를 쓴다
   String? _pendingNewId;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _start
-  /// 목적: 이 책으로 대화 시작을 요청하고 대화 화면을 연다.
+  /// 목적: 이 책으로 새 대화 세션을 열고 대화 화면을 연다.
   /// 인자: d — 서재 책 문서 필드
-  ///       fresh — 새 이야기면 true(새 id), 아니면 책의 처음 `reviewId`
   /// 반환: 없음. 실패하면 화면 아래 안내를 띄운다
-  Future<void> _start(Map<String,dynamic> d, {bool fresh = false}) async {
+  Future<void> _start(Map<String,dynamic> d) async {
     if (busy) return;
     setState(() => busy = true);
     try {
-      final id = fresh ? (_pendingNewId ??= ReadingApi.id(widget.uid)) : _s(d, 'reviewId');
-      if (id.isEmpty || FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('책 연결 정보를 확인해 주세요.');
-      // → 로직 이동: ReadingApi.call()
-      await ReadingApi.call({'action': 'start', 'reviewId': id, 'requestId': id,
-        'bookId': widget.bookId, 'bookTitle': d['title'], 'author': d['author']});
+      final id = _pendingNewId ??= ReadingApi.id(widget.uid);
+      if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('책 연결 정보를 확인해 주세요.');
+      // → 로직 이동: ReadingApi.start()
+      await ReadingApi.start(sessionId: id, bookId: widget.bookId);
       if (mounted && FirebaseAuth.instance.currentUser?.uid == widget.uid) {
         _pendingNewId = null;
-        // → 로직 이동: ReviewWorkspace()
-        _review(context, widget.uid, id, _s(d, 'cover'), bookId: widget.bookId);
+        // → 로직 이동: ConversationWorkspace()
+        _conversation(context, widget.uid, id, _s(d, 'cover'), bookId: widget.bookId);
       }
     } catch (e) { if (mounted) _notice(context,e); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _action
-  /// 목적: 다 읽음으로 바꾸거나 책을 서재에서 지운다. 지우기는 확인 창을
-  ///       거치고, 책 문서(`books/{bookId}`)만 지우며 이야기는 남긴다.
+  /// 목적: 다 읽음으로 바꾸거나 책을 서재에서 지운다. 다 읽음으로 바꾸면
+  ///       완독 화면(`CompletionPage`)을 연다. 지우기는 확인 창을 거치고, 책
+  ///       문서(`books/{bookId}`)만 지우며 카드·대화는 남긴다.
   /// 인자: value — `complete`(다 읽음) 또는 `delete`(그만 읽기)
   /// 반환: 없음. 지우면 이 화면을 닫는다
   Future<void> _action(String value) async {
     if (busy) return;
     if (value == 'delete') {
       final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('이 책을 그만 읽을까요?'),
-          content: const Text('책장에서는 지워지고, 작성한 이야기는 남아요.'), actions: [
+          content: const Text('책장에서는 지워지고, 남긴 이야기와 대화는 그대로 있어요.'), actions: [
             TextButton(onPressed: () => Navigator.pop(c,false), child: const Text('취소')),
             TextButton(onPressed: () => Navigator.pop(c,true), child: const Text('그만 읽기'))]));
       if (yes != true || !mounted) return;
@@ -526,7 +535,14 @@ class _HubBookDetailState extends State<HubBookDetail> {
     try {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('로그인 계정이 바뀌었어요.');
       // → 로직 이동: ShelfRepository.complete()
-      if (value == 'complete') { await ShelfRepository().complete(widget.uid, widget.bookId); }
+      if (value == 'complete') {
+        final book = await ShelfRepository().complete(widget.uid, widget.bookId);
+        // → 로직 이동: CompletionPage()
+        if (mounted) {
+          unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+              CompletionPage(uid: widget.uid, bookId: widget.bookId, book: book))));
+        }
+      }
       else { await bookRef.delete(); if (mounted) Navigator.pop(context); }
     } catch (e) { if (mounted) _notice(context,e); }
     finally { if (mounted) setState(() => busy = false); }
@@ -572,31 +588,32 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _date
   /// 목적: 이야기 타임라인 한 줄의 날짜 문구("11월 27일 · 오늘")를 만든다.
-  /// 인자: r — 이야기 문서 필드
-  /// 반환: 날짜 문구. 시각이 없으면 빈 문자열
+  /// 인자: r — 하루 카드 문서 필드(`date`: YYYY-MM-DD)
+  /// 반환: 날짜 문구. 날짜가 없으면 빈 문자열
   String _date(Map<String, dynamic> r) {
-    final t = r['updatedAt'] ?? r['createdAt'];
-    if (t is! Timestamp) return '';
-    final d = t.toDate().toLocal();
+    final parts = '${r['date'] ?? ''}'.split('-').map(int.tryParse).toList();
+    if (parts.length != 3 || parts.any((p) => p == null)) return '';
+    final d = DateTime(parts[0]!, parts[1]!, parts[2]!);
     final now = DateTime.now();
     final today = d.year == now.year && d.month == now.month && d.day == now.day;
     return '${d.month}월 ${d.day}일${today ? ' · 오늘' : ''}';
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _timelineItem
-  /// 목적: 이 책과 나눈 이야기 한 줄(점·세로선, 날짜·상태, 제목 카드)을 그린다.
-  ///       누르면 그 이야기를 연다.
-  /// 인자: r — 이야기 문서
+  /// 목적: 이 책과 나눈 이야기 한 줄(점·세로선, 날짜·상태, 한 줄 카드)을
+  ///       그린다. 누르면 그 하루 카드를 연다.
+  /// 인자: r — 하루 카드 문서
   ///       cover — 책 표지 주소
   ///       last — 마지막 줄이면 true(아래 세로선을 그리지 않는다)
   Widget _timelineItem(HubDoc r, String cover, bool last) {
     final data = r.data();
-    final saved = data['status'] == 'completed';
-    final title = _s(data, 'title').trim();
+    final saved = data['status'] == 'ready';
+    final title = _s(data, 'oneLine').trim();
     final date = _date(data);
     return IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(width: 22, child: Stack(alignment: Alignment.topCenter, children: [
@@ -608,17 +625,18 @@ class _HubBookDetailState extends State<HubBookDetail> {
       const SizedBox(width: 8),
       Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text([if (date.isNotEmpty) date, saved ? '저장한 이야기' : '이어서 하기 ›'].join(' · '),
+        Text([if (date.isNotEmpty) date, saved ? '나의 이야기' : data['status'] == 'failed' ? '다시 만들기 ›' : '쓰는 중'].join(' · '),
             style: TextStyle(fontSize: 11, color: saved ? AppColors.muted : const Color(0xFF9A7A2C),
                 fontWeight: saved ? FontWeight.w500 : FontWeight.w700)),
         const SizedBox(height: 5),
         Material(color: AppColors.surface, shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.line)),
             child: InkWell(borderRadius: BorderRadius.circular(14),
-                // → 로직 이동: ReviewWorkspace()
-                onTap: busy ? null : () => _review(context, widget.uid, r.id, cover, bookId: widget.bookId),
+                // → 로직 이동: DailyCardPage()
+                onTap: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+                    DailyCardPage(uid: widget.uid, entryId: r.id, coverUrl: cover))),
                 child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 12, 12), child: Row(children: [
-                  Expanded(child: Text(title.isEmpty ? '나누던 이야기' : title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  Expanded(child: Text(title.isEmpty ? '이날의 이야기' : title, maxLines: 2, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13.5, height: 1.4, color: AppColors.ink))),
                   const Icon(Icons.chevron_right, size: 18, color: Color(0xFFB0A898)),
                 ])))),
@@ -627,12 +645,12 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: build
   /// 목적: 책 문서를 구독해 표지·정보, 상태 스위치, 이어서 이야기하기, 이 책과
   ///       나눈 이야기, 새 이야기 시작, 나의 예측, 그만 읽기를 그린다.
-  ///       이야기 목록은 책의 처음 `reviewId`와 `bookNotes/{bookId}/sessions`에
-  ///       연결된 이야기를 합쳐 최근순으로 보여 준다.
+  ///       이 책과 나눈 이야기는 이 책의 하루 카드를 최근 날짜순으로 보여 주고,
+  ///       다 읽은 이야기(책 카드)가 있으면 맨 위에 둔다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, title: const Text('책장', style: TextStyle(fontSize: 16))),
       body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: bookStream, builder: (context,snap) {
@@ -653,26 +671,43 @@ class _HubBookDetailState extends State<HubBookDetail> {
           const SizedBox(height: 12),
           // → 로직 이동: showStoryLauncher()
           _button(busy ? '준비하고 있어요…' : '이 책으로 이어서 이야기하기', busy ? null : () => showStoryLauncher(context, uid: widget.uid, bookId: widget.bookId, data: d)),
-          // 이 책과 나눈 이야기: 대화 연결 목록과 이야기 구독을 함께 받는다
-          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-              stream: BookNotesRepository().sessions(widget.uid, widget.bookId).snapshots(), builder: (context, links) =>
-              StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: reviewsStream, builder: (context,s) {
-                if (s.hasError || links.hasError) {
-                  return const Padding(padding: EdgeInsets.only(top: 16),
-                    child: Text('이야기를 불러오지 못했어요. 연결과 추가 규칙을 확인해 주세요.'));
+          // 다 읽은 이야기(책 카드)
+          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+              stream: BookCardRepository().card(widget.uid, bookKeyOf(widget.bookId, d['bookId'])).snapshots(),
+              builder: (context, card) {
+                final data = card.data?.data();
+                if (data == null || data['status'] != 'ready') {
+                  return completed ? Padding(padding: const EdgeInsets.only(top: 10), child: _button('다 읽은 이야기 나누기', busy ? null : () =>
+                      // → 로직 이동: CompletionPage()
+                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+                          CompletionPage(uid: widget.uid, bookId: widget.bookId, book: d))), light: true)) : const SizedBox();
                 }
-                if (!s.hasData) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
-                final ids = {d['reviewId'], ...?links.data?.docs.map((link) => link.id)};
-                int time(HubDoc r) { final t = r.data()['updatedAt'] ?? r.data()['createdAt']; return t is Timestamp ? t.millisecondsSinceEpoch : 0; }
-                final rows = s.data!.docs.where((r) => ids.contains(r.id)).toList()..sort((a, b) => time(b).compareTo(time(a)));
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _label('이 책과 나눈 이야기 ${rows.length}'),
-                  if (rows.isEmpty) _card(const Text('읽으면서 떠오른 생각을 개굴이에게 들려주세요.')),
-                  for (var i = 0; i < rows.length; i++) _timelineItem(rows[i], _s(d,'cover'), i == rows.length - 1),
-                ]);
-              })),
+                return Padding(padding: const EdgeInsets.only(top: 10), child: _card(InkWell(key: const ValueKey('book-detail-book-card'),
+                  // → 로직 이동: BookCardPage()
+                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BookCardPage(uid: widget.uid,
+                      bookKey: card.data!.id, bookId: widget.bookId, coverUrl: _s(d, 'cover')))),
+                  child: Row(children: [
+                    const Icon(Icons.auto_stories_outlined, color: AppColors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('다 읽은 이야기 · ${data['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+                    const Icon(Icons.chevron_right, size: 18, color: Color(0xFFB0A898)),
+                  ])), color: const Color(0xFFF9F2D0)));
+              }),
+          // 이 책과 나눈 이야기: 이 책의 하루 카드
+          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: reviewsStream, builder: (context,s) {
+            if (s.hasError) {
+              return const Padding(padding: EdgeInsets.only(top: 16), child: Text('이야기를 불러오지 못했어요.'));
+            }
+            if (!s.hasData) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
+            final rows = [...s.data!.docs]..sort((a, b) => '${b.data()['date']}'.compareTo('${a.data()['date']}'));
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _label('이 책과 나눈 이야기 ${rows.length}'),
+              if (rows.isEmpty) _card(const Text('읽으면서 떠오른 생각을 개굴이에게 들려주세요.')),
+              for (var i = 0; i < rows.length; i++) _timelineItem(rows[i], _s(d,'cover'), i == rows.length - 1),
+            ]);
+          }),
           const SizedBox(height: 4),
-          InkWell(onTap: busy ? null : () => _start(d, fresh: true), borderRadius: AppShapes.radiusMedium,
+          InkWell(onTap: busy ? null : () => _start(d), borderRadius: AppShapes.radiusMedium,
               child: Container(padding: const EdgeInsets.symmetric(vertical: 13), alignment: Alignment.center,
                   decoration: BoxDecoration(borderRadius: AppShapes.radiusMedium,
                       border: Border.all(color: const Color(0xFFC9D6B2), width: 1.5)),
@@ -763,20 +798,23 @@ class _PredictionsState extends State<_Predictions> {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 클래스: _StoryLaunchResult
-/// 목적: 이야기 시작 창이 돌려주는 결과(열 이야기 id, 마지막 대화 시각).
+/// 목적: 이야기 시작 창이 돌려주는 결과(열 대화 세션 id, 마지막 대화 시각).
 class _StoryLaunchResult {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _StoryLaunchResult
   /// 목적: 결과 값을 만든다.
-  /// 인자: reviewId — 열 이야기 id
+  /// 인자: sessionId — 열 대화 세션 id
   ///       previousConversationAt — 마지막으로 감상을 나눈 시각. 없으면 null
-  const _StoryLaunchResult(this.reviewId, this.previousConversationAt);
-  final String reviewId;
+  const _StoryLaunchResult(this.sessionId, this.previousConversationAt);
+  final String sessionId;
   final DateTime? previousConversationAt;
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 함수: showStoryLauncher
 /// 목적: 책으로 이야기를 시작하는 아래 창을 띄우고, 고른 이야기로 대화 화면을
 ///       연다. 창이 닫히는 사이 로그인 계정이 바뀌면 열지 않는다.
@@ -790,8 +828,8 @@ Future<void> showStoryLauncher(BuildContext context, {required String uid, requi
       backgroundColor: Colors.transparent, useSafeArea: true,
       builder: (_) => _StoryLauncher(uid: uid, bookId: bookId, data: data));
   if (result != null && context.mounted && FirebaseAuth.instance.currentUser?.uid == uid) {
-    // → 로직 이동: ReviewWorkspace()
-    _review(context, uid, result.reviewId, _s(data, 'cover'), bookId: bookId,
+    // → 로직 이동: ConversationWorkspace()
+    _conversation(context, uid, result.sessionId, _s(data, 'cover'), bookId: bookId,
         previousConversationAt: result.previousConversationAt);
   }
 }
@@ -818,6 +856,7 @@ class _StoryLauncher extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 클래스: _StoryLauncherState
 /// 목적: 이어 갈 대화 찾기, 선택(이어서·새 이야기), 시작 요청 상태를
 ///       관리한다.
@@ -826,8 +865,8 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   /// 골랐다
   bool busy = false, _loading = true, _fresh = false;
 
-  /// 책별 대화 연결 목록(`bookNotes/{bookId}/sessions`)을 읽었으면 true. 새
-  /// 이야기는 이것이 true일 때만 시작할 수 있다
+  /// 이 책의 대화 세션 목록을 읽었으면 true. 새 이야기는 이것이 true일 때만
+  /// 시작할 수 있다
   bool _sessionsReady = false;
 
   /// `_resumeId`: 이어 갈 대화 id. `_loadError`: 기본 대화 읽기 오류.
@@ -854,6 +893,7 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _lookupError
   /// 목적: 대화 찾기 오류를 화면 문구로 바꾼다. 권한 오류는 어떤 경로의
   ///       규칙을 확인할지 알린다.
@@ -862,67 +902,43 @@ class _StoryLauncherState extends State<_StoryLauncher> {
   /// 반환: 안내 문구
   String _lookupError(Object error, String target) {
     if (error is FirebaseException && error.code == 'permission-denied') {
-      return target.contains('bookNotes/sessions')
-          ? '$target 읽기 권한이 없어요. 안내된 대화 연결용 규칙을 게시한 뒤 다시 불러와 주세요.'
-          : '$target 읽기 권한이 없어요. 기존 reviews 규칙과 로그인 상태를 확인해 주세요.';
+      return '$target 읽기 권한이 없어요. 다시 로그인해 주세요.';
     }
     return ReadingApi.error(error);
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _findLatest
   /// 목적: 이 책으로 이어 갈 대화를 서버에서 찾는다.
-  ///       1. 책의 처음 `reviewId` 대화를 읽는다
-  ///       2. `bookNotes/{bookId}/sessions`의 연결 목록과 그 대화들을 읽는다.
-  ///          실패해도 1번 대화는 쓸 수 있게 경고만 남긴다
-  ///       3. 진행 중(`chat`) 대화 중 가장 최근 것을 이어 갈 대화로 고른다
-  ///       4. 감상이 있는 가장 최근 대화의 시각과 마지막 감상을 기억한다
+  ///       1. 이 책의 대화 세션을 읽는다(`sessions`, `bookId`로)
+  ///       2. 진행 중(`active`)인 읽는 동안의 대화 중 가장 최근 것을 이어 갈
+  ///          대화로 고른다(위기로 잠긴 대화는 빼고)
+  ///       3. 감상이 있는 가장 최근 대화의 시각과 마지막 감상(세션 미리보기)을
+  ///          기억한다
   /// 반환: 없음. 결과는 상태 필드에 채운다
   Future<void> _findLatest() async {
     try {
       _checkUser();
-      final reviews = ReviewRepository().reviews(widget.uid);
-      // 책의 처음 대화는 추가 연결 목록과 상관없이 읽는다. 연결 목록 경로가
-      // 아직 열리지 않았어도 그 대화는 이어 갈 수 있게 한다.
-      final docs = <DocumentSnapshot<Map<String, dynamic>>>[];
-      final originalId = _s(widget.data, 'reviewId');
-      if (originalId.isNotEmpty) {
-        docs.add(await reviews.doc(originalId)
-            .get(const GetOptions(source: Source.server)));
-      }
-      String? warning;
-      var sessionsReady = false;
-      var target = '책별 대화 연결 목록(bookNotes/sessions)';
-      try {
-        final links = await BookNotesRepository().sessions(widget.uid, widget.bookId)
-            .get(const GetOptions(source: Source.server));
-        _checkUser();
-        final ids = links.docs.map((d) => d.id).toSet()..remove(originalId);
-        target = '추가 대화 내용(reviews)';
-        final linked = await Future.wait(ids.map((id) => reviews.doc(id)
-            .get(const GetOptions(source: Source.server))));
-        docs.addAll(linked);
-        sessionsReady = true;
-      } catch (e) {
-        warning = _lookupError(e, target);
-      }
+      // → 외부 API: Firestore(이 책의 대화 세션)
+      final sessions = await SessionRepository().forBook(widget.uid, widget.bookId)
+          .get(const GetOptions(source: Source.server));
       _checkUser();
-      final active = docs.where((d) => d.exists && d.data()?['status'] == 'chat').toList()
-        ..sort((a,b) {
-          int time(DocumentSnapshot<Map<String,dynamic>> d) {
-            final t = d.data()?['updatedAt']; return t is Timestamp ? t.millisecondsSinceEpoch : 0;
-          }
-          return time(b).compareTo(time(a));
-        });
+      int time(DocumentSnapshot<Map<String,dynamic>> d) {
+        final t = d.data()?['updatedAt']; return t is Timestamp ? t.millisecondsSinceEpoch : 0;
+      }
+      // 이어 갈 대화: 읽는 동안의 대화(마무리 대화 제외) 중 진행 중이고 위기로 잠기지 않은 것
+      final active = sessions.docs.where((d) => d.data()['status'] == 'active' && d.data()['mode'] != 'completion'
+          && ((d.data()['crisisNotifiedLevel'] as int?) ?? 0) < 2).toList()
+        ..sort((a, b) => time(b).compareTo(time(a)));
       DateTime? lastTalkAt;
       for (final doc in active) {
-        // 대화 미리보기는 서버(`chatTurn`)가 이야기 문서에 남긴다
-        final preview = doc.data()!['conversationPreview'];
-        final time = preview is Map ? preview['lastTalkAt'] : null;
+        // 대화 미리보기는 서버(`chatTurn`)가 세션에 남긴다
+        final preview = doc.data()['preview'];
+        final talk = preview is Map ? preview['lastTalkAt'] : null;
         final materials = preview is Map ? preview['materialCount'] : null;
-        if (materials is int && materials > 0 && time is Timestamp) {
-          lastTalkAt = time.toDate().toLocal();
+        if (materials is int && materials > 0 && talk is Timestamp) {
+          lastTalkAt = talk.toDate().toLocal();
           break; // `active`는 이미 최근순이다
         }
       }
@@ -930,13 +946,13 @@ class _StoryLauncherState extends State<_StoryLauncher> {
       setState(() {
         _lastTalkAt = lastTalkAt;
         _resumeId = active.isEmpty ? null : active.first.id;
-        final preview = active.isEmpty ? null : active.first.data()?['conversationPreview'];
+        final preview = active.isEmpty ? null : active.first.data()['preview'];
         final words = preview is Map ? preview['lastUserWords'] : null;
         _resumePreview = words is String && words.trim().isNotEmpty ? words : null;
-        _sessionsReady = sessionsReady;
-        _lookupWarning = warning;
+        _sessionsReady = true;
+        _lookupWarning = null;
         _loadError = null;
-        _fresh = sessionsReady && _resumeId == null;
+        _fresh = _resumeId == null;
         _loading = false;
       });
     } catch (e) {
@@ -946,14 +962,14 @@ class _StoryLauncherState extends State<_StoryLauncher> {
         _sessionsReady = false;
         _resumeId = null;
         _lookupWarning = null;
-        _loadError = _lookupError(e, '기본 대화 내용(reviews)');
+        _loadError = _lookupError(e, '이 책의 대화 목록');
       });
       }
     }
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _start
   /// 목적: 고른 대화(이어서 또는 새 이야기)로 시작을 요청하고, 성공하면 창을
   ///       닫으며 결과를 돌려준다.
@@ -969,9 +985,8 @@ class _StoryLauncherState extends State<_StoryLauncher> {
     try {
       _checkUser();
       final id = fresh ? (_pendingNewId ??= ReadingApi.id(widget.uid)) : _resumeId!;
-      // → 로직 이동: ReadingApi.call()
-      await ReadingApi.call({'action': 'start', 'reviewId': id, 'requestId': id,
-        'bookId': widget.bookId, 'bookTitle': d['title'], 'author': d['author']});
+      // → 로직 이동: ReadingApi.start()(있는 세션이면 서버가 그대로 돌려준다)
+      await ReadingApi.start(sessionId: id, bookId: widget.bookId);
       _checkUser();
       // → 로직 이동: showStoryLauncher()(결과를 돌려주며 창 닫기)
       if (mounted) Navigator.pop(context, _StoryLaunchResult(id, _lastTalkAt));

@@ -1,12 +1,5 @@
 {
   "parameters": {
-    "ai_model_draft": {
-      "defaultValue": {
-        "value": "gemini-3.5-flash-lite"
-      },
-      "description": "이야기 초안 Gemini 모델",
-      "valueType": "STRING"
-    },
     "ai_model_recipe": {
       "defaultValue": {
         "value": "gemini-3.5-flash-lite"

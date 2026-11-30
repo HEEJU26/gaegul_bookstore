@@ -12,19 +12,18 @@ import 'package:flutter/foundation.dart';
 const geminiModel = 'gemini-3.5-flash-lite';
 
 /// 작성: 2026-11-29 16:14 · 박건준
-/// 수정: 2026-11-30 20:27 · 박건준
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 클래스: AiModels
 /// 목적: 앱이 직접 부르는 기능별 Gemini 모델 이름을 Remote Config에서 읽는다.
-///       키는 쓰는 곳마다 하나씩이고(이야기 초안·AI 도서 레시피·추천 이유),
-///       기본값은 모두 `geminiModel`이다. 대화는 07단계에서 서버로 옮겨 서버
-///       매개변수 `AI_MODEL_CHAT`을 쓴다.
+///       키는 쓰는 곳마다 하나씩이고(AI 도서 레시피·추천 이유), 기본값은 모두
+///       `geminiModel`이다. 대화(07)와 이야기 카드(09)는 서버로 옮겨 서버
+///       매개변수(`AI_MODEL_CHAT`, `AI_MODEL_CARD`)를 쓴다.
 /// 근거: 기획 — 04단계 지시 "AI 모델명을 Remote Config로 관리". 키와 기본값은
 ///       저장소의 `remoteconfig.template.json`과 같아야 한다
 abstract final class AiModels {
   /// 작성: 2026-11-29 16:14 · 박건준
-  /// 변수: draftKey, recipeKey, recommendationKey
+  /// 변수: recipeKey, recommendationKey
   /// 목적: Remote Config 키 이름.
-  static const draftKey = 'ai_model_draft'; // 이야기 초안
   static const recipeKey = 'ai_model_recipe'; // AI 도서 레시피
   static const recommendationKey = 'ai_model_recommendation'; // 추천 이유
 
@@ -32,7 +31,6 @@ abstract final class AiModels {
   /// 변수: defaults
   /// 목적: 앱 안 기본값. 키마다 `geminiModel`.
   static const defaults = <String, Object>{
-    draftKey: geminiModel,
     recipeKey: geminiModel,
     recommendationKey: geminiModel,
   };
@@ -42,11 +40,6 @@ abstract final class AiModels {
   /// 목적: 시작 때 Remote Config를 가져오는 시간 제한. 넘으면 기본값을 쓴다.
   /// 근거: 미확인 — 화면을 막지 않으려고 짧게 잡은 값
   static const fetchTimeout = Duration(seconds: 5);
-
-  /// 작성: 2026-11-29 16:14 · 박건준
-  /// 함수: draft
-  /// 목적: 이야기 초안에 쓸 모델 이름을 돌려준다.
-  static String get draft => _value(draftKey);
 
   /// 작성: 2026-11-29 16:14 · 박건준
   /// 함수: recipe

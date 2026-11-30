@@ -3,6 +3,7 @@ import 'package:gaegulbook/features/archive/archive_records.dart';
 import 'package:gaegulbook/features/archive/archive_book_style.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 함수: main
 /// 목적: 기록 보관소의 책별 이야기 묶음, 책등 색, 미리보기를 확인한다.
 void main() {
@@ -28,25 +29,26 @@ void main() {
   ///       updated — 수정 일
   ///       author — 저자
   ///       status — 상태
+  ///       bookId — 이어진 서재 책 문서 id(하루 카드의 `bookId`)
   ArchiveDocument story(String id, String title, int created, int updated,
-      {String author = '저자', String status = 'completed'}) => ArchiveDocument(id, {
-    'bookTitle': title, 'author': author, 'title': '$id 제목', 'body': '$id 본문',
+      {String author = '저자', String status = 'completed', String bookId = ''}) => ArchiveDocument(id, {
+    'bookTitle': title, 'author': author, 'title': '$id 제목', 'body': '$id 본문', 'bookId': bookId,
     'status': status, 'createdAt': DateTime.utc(2026, 10, created),
     'updatedAt': DateTime.utc(2026, 10, updated),
   });
 
   test('새 대화는 책 하나에 붙고 예전 이야기를 고쳐도 카드 순서는 그대로다', () {
     final groups = groupArchiveStories(books: [book('book', '어린 왕자', 'first')], reviews: [
-      story('second', '어린 왕자', 20, 20), story('first', '어린 왕자', 10, 28),
+      story('second', '어린 왕자', 20, 20, bookId: 'book'), story('first', '어린 왕자', 10, 28, bookId: 'book'),
     ]);
     expect(groups.length, 1);
     expect(groups.single.stories.map((s) => s.id), ['first', 'second']);
     expect(groups.single.representative.id, 'first');
     expect(groups.single.readingBook, isTrue);
   });
-  test('제목과 저자가 같은 책은 처음 이야기 id로 구분한다', () {
+  test('제목과 저자가 같은 책은 하루 카드의 bookId로 구분한다', () {
     final groups = groupArchiveStories(books: [book('one', '같은 제목', 'first'), book('two', '같은 제목', 'second')],
-      reviews: [story('first', '같은 제목', 1, 1), story('second', '같은 제목', 2, 2),
+      reviews: [story('first', '같은 제목', 1, 1, bookId: 'one'), story('second', '같은 제목', 2, 2, bookId: 'two'),
         story('unknown', '같은 제목', 3, 3)]);
     expect(groups.length, 3);
     expect(groups.singleWhere((g) => g.stories.single.id == 'first').book!.id, 'one');

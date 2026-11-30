@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'reading_history.dart';
 import 'firestore_paths.dart';
+import '../../features/story/daily_entry_repository.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ReadingHistoryState
@@ -76,11 +77,11 @@ class _ReadingHistoryViewState extends State<ReadingHistoryView> {
     if (widget.uid != oldWidget.uid) _subscribe();
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _subscribe
   /// 목적: `users/{uid}`의 `reviews`, `books` 모음 구독을 만든다.
   void _subscribe() {
-    _reviews = FirestorePaths.userCollection(widget.uid, FirestorePaths.reviews).snapshots();
+    _reviews = FirestorePaths.userCollection(widget.uid, FirestorePaths.dailyEntries).snapshots();
     _books = FirestorePaths.userCollection(widget.uid, FirestorePaths.books).snapshots();
   }
   /// 작성: 기존 개발팀
@@ -99,6 +100,7 @@ class _ReadingHistoryViewState extends State<ReadingHistoryView> {
     }).toList() ?? [];
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: build
   /// 목적: 두 구독을 겹쳐 받아 기록을 만들고 `builder`로 그린다. 로그인 계정이
   ///       이 사용자가 아니면 빈 기록으로 그린다.
@@ -114,7 +116,9 @@ class _ReadingHistoryViewState extends State<ReadingHistoryView> {
         key: ValueKey('books-${widget.uid}'), stream: _books,
         builder: (context, books) => widget.builder(context, ReadingHistoryState(
           history: ReadingHistory.merge(
-            reviews: _documents(reviews.data, books: false), shelf: _documents(books.data, books: true)),
+            reviews: _documents(reviews.data, books: false)
+              .map((doc) => HistoryDocument(doc.id, dailyEntryAsStory(doc.data), updatedAt: doc.updatedAt)).toList(),
+            shelf: _documents(books.data, books: true)),
           reviewsLoading: !reviews.hasData && !reviews.hasError,
           booksLoading: !books.hasData && !books.hasError,
           reviewsError: reviews.error, booksError: books.error,

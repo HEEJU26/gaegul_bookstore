@@ -127,7 +127,7 @@ int _recent(DateTime? a, DateTime? b) =>
   (b?.millisecondsSinceEpoch ?? 0).compareTo(a?.millisecondsSinceEpoch ?? 0);
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 21:23 · 박건준
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 함수: groupArchiveStories
 /// 목적: 이야기를 책별 묶음으로 나눈다.
 ///       1. 책 문서의 `reviewId`가 이 이야기를 가리키는 책이 하나면 그 책
@@ -142,7 +142,7 @@ List<ArchiveStoryGroup> groupArchiveStories({required List<ArchiveDocument> book
   final bookLinks = <String, ArchiveDocument?>{};
   for (final story in reviews) {
     ArchiveDocument? book;
-    final direct = books.where((b) => b.text('reviewId') == story.id).toList();
+    final direct = books.where((b) => story.text('bookId').isNotEmpty && b.id == story.text('bookId')).toList();
     if (direct.length == 1) {
       book = direct.single;
     } else if (direct.isEmpty && story.text('bookTitle').isNotEmpty) {

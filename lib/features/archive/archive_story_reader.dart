@@ -10,7 +10,10 @@ import '../story/story_details.dart';
 import '../story/story_highlight.dart';
 import '../../core/design/app_colors.dart';
 import '../library/shelf_repository.dart';
-import '../story/review_repository.dart';
+import '../story/book_card_page.dart';
+import '../story/book_card_repository.dart';
+import '../story/daily_card_page.dart';
+import '../story/daily_entry_repository.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ArchiveReaderAction
@@ -55,12 +58,12 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
   @override void initState() { super.initState(); _subscribe(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _subscribe
   /// 목적: `users/{uid}/books`, `reviews` 구독을 만든다.
   void _subscribe() {
     _books = ShelfRepository().books(widget.uid).snapshots();
-    _reviews = ReviewRepository().reviews(widget.uid).snapshots();
+    _reviews = DailyEntryRepository().entries(widget.uid).snapshots();
   }
 
   /// 작성: 기존 개발팀
@@ -79,7 +82,7 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
       ]))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: build
   /// 목적: 두 구독을 받아 묶음을 다시 만들고, 연 묶음을 열쇠로 찾는다. 열쇠가
   ///       바뀌었으면 같은 이야기를 가진 묶음을 찾는다.
@@ -99,7 +102,8 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
           }
           final groups = groupArchiveStories(
             books: books.data!.docs.map((d) => ArchiveDocument(d.id, d.data())).toList(),
-            reviews: reviews.data!.docs.map((d) => ArchiveDocument(d.id, d.data())).toList());
+            reviews: reviews.data!.docs.where((d) => d.data()['status'] == 'ready')
+              .map((d) => ArchiveDocument(d.id, dailyEntryAsStory(d.data()))).toList());
           ArchiveStoryGroup? group;
           for (final candidate in groups) {
             if (candidate.key == widget.initialGroup.key) { group = candidate; break; }
@@ -199,17 +203,18 @@ class _StoryPagerState extends State<_StoryPager> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: _edit
-  /// 목적: 지금 보는 이야기를 대화·이야기 작업 화면에서 연다.
+  /// 목적: 지금 보는 이야기를 나의 이야기(하루 카드) 화면에서 연다.
   void _edit() {
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
-    // → 로직 이동: ReviewWorkspace()
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ReviewWorkspace(
-      uid: widget.uid, reviewId: _current.id, initialCoverUrl: widget.group.cover, bookId: widget.group.book?.id)));
+    // → 로직 이동: DailyCardPage()
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DailyCardPage(
+      uid: widget.uid, entryId: _current.id, coverUrl: widget.group.cover)));
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: build
   /// 목적: 제목·장 수, 장 칩, 카드 페이지, 이전·다음, 아래 버튼을 그린다. 글자가
   ///       크면 전체를 스크롤한다.
@@ -220,8 +225,18 @@ class _StoryPagerState extends State<_StoryPager> {
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
         leading: IconButton(tooltip: '기록 보관소로', onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.chevron_left, color: AppColors.ink)),
-        actions: [IconButton(tooltip: '이야기 수정·이어쓰기', onPressed: _edit,
-          icon: const Icon(Icons.edit_note, color: AppColors.primary))]),
+        actions: [
+          // 이 책의 다 읽은 이야기(책 카드)가 있으면 바로 열 수 있다
+          if (group.book != null) StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: BookCardRepository().card(widget.uid, bookKeyOf(group.book!.id, group.book!.data['bookId'])).snapshots(),
+            builder: (context, card) => card.data?.data()?['status'] != 'ready' ? const SizedBox()
+              : IconButton(key: const ValueKey('archive-open-book-card'), tooltip: '다 읽은 이야기',
+                // → 로직 이동: BookCardPage()
+                onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BookCardPage(
+                  uid: widget.uid, bookKey: card.data!.id, bookId: group.book!.id, coverUrl: group.cover))),
+                icon: const Icon(Icons.auto_stories_outlined, color: AppColors.primary))),
+          IconButton(tooltip: '이야기 보기·고치기', onPressed: _edit,
+            icon: const Icon(Icons.edit_note, color: AppColors.primary))]),
       body: SafeArea(top: false, bottom: false, child: LayoutBuilder(builder: (context, bounds) {
         final scale = (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 1.7).toDouble();
         final height = math.max(bounds.maxHeight, 490.0 * scale);

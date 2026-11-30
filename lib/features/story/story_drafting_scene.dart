@@ -10,17 +10,24 @@ import '../../core/design/app_colors.dart';
 const _green = Color(0xFF7E9262); // 강조(완료 표시)
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 02:16 · 박건준
 /// 클래스: StoryDraftingScene
-/// 목적: 초안을 만드는 동안 보이는 연출 화면. 흔들리는 개굴이와 세 단계(내 말
-///       고르기·글 쓰기·담아 두기) 진행을 보여 준다. 실제 생성·저장을
-///       기다리며, 가짜 완료 시계로 먼저 넘어가지 않는다.
+/// 목적: 카드를 만드는 동안 보이는 "이야기 쓰는 중" 화면. 흔들리는 개굴이와
+///       네 단계(대화에서 네가 한 말 고르기·글로 엮기·확인하기·저장) 진행을
+///       보여 준다. 서버가 카드 문서에 쓰는 단계(`buildStage`)를 따르며, 가짜
+///       완료 시계로 먼저 넘어가지 않는다.
+/// 근거: 기획 — 09단계 결정 "'이야기 쓰는 중' 단계", 피그마 07a
 class StoryDraftingScene extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:16 · 박건준
   /// 함수: StoryDraftingScene
   /// 목적: 연출 화면을 만든다.
   /// 인자: stage — 지금 진행 단계
-  const StoryDraftingScene({super.key, required this.stage});
+  ///       title — 가운데 문구(책 카드는 "다 읽은 이야기를 쓰는 중이야")
+  const StoryDraftingScene({super.key, required this.stage,
+    this.title = '오늘 네가 한 말로\n이야기를 쓰는 중이야'});
   final StoryDraftStage stage;
+  final String title;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -55,7 +62,7 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
   @override void dispose() { _motion.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 02:16 · 박건준
   /// 함수: build
   /// 목적: 개굴이, 안내 문구, 단계 목록을 가운데(최대 너비 420)에 그린다.
   @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
@@ -76,8 +83,8 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
                   child: Transform.rotate(angle: _reduced ? 0 : .025 * math.sin(value * math.pi * 2), child: frog));
               }),
             const SizedBox(height: 24),
-            const Text('오늘 네가 한 말로\n이야기를 쓰는 중이야', textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 23, height: 1.6, color: AppColors.inkGreen)),
+            Text(widget.title, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 23, height: 1.6, color: AppColors.inkGreen)),
             const SizedBox(height: 24),
             // 진행 단계 목록
             Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -86,9 +93,11 @@ class _StoryDraftingSceneState extends State<StoryDraftingScene> with SingleTick
               child: Column(children: [
                 _step(StoryDraftStage.collecting, '대화에서 네가 한 말 고르기'),
                 const SizedBox(height: 15),
-                _step(StoryDraftStage.writing, '요약·독후감·한줄평 만들기'),
+                _step(StoryDraftStage.writing, '글로 엮기'),
                 const SizedBox(height: 15),
-                _step(StoryDraftStage.saving, '완성한 이야기를 담아 두기'),
+                _step(StoryDraftStage.checking, '네 말 그대로인지 확인하기'),
+                const SizedBox(height: 15),
+                _step(StoryDraftStage.saving, '저장하기'),
               ])),
           ]))),
       ),

@@ -25,7 +25,7 @@ bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversation
 ///       마치기"만 보인다. 데이터 저장은 부르는 쪽(`ReviewWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -47,18 +47,21 @@ class ConversationChat extends StatefulWidget {
   ///       locked — 위기 안내로 대화를 멈췄으면 true(입력·칩·버튼 대신 "대화
   ///       마치기")
   ///       onFinish — "대화 마치기"를 누르면 부른다
+  ///       draftLabel — 이야기 만들기 버튼 이름(마무리 대화는 "다 읽은 이야기
+  ///       만들기")
   const ConversationChat({super.key, required this.messages, required this.controller,
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
     this.onChoice, this.onContinue, this.onRetry,
     this.bookTitle = '', this.author = '', this.publisher = '', this.coverUrl = '',
-    this.pendingText, this.failed = false, this.failureText = '', this.locked = false, this.onFinish});
+    this.pendingText, this.failed = false, this.failureText = '', this.locked = false, this.onFinish,
+    this.draftLabel = '이야기 만들기'});
   final List<Map> messages;
   final TextEditingController controller;
   final ReplyRevealController reveal;
   final FrogPoseController poses;
   final bool blocked, thinking, failed, locked;
-  final String bookTitle, author, publisher, coverUrl, failureText;
+  final String bookTitle, author, publisher, coverUrl, failureText, draftLabel;
   final String? pendingText;
   final VoidCallback onSend, onTopic, onDraft;
   final ValueChanged<int>? onChoice;
@@ -251,7 +254,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 화면이 작거나 글자가 크면 전체를 스크롤로
   ///       감싸 버튼까지 닿게 한다.
@@ -361,8 +364,8 @@ class _ConversationChatState extends State<ConversationChat> {
                 disabledBackgroundColor: const Color(0xFFEDEBE5), disabledForegroundColor: AppColors.mutedGreen,
                 minimumSize: const Size.fromHeight(42), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
                 shape: const StadiumBorder()),
-              child: Text(recommend ? '📝 한 장으로 남기기' : materials == 0 ? '📝 이야기 만들기'
-                : '📝 이야기 만들기 · 재료 ${materials.clamp(0, conversationRecommendedTurns)}/$conversationRecommendedTurns', textAlign: TextAlign.center,
+              child: Text(recommend ? '📝 한 장으로 남기기' : materials == 0 ? '📝 ${widget.draftLabel}'
+                : '📝 ${widget.draftLabel} · 재료 ${materials.clamp(0, conversationRecommendedTurns)}/$conversationRecommendedTurns', textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600))))),
         ])),
         // 입력창과 보내기 버튼

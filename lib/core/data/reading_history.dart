@@ -48,11 +48,13 @@ class HistoryDocument {
 /// 목적: 서재(`books`)에 등록한 책 한 권.
 class HistoryBook {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: HistoryBook
   /// 목적: 서재 책 값을 만든다.
   /// 인자: documentId — `books` 문서 id
   ///       book — 책 정보(제목·저자·표지·출판사)
-  ///       reviewId — 이 책과 연결된 이야기 id. 없으면 빈 문자열
+  ///       reviewId — 09단계 전 이 책과 연결된 이야기 id(책등 색 고르기에만
+  ///       쓴다). 없으면 빈 문자열
   ///       completed — 다 읽음 상태면 true
   ///       updatedAt — 완독 시각, 없으면 등록 시각
   const HistoryBook({required this.documentId, required this.book,
@@ -64,14 +66,16 @@ class HistoryBook {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 클래스: ReadingStory
-/// 목적: 이야기(`reviews` 문서) 하나. 연결된 서재 책이 있으면 표지·저자를
+/// 목적: 이야기(하루 카드) 하나. 연결된 서재 책이 있으면 표지·저자를
 ///       그 책에서 가져온다.
 class ReadingStory {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: ReadingStory
   /// 목적: 이야기 값을 만든다.
-  /// 인자: reviewId — 이야기 문서 id
+  /// 인자: reviewId — 하루 카드 id
   ///       bookTitle — 책 제목. 비어 있으면 "제목 없는 책"
   ///       author — 저자
   ///       title — 이야기 제목
@@ -132,13 +136,13 @@ class ReadingHistory {
   List<ReadingStory> get saved => stories.where((s) => s.completed).toList();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:22 · 박건준
+  /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: ReadingHistory.merge
   /// 목적: Firestore에서 읽은 서재·이야기 문서를 이어 붙인다.
   ///       이야기와 책은 다음 순서로 연결한다.
-  ///       1. 책 문서의 `reviewId`가 이 이야기를 가리키는 책이 하나면 그 책
+  ///       1. 이야기의 `bookId`(하루 카드의 서재 책 문서 id)와 같은 책
   ///       2. 없으면 제목(과 저자)이 정확히 같은 책이 하나일 때만 그 책
-  /// 인자: reviews — `reviews` 문서 목록
+  /// 인자: reviews — 이야기 목록(하루 카드를 `dailyEntryAsStory`로 바꾼 값)
   ///       shelf — `books` 문서 목록
   /// 반환: 이야기는 최근순으로 정렬한, 바꿀 수 없는 목록을 가진 기록
   factory ReadingHistory.merge({required List<HistoryDocument> reviews,
@@ -155,7 +159,7 @@ class ReadingHistory {
       final d = doc.data;
       final title = readingText(d['bookTitle']);
       final author = readingText(d['author']);
-      final linked = books.where((b) => b.reviewId == doc.id).toList();
+      final linked = books.where((b) => b.documentId.isNotEmpty && b.documentId == readingText(d['bookId'])).toList();
       HistoryBook? match;
       if (linked.length == 1) {
         match = linked.single;

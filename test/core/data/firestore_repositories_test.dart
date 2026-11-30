@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +6,8 @@ import 'package:gaegulbook/core/data/firestore_paths.dart';
 import 'package:gaegulbook/core/data/user_repository.dart';
 import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/library/shelf_repository.dart';
-import 'package:gaegulbook/features/story/review_repository.dart';
-import 'package:gaegulbook/features/story/review_version.dart';
+import 'package:gaegulbook/features/story/book_card_repository.dart';
+import 'package:gaegulbook/features/story/daily_entry_repository.dart';
 
 /// 작성: 2026-11-29 16:20 · 박건준
 /// 클래스: _FakeUser
@@ -51,6 +50,7 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-11-29 16:20 · 박건준
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 함수: main
 /// 목적: Firestore 경로와 저장소가 `users/{uid}` 아래를 쓰는지 확인한다.
 void main() {
@@ -78,7 +78,8 @@ void main() {
     final docs = await db.collection('users').doc('u1').collection('books').get();
     expect(docs.docs.single.data()['title'], '어린 왕자');
     expect(docs.docs.single.data()['status'], 'reading');
-    expect(docs.docs.single.data()['reviewId'], isA<String>());
+    // 09단계부터 책에 이야기 id를 두지 않는다
+    expect(docs.docs.single.data().containsKey('reviewId'), isFalse);
   });
 
   test('다른 사용자로는 책을 등록하지 못한다', () async {
@@ -87,15 +88,23 @@ void main() {
     expect(() => shelf.register('someone-else', book), throwsStateError);
   });
 
-  test('이야기는 화면이 읽은 버전일 때만 users/{uid}/reviews에서 지운다', () async {
-    final reviews = ReviewRepository(firestore: db, auth: auth);
-    final created = Timestamp.fromMillisecondsSinceEpoch(1000);
-    await reviews.reviews('u1').doc('r1').set({'revision': 2, 'createdAt': created});
-    await expectLater(reviews.delete(uid: 'u1', reviewId: 'r1',
-        expected: ReviewVersion(revision: 1, createdAt: created)), throwsStateError);
-    await reviews.delete(uid: 'u1', reviewId: 'r1',
-        expected: ReviewVersion(revision: 2, createdAt: created));
-    expect((await db.doc('users/u1/reviews/r1').get()).exists, isFalse);
+  test('하루 카드는 편집 필드만 저장하고, 책 카드 키는 ISBN(없으면 book:{id})이다', () async {
+    final entries = DailyEntryRepository(firestore: db, auth: auth);
+    expect(entries.entry('u1', '20261102_b1').path, 'users/u1/dailyEntries/20261102_b1');
+    await entries.entry('u1', '20261102_b1').set({'status': 'ready', 'oneLine': '한 줄', 'body': '본문', 'revision': 1});
+    await entries.saveEdits('u1', '20261102_b1', highlights: [{'start': 0, 'end': 1, 'color': 0}],
+        style: {'background': 'cream'}, oneLine: '고친 한 줄', body: '고친 본문');
+    final saved = (await entries.entry('u1', '20261102_b1').get()).data()!;
+    expect(saved, containsPair('oneLine', '고친 한 줄'));
+    expect(saved, containsPair('revision', 1));
+    expect(() => entries.saveEdits('someone-else', '20261102_b1', highlights: const [], style: const {},
+        oneLine: 'x', body: 'y'), throwsStateError);
+    final cards = BookCardRepository(firestore: db, auth: auth);
+    expect(cards.card('u1', '9788936433598').path, 'users/u1/bookCards/9788936433598');
+    expect(bookKeyOf('b1', '9788936433598'), '9788936433598');
+    expect(bookKeyOf('b1', 'kakao:123'), 'book:b1');
+    expect(FirestorePaths.userCollections, containsAll([FirestorePaths.dailyEntries, FirestorePaths.bookCards]));
+    expect(FirestorePaths.userCollections, isNot(contains('reviews')));
   });
 
   test('프로필 사진은 users/{uid} 문서의 가입 정보를 지우지 않고 합쳐 쓴다', () async {

@@ -16,7 +16,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 let env;
 
@@ -41,7 +41,8 @@ test('본인은 users/{uid}와 그 아래 문서를 읽고 쓴다', async () => 
   await assertSucceeds(getDoc(doc(db, 'users/alice')));
   await assertSucceeds(setDoc(doc(db, 'users/alice/books/b1'), { title: '책' }));
   await assertSucceeds(setDoc(doc(db, 'users/alice/bookNotes/b1/sessions/r1'), { reviewId: 'r1' }));
-  await assertSucceeds(getDoc(doc(db, 'users/alice/reviews/r1')));
+  // 이야기 문서(reviews)는 09단계에서 없앴다
+  await assertFails(setDoc(doc(db, 'users/alice/reviews/r1'), { title: '옛 이야기' }));
 });
 
 test('남의 users 문서는 읽지도 쓰지도 못한다', async () => {
@@ -51,7 +52,7 @@ test('남의 users 문서는 읽지도 쓰지도 못한다', async () => {
   const db = env.authenticatedContext('alice').firestore();
   await assertFails(getDoc(doc(db, 'users/bob')));
   await assertFails(getDoc(doc(db, 'users/bob/books/b1')));
-  await assertFails(setDoc(doc(db, 'users/bob/reviews/r1'), { title: '가짜' }));
+  await assertFails(setDoc(doc(db, 'users/bob/dailyEntries/20261102_b1'), { body: '가짜' }));
 });
 
 test('로그인하지 않으면 users 문서를 읽지 못한다', async () => {
@@ -131,6 +132,42 @@ test('개인 기억(memoryChunks·memoryBlocks)은 본인도 읽고 쓰고 지�
   }
   const bob = env.authenticatedContext('bob').firestore();
   await assertFails(getDoc(doc(bob, 'users/alice/memoryChunks/session_s1_0')));
+});
+
+test('하루 카드는 서버만 만들고, 본인은 읽기·지우기와 편집 필드(형광펜·꾸미기·본문·한 줄)만 고친다', async () => {
+  const path = 'users/alice/dailyEntries/20261102_b1';
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), path), { status: 'ready', oneLine: '한 줄', body: '본문', highlights: [], style: {},
+      quotes: [{ text: '원문' }], materialCount: 2, revision: 1 });
+  });
+  const alice = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(getDoc(doc(alice, path)));
+  await assertFails(setDoc(doc(alice, 'users/alice/dailyEntries/20261103_b1'), { oneLine: '내가 만든 카드', body: '본문' }));
+  await assertSucceeds(updateDoc(doc(alice, path), { body: '내가 고친 본문', oneLine: '고친 한 줄',
+    highlights: [{ start: 0, end: 2, color: 'yellow' }], style: { background: 'green' } }));
+  await assertFails(updateDoc(doc(alice, path), { quotes: [{ text: '지어낸 인용' }] }));
+  await assertFails(updateDoc(doc(alice, path), { status: 'building' }));
+  await assertFails(updateDoc(doc(alice, path), { body: '' }));
+  const bob = env.authenticatedContext('bob').firestore();
+  await assertFails(getDoc(doc(bob, path)));
+  await assertSucceeds(deleteDoc(doc(alice, path)));
+});
+
+test('책 카드는 표시 필드(형광펜·꾸미기·섹션 표시)만 고치고, 이전 판은 읽기만 한다', async () => {
+  const path = 'users/alice/bookCards/9788936433598';
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), path), { status: 'ready', title: '제목', body: '본문', highlights: [], style: {},
+      sectionVisibility: {}, version: 2 });
+    await setDoc(doc(ctx.firestore(), `${path}/versions/1`), { title: '이전 판', version: 1 });
+  });
+  const alice = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(updateDoc(doc(alice, path), { sectionVisibility: { scene: false }, style: { background: 'cream' } }));
+  await assertFails(updateDoc(doc(alice, path), { body: '앱에서 몰래 고친 본문' }));
+  await assertFails(updateDoc(doc(alice, path), { version: 9 }));
+  await assertSucceeds(getDoc(doc(alice, `${path}/versions/1`)));
+  await assertFails(setDoc(doc(alice, `${path}/versions/3`), { title: '가짜 판' }));
+  await assertFails(deleteDoc(doc(alice, `${path}/versions/1`)));
+  await assertSucceeds(deleteDoc(doc(alice, path)));
 });
 
 test('dossier 다시 만들기 요청은 앱이 읽고 쓰지 못한다', async () => {

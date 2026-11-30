@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegulbook/core/data/reading_history.dart';
+import 'package:gaegulbook/features/story/daily_entry_repository.dart';
 
 /// 작성: 2026-11-27 15:09 · 박건준
-/// 수정: 2026-11-27 21:26 · 박건준
+/// 수정: 2026-12-01 02:24 · 박건준
 /// 함수: main
 /// 목적: `ReadingHistory`의 이야기·서재 연결과 추천 근거를 확인한다.
 void main() {
@@ -22,13 +23,12 @@ void main() {
     'completedAt': completed == null ? null : DateTime.utc(2026, 10, completed),
   };
 
-  test('이야기는 책 문서의 reviewId로 서재 책에 붙고 같은 책은 추천 근거에 한 번만 든다', () {
+  test('이야기(하루 카드)는 bookId로 서재 책에 붙고 같은 책은 추천 근거에 한 번만 든다', () {
     final history = ReadingHistory.merge(reviews: [
-      const HistoryDocument('story_1', {'bookTitle': '어린 왕자', 'author': '저자',
-        'title': '나의 이야기', 'body': '여우가 기억에 남았다.', 'status': 'completed'}),
+      HistoryDocument('20261020_book_doc', dailyEntryAsStory({'bookTitle': '어린 왕자', 'author': '저자', 'bookId': 'book_doc',
+        'oneLine': '나의 이야기', 'body': '여우가 기억에 남았다.', 'status': 'ready'})),
     ], shelf: [
-      HistoryDocument('book_doc', {...book('어린 왕자', 20, status: 'completed', completed: 25),
-        'reviewId': 'story_1'}),
+      HistoryDocument('book_doc', book('어린 왕자', 20, status: 'completed', completed: 25)),
     ]);
     expect(history.saved.single.bookId, '어린 왕자');
     expect(history.seeds.length, 1);

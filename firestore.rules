@@ -1,7 +1,10 @@
 rules_version = '2';
 
 // 개굴책방 Firestore 보안 규칙
-// - users/{uid}와 그 아래 books·reviews·bookNotes·savedQuotes는 본인만 읽고 쓴다
+// - users/{uid}와 그 아래 books·bookNotes·savedQuotes는 본인만 읽고 쓴다
+// - users/{uid}/dailyEntries(하루 카드)·bookCards(책 카드)는 서버가 만들고, 본인은
+//   읽기·지우기와 편집 필드 고치기만 한다(하루 카드: highlights·style·body·oneLine,
+//   책 카드: highlights·style·sectionVisibility). 책 카드 이전 판(versions)은 읽기만
 // - users/{uid}/sessions(대화 세션·메시지)는 본인 읽기·삭제만, 쓰기는 서버만
 // - users/{uid}/memoryChunks·memoryBlocks(개인 기억)는 서버 전용. 회원탈퇴 때는
 //   사용자 문서가 지워지면 서버(purgeMemory)가 지운다
@@ -24,8 +27,35 @@ service cloud.firestore {
       match /books/{document=**} {
         allow read, write: if isOwner(uid);
       }
-      match /reviews/{document=**} {
-        allow read, write: if isOwner(uid);
+      // 하루 카드: 서버(buildCard)가 만들고, 본인은 편집 필드만 고친다
+      match /dailyEntries/{entryId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if false;
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['highlights', 'style', 'body', 'oneLine', 'updatedAt'])
+          && request.resource.data.highlights is list && request.resource.data.highlights.size() <= 200
+          && request.resource.data.style is map
+          && request.resource.data.body is string && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 2000
+          && request.resource.data.oneLine is string && request.resource.data.oneLine.size() > 0
+          && request.resource.data.oneLine.size() <= 120;
+      }
+      // 책 카드: 서버가 만들고 고친 글도 서버가 새 판으로 쓴다. 본인은 표시 필드만
+      match /bookCards/{bookKey} {
+        allow read, delete: if isOwner(uid);
+        allow create: if false;
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['highlights', 'style', 'sectionVisibility', 'updatedAt'])
+          && request.resource.data.highlights is list && request.resource.data.highlights.size() <= 200
+          && request.resource.data.style is map
+          && request.resource.data.sectionVisibility is map;
+        // 이전 판: 서버만 쓴다(지우기는 책 카드를 지울 때 서버가 한다)
+        match /versions/{version} {
+          allow read: if isOwner(uid);
+          allow write: if false;
+        }
       }
       match /bookNotes/{document=**} {
         allow read, write: if isOwner(uid);
