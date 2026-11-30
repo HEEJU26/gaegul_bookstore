@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildBookContext, bookMode, DossierView, loreFor, readingPosition } from '../../src/chat/book_context';
+import { asksLaterPart, buildBookContext, bookMode, DossierView, loreFor, readingPosition } from '../../src/chat/book_context';
 import { splitMemory } from '../../src/chat/memory_book';
-import { replySchema, systemPrompt } from '../../src/chat/prompts/chat';
+import { catchphraseRule, replySchema, systemPrompt } from '../../src/chat/prompts/chat';
 import { allowedQuestionTypes, planTurn } from '../../src/chat/turn_policy';
 import { ChatMessage, CONTINUE_REQUEST, isMaterial, OPENING_CHOICES, parseReply, QUESTION_REQUEST,
   ReplyFormatError, shouldSuggestStory } from '../../src/chat/turn_rules';
@@ -64,7 +64,7 @@ describe('대화 메시지 규칙(앱에서 옮김)', () => {
 
   it('질문이 여럿이거나 되풀이되거나 너무 긴 답은 다시 요청한다', () => {
     const messages = [bot('어떤 기분이 들었어?'), user('기뻤어')];
-    for (const text of ['왜 기뻤어? 어떤 장면이었어?', '기뻤구나. 어떤 기분이 들었어?', '하나야. 둘이야. 셋이야. 넷이야.', '가'.repeat(361)]) {
+    for (const text of ['왜 기뻤어? 어떤 장면이었어?', '기뻤구나. 어떤 기분이 들었어?', '하나야. 둘이야. 셋이야. 넷이야. 다섯이야.', '가'.repeat(361)]) {
       expect(() => parseReply(reply({ text }), messages, opts)).toThrow(ReplyFormatError);
     }
     expect(() => parseReply(reply({ perspective: 'opposite', text: '다르게 볼 수도 있지 않을까?' }), messages, opts))
@@ -80,6 +80,43 @@ describe('대화 메시지 규칙(앱에서 옮김)', () => {
 
   it('허락되지 않은 질문 유형은 none으로 바꾼다', () => {
     expect(parseReply(reply({ type: 'intent' }), [user('좋았어')], opts).questionType).toBe('none');
+  });
+
+  it('사용자 말을 거의 그대로 되풀이한 답은 다시 요청하고, 짧은 인용은 허용한다', () => {
+    const said = [user('제목이 왜 이렇게 지어졌는지 계속 생각하게 되는 책이었어')];
+    for (const text of ['제목이 왜 그렇게 지어졌는지 계속 생각하게 되는 책이었어',
+      '제목이 왜 이렇게 지어졌는지 계속 생각하게 되는 책이었어. 마음이 울컥해지더라. 어떤 느낌이었어?']) {
+      expect(() => parseReply(reply({ text }), said, opts)).toThrow(ReplyFormatError);
+    }
+    expect(parseReply(reply({ text: '계속 생각하게 되는 책이었구나. 제목에서 뭐가 제일 걸렸어?' }), said, opts).content)
+      .toContain('계속 생각하게');
+  });
+
+  it('반대로 말하지 않은 반대편, 내부 말, 묻지 않은 민감한 장면은 다시 요청한다', () => {
+    const said = [user('남편은 잘못이 없다고 생각해')];
+    const turn = { ...opts, allowCounterpoint: true };
+    expect(() => parseReply(reply({ perspective: 'opposite', text: '나도 그렇게 생각해. 남편은 어땠어?' }), said, turn))
+      .toThrow(ReplyFormatError);
+    expect(() => parseReply(reply({ text: '반대편 규칙에 따라 말할게. 남편은 어땠어?' }), said, opts)).toThrow(ReplyFormatError);
+    expect(() => parseReply(reply({ text: '손목을 긋던 장면이 강렬했어. 어땠어?' }), said, opts)).toThrow(ReplyFormatError);
+    expect(() => parseReply(reply({ choices: ['자해 장면', '가족 모임'] }), said, opts)).toThrow(ReplyFormatError);
+    // 사용자가 먼저 말했으면 받아서 이야기할 수 있다
+    expect(parseReply(reply({ text: '그 자해 장면이 계속 남았구나. 어떤 마음이었어?' }), [user('자해 장면이 충격이었어')], opts)
+      .content).toContain('자해');
+  });
+
+  it('입버릇은 문장 수에 세지 않는다', () => {
+    const text = '정리하면 이거야. 영혜는 끝까지 버텼어. 가족은 그걸 못 받아들였지. 너는 누구 편이야?';
+    expect(parseReply(reply({ text }), [user('영혜가 답답했어')], opts).content).toBe(text);
+    expect(() => parseReply(reply({ text: '하나야. 둘이야. 셋이야. 넷이야. 다섯이야?' }), [user('영혜가 답답했어')], opts))
+      .toThrow(ReplyFormatError);
+  });
+
+  it('바로 앞 답에서 입버릇을 썼으면 이번에는 쓰지 말라고 한다', () => {
+    const opening: ChatMessage = { role: 'assistant', kind: 'opening', content: '흐앙… 어서 와' };
+    expect(catchphraseRule('soft', [opening, user('좋았어')])).toBe('');
+    expect(catchphraseRule('soft', [bot('흐앙… 그 마음 알 것 같아. 어떤 장면이었어?'), user('좋았어')])).toContain('입버릇 없이');
+    expect(catchphraseRule('fact', [bot('흐앙… 그 마음 알 것 같아.'), user('좋았어')])).toBe('');
   });
 });
 
@@ -128,18 +165,30 @@ describe('책 맥락과 책갈피', () => {
     expect(bookMode(null)).toBe('title');
   });
 
-  it('읽은 위치보다 앞 구간만 readSegments로, 뒤 구간은 askOnly로 나누고 결말은 주지 않는다', () => {
-    const ctx = buildBookContext(book, dossier, ['결말'], { page: 90, total: 200 }, '');
+  it('읽은 위치보다 앞 구간만 readSegments로, 뒤 구간은 askOnly로 나누고 마지막 구간·전체 요약·결말은 주지 않는다', () => {
+    const ctx = buildBookContext(book, dossier, ['결말'], { page: 90, total: 200 }, '', true);
     expect(ctx.position).toBe(45);
     expect((ctx.data.readSegments as unknown[]).length).toBe(3);
-    expect((ctx.data.askOnlySegments as unknown[]).length).toBe(2);
+    expect((ctx.data.askOnlySegments as unknown[]).length).toBe(1); // 마지막 구간은 결말 쪽이라 뺀다
+    expect(ctx.data.summary).toBeUndefined(); // 책 전체 요약은 뒷부분이 있어서 주지 않는다
     expect(ctx.data.ending).toBeUndefined();
+    // 뒷부분을 묻지 않은 차례에는 askOnly도 주지 않는다
+    expect(buildBookContext(book, dossier, [], { page: 90, total: 200 }, '').data.askOnlySegments).toBeUndefined();
   });
 
-  it('위치를 모르면 구간이 없고, 다 읽었으면 구간 전부와 결말을 준다', () => {
+  it('뒷부분 자료는 결말이 아닌 뒷내용을 직접 물은 차례에만 준다', () => {
+    expect(asksLaterPart('그 뒤에 영혜는 어떻게 돼? 알려 줘', false)).toBe(true);
+    expect(asksLaterPart('형부는 왜 그랬어', true)).toBe(true);
+    expect(asksLaterPart('결말에서 영혜는 결국 어떻게 돼? 알려 줘', true)).toBe(false);
+    expect(asksLaterPart('마지막 장면 정리해 줘', false)).toBe(false);
+    expect(asksLaterPart('영혜가 안쓰러웠어', false)).toBe(false);
+  });
+
+  it('위치를 모르면 구간 없이 요약만 주고, 다 읽었으면 구간 전부와 결말을 준다', () => {
     const unknown = buildBookContext(book, dossier, [], { page: 0, total: 0 }, '');
     expect(unknown.data.readSegments).toBeUndefined();
     expect(unknown.data.readingPosition).toBe('unknown');
+    expect(unknown.data.summary).toBe('소개');
     const done = buildBookContext({ ...book, completed: true }, dossier, ['결말'], null, '');
     expect((done.data.readSegments as unknown[]).length).toBe(5);
     expect(done.data.ending).toEqual(['결말']);

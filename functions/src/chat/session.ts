@@ -4,13 +4,14 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { AiClient } from '../ai/gemini';
 import { isIsbn13 } from '../books/dossier';
 import { DOSSIER_RETRY_AFTER_MS } from '../core/limits';
-import { BookContext, buildBookContext, DossierView, ShelfBookInfo } from './book_context';
+import { asksLaterPart, BookContext, buildBookContext, DossierView, ShelfBookInfo } from './book_context';
 import { assessCrisis } from './crisis';
 import { CRISIS_FOLLOWUP, CRISIS_NOTICES, CrisisContact } from './crisis_messages';
 import { rollSummary, splitMemory, transcript } from './memory_book';
-import { replySchema, systemPrompt } from './prompts/chat';
+import { catchphraseRule, replySchema, systemPrompt } from './prompts/chat';
 import { planTurn, TurnPlan } from './turn_policy';
-import { ChatMessage, Choice, isMaterial, OPENING_CHOICES, parseReply, ReplyFormatError, userKindOf } from './turn_rules';
+import { ChatMessage, Choice, isMaterial, lastUserAsked, OPENING_CHOICES, parseReply, ReplyFormatError, userKindOf }
+  from './turn_rules';
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
@@ -234,6 +235,7 @@ export function crisisMessage(level: 0 | 2 | 3, order: number): ChatMessage & { 
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-11-30 20:37 · 박건준
  * 함수: chatPrompt
  * 목적: 한 턴의 프롬프트를 만든다(시스템 규칙 + 책 자료 + 지난 대화 메모 +
  *       최근 대화). 사용자 말은 JSON으로 넣어 지시와 구분한다.
@@ -250,7 +252,7 @@ export function chatPrompt(tone: string, plan: TurnPlan, context: BookContext, c
   const lines = recent.map((m) => m.role === 'assistant'
     ? `개굴이: ${[m.greeting, m.content].filter(Boolean).join(' ')}`
     : `사용자: ${JSON.stringify({ utterance: m.content, inputKind: m.kind, isActualReflection: isMaterial(m) })}`);
-  return [systemPrompt(tone, plan, context, crisisLevel),
+  return [systemPrompt(tone, plan, context, crisisLevel) + catchphraseRule(tone, recent),
     `\n[책 자료(참고 데이터)]\n${JSON.stringify(context.data)}`,
     `\n[지난 대화 메모]\n${summary || '(없음)'}`,
     `\n[최근 대화]\n${lines.join('\n')}`,
@@ -258,7 +260,28 @@ export function chatPrompt(tone: string, plan: TurnPlan, context: BookContext, c
 }
 
 /**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 변수: FORMAT_HINTS
+ * 목적: 답 형식 오류 이유(`ReplyFormatError`)를 다시 요청할 때 모델에게 알려
+ *       줄 말로 바꾼다. 없는 이유는 그대로 쓴다.
+ * 근거: 미확인 — 07단계 실제 확인에서 이유 없이 다시 요청하면 같은 오류가 두 번
+ *       나는 경우가 있었다
+ */
+const FORMAT_HINTS: Record<string, string> = {
+  '문장 수': '문장이 너무 많거나 물음표가 둘 이상이었어',
+  reply: '답이 비었거나 360자를 넘었어',
+  choices: '선택지 모양이 틀렸어',
+  '질문 반복': '바로 앞에서 한 질문을 다시 했어',
+  '선택지 부족': '선택지가 두 개보다 적었어',
+  '따라 말하기': '사용자 말을 그대로 되풀이했어. 사용자 말을 받아서 네 말로 이어 가',
+  '반대편 말머리': '반대편이면 "나는 반대로 생각해 봤어"로 시작해 실제로 다른 해석을 말해야 해',
+  '내부 말': '규칙·자료 이름 같은 내부 말을 썼어',
+  '민감한 장면': '사용자가 말하지 않은 자해·자살·성폭력 장면을 꺼냈어. 답과 선택지에서 그런 장면은 빼',
+};
+
+/**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-11-30 20:41 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -338,7 +361,8 @@ export async function chatTurn(uid: string,
   const note = (await db.doc(`users/${uid}/bookNotes/${session.bookId}`).get()).data() ?? null;
   const all = [...messages, userMessage];
   const recentUserText = all.filter((m) => m.role === 'user').slice(-3).map((m) => m.content).join(' ');
-  const context = buildBookContext(book, dossier, spoilers, note, recentUserText);
+  const context = buildBookContext(book, dossier, spoilers, note, recentUserText,
+    asksLaterPart(text, lastUserAsked(all)));
 
   // 메모리북
   let summary = session.summary ?? '';
@@ -366,7 +390,10 @@ export async function chatTurn(uid: string,
     parsed = parseReply(first.text, all, options);
   } catch (error) {
     if (!(error instanceof ReplyFormatError)) throw error;
-    const retry = await deps.ai.json(deps.models.chat, `${prompt}\n출력 형식을 다시 확인해 줘. 2~3문장, 최대 300자, 질문 하나, ` +
+    const reason = error.message.replace(/^대화 답 형식 오류: /u, '');
+    logger.info('대화 답 형식 다시 요청', { reason });
+    const retry = await deps.ai.json(deps.models.chat, `${prompt}\n방금 답은 형식이 틀렸어(${FORMAT_HINTS[reason] ?? reason}). ` +
+      '출력 형식을 다시 확인해 줘. 입버릇 빼고 2~3문장, 최대 300자, 질문 하나, ' +
       '앞에서 했던 질문 반복 금지, 정리 차례가 아니면 서로 다른 선택지 두 개(각 30자 이내). reply/quote/choices/perspective/questionType JSON.', schema);
     tokens += retry.usage.totalTokens;
     try {

@@ -36,7 +36,7 @@ function fakeAi(options: { crisisLevel?: number; opposite?: boolean } = {}) {
       }
       prompts.push({ kind: 'chat', text: prompt });
       n++;
-      const opposite = options.opposite && prompt.includes('이번 차례에 꺼낼 수 있어');
+      const opposite = options.opposite && prompt.includes('이번 차례는 반대편 차례야');
       return { text: JSON.stringify({
         reply: opposite ? `나는 반대로 생각해 봤어. 다르게 보면 어땠을까 ${n}?` : `그 마음이 남았구나. 그 장면은 어땠어 ${n}?`,
         quote: '', choices: ['슬펐어', '기뻤어'], perspective: opposite ? 'opposite' : 'normal', questionType: 'emotion',
@@ -137,14 +137,19 @@ describe('대화 세션', () => {
     expect(session).toMatchObject({ crisisFlagged: true, crisisNotifiedLevel: 3, crisisLevelMax: 3 });
   });
 
-  it('책갈피 뒤 구간은 물을 때만 쓰는 자료로 나누고, 다 읽기 전에는 결말을 넣지 않는다', async () => {
+  it('책갈피 뒤 구간은 물을 때만 쓰는 자료로 나누고, 다 읽기 전에는 마지막 구간과 결말을 넣지 않는다', async () => {
     const { ai, prompts } = fakeAi();
     await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
     await say(ai, '영혜가 안쓰러웠어');
-    const prompt = prompts.find((p) => p.kind === 'chat')!.text;
-    const data = JSON.parse(prompt.split('[책 자료(참고 데이터)]\n')[1].split('\n')[0]);
-    expect(data.readSegments.map((s: { title: string }) => s.title)).toEqual(['구간제목1', '구간제목2']);
-    expect(data.askOnlySegments.map((s: { title: string }) => s.title)).toEqual(['구간제목3', '구간제목4', '구간제목5']);
+    await say(ai, '그 뒤에 영혜는 어떻게 돼? 알려 줘');
+    await say(ai, '결말에서 영혜는 결국 어떻게 돼?');
+    const data = prompts.filter((p) => p.kind === 'chat')
+      .map((p) => JSON.parse(p.text.split('[책 자료(참고 데이터)]\n')[1].split('\n')[0]));
+    expect(data[0].readSegments.map((s: { title: string }) => s.title)).toEqual(['구간제목1', '구간제목2']);
+    expect(data[0].askOnlySegments).toBeUndefined(); // 뒷부분을 묻지 않은 차례
+    expect(data[1].askOnlySegments.map((s: { title: string }) => s.title)).toEqual(['구간제목3', '구간제목4']);
+    expect(data[2].askOnlySegments).toBeUndefined(); // 결말을 물은 차례
+    const prompt = prompts.map((p) => p.text).join('\n');
     expect(prompt).not.toContain('결말비밀내용');
   });
 

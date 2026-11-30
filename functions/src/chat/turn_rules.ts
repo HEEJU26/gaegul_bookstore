@@ -93,6 +93,42 @@ export const COUNTERPOINT_CHOICES: Choice[] = [
 ];
 
 /**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 변수: CATCHPHRASES
+ * 목적: 성격별 입버릇. 프롬프트(`TONE_RULES`)와 답 검사가 같은 목록을 쓴다.
+ *       - 답 검사: 입버릇은 문장 수에 세지 않는다
+ *       - 프롬프트: 바로 앞 답에서 쓴 입버릇은 이번에 쓰지 않게 한다
+ * 근거: 기획 — 최종기획서 4-1 "개굴이 성격 3종"(말버릇). 07단계 실제 확인에서
+ *       팩트개굴이 "정리하면 이거야."를 문장으로 세어 답 형식 오류가 났다
+ */
+export const CATCHPHRASES: Record<string, string[]> = {
+  basic: ['오 잠깐잠깐!', '개굴, 그거 궁금한데?'],
+  soft: ['흐앙…', '개굴… 마음 아파'],
+  fact: ['정리하면 이거야.', '개굴. 결론.'],
+};
+
+/**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 함수: catchphraseStem
+ * 목적: 입버릇에서 끝 문장부호를 뗀 줄기를 만든다("흐앙…" → "흐앙").
+ * 인자: phrase — 입버릇
+ * 반환: 비교용 줄기
+ */
+const catchphraseStem = (phrase: string): string => phrase.replace(/[.!?…\s]+$/u, '');
+
+/**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 함수: usedCatchphrase
+ * 목적: 글에 그 성격의 입버릇이 들어 있는지 본다.
+ * 인자: tone — 성격 id
+ *       text — 개굴이 답
+ * 반환: 들어 있으면 true
+ */
+export function usedCatchphrase(tone: string, text: string): boolean {
+  return (CATCHPHRASES[tone] ?? []).some((phrase) => text.includes(catchphraseStem(phrase)));
+}
+
+/**
  * 작성: 2026-11-30 19:06 · 박건준
  * 변수: RECOMMENDED_TURNS
  * 목적: 이야기 만들기를 제안하는 실제 감상 수.
@@ -284,13 +320,73 @@ export interface ParsedReply {
 }
 
 /**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 변수: INTERNAL_WORDS, SENSITIVE_SCENES
+ * 목적: 답 검사용 패턴.
+ *       - INTERNAL_WORDS: 프롬프트의 자료·규칙 이름이 답에 새어 나온 것
+ *       - SENSITIVE_SCENES: 사용자가 먼저 말하지 않으면 개굴이가 꺼내지 않는
+ *         장면(자해·자살·성폭력)
+ * 근거: 미확인 — 07단계 실제 확인에서 "반대편 규칙에 따라", 묻지 않은 자해
+ *       장면 선택지가 나왔다. 프롬프트 규칙만으로는 막히지 않아 코드로 막는다
+ */
+const INTERNAL_WORDS = /(readSegments|askOnly|readingPosition|summary|ending|규칙에 따라|반대편 규칙|책 자료)/iu;
+const SENSITIVE_SCENES = /(자해|자살|손목을?\s*(긋|그었|그은|그어)|목을?\s*매|투신|성폭행|성폭력|강간)/u;
+
+/**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 함수: echoes
+ * 목적: 답에 사용자 말을 거의 그대로 되풀이한 부분이 있는지 본다.
+ *       공백·문장부호를 빼고, 답 전체나 문장 하나가 사용자 말과 편집 거리
+ *       20% 이하로 같거나, 12자 이상인 사용자 말이 답 안에 통째로 있으면
+ *       되풀이로 본다. 인용(2~28자)은 사용자 말 일부라 걸리지 않는다.
+ * 인자: reply — 개굴이 답
+ *       userText — 마지막 사용자 말
+ * 반환: 되풀이면 true
+ * 근거: 미확인 — 07단계 실제 확인에서 사용자 말을 그대로 답으로 돌려준 경우가
+ *       있었다. 20%·12자는 그 사례(조사 하나 차이)를 잡도록 잡은 값
+ */
+function echoes(reply: string, userText: string): boolean {
+  const bare = (s: string) => s.replace(/[\s.!?…~,'"“”‘’]/gu, '');
+  const user = bare(userText);
+  if (user.length < 6) return false;
+  if (user.length >= 12 && bare(reply).includes(user)) return true;
+  const parts = [reply, ...(reply.match(/[^.!?。？！]+[.!?。？！]*/gu) ?? [])].map(bare);
+  return parts.some((part) => distance(part, user) <= Math.max(2, Math.floor(user.length * 0.2)));
+}
+
+/**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 함수: distance
+ * 목적: 두 글의 편집 거리(레벤슈타인)를 구한다. 답은 360자 이하라 그대로 센다.
+ * 인자: a, b — 비교할 글
+ * 반환: 편집 거리
+ */
+function distance(a: string, b: string): number {
+  const x = [...a], y = [...b];
+  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[y.length];
+}
+
+/**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 20:37 · 박건준
  * 함수: parseReply
  * 목적: AI 답(JSON)을 검사해 저장할 개굴이 답으로 만든다. 기존 앱의
  *       `parseConversationReply` 규칙을 옮겼다.
- *       - 답: 1~3문장(질문에 답할 때는 4문장), 360자 이하, 물음표 하나 이하,
- *         마크다운 없음, 직전 두 답의 질문 반복 없음
- *       - 반대편: 허락된 차례에만, 질문 하나와 함께
+ *       - 답: 1~4문장(질문에 답할 때는 5문장, 입버릇은 세지 않는다), 360자
+ *         이하, 물음표 하나 이하,
+ *         마크다운 없음, 직전 두 답의 질문 반복 없음, 사용자 말 그대로 되풀이
+ *         없음, 내부 말(자료·규칙 이름) 없음
+ *       - 자해·자살·성폭력 장면: 사용자가 먼저 말하지 않았으면 답·선택지에
+ *         넣지 않는다
+ *       - 반대편: 허락된 차례에만, 질문 하나와 함께, "반대로·다르게"가 있어야
  *       - 선택지: 30자 이하 두 개까지, 이야기 제안 차례가 아니면 두 개 필수.
  *         끝에 '잘 모르겠어'를 늘 붙인다
  *       - 인용: 2~28자이고 마지막 사용자 말과 답 안에 그대로 있을 때만
@@ -301,7 +397,9 @@ export interface ParsedReply {
  *       options — 반대편 허락, 이야기 제안, 허락된 질문 유형
  * 반환: 검사를 마친 답. 틀리면 `ReplyFormatError`
  * 근거: 기획 — 최종기획서 4-2 "질문·선택지·개굴이의 해석은 사용자 생각으로
- *       쓰지 않음"
+ *       쓰지 않음". 문장 수 한도(앱은 3, 서버는 4)는 미확인 — 07단계 실제
+ *       확인에서 3문장 한도로 턴이 실패해서 하나 늘렸다. 프롬프트는 2~3문장을
+ *       그대로 권한다
  */
 export function parseReply(raw: string, messages: ChatMessage[],
     options: { allowCounterpoint: boolean; suggestStory: boolean; allowedTypes: string[] }): ParsedReply {
@@ -322,13 +420,26 @@ export function parseReply(raw: string, messages: ChatMessage[],
   if (perspective !== 'normal' && perspective !== 'opposite') throw new ReplyFormatError('perspective');
   const text = reply.replace(/\s+/gu, ' ').trim();
   const questions = (text.match(/[?？]/gu) ?? []).length;
-  const sentences = (text.match(/[^.!?。？！]+[.!?。？！]*/gu) ?? []).filter((s) => /[가-힣a-zA-Z0-9]/u.test(s)).length;
+  // 입버릇("정리하면 이거야." 등)은 문장으로 세지 않는다
+  const body = Object.values(CATCHPHRASES).flat().reduce((acc, phrase) => acc.split(phrase).join(' '), text);
+  const sentences = (body.match(/[^.!?。？！]+[.!?。？！]*/gu) ?? []).filter((s) => /[가-힣a-zA-Z0-9]/u.test(s)).length;
   const asked = lastUserAsked(messages);
-  if (questions > 1 || sentences < 1 || sentences > (asked ? 4 : 3)) throw new ReplyFormatError('문장 수');
+  if (questions > 1 || sentences < 1 || sentences > (asked ? 5 : 4)) throw new ReplyFormatError('문장 수');
   if (perspective === 'opposite' && (!options.allowCounterpoint || questions !== 1)) {
     throw new ReplyFormatError('반대편 차례 아님');
   }
+  if (perspective === 'opposite' && !/(반대로|다르게)/u.test(text)) throw new ReplyFormatError('반대편 말머리');
+  if (INTERNAL_WORDS.test(text)) throw new ReplyFormatError('내부 말');
+  // 자해·자살·성폭력 장면은 사용자가 먼저 말했을 때만(답과 선택지 모두)
+  const choiceText = Array.isArray(choices) ? choices.filter((c) => typeof c === 'string').join(' ') : '';
+  if (SENSITIVE_SCENES.test(`${text} ${choiceText}`) &&
+      !messages.some((m) => m.role === 'user' && SENSITIVE_SCENES.test(m.content))) {
+    throw new ReplyFormatError('민감한 장면');
+  }
   if (text.includes('```') || text.includes('**')) throw new ReplyFormatError('마크다운');
+  // 사용자 말을 (거의) 그대로 되풀이한 문장이 있으면 다시 요청한다
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+  if (lastUser && isMaterial(lastUser) && echoes(text, lastUser.content)) throw new ReplyFormatError('따라 말하기');
   const question = lastQuestion(text);
   if (question && messages.filter((m) => m.role === 'assistant').slice(-2)
     .some((m) => lastQuestion(m.content) === question)) {

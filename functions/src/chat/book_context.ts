@@ -98,27 +98,54 @@ export function loreFor(characters: DossierView['characters'], recentUserText: s
 }
 
 /**
+ * 작성: 2026-11-30 20:37 · 박건준
+ * 함수: asksLaterPart
+ * 목적: 사용자가 이번 말에서 책 내용을 직접 묻는지, 묻는 것이 결말인지 본다.
+ *       뒷부분 자료(`askOnlySegments`)는 결말이 아닌 내용을 직접 물은 차례에만
+ *       준다.
+ * 인자: text — 사용자 말
+ *       asked — 질문으로 판단했는지(`lastUserAsked`)
+ * 반환: 뒷부분 자료를 줄 차례면 true
+ * 근거: 기획 — 최종기획서 4-4 "책갈피 뒤 이야기: 사용자가 직접 물으면 허용",
+ *       07단계 결정 "결말은 다 읽기 전에는 주지 않는다". 07단계 실제 확인에서
+ *       뒷부분 자료를 늘 주면 묻지 않은 차례에도 뒷장면을 꺼냈다
+ */
+export function asksLaterPart(text: string, asked: boolean): boolean {
+  const request = asked || /(알려|말해|정리해|설명해)\s*(줘|줄래|주라)/u.test(text);
+  return request && !/(결말|마지막|끝에|끝나|끝은|엔딩|결국)/u.test(text);
+}
+
+/**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-11-30 20:41 · 박건준
  * 함수: buildBookContext
  * 목적: 이번 차례 책 맥락을 만든다.
  *       - 제목 기반 모드: 제목·저자만. 책 내용 지식 없이 사용자가 말한 장면·인물
  *         안에서만 대화
  *       - 책을 다 읽음: 줄거리 구간 전부 + 결말(spoilers)
  *       - 위치를 앎: 위치보다 앞 구간은 `readSegments`, 뒤 구간은
- *         `askOnlySegments`(사용자가 직접 물을 때만). 결말은 주지 않는다
- *       - 위치를 모름: 구간 없이 요약·주제·분위기만
+ *         `askOnlySegments`(사용자가 결말이 아닌 뒷내용을 직접 물은 차례에만,
+ *         `askedLater`). 결말은 주지 않는다.
+ *         마지막 구간은 결말에 가까워서, 읽은 위치가 그 앞이면 askOnly에도
+ *         넣지 않는다. 책 전체 요약(`summary`)은 뒷부분이 들어 있어서 주지
+ *         않는다
+ *       - 위치를 모름: 구간 없이 요약·주제·분위기만(요약의 뒷부분은 먼저
+ *         꺼내지 않도록 프롬프트가 막는다)
  *       - 인물은 로어북으로 이름이 나온 인물만
  * 인자: book — 서재 책(제목·저자·완독 여부)
  *       dossier — dossier. 없으면 null
  *       spoilers — 결말 목록(다 읽었을 때만 서버가 읽어 넘긴다)
  *       note — 책 노트(`page`, `total`)
  *       recentUserText — 최근 사용자 말
+ *       askedLater — 이번 차례에 뒷부분 자료를 줄지(`asksLaterPart`)
  * 반환: 책 맥락
  * 근거: 기획 — 최종기획서 4-4 규칙 "책갈피 뒤 이야기는 개굴이가 먼저 꺼내지
- *       않음, 완독 후 제한 없음", 07단계 결정 표
+ *       않음, 완독 후 제한 없음", 07단계 결정 표. 마지막 구간을 빼는 것은 07단계
+ *       실제 확인에서 "결말 알려 줘"에 마지막 구간 요약으로 결말을 말해서 정한
+ *       것이다(결말은 다 읽기 전에는 주지 않는다는 결정을 지키려고)
  */
 export function buildBookContext(book: ShelfBookInfo, dossier: DossierView | null, spoilers: string[],
-    note: { page?: unknown; total?: unknown } | null, recentUserText: string): BookContext {
+    note: { page?: unknown; total?: unknown } | null, recentUserText: string, askedLater = false): BookContext {
   const mode = bookMode(dossier);
   const base: Record<string, unknown> = { title: book.title, author: book.author, mode };
   if (mode === 'title' || !dossier) return { mode, position: null, data: base };
@@ -126,18 +153,19 @@ export function buildBookContext(book: ShelfBookInfo, dossier: DossierView | nul
   const data: Record<string, unknown> = {
     ...base,
     confidence: dossier.confidence,
-    summary: dossier.summary,
     themes: dossier.themes,
     moods: dossier.moods,
     characters: loreFor(dossier.characters, recentUserText),
     readingPosition: book.completed ? 'completed' : position === null ? 'unknown' : `${position}%`,
   };
+  if (book.completed || position === null) data.summary = dossier.summary;
   if (book.completed) {
     data.readSegments = dossier.plotSegments;
     data.ending = spoilers;
   } else if (position !== null) {
     data.readSegments = dossier.plotSegments.filter((s) => s.approxStartPercent < position);
-    data.askOnlySegments = dossier.plotSegments.filter((s) => s.approxStartPercent >= position);
+    const later = dossier.plotSegments.filter((s) => s.approxStartPercent >= position);
+    if (askedLater) data.askOnlySegments = later.slice(0, Math.max(0, later.length - 1)); // 마지막 구간은 결말 쪽
   }
   return { mode, position, data };
 }
