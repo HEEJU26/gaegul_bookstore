@@ -93,6 +93,9 @@ describe('대화 메시지 규칙(앱에서 옮김)', () => {
     }
     expect(parseReply(reply({ text: '계속 생각하게 되는 책이었구나. 제목에서 뭐가 제일 걸렸어?' }), said, opts).content)
       .toContain('계속 생각하게');
+    // 받아 주는 문장("~였구나")은 사용자 목소리가 아니라 괜찮다
+    expect(parseReply(reply({ text: '제목이 왜 이렇게 지어졌는지 계속 생각하게 되는 책이었구나. 어떤 장면에서 그랬어?' }),
+      said, opts).content).toContain('책이었구나');
   });
 
   it('반대로 말하지 않은 반대편, 내부 말, 묻지 않은 민감한 장면은 다시 요청한다', () => {
@@ -274,6 +277,14 @@ describe('지난 기록 연결 규칙', () => {
     expect(plan.allowedTypes[0]).toBe('connection');
     expect(plan.counterpointAllowed).toBe(false);
     expect(allowedQuestionTypes('high', [], 1, 0).types).not.toContain('connection');
+  });
+
+  it('바로 앞 답이 이야기 만들기를 권했으면 이번에는 다시 권하지 않는다', () => {
+    const five = ['하나 같은 생각', '둘 같은 생각', '셋 같은 생각', '넷 같은 생각', '다섯 같은 생각'].flatMap((t) => [bot('어땠어?'), user(t)]);
+    expect(planTurn(five, session).suggestStory).toBe(true);
+    const again = [...five, bot('한 장으로 남겨 볼까?', { suggestStory: true }), user('여섯 번째 생각도 있어')];
+    expect(planTurn(again, session).suggestStory).toBe(false);
+    expect(planTurn([...again, bot('그렇구나?'), user('일곱 번째 생각이야')], session).suggestStory).toBe(true);
   });
 
   it('기억 검색·대화 코드에는 다른 사용자 기록으로 가는 경로(collectionGroup)가 없다', () => {

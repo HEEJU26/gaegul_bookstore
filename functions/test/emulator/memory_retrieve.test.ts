@@ -7,6 +7,7 @@ import { memoryQuery, retrieveMemories } from '../../src/memory/retriever';
 import { resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 21:45 · 박건준
+// 수정: 2026-11-30 22:58 · 박건준
 // 목적: 개인 기억 검색(거르기, 리랭킹·MMR 순서, 임계값 미달·시간 초과 때 빈
 //       결과, 다른 사용자 기록으로 가지 않음)을 확인한다. 벡터는 손으로 만든
 //       값이라 유사도를 미리 계산할 수 있다(질의 = e0).
@@ -87,8 +88,10 @@ describe('개인 기억 검색', () => {
     expect(result).toMatchObject({ hits: [], reason: 'timeout' });
   });
 
-  it('질의문은 최근 사용자 말 2개와 요약 앞부분 150자다', () => {
-    expect(memoryQuery(['하나', '둘', '셋'], '')).toBe('둘 셋');
-    expect(memoryQuery(['둘'], '가'.repeat(200))).toBe(`둘\n${'가'.repeat(150)}`);
+  it('질의문은 마지막 말(짧으면 앞 말까지)과 요약 앞부분 100자다', () => {
+    const long = '영혜가 끝까지 버티는 모습이 대단해 보였어';
+    expect(memoryQuery(['내 생각은 그대로야', long], '')).toBe(long);
+    expect(memoryQuery(['하나', '둘', '짧은 말'], '')).toBe('둘 짧은 말');
+    expect(memoryQuery(['둘'], '가'.repeat(200))).toBe(`둘\n${'가'.repeat(100)}`);
   });
 });

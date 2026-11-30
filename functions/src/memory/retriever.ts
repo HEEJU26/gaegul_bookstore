@@ -82,15 +82,22 @@ export interface RetrieveResult {
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
+ * 수정: 2026-11-30 21:53 · 박건준
  * 함수: memoryQuery
- * 목적: 질의문을 만든다. 최근 사용자 말 1~2개 + 세션 요약 앞부분(150자).
+ * 목적: 질의문을 만든다. 최근 사용자 말 1~2개 + 세션 요약 앞부분(100자).
+ *       마지막 말이 15자 이상이면 그 말만, 짧으면 그 앞 말을 붙인다.
  * 인자: recentUserTexts — 최근 실제 감상(오래된 것부터)
  *       summary — 세션 롤링 요약
  * 반환: 질의문
+ * 근거: 미확인 — 07·08단계 실제 확인에서 앞 말("내 생각은 그대로야" 같은
+ *       선택지 답)을 늘 붙이면 유사도가 떨어져 맞는 기억을 놓쳤다. 평가 세트는
+ *       마지막 말 하나로 쟀다
  */
 export function memoryQuery(recentUserTexts: string[], summary: string): string {
-  const said = recentUserTexts.slice(-2).map((t) => t.trim()).filter(Boolean).join(' ');
-  const head = [...summary.trim()].slice(0, 150).join('');
+  const texts = recentUserTexts.map((t) => t.trim()).filter(Boolean);
+  const last = texts[texts.length - 1] ?? '';
+  const said = [...last].length >= 15 || texts.length < 2 ? last : `${texts[texts.length - 2]} ${last}`;
+  const head = [...summary.trim()].slice(0, 100).join('');
   return head ? `${said}\n${head}` : said;
 }
 

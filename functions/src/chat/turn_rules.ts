@@ -428,24 +428,33 @@ function connectionChunk(text: string, o: Record<string, unknown>, memories: Mem
 
 /**
  * 작성: 2026-11-30 20:37 · 박건준
+ * 수정: 2026-11-30 21:56 · 박건준
  * 함수: echoes
  * 목적: 답에 사용자 말을 거의 그대로 되풀이한 부분이 있는지 본다.
- *       공백·문장부호를 빼고, 답 전체나 문장 하나가 사용자 말과 편집 거리
- *       20% 이하로 같거나, 12자 이상인 사용자 말이 답 안에 통째로 있으면
- *       되풀이로 본다. 인용(2~28자)은 사용자 말 일부라 걸리지 않는다.
+ *       공백·문장부호를 빼고 다음 중 하나면 되풀이로 본다.
+ *       - 답 전체가 사용자 말과 편집 거리 20% 이하
+ *       - 문장 하나가 사용자 말과 편집 거리 20% 이하이고 끝맺음(마지막 두
+ *         글자)까지 같다(사용자 목소리로 말함). "~했구나"처럼 받아 주는 문장은
+ *         괜찮다
+ *       - 12자 이상인 사용자 말이 답 안에 통째로 있다
+ *       인용(2~28자)은 사용자 말 일부라 걸리지 않는다.
  * 인자: reply — 개굴이 답
  *       userText — 마지막 사용자 말
  * 반환: 되풀이면 true
  * 근거: 미확인 — 07단계 실제 확인에서 사용자 말을 그대로 답으로 돌려준 경우가
- *       있었다. 20%·12자는 그 사례(조사 하나 차이)를 잡도록 잡은 값
+ *       있었다. 20%·12자는 그 사례(조사 하나 차이)를 잡도록 잡은 값. 끝맺음
+ *       조건은 08단계 실제 확인에서 "~쓰였구나" 같은 받아 주기가 두 번 걸려
+ *       턴이 실패해서 더했다
  */
 function echoes(reply: string, userText: string): boolean {
   const bare = (s: string) => s.replace(/[\s.!?…~,'"“”‘’]/gu, '');
   const user = bare(userText);
   if (user.length < 6) return false;
   if (user.length >= 12 && bare(reply).includes(user)) return true;
-  const parts = [reply, ...(reply.match(/[^.!?。？！]+[.!?。？！]*/gu) ?? [])].map(bare);
-  return parts.some((part) => distance(part, user) <= Math.max(2, Math.floor(user.length * 0.2)));
+  const limit = Math.max(2, Math.floor(user.length * 0.2));
+  if (distance(bare(reply), user) <= limit) return true;
+  const sentences = (reply.match(/[^.!?。？！]+[.!?。？！]*/gu) ?? []).map(bare);
+  return sentences.some((part) => distance(part, user) <= limit && part.slice(-2) === user.slice(-2));
 }
 
 /**

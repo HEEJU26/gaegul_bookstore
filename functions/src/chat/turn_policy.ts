@@ -100,10 +100,11 @@ export function allowedQuestionTypes(mode: BookMode, used: string[], materials: 
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-11-30 21:31 · 박건준
+ * 수정: 2026-11-30 21:53 · 박건준
  * 함수: planTurn
  * 목적: 대화와 세션 상태로 이번 차례 계획을 정한다.
- *       - 이야기 제안이 다른 것보다 먼저다
+ *       - 이야기 제안이 다른 것보다 먼저다. 바로 앞 답이 이미 권했으면 이번엔
+ *         권하지 않는다(같은 권유 질문을 되풀이해 답 검사에 걸리지 않게)
  *       - 반대편 개굴이: 세션당 한 번, 사용자가 질문한 차례·위기 1단계 이상·
  *         쉬운 선택지 차례·이야기 제안 차례는 제외, 실제 감상 2개 이상이고
  *         마지막 말이 실제 감상일 때만 허락한다. 꺼낼지는 AI가 세 조건(사용자
@@ -130,7 +131,9 @@ export function planTurn(messages: ChatMessage[], session: {
   const materials = session.materials ?? counted.materials;
   const lastContinueAt = session.lastContinueAt ?? counted.lastContinueAt;
   const last = messages[messages.length - 1];
-  const suggestStory = suggestFromCounts(!!last && isMaterial(last), materials, lastContinueAt);
+  // 바로 앞 개굴이 답이 이미 이야기 만들기를 권했으면 이번에는 권하지 않는다
+  const previous = [...messages.slice(0, -1)].reverse().find((m) => m.role === 'assistant');
+  const suggestStory = suggestFromCounts(!!last && isMaterial(last), materials, lastContinueAt) && !previous?.suggestStory;
   const gentle = needsGentle(messages);
   const userAsked = lastUserAsked(messages);
   const counterpointAllowed = !session.counterpointUsed && !userAsked && !suggestStory && !gentle &&
