@@ -4,6 +4,7 @@
 //       - 남의 문서 거부, 로그인하지 않으면 거부
 //       - bookDossiers는 로그인 사용자 읽기만 허용, 쓰기 거부
 //       - bookDossiers/{isbn}/private(스포일러)는 앱 읽기·쓰기 거부
+//       - users/{uid}/sessions(대화)는 본인 읽기·삭제만, 만들기·고치기 거부
 //       - 정하지 않은 경로 거부
 //       - 서버 전용 경로(system, rateLimits, requests)는 로그인해도 거부
 // 실행: 저장소 루트에서
@@ -15,7 +16,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 
 let env;
 
@@ -98,4 +99,27 @@ test('bookDossiers/{isbn}/private/spoilers는 로그인한 사용자도 읽고 �
   await assertSucceeds(getDoc(doc(db, 'bookDossiers/9788936434120')));
   await assertFails(getDoc(doc(db, 'bookDossiers/9788936434120/private/spoilers')));
   await assertFails(setDoc(doc(db, 'bookDossiers/9788936434120/private/spoilers'), { spoilers: [] }));
+});
+
+test('대화 세션·메시지는 본인이 읽고 지울 수만 있고 만들거나 고칠 수 없다', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users/alice/sessions/s1'), { status: 'active' });
+    await setDoc(doc(ctx.firestore(), 'users/alice/sessions/s1/messages/000000'), { role: 'assistant', content: '안녕' });
+  });
+  const alice = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(getDoc(doc(alice, 'users/alice/sessions/s1')));
+  await assertSucceeds(getDoc(doc(alice, 'users/alice/sessions/s1/messages/000000')));
+  await assertFails(setDoc(doc(alice, 'users/alice/sessions/s1'), { status: 'ended' }));
+  await assertFails(setDoc(doc(alice, 'users/alice/sessions/s2'), { status: 'active' }));
+  await assertFails(setDoc(doc(alice, 'users/alice/sessions/s1/messages/000001'), { role: 'user', content: '가짜' }));
+  await assertSucceeds(deleteDoc(doc(alice, 'users/alice/sessions/s1/messages/000000')));
+  await assertSucceeds(deleteDoc(doc(alice, 'users/alice/sessions/s1')));
+  const bob = env.authenticatedContext('bob').firestore();
+  await assertFails(getDoc(doc(bob, 'users/alice/sessions/s1')));
+});
+
+test('dossier 다시 만들기 요청은 앱이 읽고 쓰지 못한다', async () => {
+  const db = env.authenticatedContext('alice').firestore();
+  await assertFails(setDoc(doc(db, 'dossierRequests/9788936433598'), { uid: 'alice' }));
+  await assertFails(getDoc(doc(db, 'dossierRequests/9788936433598')));
 });

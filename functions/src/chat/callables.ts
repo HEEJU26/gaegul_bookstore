@@ -1,0 +1,89 @@
+import { invalidArgument } from '../core/errors';
+import { guardedCall } from '../core/guarded_call';
+import { RATE_LIMITS } from '../core/limits';
+import { readChatModels } from '../core/params';
+import { vertexClient } from '../ai/gemini';
+import { chatTurn as runChatTurn, ChatDeps, endSession as runEndSession, normalizeTone,
+  startSession as runStartSession } from './session';
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 목적: 대화 callable 함수(`startSession`·`chatTurn`·`endSession`). 모두
+ *       `guardedCall`로 감싸고 계정별 1분 20회(`RATE_LIMITS.ai`), 중복 요청
+ *       처리(같은 `requestId`면 저장한 결과)를 쓴다.
+ */
+
+/** 세션·이야기 id 형식(영문·숫자·`_`·`-` 128자 이하) */
+const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 함수: chatDeps
+ * 목적: 실제 AI·모델·시계를 묶는다.
+ * 반환: 대화 처리 의존성
+ */
+function chatDeps(): ChatDeps {
+  return { ai: vertexClient(), models: readChatModels(), now: () => Date.now() };
+}
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 함수: id
+ * 목적: id 입력을 검사한다.
+ * 인자: value — 받은 값
+ *       name — 필드 이름(문구용)
+ * 반환: id
+ */
+function id(value: unknown, name: string): string {
+  if (typeof value !== 'string' || !SAFE_ID.test(value)) throw invalidArgument(`${name} 정보를 확인해 주세요.`);
+  return value;
+}
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 함수: startSession
+ * 목적: 대화 세션 시작(callable). 입력: reviewId, bookId(서재 책 문서 id),
+ *       tone.
+ */
+export const startSession = guardedCall('startSession', {
+  rateLimit: RATE_LIMITS.ai,
+  validate: (data) => {
+    const bookId = data.bookId;
+    if (typeof bookId !== 'string' || !bookId || bookId.includes('/') || bookId.length > 1500) {
+      throw invalidArgument('책 연결 정보를 확인해 주세요.');
+    }
+    return { reviewId: id(data.reviewId, '대화'), bookId, tone: normalizeTone(data.tone) };
+  },
+}, (input, ctx) => runStartSession(ctx.uid, input, { now: () => Date.now() }), { timeoutSeconds: 30 });
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 함수: chatTurn
+ * 목적: 대화 한 턴(callable). 입력: sessionId, message(1~1500자),
+ *       choiceIndex(선택지를 눌렀을 때), tone.
+ */
+export const chatTurn = guardedCall('chatTurn', {
+  rateLimit: RATE_LIMITS.ai,
+  validate: (data) => {
+    const message = typeof data.message === 'string' ? data.message.trim() : '';
+    if (!message || message.length > 1500) throw invalidArgument('답변은 1~1500자로 입력해 주세요.');
+    const choiceIndex = data.choiceIndex ?? null;
+    if (choiceIndex !== null && (typeof choiceIndex !== 'number' || !Number.isInteger(choiceIndex) ||
+        choiceIndex < 0 || choiceIndex > 5)) {
+      throw invalidArgument('선택지 정보를 확인해 주세요.');
+    }
+    return { sessionId: id(data.sessionId, '대화'), message, choiceIndex: choiceIndex as number | null,
+      tone: normalizeTone(data.tone) };
+  },
+}, (input, ctx) => runChatTurn(ctx.uid, input, chatDeps()), { timeoutSeconds: 60, memory: '512MiB' });
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 함수: endSession
+ * 목적: 대화 세션 종료(callable). 입력: sessionId. 여운 질문과 최종 요약을
+ *       저장한다.
+ */
+export const endSession = guardedCall('endSession', {
+  rateLimit: RATE_LIMITS.ai,
+  validate: (data) => ({ sessionId: id(data.sessionId, '대화') }),
+}, (input, ctx) => runEndSession(ctx.uid, input.sessionId, chatDeps()), { timeoutSeconds: 60 });

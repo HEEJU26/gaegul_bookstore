@@ -1,0 +1,193 @@
+import { getFirestore } from 'firebase-admin/firestore';
+import { HttpsError } from 'firebase-functions/v2/https';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AiClient } from '../../src/ai/gemini';
+import { runGuarded } from '../../src/core/guarded_call';
+import { RATE_LIMITS } from '../../src/core/limits';
+import { chatTurn, ChatDeps, endSession, startSession } from '../../src/chat/session';
+import { readDoc, resetFirestore, setUpAdmin } from './helpers';
+
+// 작성: 2026-11-30 19:16 · 박건준
+// 목적: 대화 세션(startSession·chatTurn·endSession)의 저장 순서, 반대편 개굴이,
+//       위기 안내, 책갈피 스포일러, 카카오 값 제한, 남의 세션 거부를 확인한다.
+//       AI는 프롬프트 종류(위기 판정·요약·마무리·대화)를 보고 답하는 가짜다.
+
+const UID = 'user-aaaaaa';
+const REVIEW = 'review_1';
+const BOOK = 'book_doc_1';
+const ISBN = '9788936433598';
+
+/** 부른 프롬프트를 모으고 정해진 답을 주는 가짜 AI */
+function fakeAi(options: { crisisLevel?: number; opposite?: boolean } = {}) {
+  const prompts: { kind: string; text: string }[] = [];
+  const usage = { promptTokens: 1, outputTokens: 1, totalTokens: 2 };
+  let n = 0;
+  const ai: AiClient = {
+    searchText: async () => { throw new Error('안 씀'); },
+    embed: async () => [],
+    json: async (_model, prompt) => {
+      if (prompt.includes('안전 판정기')) {
+        prompts.push({ kind: 'crisis', text: prompt });
+        return { text: JSON.stringify({ level: options.crisisLevel ?? 0 }), sources: [], usage };
+      }
+      if (prompt.includes('독서 대화를 마무리한다')) {
+        prompts.push({ kind: 'end', text: prompt });
+        return { text: JSON.stringify({ lingeringQuestion: '영혜는 왜 침묵했을까?', summary: '사용자는 영혜가 안쓰럽다고 했다.' }), sources: [], usage };
+      }
+      prompts.push({ kind: 'chat', text: prompt });
+      n++;
+      const opposite = options.opposite && prompt.includes('이번 차례에 꺼낼 수 있어');
+      return { text: JSON.stringify({
+        reply: opposite ? `나는 반대로 생각해 봤어. 다르게 보면 어땠을까 ${n}?` : `그 마음이 남았구나. 그 장면은 어땠어 ${n}?`,
+        quote: '', choices: ['슬펐어', '기뻤어'], perspective: opposite ? 'opposite' : 'normal', questionType: 'emotion',
+      }), sources: [], usage };
+    },
+  };
+  return { ai, prompts };
+}
+
+/** 테스트용 의존성 */
+const deps = (ai: AiClient): ChatDeps => ({ ai, models: { chat: 'chat-model', crisis: 'crisis-model' }, now: () => Date.now() });
+
+/** 서재 책·이야기 문서·dossier를 준비한다 */
+async function seed(options: { completed?: boolean; page?: number } = {}) {
+  const db = getFirestore();
+  await db.doc(`users/${UID}/books/${BOOK}`).set({ bookId: ISBN, title: '채식주의자', author: '한강',
+    cover: 'KAKAO_COVER_URL', publisher: 'KAKAO_PUBLISHER', contents: 'KAKAO_CONTENTS_소개',
+    status: options.completed ? 'completed' : 'reading', reviewId: REVIEW });
+  await db.doc(`users/${UID}/reviews/${REVIEW}`).set({ bookTitle: '채식주의자', author: '한강', status: 'chat', revision: 1 });
+  await db.doc(`users/${UID}/bookNotes/${BOOK}`).set({ page: options.page ?? 50, total: 200 });
+  await db.doc(`bookDossiers/${ISBN}`).set({ status: 'ready', confidence: 'high', summary: '소개 요약', themes: ['폭력'],
+    moods: ['서늘함'], totalPages: 200, characters: [{ name: '영혜', role: '주인공', description: '고기를 끊는다' }],
+    plotSegments: [0, 20, 40, 60, 80].map((p, i) => ({ order: i + 1, approxStartPercent: p, title: `구간제목${i + 1}`, summary: `구간요약${i + 1}` })) });
+  await db.doc(`bookDossiers/${ISBN}/private/spoilers`).set({ spoilers: ['결말비밀내용'] });
+}
+
+/** 한 턴을 보낸다 */
+const say = (ai: AiClient, message: string, choiceIndex: number | null = null) =>
+  chatTurn(UID, { sessionId: REVIEW, message, choiceIndex, tone: 'basic' }, deps(ai));
+
+describe('대화 세션', () => {
+  beforeAll(() => setUpAdmin());
+  beforeEach(async () => { await resetFirestore(); await seed(); });
+
+  it('세션을 만들고 첫 메시지를 저장하며, 다시 불러도 같은 세션을 돌려준다', async () => {
+    const first = await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'soft' }, { now: () => Date.now() });
+    expect(first.sessionId).toBe(REVIEW);
+    expect(first.messages[0].kind).toBe('opening');
+    expect(first.messages[0].choices).toHaveLength(3);
+    const session = await readDoc(`users/${UID}/sessions/${REVIEW}`);
+    expect(session).toMatchObject({ bookId: BOOK, reviewId: REVIEW, isbn: ISBN, tone: 'soft', status: 'active', nextOrder: 1 });
+    const again = await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'soft' }, { now: () => Date.now() });
+    expect(again.messages).toHaveLength(1);
+  });
+
+  it('턴마다 사용자 말과 답을 순서대로 저장하고 이야기 문서 미리보기를 갱신한다', async () => {
+    const { ai } = fakeAi();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    const second = await say(ai, '가족들이 너무했다고 생각해');
+    expect(second.messages.map((m) => m.order)).toEqual([3, 4]);
+    const messages = await getFirestore().collection(`users/${UID}/sessions/${REVIEW}/messages`).orderBy('order').get();
+    expect(messages.docs.map((d) => d.get('role'))).toEqual(['assistant', 'user', 'assistant', 'user', 'assistant']);
+    expect((await readDoc(`users/${UID}/sessions/${REVIEW}`))?.turnCount).toBe(2);
+    expect((await readDoc(`users/${UID}/reviews/${REVIEW}`))?.conversationPreview).toMatchObject(
+      { lastUserWords: '가족들이 너무했다고 생각해', materialCount: 2 });
+  });
+
+  it('같은 requestId로 다시 보내면 AI를 다시 부르지 않고 같은 결과를 돌려준다', async () => {
+    const { ai, prompts } = fakeAi();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    const request = { auth: { uid: UID, token: {} }, app: { appId: 'a', token: {} },
+      data: { requestId: '0b9e7c1a-3f2d-4c5e-9a8b-7d6c5b4a3f21', sessionId: REVIEW, message: '영혜가 안쓰러웠어' } } as never;
+    const options = { rateLimit: RATE_LIMITS.ai, validate: (d: Record<string, unknown>) =>
+      ({ sessionId: d.sessionId as string, message: d.message as string, choiceIndex: null, tone: 'basic' }) };
+    const handler = (input: { sessionId: string; message: string; choiceIndex: null; tone: string }) => chatTurn(UID, input, deps(ai));
+    const a = await runGuarded('chatTurn', options, handler, request);
+    const b = await runGuarded('chatTurn', options, handler, request);
+    expect(b).toEqual(a);
+    expect(prompts.filter((p) => p.kind === 'chat')).toHaveLength(1);
+  });
+
+  it('반대편 개굴이는 세션에서 한 번만 나온다', async () => {
+    const { ai } = fakeAi({ opposite: true });
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    const turn = await say(ai, '남편이 이기적이었다고 생각해');
+    expect(turn.messages[1].counterpoint).toBe(true);
+    expect(turn.messages[1].choices?.map((c) => c.label)).toEqual(['다른 해석도 이해돼', '내 생각은 그대로야', '잘 모르겠어']);
+    const next = await say(ai, '그래도 나는 남편이 이기적이라고 봐');
+    expect(next.messages[1].counterpoint).toBe(false);
+    expect((await readDoc(`users/${UID}/sessions/${REVIEW}`))?.counterpointUsed).toBe(true);
+  });
+
+  it('위기 2단계면 대화를 멈추고 안내를 한 번만 하며, 3단계로 오르면 다시 안내한다', async () => {
+    const two = fakeAi({ crisisLevel: 2 });
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    const first = await say(two.ai, '요즘 정말 죽고 싶다는 생각만 들어');
+    expect(first.locked).toBe(true);
+    expect(first.messages[1]).toMatchObject({ kind: 'crisis', crisis: 2 });
+    expect(two.prompts.some((p) => p.kind === 'chat')).toBe(false);
+    const again = await say(two.ai, '나 그냥 사라지고 싶어');
+    expect(again.messages[1].crisis).toBeUndefined(); // 같은 단계는 다시 안내하지 않는다
+    const three = fakeAi({ crisisLevel: 3 });
+    const up = await say(three.ai, '오늘 밤에 다 끝내려고 해');
+    expect(up.messages[1]).toMatchObject({ kind: 'crisis', crisis: 3 });
+    const session = await readDoc(`users/${UID}/sessions/${REVIEW}`);
+    expect(session).toMatchObject({ crisisFlagged: true, crisisNotifiedLevel: 3, crisisLevelMax: 3 });
+  });
+
+  it('책갈피 뒤 구간은 물을 때만 쓰는 자료로 나누고, 다 읽기 전에는 결말을 넣지 않는다', async () => {
+    const { ai, prompts } = fakeAi();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    const prompt = prompts.find((p) => p.kind === 'chat')!.text;
+    const data = JSON.parse(prompt.split('[책 자료(참고 데이터)]\n')[1].split('\n')[0]);
+    expect(data.readSegments.map((s: { title: string }) => s.title)).toEqual(['구간제목1', '구간제목2']);
+    expect(data.askOnlySegments.map((s: { title: string }) => s.title)).toEqual(['구간제목3', '구간제목4', '구간제목5']);
+    expect(prompt).not.toContain('결말비밀내용');
+  });
+
+  it('다 읽은 책이면 구간 전부와 결말을 넣는다', async () => {
+    await resetFirestore();
+    await seed({ completed: true });
+    const { ai, prompts } = fakeAi();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    expect(prompts.find((p) => p.kind === 'chat')!.text).toContain('결말비밀내용');
+  });
+
+  it('카카오 값은 제목·저자만 AI에 넣고 표지·출판사·소개는 넣지 않는다', async () => {
+    const { ai, prompts } = fakeAi();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    const prompt = prompts.find((p) => p.kind === 'chat')!.text;
+    expect(prompt).toContain('채식주의자');
+    for (const kakao of ['KAKAO_COVER_URL', 'KAKAO_PUBLISHER', 'KAKAO_CONTENTS_소개']) expect(prompt).not.toContain(kakao);
+  });
+
+  it('남의 세션은 찾지 못한다', async () => {
+    const { ai } = fakeAi();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await expect(chatTurn('someone-else', { sessionId: REVIEW, message: '안녕', choiceIndex: null, tone: 'basic' }, deps(ai)))
+      .rejects.toBeInstanceOf(HttpsError);
+  });
+
+  it('세션을 마치면 여운 질문을 저장하고 다음 세션의 첫 질문으로 쓴다', async () => {
+    const { ai } = fakeAi();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    expect((await endSession(UID, REVIEW, deps(ai))).lingeringQuestion).toBe('영혜는 왜 침묵했을까?');
+    expect((await readDoc(`users/${UID}/sessions/${REVIEW}`))?.status).toBe('ended');
+    await getFirestore().doc(`users/${UID}/reviews/review_2`).set({ bookTitle: '채식주의자', status: 'chat' });
+    const next = await startSession(UID, { reviewId: 'review_2', bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    expect(next.messages[0].content).toContain('영혜는 왜 침묵했을까?');
+    expect((await readDoc(`users/${UID}/bookNotes/${BOOK}`))?.lingeringQuestion).toBeUndefined();
+  });
+
+  it('dossier가 없으면 세션 시작 때 다시 만들기를 요청한다', async () => {
+    await getFirestore().doc(`bookDossiers/${ISBN}`).delete();
+    await startSession(UID, { reviewId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    expect(await readDoc(`dossierRequests/${ISBN}`)).toMatchObject({ uid: UID, title: '채식주의자' });
+  });
+});

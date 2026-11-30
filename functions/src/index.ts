@@ -15,3 +15,5 @@ initializeApp();
 export { onBudgetAlert } from './guard/budget';
 export { kakaoSearch } from './kakao/search';
 export { createDossier } from './books/dossier';
+export { requestDossier } from './books/dossier_request';
+export { startSession, chatTurn, endSession } from './chat/callables';

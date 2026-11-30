@@ -61,3 +61,26 @@ export function readAiModels(): { dossier: string; embedding: string } {
     embedding: process.env.AI_MODEL_EMBEDDING ? AI_MODEL_EMBEDDING.value() : 'gemini-embedding-001',
   };
 }
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 변수: AI_MODEL_CHAT, AI_MODEL_CRISIS
+ * 목적: 대화 모델과 위기 분류 모델 이름(배포 매개변수, `functions/.env`).
+ *       기본값은 둘 다 앱이 쓰던 `gemini-3.5-flash-lite`다.
+ * 근거: 기획 — 07단계 결정 "모델은 배포 매개변수로"
+ */
+export const AI_MODEL_CHAT = defineString('AI_MODEL_CHAT', { default: 'gemini-3.5-flash-lite' });
+export const AI_MODEL_CRISIS = defineString('AI_MODEL_CRISIS', { default: 'gemini-3.5-flash-lite' });
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 함수: readChatModels
+ * 목적: 대화·위기 분류 모델 이름을 읽는다. 값이 없으면(테스트 등) 기본값.
+ * 반환: 대화 모델과 위기 분류 모델 이름
+ */
+export function readChatModels(): { chat: string; crisis: string } {
+  return {
+    chat: process.env.AI_MODEL_CHAT ? AI_MODEL_CHAT.value() : 'gemini-3.5-flash-lite',
+    crisis: process.env.AI_MODEL_CRISIS ? AI_MODEL_CRISIS.value() : 'gemini-3.5-flash-lite',
+  };
+}
