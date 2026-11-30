@@ -12,10 +12,10 @@ import '../../core/design/app_colors.dart';
 /// 목적: 이야기 카드를 PNG로 그려 휴대폰 사진에 저장한다.
 class StoryImageExport {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:26 · 박건준
+  /// 수정: 2026-12-01 02:49 · 박건준
   /// 함수: save
   /// 목적: 카드를 이미지로 저장한다.
-  ///       1. 사진 저장 권한을 확인하고 없으면 요청한다
+  ///       1. 사진 저장 권한("개굴책방" 앨범 포함)을 확인하고 없으면 요청한다
   ///       2. 개굴이 그림과 표지를 한꺼번에 미리 읽는다(각 8초, 실패하면 대체
   ///          그림)
   ///       3. 화면 위에 너비 320의 카드를 따로 그려 전체 높이를 담는다
@@ -33,10 +33,10 @@ class StoryImageExport {
       throw StateError('이미지 저장은 안드로이드·아이폰 앱에서 이용해 주세요.');
     }
     try {
-      // → 외부 API: 기기 사진 저장소(gal)
-      if (!await Gal.hasAccess()) {
-        await Gal.requestAccess();
-        if (!await Gal.hasAccess()) {
+      // → 외부 API: 기기 사진 저장소(gal). "개굴책방" 앨범에 넣으므로 앨범 권한을 본다
+      if (!await Gal.hasAccess(toAlbum: true)) {
+        await Gal.requestAccess(toAlbum: true);
+        if (!await Gal.hasAccess(toAlbum: true)) {
           throw StateError('사진 저장 권한이 필요해요. 휴대폰 설정에서 허용해 주세요.');
         }
       }

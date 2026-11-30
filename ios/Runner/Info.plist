@@ -24,6 +24,10 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>이야기 카드를 사진첩에 이미지로 저장할 때 사용해요.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>이야기 카드를 사진첩의 개굴책방 앨범에 저장할 때 사용해요.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

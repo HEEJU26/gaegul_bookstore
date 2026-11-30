@@ -19,6 +19,7 @@
 | 4 | 04 보고서 6-3 | 시뮬레이터·기기에서 Google 로그인 확인(`Info.plist`의 URL 스킴은 넣어 둠) | [ ] |
 | 5 | 04 보고서 6-2 | iOS 디버그 실행 → Xcode 콘솔의 App Check 디버그 토큰을 Firebase 콘솔에 등록 | [ ] |
 | 6 | 04 보고서 6-2 | Firebase App Check에 iOS App Attest·DeviceCheck 등록(Apple 팀 ID 필요) | [ ] |
+| 7 | 09 보고서 6-1 | 이야기 카드 "이미지로 저장" → 사진 권한 창 문구(`Info.plist`의 `NSPhotoLibraryAddUsageDescription`·`NSPhotoLibraryUsageDescription`, 넣어 둠) 확인, 사진첩 "개굴책방" 앨범에 저장되는지 확인 | [ ] |
 
 ## 나중 단계에서 추가될 예정
 
