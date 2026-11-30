@@ -9,7 +9,7 @@ import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 // 목적: 책 등록 때 dossier를 한 번만 만들고 상태 값을 맞게 남기는지 확인한다.
 //       AI와 서지정보는 가짜로 바꾼다.
 
-const ISBN = '9788936434120'; // 채식주의자(창비)
+const ISBN = '9788936433598'; // 채식주의자(창비, 2007)
 
 /** 확신도별 AI 출력 예시 */
 function content(confidence: 'high' | 'medium' | 'low') {

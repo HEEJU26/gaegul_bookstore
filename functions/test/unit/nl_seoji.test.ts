@@ -35,14 +35,14 @@ describe('총 쪽수 파싱', () => {
 
 describe('서지정보 조회', () => {
   const body = { TOTAL_COUNT: '1', docs: [{ TITLE: '채식주의자', AUTHOR: '한강 지음', PUBLISHER: '창비',
-    PAGE: '247 p.', EA_ISBN: '9788936434120' }] };
+    PAGE: '247 p.', EA_ISBN: '9788936433598' }] };
 
   it('키가 없거나 UNSET이면 부르지 않고 null이다', async () => {
     let called = false;
     const fetchImpl = (async () => { called = true; return new Response('{}'); }) as typeof fetch;
     expect(hasNlKey('UNSET')).toBe(false);
-    expect(await lookupSeoji('9788936434120', 'UNSET', fetchImpl)).toBeNull();
-    expect(await lookupSeoji('9788936434120', undefined, fetchImpl)).toBeNull();
+    expect(await lookupSeoji('9788936433598', 'UNSET', fetchImpl)).toBeNull();
+    expect(await lookupSeoji('9788936433598', undefined, fetchImpl)).toBeNull();
     expect(called).toBe(false);
   });
 
@@ -50,10 +50,10 @@ describe('서지정보 조회', () => {
     let url = '';
     const fetchImpl = (async (u: string | URL | Request) => { url = String(u);
       return new Response(JSON.stringify(body)); }) as typeof fetch;
-    expect(await lookupSeoji('9788936434120', 'key', fetchImpl)).toEqual(
+    expect(await lookupSeoji('9788936433598', 'key', fetchImpl)).toEqual(
       { title: '채식주의자', authors: ['한강 지음'], publisher: '창비', totalPages: 247 });
     const params = new URL(url).searchParams;
-    expect(params.get('isbn')).toBe('9788936434120');
+    expect(params.get('isbn')).toBe('9788936433598');
     expect(params.get('result_style')).toBe('json');
   });
 
@@ -62,8 +62,8 @@ describe('서지정보 조회', () => {
     expect(parseSeojiResponse(null)).toBeNull();
     const error = (async () => new Response('x', { status: 500 })) as typeof fetch;
     const broken = (async () => { throw new TypeError('fetch failed'); }) as typeof fetch;
-    expect(await lookupSeoji('9788936434120', 'key', error)).toBeNull();
-    expect(await lookupSeoji('9788936434120', 'key', broken)).toBeNull();
+    expect(await lookupSeoji('9788936433598', 'key', error)).toBeNull();
+    expect(await lookupSeoji('9788936433598', 'key', broken)).toBeNull();
   });
 });
 
