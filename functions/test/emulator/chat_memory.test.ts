@@ -7,6 +7,7 @@ import { CONNECTION_DENY } from '../../src/chat/turn_rules';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 22:05 · 박건준
+// 수정: 2026-12-01 02:40 · 박건준
 // 목적: 대화의 지난 기록 연결(세션당 1회, 위기 때 미사용, 부정하면 막고 다시
 //       쓰지 않음, 근거 없는 연결 버림)과 세션이 센 감상 수를 확인한다. AI는
 //       프롬프트에 지난 기록이 있으면 그 기록으로 연결 질문을 하는 가짜다.
@@ -64,7 +65,6 @@ async function seed(review = 'review_1') {
   const db = getFirestore();
   await db.doc(`users/${UID}`).set({ nickname: '테스트' });
   await db.doc(`users/${UID}/books/${BOOK}`).set({ bookId: ISBN, title: '채식주의자', author: '한강', status: 'reading' });
-  await db.doc(`users/${UID}/reviews/${review}`).set({ bookTitle: '채식주의자', status: 'chat', sessionId: review });
   await db.doc(`users/${UID}/bookNotes/${BOOK}`).set({ page: 80, total: 200 });
   await db.doc(`bookDossiers/${ISBN}`).set({ status: 'ready', confidence: 'high', summary: '요약', themes: [], moods: [],
     characters: [], plotSegments: [] });
@@ -75,7 +75,7 @@ async function seed(review = 'review_1') {
 
 /** 감상 세 개를 말해 연결 차례까지 간다(3번째 턴, 감상 3개) */
 async function reachConnection(ai: AiClient, review = 'review_1') {
-  await startSession(UID, { reviewId: review, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+  await startSession(UID, { sessionId: review, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
   await say(ai, review, '영혜가 고기를 거부하는 장면이 답답했어');
   await say(ai, review, '가족들이 너무 강압적이라 화가 났어');
   return say(ai, review, '그래도 영혜가 끝까지 버틴 게 대단했어');
@@ -102,7 +102,7 @@ describe('지난 기록 연결', () => {
 
   it('위기 1단계 이상인 세션에서는 기억을 찾지 않는다', async () => {
     const { ai, prompts } = fakeAi({ crisisLevel: 1 });
-    await startSession(UID, { reviewId: 'review_1', bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await startSession(UID, { sessionId: 'review_1', bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
     await say(ai, 'review_1', '요즘 너무 지쳐서 책도 겨우 읽었어');
     await say(ai, 'review_1', '가족들이 너무 강압적이라 화가 났어');
     await say(ai, 'review_1', '그래도 영혜가 끝까지 버틴 게 대단했어');

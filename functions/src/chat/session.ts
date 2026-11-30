@@ -3,7 +3,9 @@ import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { AiClient } from '../ai/gemini';
 import { isIsbn13 } from '../books/dossier';
+import { buildDaily, bookKeyOf, BuildResult, entryIdOf } from '../cards/build';
 import { DOSSIER_RETRY_AFTER_MS } from '../core/limits';
+import { kstDateKey } from '../core/paths';
 import { memoryBlocksPath } from '../memory/indexer';
 import { MemoryHit, memoryQuery, retrieveMemories, RetrieveResult } from '../memory/retriever';
 import { asksLaterPart, BookContext, buildBookContext, DossierView, ShelfBookInfo } from './book_context';
@@ -17,10 +19,13 @@ import { ChatMessage, Choice, CONTINUE_REQUEST, isDenial, isMaterial, lastUserAs
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-01 02:20 · 박건준
  * 목적: 대화 세션 처리(시작·한 턴·종료). callable 정의(`callables.ts`)가 이
  *       함수들을 부른다. 세션·메시지는 서버만 쓰고 앱은 읽기만 한다.
- *       - 세션: `users/{uid}/sessions/{sessionId}`. 지금은 이야기 하나에 대화
- *         하나라 `sessionId`는 이야기 id(`reviewId`)와 같다
+ *       - 세션: `users/{uid}/sessions/{sessionId}`. id는 앱이 정한다(같은 id로
+ *         다시 부르면 같은 세션). 09단계부터 이야기 문서(`reviews`) 없이 세션이
+ *         대화의 단위이고, 세션의 `entryId`(하루 카드)·`bookKey`(책 카드)로
+ *         카드와 이어진다
  *       - 메시지: `users/{uid}/sessions/{sessionId}/messages/{order}`
  * 근거: 기획 — 07단계 결정 "데이터와 소유", 최종기획서 4-3 "대화 1턴: 위기 판정
  *       → 응답 생성 → 저장"
@@ -35,20 +40,21 @@ export const TONES = ['basic', 'soft', 'fact'];
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-11-30 21:33 · 박건준
+ * 수정: 2026-12-01 02:02 · 박건준
  * 클래스: ChatDeps
- * 목적: 대화 처리에 쓰는 AI·모델(대화·위기 판정·기억 검색 임베딩)·시계.
- *       테스트에서 가짜로 바꾼다.
+ * 목적: 대화 처리에 쓰는 AI·모델(대화·위기 판정·기억 검색 임베딩·세션 종료 때
+ *       하루 카드)·시계. 테스트에서 가짜로 바꾼다. 카드 모델이 없으면 대화
+ *       모델을 쓴다.
  */
 export interface ChatDeps {
   ai: AiClient;
-  models: { chat: string; crisis: string; embedding: string };
+  models: { chat: string; crisis: string; embedding: string; card?: string };
   now: () => number;
 }
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-11-30 21:33 · 박건준
+ * 수정: 2026-12-01 02:02 · 박건준
  * 클래스: SessionDoc
  * 목적: 세션 문서 모양.
  *       - materialCount·lastContinueAt: 실제 감상 수, 마지막 더 이야기하기 때의
@@ -56,11 +62,21 @@ export interface ChatDeps {
  *         세션에는 없어서 그때는 메시지를 전부 읽어 센다)
  *       - connectionUsed·connectionChunkId: 연결 질문을 썼는지, 근거 청크
  *       - memorySearches: 이 세션에서 기억을 찾은 횟수
+ *       - mode: daily(읽는 동안의 대화, 하루 카드) 또는 completion(다 읽은 뒤
+ *         마무리 대화, 책 카드)
+ *       - date: 시작한 한국 날짜(YYYY-MM-DD). entryId: 하루 카드 id
+ *         (`YYYYMMDD_{bookId}`, 마무리 대화는 null). bookKey: 책 카드 키
+ *       - preview: 홈 "이어서 이야기하기"용 마지막 감상·감상 수·시각
  */
 export interface SessionDoc {
   bookId: string;
-  reviewId: string;
+  bookTitle: string;
+  author: string;
   isbn: string | null;
+  mode: 'daily' | 'completion';
+  date: string;
+  entryId: string | null;
+  bookKey: string;
   tone: string;
   status: 'active' | 'ended';
   turnCount: number;
@@ -184,46 +200,56 @@ export async function requestDossierIfNeeded(uid: string, isbn: string, book: Sh
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-11-30 21:33 · 박건준
+ * 수정: 2026-12-01 02:02 · 박건준
  * 함수: startSession
  * 목적: 대화 세션을 시작한다.
  *       1. 이미 있는 세션이면 그 메시지를 그대로 돌려준다(다시 불러도 안전)
- *       2. 이야기 문서·서재 책을 확인한다(앱이 이야기 문서를 먼저 만든다)
+ *       2. 서재 책을 확인한다
  *       3. 같은 책의 지난 여운 질문(`bookNotes/{bookId}.lingeringQuestion`)이
- *          있으면 첫 질문으로 쓰고 지운다
- *       4. 세션 문서와 첫 메시지를 한 배치로 만든다
+ *          있으면 첫 질문으로 쓰고 지운다(마무리 대화는 다 읽은 인사로 연다)
+ *       4. 세션 문서(책 제목·저자·날짜·하루 카드 id·책 카드 키)와 첫 메시지를
+ *          한 배치로 만든다
  *       5. dossier가 없거나 실패했으면 다시 만들기를 요청한다(기다리지 않음)
  * 인자: uid — 사용자 id
- *       input — reviewId·bookId·tone
+ *       input — sessionId·bookId·tone·mode
  *       deps — 시계
  * 반환: 세션 id와 첫 메시지
  */
-export async function startSession(uid: string, input: { reviewId: string; bookId: string; tone: string },
+export async function startSession(uid: string,
+    input: { sessionId: string; bookId: string; tone: string; mode?: 'daily' | 'completion' },
     deps: Pick<ChatDeps, 'now'>): Promise<TurnResult> {
   const db = getFirestore();
-  const sessionId = input.reviewId;
+  const sessionId = input.sessionId;
+  const mode = input.mode ?? 'daily';
   const sessionRef = db.doc(sessionPath(uid, sessionId));
   const existing = await sessionRef.get();
   if (existing.exists) {
     return { sessionId, messages: await loadMessages(uid, sessionId), locked: (existing.get('crisisNotifiedLevel') ?? 0) >= 2,
       crisisLevel: existing.get('crisisLevelMax') ?? 0 };
   }
-  const review = await db.doc(`users/${uid}/reviews/${input.reviewId}`).get();
-  if (!review.exists) throw new HttpsError('failed-precondition', '대화 기록을 찾지 못했어요. 홈에서 책을 다시 열어 주세요.');
   const book = await readShelfBook(uid, input.bookId);
   if (!book || !book.title) throw new HttpsError('failed-precondition', '책장에서 이 책을 찾지 못했어요.');
   const noteRef = db.doc(`users/${uid}/bookNotes/${input.bookId}`);
   const note = await noteRef.get();
-  const lingering = typeof note.get('lingeringQuestion') === 'string' ? (note.get('lingeringQuestion') as string).trim() : '';
-  const opening: ChatMessage = {
+  const lingering = mode === 'daily' && typeof note.get('lingeringQuestion') === 'string'
+    ? (note.get('lingeringQuestion') as string).trim() : '';
+  const opening: ChatMessage = mode === 'completion' ? {
+    role: 'assistant', kind: 'opening', order: 0, tone: input.tone,
+    greeting: `「${book.title}」 다 읽었구나! 끝까지 함께해서 기뻐. 🐸`,
+    content: '다 읽은 지금, 가장 오래 남는 생각은 뭐야?', choices: OPENING_CHOICES, bookDocumentId: input.bookId,
+  } : {
     role: 'assistant', kind: 'opening', order: 0, tone: input.tone,
     greeting: `왔구나! 「${book.title}」, 오늘 읽은 만큼만 이야기해 보자. 🐸`,
     content: lingering ? `지난번에 남겨 둔 질문이 있어. ${lingering}` : '오늘은 어떤 이야기부터 해 볼까?',
     choices: OPENING_CHOICES, bookDocumentId: input.bookId,
   };
   const now = Timestamp.fromMillis(deps.now());
+  const key = kstDateKey(deps.now());
+  const date = `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}`;
   const session: SessionDoc = {
-    bookId: input.bookId, reviewId: input.reviewId, isbn: book.isbn, tone: input.tone, status: 'active',
+    bookId: input.bookId, bookTitle: book.title, author: book.author, isbn: book.isbn, mode, date,
+    entryId: mode === 'daily' ? entryIdOf(date, input.bookId) : null, bookKey: bookKeyOf(book.isbn, input.bookId),
+    tone: input.tone, status: 'active',
     turnCount: 0, nextOrder: 1, summary: '', summarizedUpTo: -1, usedQuestionTypes: [], counterpointUsed: false,
     crisisLevelMax: 0, crisisNotifiedLevel: 0, crisisFlagged: false, lingeringQuestion: '',
     materialCount: 0, lastContinueAt: -1, connectionUsed: false, memorySearches: 0,
@@ -234,7 +260,7 @@ export async function startSession(uid: string, input: { reviewId: string; bookI
   if (lingering) batch.set(noteRef, { lingeringQuestion: FieldValue.delete(), lingeringUsedBy: sessionId }, { merge: true });
   await batch.commit();
   if (book.isbn) await requestDossierIfNeeded(uid, book.isbn, book, deps.now());
-  logger.info('startSession', { uid: uid.slice(0, 6), lingering: !!lingering, hasIsbn: !!book.isbn });
+  logger.info('startSession', { uid: uid.slice(0, 6), mode, lingering: !!lingering, hasIsbn: !!book.isbn });
   return { sessionId, messages: [opening], locked: false, crisisLevel: 0 };
 }
 
@@ -309,7 +335,7 @@ const FORMAT_HINTS: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-11-30 21:33 · 박건준
+ * 수정: 2026-12-01 02:02 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -319,7 +345,7 @@ const FORMAT_HINTS: Record<string, string> = {
  *          단계 상승 때 재안내). `crisisFlagged` 표시
  *       4. 책 맥락(dossier·책갈피·로어북) → 메모리북(필요하면 요약) → 계획 →
  *          (연결 차례면) 개인 기억 검색 → 생성 → 검증(형식이 틀리면 한 번 다시)
- *       5. 사용자 말·개굴이 답·세션 갱신·이야기 문서 미리보기를 한 배치로 쓴다.
+ *       5. 사용자 말·개굴이 답·세션 갱신(미리보기 포함)을 한 배치로 쓴다.
  *          바로 앞 연결 질문을 부정했으면 그 기억을 `memoryBlocks`에 막는다
  *       메시지는 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센다).
  *       로그에는 길이·유형·위기 단계·토큰 수·단계별 시간만 남긴다.
@@ -387,7 +413,9 @@ export async function chatTurn(uid: string,
   }
 
   // 책 맥락
-  const book = await readShelfBook(uid, session.bookId) ?? { title: '', author: '', isbn: null, completed: false };
+  const book = await readShelfBook(uid, session.bookId) ?? { title: session.bookTitle ?? '', author: session.author ?? '',
+    isbn: session.isbn ?? null, completed: false };
+  if (session.mode === 'completion') book.completed = true; // 다 읽은 뒤 마무리 대화는 결말 제한이 풀린다
   let dossier: DossierView | null = null;
   let spoilers: string[] = [];
   if (book.isbn) {
@@ -424,7 +452,7 @@ export async function chatTurn(uid: string,
   if (plan.connectionEligible) {
     memory = await retrieveMemories(uid, {
       query: memoryQuery(all.filter(isMaterial).map((m) => m.content), summary),
-      sessionId: input.sessionId, bookKey: book.isbn ?? `book:${session.bookId}`,
+      sessionId: input.sessionId, entryId: session.entryId ?? null, bookKey: session.bookKey ?? bookKeyOf(book.isbn, session.bookId),
       position: context.position, completed: book.completed,
     }, { ai: deps.ai, embeddingModel: deps.models.embedding, now: deps.now });
     if (memory.hits.length > 0) plan = allowConnection(plan);
@@ -486,10 +514,10 @@ export async function chatTurn(uid: string,
   });
   // 부정당한 연결은 다시 쓰지 않는다(서버 전용 memoryBlocks)
   if (deniedChunk) batch.set(db.doc(`${memoryBlocksPath(uid)}/${deniedChunk}`), { sessionId: input.sessionId, createdAt: now });
-  batch.set(db.doc(`users/${uid}/reviews/${session.reviewId}`), {
-    conversationPreview: { ...(lastMaterial ? { lastUserWords: lastMaterial.content.slice(0, 200) } : {}),
+  // 홈 "이어서 이야기하기" 미리보기는 세션에 둔다
+  batch.set(sessionRef, {
+    preview: { ...(lastMaterial ? { lastUserWords: lastMaterial.content.slice(0, 200) } : {}),
       materialCount, lastTalkAt: now },
-    updatedAt: now,
   }, { merge: true });
   await batch.commit();
   const tSave = deps.now();
@@ -529,18 +557,48 @@ const END_SCHEMA = {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-01 02:02 · 박건준
  * 함수: endSession
  * 목적: 세션을 마친다. 여운 질문 1개와 최종 요약을 저장하고, 같은 책의 다음
  *       세션이 쓸 수 있게 여운 질문을 책 노트에도 적는다.
  *       - 실제 감상이 없거나 위기 2단계 이상 세션은 AI 없이 상태만 바꾼다
  *       - 이미 마친 세션이면 저장한 여운 질문을 돌려준다
+ *       - 읽는 동안의 대화(daily)에 실제 감상이 있으면 하루 카드를 자동으로
+ *         만든다(`buildDaily`, 감상이 지난번과 같으면 넘긴다). 실패해도 세션
+ *         종료는 성공이다
+ * 인자: uid — 사용자 id
+ *       sessionId — 세션 id
+ *       deps — AI·모델·시계
+ * 반환: 여운 질문(없으면 빈 문자열)과 하루 카드 결과(만들었으면)
+ * 근거: 기획 — 최종기획서 4-1 "세션 종료 시 여운 질문 저장 → 다음 세션 시작점"
+ */
+export async function endSession(uid: string, sessionId: string, deps: ChatDeps):
+    Promise<{ lingeringQuestion: string; card?: BuildResult }> {
+  const result = await finishSession(uid, sessionId, deps);
+  const session = (await getFirestore().doc(sessionPath(uid, sessionId)).get()).data() as SessionDoc | undefined;
+  if (!session?.entryId || session.mode === 'completion' || session.crisisFlagged) return result;
+  try {
+    const card = await buildDaily(uid, session.entryId, { ai: deps.ai, model: deps.models.card ?? deps.models.chat,
+      now: deps.now }, { auto: true });
+    return { ...result, card };
+  } catch (error) {
+    // 하루 카드 자동 만들기가 실패해도 세션 종료는 성공이다(앱은 카드 화면에서 다시 만든다)
+    logger.warn('세션 종료 하루 카드 실패', { error: error instanceof Error ? error.name : 'unknown' });
+    return result;
+  }
+}
+
+/**
+ * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-01 02:20 · 박건준
+ * 함수: finishSession
+ * 목적: 세션을 마치는 본체(여운 질문·최종 요약 저장). `endSession`이 부른다.
  * 인자: uid — 사용자 id
  *       sessionId — 세션 id
  *       deps — AI·모델·시계
  * 반환: 여운 질문(없으면 빈 문자열)
- * 근거: 기획 — 최종기획서 4-1 "세션 종료 시 여운 질문 저장 → 다음 세션 시작점"
  */
-export async function endSession(uid: string, sessionId: string, deps: ChatDeps): Promise<{ lingeringQuestion: string }> {
+async function finishSession(uid: string, sessionId: string, deps: ChatDeps): Promise<{ lingeringQuestion: string }> {
   const db = getFirestore();
   const sessionRef = db.doc(sessionPath(uid, sessionId));
   const snap = await sessionRef.get();

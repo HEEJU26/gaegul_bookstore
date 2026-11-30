@@ -1,7 +1,7 @@
 import { invalidArgument } from '../core/errors';
 import { guardedCall } from '../core/guarded_call';
 import { RATE_LIMITS } from '../core/limits';
-import { readAiModels, readChatModels } from '../core/params';
+import { readAiModels, readCardModel, readChatModels } from '../core/params';
 import { vertexClient } from '../ai/gemini';
 import { chatTurn as runChatTurn, ChatDeps, endSession as runEndSession, normalizeTone,
   startSession as runStartSession } from './session';
@@ -18,13 +18,14 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-11-30 21:33 · 박건준
+ * 수정: 2026-12-01 02:03 · 박건준
  * 함수: chatDeps
- * 목적: 실제 AI·모델(대화·위기 판정·기억 검색 임베딩)·시계를 묶는다.
+ * 목적: 실제 AI·모델(대화·위기 판정·기억 검색 임베딩·하루 카드)·시계를 묶는다.
  * 반환: 대화 처리 의존성
  */
 function chatDeps(): ChatDeps {
-  return { ai: vertexClient(), models: { ...readChatModels(), embedding: readAiModels().embedding }, now: () => Date.now() };
+  return { ai: vertexClient(), models: { ...readChatModels(), embedding: readAiModels().embedding, card: readCardModel() },
+    now: () => Date.now() };
 }
 
 /**
@@ -42,9 +43,11 @@ function id(value: unknown, name: string): string {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-01 02:03 · 박건준
  * 함수: startSession
- * 목적: 대화 세션 시작(callable). 입력: reviewId, bookId(서재 책 문서 id),
- *       tone.
+ * 목적: 대화 세션 시작(callable). 입력: sessionId(앱이 만든 id),
+ *       bookId(서재 책 문서 id), tone, mode(daily 기본, 다 읽은 뒤 마무리
+ *       대화는 completion).
  */
 export const startSession = guardedCall('startSession', {
   rateLimit: RATE_LIMITS.ai,
@@ -53,7 +56,8 @@ export const startSession = guardedCall('startSession', {
     if (typeof bookId !== 'string' || !bookId || bookId.includes('/') || bookId.length > 1500) {
       throw invalidArgument('책 연결 정보를 확인해 주세요.');
     }
-    return { reviewId: id(data.reviewId, '대화'), bookId, tone: normalizeTone(data.tone) };
+    return { sessionId: id(data.sessionId, '대화'), bookId, tone: normalizeTone(data.tone),
+      mode: data.mode === 'completion' ? 'completion' as const : 'daily' as const };
   },
 }, (input, ctx) => runStartSession(ctx.uid, input, { now: () => Date.now() }), { timeoutSeconds: 30 });
 

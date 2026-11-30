@@ -51,10 +51,12 @@ export type MemoryHit = Omit<MemoryCandidate, 'vector'> & { score: number };
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
+ * 수정: 2026-12-01 02:04 · 박건준
  * 클래스: RetrieveInput
  * 목적: 검색 입력.
  *       - query: 질의문(`memoryQuery`로 만든다)
- *       - sessionId: 지금 세션(이 세션과 같은 이야기의 카드는 거른다)
+ *       - sessionId: 지금 세션(거른다)
+ *       - entryId: 지금 세션의 하루 카드(거른다. 마무리 대화는 null)
  *       - bookKey: 지금 책 키(ISBN, 없으면 `book:{bookId}`)
  *       - position: 지금 읽은 위치(%), 모르면 null
  *       - completed: 지금 책을 다 읽었는지
@@ -62,6 +64,7 @@ export type MemoryHit = Omit<MemoryCandidate, 'vector'> & { score: number };
 export interface RetrieveInput {
   query: string;
   sessionId: string;
+  entryId?: string | null;
   bookKey: string;
   position: number | null;
   completed: boolean;
@@ -155,9 +158,10 @@ export async function fetchCandidates(uid: string, vector: number[], bookKey: st
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
+ * 수정: 2026-12-01 02:04 · 박건준
  * 함수: filterCandidates
  * 목적: 쓰면 안 되는 후보를 거른다.
- *       - 지금 세션 청크와 같은 이야기의 카드 청크(sourceId가 세션 id와 같다)
+ *       - 지금 세션 청크와 지금 하루 카드 청크(sourceId가 세션 id·하루 카드 id)
  *       - 막힌 연결(`memoryBlocks`의 청크 id)
  *       - 같은 책을 다 읽지 않았을 때, 지금 위치보다 `spoilerMarginPercent`
  *         넘게 뒤에서 남긴 기록(남길 때의 읽은 위치로 본다. 위치를 모르면
@@ -167,10 +171,11 @@ export async function fetchCandidates(uid: string, vector: number[], bookKey: st
  *       config — 조정값
  * 반환: 남은 후보
  */
-export function filterCandidates(candidates: MemoryCandidate[], context: { sessionId: string; blocked: Set<string>;
-    position: number | null; completed: boolean }, config: RankConfig = RANK_CONFIG): MemoryCandidate[] {
+export function filterCandidates(candidates: MemoryCandidate[], context: { sessionId: string; entryId?: string | null;
+    blocked: Set<string>; position: number | null; completed: boolean }, config: RankConfig = RANK_CONFIG): MemoryCandidate[] {
   return candidates.filter((c) => {
-    if (c.sourceId === context.sessionId || context.blocked.has(c.id)) return false;
+    if (c.sourceId === context.sessionId || (!!context.entryId && c.sourceId === context.entryId) ||
+        context.blocked.has(c.id)) return false;
     if (c.sameBook && !context.completed && context.position !== null && c.readPercent !== null &&
         c.readPercent > context.position + config.spoilerMarginPercent) return false;
     return true;
@@ -219,6 +224,7 @@ export function rankCandidates(candidates: MemoryCandidate[], nowMs: number, con
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
+ * 수정: 2026-12-01 02:04 · 박건준
  * 함수: retrieveMemories
  * 목적: 기억을 찾는다(이 파일 머리 주석의 순서). 시간 제한을 넘거나 실패하면
  *       빈 결과다(대화는 기억 없이 이어 간다).
@@ -240,7 +246,7 @@ export async function retrieveMemories(uid: string, input: RetrieveInput, deps: 
     ]);
     const blocked = new Set(blockedSnap.docs.map((d) => d.id));
     const candidates = await fetchCandidates(uid, vector, input.bookKey, config);
-    const kept = filterCandidates(candidates, { sessionId: input.sessionId, blocked, position: input.position,
+    const kept = filterCandidates(candidates, { sessionId: input.sessionId, entryId: input.entryId, blocked, position: input.position,
       completed: input.completed }, config);
     const hits = rankCandidates(kept, deps.now(), config);
     return { hits, candidates: candidates.length, ms: deps.now() - started, reason: hits.length ? 'ok' : 'empty' };

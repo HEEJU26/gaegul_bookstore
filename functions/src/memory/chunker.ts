@@ -61,13 +61,14 @@ function letters(text: string): number {
 
 /**
  * 작성: 2026-11-30 21:23 · 박건준
+ * 수정: 2026-12-01 01:58 · 박건준
  * 함수: questionPart
  * 목적: 개굴이 답에서 질문 부분(마지막 문장 쪽)만 남긴다. 긴 공감·설명을
  *       빼서 청크가 사용자 말 중심이 되게 한다.
  * 인자: content — 개굴이 답
  * 반환: 180자 이하의 끝부분
  */
-function questionPart(content: string): string {
+export function questionPart(content: string): string {
   const sentences = content.replace(/\s+/gu, ' ').trim().match(/[^.!?。？！]+[.!?。？！]*/gu) ?? [];
   let out = '';
   for (let i = sentences.length - 1; i >= 0; i--) {

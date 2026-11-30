@@ -4,6 +4,7 @@ import { cardChunks, chunkHash, sessionChunks } from '../../src/memory/chunker';
 import { cardDecision, sessionDecision } from '../../src/memory/triggers';
 
 // 작성: 2026-11-30 21:33 · 박건준
+// 수정: 2026-12-01 02:40 · 박건준
 // 목적: 개인 기억 청킹(질문·답 쌍, 제외 규칙, 카드 문단 겹침)과 트리거가 할
 //       일을 정하는 규칙을 확인한다. 문장은 테스트용이다.
 
@@ -73,11 +74,11 @@ describe('트리거가 할 일', () => {
     expect(sessionDecision({ status: 'ended' }, undefined)).toBe('delete');
   });
 
-  it('카드: draft·completed에서 내용이 바뀔 때만 색인하고, 대화 중 미리보기 갱신은 무시한다', () => {
-    expect(cardDecision({ status: 'chat' }, { status: 'chat', conversationPreview: {} })).toBe('ignore');
-    expect(cardDecision({ status: 'chat' }, { status: 'draft', body: '본문' })).toBe('index');
-    expect(cardDecision({ status: 'draft', body: '본문' }, { status: 'draft', body: '본문', highlights: [] })).toBe('ignore');
-    expect(cardDecision({ status: 'draft', body: '본문' }, { status: 'completed', body: '본문' })).toBe('index');
-    expect(cardDecision({ status: 'draft' }, undefined)).toBe('delete');
-  });
+  it('카드: ready가 되거나 내용이 바뀔 때만 색인하고, 만드는 중 단계·형광펜 갱신은 무시한다', () => {
+    const fields = ['oneLine', 'body'];
+    expect(cardDecision({ status: 'building' }, { status: 'building', buildStage: 'write' }, fields)).toBe('ignore');
+    expect(cardDecision({ status: 'building' }, { status: 'ready', body: '본문' }, fields)).toBe('index');
+    expect(cardDecision({ status: 'ready', body: '본문' }, { status: 'ready', body: '본문', highlights: [] }, fields)).toBe('ignore');
+    expect(cardDecision({ status: 'ready', body: '본문' }, { status: 'ready', body: '고친 본문' }, fields)).toBe('index');
+    expect(cardDecision({ status: 'ready' }, undefined, fields)).toBe('delete');});
 });

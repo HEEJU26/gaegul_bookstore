@@ -84,3 +84,21 @@ export function readChatModels(): { chat: string; crisis: string } {
     crisis: process.env.AI_MODEL_CRISIS ? AI_MODEL_CRISIS.value() : 'gemini-3.5-flash-lite',
   };
 }
+
+/**
+ * 작성: 2026-12-01 02:16 · 박건준
+ * 변수: AI_MODEL_CARD
+ * 목적: 이야기 카드(하루 카드·책 카드) 모델 이름(배포 매개변수).
+ * 근거: 기획 — 09단계 결정 "모델 매개변수: AI_MODEL_CARD(기본
+ *       gemini-3.5-flash-lite)"
+ */
+export const AI_MODEL_CARD = defineString('AI_MODEL_CARD', { default: 'gemini-3.5-flash-lite' });
+
+/**
+ * 작성: 2026-12-01 02:16 · 박건준
+ * 함수: readCardModel
+ * 목적: 카드 모델 이름을 읽는다. 값이 없으면(테스트 등) 기본값.
+ */
+export function readCardModel(): string {
+  return process.env.AI_MODEL_CARD ? AI_MODEL_CARD.value() : 'gemini-3.5-flash-lite';
+}

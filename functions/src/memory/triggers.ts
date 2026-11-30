@@ -4,16 +4,21 @@ import { onDocumentDeleted, onDocumentWritten } from 'firebase-functions/v2/fire
 import { vertexClient } from '../ai/gemini';
 import { MEMORY_MAX_INSTANCES, REGION } from '../core/limits';
 import { readAiModels, readSettings } from '../core/params';
-import { deleteSourceChunks, indexCard, IndexDeps, indexSession, purgeUserMemory } from './indexer';
+import { deleteEntrySessions, deleteSourceChunks, indexBookCard, indexDaily, IndexDeps, indexSession, purgeUserMemory }
+  from './indexer';
 
 /**
  * 작성: 2026-11-30 21:30 · 박건준
+ * 수정: 2026-12-01 02:28 · 박건준
  * 목적: 개인 기억 색인 트리거(`indexMemory` 묶음).
  *       - indexMemorySession: 세션이 ended로 바뀌거나, 위기 표시가 붙거나,
  *         지워질 때
- *       - indexMemoryCard: 이야기가 draft·completed로 저장되거나 내용이 바뀌거나,
- *         지워질 때
- *       - purgeMemory: 사용자 문서가 지워질 때(회원탈퇴) 기억을 모두 지운다
+ *       - indexMemoryDaily: 하루 카드가 ready가 되거나 한 줄·본문이 바뀌거나,
+ *         지워질 때(지우면 묶인 세션·메시지·청크까지)
+ *       - indexMemoryBookCard: 책 카드가 ready가 되거나 제목·요약·본문이
+ *         바뀌거나, 지워질 때(지우면 이전 판·청크까지)
+ *       - purgeMemory: 사용자 문서가 지워질 때(회원탈퇴) 앱이 지우지 못하는
+ *         데이터를 지운다
  *       세 트리거 모두 재시도하지 않는다. kill switch·하루 상한으로 미룬 색인은
  *       다음 저장 때 다시 한다. 이 트리거들은 `memoryChunks`만 쓰므로 자기
  *       자신을 다시 부르지 않는다.
@@ -40,22 +45,22 @@ export function sessionDecision(before: DocumentData | undefined, after: Documen
 }
 
 /**
- * 작성: 2026-11-30 21:30 · 박건준
+ * 작성: 2026-12-01 02:28 · 박건준
  * 함수: cardDecision
- * 목적: 이야기 문서 변경에서 할 일을 정한다. 대화 중(status chat)에는 서버가
- *       미리보기를 쓰므로 무시한다.
+ * 목적: 카드 문서(하루 카드·책 카드) 변경에서 할 일을 정한다. 만드는 중 단계
+ *       갱신·형광펜·꾸미기는 무시한다.
  *       - 문서가 지워짐 → delete
- *       - draft·completed이고 상태·제목·본문·요약 중 하나가 바뀜 → index
+ *       - ready이고 상태나 내용 필드(fields)가 바뀜 → index
  * 인자: before, after — 변경 전후 문서 값
+ *       fields — 내용 필드(하루 카드 oneLine·body, 책 카드 title·summary·body)
  * 반환: index·delete·ignore
  */
-export function cardDecision(before: DocumentData | undefined, after: DocumentData | undefined): 'index' | 'delete' | 'ignore' {
+export function cardDecision(before: DocumentData | undefined, after: DocumentData | undefined,
+    fields: string[]): 'index' | 'delete' | 'ignore' {
   if (!after) return before ? 'delete' : 'ignore';
-  if (!['draft', 'completed'].includes(after.status)) return 'ignore';
-  if (!before) return 'index';
-  const summary = (d: DocumentData) => (d.storyDetails as { summary?: unknown } | undefined)?.summary ?? '';
-  return before.status !== after.status || before.title !== after.title || before.body !== after.body ||
-    summary(before) !== summary(after) ? 'index' : 'ignore';
+  if (after.status !== 'ready') return 'ignore';
+  if (!before || before.status !== 'ready') return 'index';
+  return fields.some((f) => before[f] !== after[f]) ? 'index' : 'ignore';
 }
 
 /**
@@ -93,26 +98,46 @@ export const indexMemorySession = onDocumentWritten({ ...OPTIONS, document: 'use
   });
 
 /**
- * 작성: 2026-11-30 21:30 · 박건준
- * 함수: indexMemoryCard
- * 목적: `users/{uid}/reviews/{reviewId}` 변경 → 카드 청크 색인·삭제.
- *       이야기를 지우면 같은 이야기의 대화 청크도 지운다(`indexCard`).
+ * 작성: 2026-12-01 02:28 · 박건준
+ * 함수: indexMemoryDaily
+ * 목적: `users/{uid}/dailyEntries/{entryId}` 변경 → 하루 카드 청크 색인·삭제.
+ *       카드를 지우면 그 카드에 묶인 세션(메시지 포함)과 대화 청크도 지운다.
  */
-export const indexMemoryCard = onDocumentWritten({ ...OPTIONS, document: 'users/{uid}/reviews/{reviewId}' },
+export const indexMemoryDaily = onDocumentWritten({ ...OPTIONS, document: 'users/{uid}/dailyEntries/{entryId}' },
   async (event) => {
-    const decision = cardDecision(event.data?.before.data(), event.data?.after.data());
+    const before = event.data?.before.data();
+    const decision = cardDecision(before, event.data?.after.data(), ['oneLine', 'body']);
     if (decision === 'ignore') return;
-    const { uid, reviewId } = event.params;
+    const { uid, entryId } = event.params;
     const started = Date.now();
-    const result = await indexCard(uid, reviewId, indexDeps());
-    logger.info('indexMemory', { source: 'card', uid: uid.slice(0, 6), ...result, ms: Date.now() - started });
+    const sessions = decision === 'delete' && Array.isArray(before?.sessionIds)
+      ? await deleteEntrySessions(uid, (before.sessionIds as unknown[]).filter((s): s is string => typeof s === 'string')) : 0;
+    const result = await indexDaily(uid, entryId, indexDeps());
+    logger.info('indexMemory', { source: 'daily', uid: uid.slice(0, 6), ...result, sessions, ms: Date.now() - started });
+  });
+
+/**
+ * 작성: 2026-12-01 02:28 · 박건준
+ * 함수: indexMemoryBookCard
+ * 목적: `users/{uid}/bookCards/{bookKey}` 변경 → 책 카드 청크 색인·삭제(지우면
+ *       이전 판까지). 하루 카드는 남는다.
+ */
+export const indexMemoryBookCard = onDocumentWritten({ ...OPTIONS, document: 'users/{uid}/bookCards/{bookKey}' },
+  async (event) => {
+    const decision = cardDecision(event.data?.before.data(), event.data?.after.data(), ['title', 'summary', 'body']);
+    if (decision === 'ignore') return;
+    const { uid, bookKey } = event.params;
+    const started = Date.now();
+    const result = await indexBookCard(uid, bookKey, indexDeps());
+    logger.info('indexMemory', { source: 'book', uid: uid.slice(0, 6), ...result, ms: Date.now() - started });
   });
 
 /**
  * 작성: 2026-11-30 21:30 · 박건준
+ * 수정: 2026-12-01 02:04 · 박건준
  * 함수: purgeMemory
- * 목적: `users/{uid}` 문서가 지워지면(회원탈퇴) 기억 청크와 막힌 연결을 모두
- *       지운다. 앱은 이 모음을 읽을 수 없어 직접 지우지 못한다.
+ * 목적: `users/{uid}` 문서가 지워지면(회원탈퇴) 기억 청크·막힌 연결·책 카드
+ *       이전 판을 지운다. 앱은 이 모음을 읽거나 지울 수 없다.
  * 근거: 기획 — 08단계 결정 "규칙: memoryChunks는 앱 읽기·쓰기 모두 거부. 탈퇴는
  *       서버 경로로 지운다"
  */

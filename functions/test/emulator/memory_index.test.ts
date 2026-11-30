@@ -3,10 +3,11 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AiClient } from '../../src/ai/gemini';
 import { resetKillSwitchCache } from '../../src/core/kill_switch';
 import { EMBEDDING_DIMENSIONS } from '../../src/core/limits';
-import { indexCard, IndexDeps, indexSession, purgeUserMemory } from '../../src/memory/indexer';
+import { deleteEntrySessions, indexBookCard, indexDaily, IndexDeps, indexSession, purgeUserMemory } from '../../src/memory/indexer';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 21:34 · 박건준
+// 수정: 2026-12-01 02:40 · 박건준
 // 목적: 개인 기억 색인(쌍 청크 저장, 위기 세션 건너뜀, 해시가 같으면 다시
 //       임베딩하지 않음, 원천 삭제 시 청크 삭제, kill switch, 회원탈퇴)을
 //       확인한다. 임베딩은 부른 횟수만 세는 가짜다.
@@ -34,8 +35,7 @@ async function seed(options: { crisis?: boolean; status?: string } = {}) {
   await db.doc(`users/${UID}`).set({ nickname: '테스트' });
   await db.doc(`users/${UID}/books/book_1`).set({ bookId: '9788936433598', title: '채식주의자', author: '한강', status: 'reading' });
   await db.doc(`users/${UID}/bookNotes/book_1`).set({ page: 80, total: 200 });
-  await db.doc(`users/${UID}/reviews/${SESSION}`).set({ bookTitle: '채식주의자', sessionId: SESSION, status: 'chat' });
-  await db.doc(`users/${UID}/sessions/${SESSION}`).set({ bookId: 'book_1', reviewId: SESSION, isbn: '9788936433598',
+  await db.doc(`users/${UID}/sessions/${SESSION}`).set({ bookId: 'book_1', bookTitle: '채식주의자', isbn: '9788936433598',
     status: options.status ?? 'ended', crisisFlagged: !!options.crisis, endedAt: Timestamp.fromMillis(Date.UTC(2026, 10, 2, 3)) });
   const messages = [
     { role: 'assistant', kind: 'opening', content: '오늘은 어떤 이야기부터 해 볼까?' },
@@ -76,10 +76,6 @@ describe('개인 기억 색인', () => {
     expect(result.status).toBe('crisis');
     expect(await chunks()).toHaveLength(0);
     expect(calls).toHaveLength(2);
-    // 위기 세션의 카드도 색인하지 않는다
-    await getFirestore().doc(`users/${UID}/reviews/${SESSION}`).update({ status: 'draft', body: '오늘 읽은 이야기를 적었다. 마음이 복잡했다.' });
-    expect((await indexCard(UID, SESSION, deps(ai))).status).toBe('crisis');
-    expect(await chunks()).toHaveLength(0);
   });
 
   it('원문 해시가 같으면 다시 임베딩하지 않고, 바뀐 청크만 다시 하며, 없어진 청크는 지운다', async () => {
@@ -98,22 +94,42 @@ describe('개인 기억 색인', () => {
     expect((await chunks()).map((d) => d.id)).toEqual([`session_${SESSION}_0`]);
   });
 
-  it('카드는 draft·completed일 때 요약·문단 청크로 저장하고, 이야기를 지우면 카드·대화 청크를 모두 지운다', async () => {
+  it('하루 카드는 ready일 때 청크 1개로 저장하고, 지우면 그 카드의 세션·메시지·청크를 모두 지운다', async () => {
     await seed();
     const { ai } = fakeAi();
     const db = getFirestore();
+    const ENTRY = '20261102_book_1';
     await indexSession(UID, SESSION, deps(ai));
-    expect((await indexCard(UID, SESSION, deps(ai))).status).toBe('skipped'); // status chat
-    await db.doc(`users/${UID}/reviews/${SESSION}`).update({ status: 'draft', title: '답답함',
-      body: '처음엔 답답했다. 왜 저럴까 싶었다.\n\n가족 모임에서 마음이 바뀌었다.', storyDetails: { summary: '영혜를 이해하게 됐다.' } });
-    const card = await indexCard(UID, SESSION, deps(ai));
-    expect(card).toMatchObject({ status: 'indexed', embedded: 3 });
-    expect(await readDoc(`users/${UID}/memoryChunks/card_${SESSION}_0`)).toMatchObject({ sourceType: 'card', said: '영혜를 이해하게 됐다.',
-      bookKey: '9788936433598' });
-    await db.doc(`users/${UID}/reviews/${SESSION}`).delete();
-    const deleted = await indexCard(UID, SESSION, deps(ai));
-    expect(deleted).toMatchObject({ status: 'deleted', deleted: 5 });
+    await db.doc(`users/${UID}/dailyEntries/${ENTRY}`).set({ status: 'building', bookId: 'book_1', bookKey: '9788936433598' });
+    expect((await indexDaily(UID, ENTRY, deps(ai))).status).toBe('skipped');
+    await db.doc(`users/${UID}/dailyEntries/${ENTRY}`).set({ status: 'ready', bookId: 'book_1', bookKey: '9788936433598',
+      bookTitle: '채식주의자', date: '2026-11-02', oneLine: '영혜를 이해하게 됐다.', body: '처음엔 답답했다.\n가족 모임에서 마음이 바뀌었다.',
+      bookmark: { page: 80, total: 200, percent: 40 }, sessionIds: [SESSION] });
+    expect(await indexDaily(UID, ENTRY, deps(ai))).toMatchObject({ status: 'indexed', embedded: 1 });
+    expect(await readDoc(`users/${UID}/memoryChunks/daily_${ENTRY}_0`)).toMatchObject({ sourceType: 'daily', sourceId: ENTRY,
+      bookKey: '9788936433598', isbn: '9788936433598', readPercent: 40, date: '2026-11-02' });
+    // 하루 카드를 지우면(트리거가 하는 일) 세션·메시지·청크가 모두 사라진다
+    await db.doc(`users/${UID}/dailyEntries/${ENTRY}`).delete();
+    await deleteEntrySessions(UID, [SESSION]);
+    expect((await indexDaily(UID, ENTRY, deps(ai))).status).toBe('deleted');
     expect(await chunks()).toHaveLength(0);
+    expect((await db.doc(`users/${UID}/sessions/${SESSION}`).get()).exists).toBe(false);
+    expect((await db.collection(`users/${UID}/sessions/${SESSION}/messages`).get()).size).toBe(0);
+  });
+
+  it('책 카드는 요약·문단 청크로 저장하고, 지우면 청크와 이전 판을 지운다', async () => {
+    await seed();
+    const { ai } = fakeAi();
+    const db = getFirestore();
+    const KEY = 'book:book_1';
+    await db.doc(`users/${UID}/bookCards/${KEY}`).set({ status: 'ready', bookId: 'book_1', bookTitle: '채식주의자',
+      title: '나무가 된 마음', summary: '영혜를 끝까지 이해하려 했다.', body: '처음엔 답답했다. 왜 저럴까 싶었다.\n\n결국 영혜 편이 됐다.' });
+    await db.doc(`users/${UID}/bookCards/${KEY}/versions/1`).set({ title: '이전 판' });
+    expect(await indexBookCard(UID, KEY, deps(ai))).toMatchObject({ status: 'indexed', embedded: 3 });
+    expect(await readDoc(`users/${UID}/memoryChunks/book_${KEY}_0`)).toMatchObject({ sourceType: 'book', isbn: null, readPercent: 100 });
+    await db.doc(`users/${UID}/bookCards/${KEY}`).delete();
+    expect(await indexBookCard(UID, KEY, deps(ai))).toMatchObject({ status: 'deleted', deleted: 3 });
+    expect((await db.collection(`users/${UID}/bookCards/${KEY}/versions`).get()).size).toBe(0);
   });
 
   it('세션 문서가 지워지면 그 세션의 청크를 지운다', async () => {
@@ -144,12 +160,14 @@ describe('개인 기억 색인', () => {
     expect((await indexSession(UID, SESSION, deps(ai))).status).toBe('no-user');
   });
 
-  it('회원탈퇴(사용자 문서 삭제)는 기억 청크와 막힌 연결을 모두 지운다', async () => {
+  it('회원탈퇴(사용자 문서 삭제)는 기억 청크·막힌 연결·책 카드 이전 판을 모두 지운다', async () => {
     await seed();
     const { ai } = fakeAi();
     await indexSession(UID, SESSION, deps(ai));
     await getFirestore().doc(`users/${UID}/memoryBlocks/session_x_0`).set({ sessionId: 'x' });
+    await getFirestore().doc(`users/${UID}/bookCards/book:book_1/versions/1`).set({ title: '이전 판' });
     await purgeUserMemory(UID);
+    expect((await getFirestore().collection(`users/${UID}/bookCards/book:book_1/versions`).get()).size).toBe(0);
     expect(await chunks()).toHaveLength(0);
     expect((await getFirestore().collection(`users/${UID}/memoryBlocks`).get()).size).toBe(0);
   });

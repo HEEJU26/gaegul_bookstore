@@ -7,11 +7,13 @@ import { isKilled } from '../core/kill_switch';
 import { EMBEDDING_DIMENSIONS, MEMORY_EMBED_DAILY_PER_USER } from '../core/limits';
 import { kstDateKey, rateLimitDoc } from '../core/paths';
 import { recordUsage } from '../core/usage';
-import { cardChunks, chunkHash, ChunkDraft, sessionChunks } from './chunker';
+import { cardChunks, chunkHash, ChunkDraft, clip, sessionChunks } from './chunker';
+import { MEMORY_SAID_MAX, MEMORY_TEXT_MAX } from '../core/limits';
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
- * 목적: 개인 기억 색인. 원천(대화 세션·이야기 카드)을 청크로 나눠 임베딩하고
+ * 수정: 2026-12-01 02:28 · 박건준
+ * 목적: 개인 기억 색인. 원천(대화 세션·하루 카드·책 카드)을 청크로 나눠 임베딩하고
  *       `users/{uid}/memoryChunks/{chunkId}`에 쓴다(서버 전용).
  *       - 같은 원천을 다시 색인하면 원문 해시가 바뀐 청크만 다시 임베딩하고,
  *         없어진 청크는 지운다
@@ -27,11 +29,12 @@ import { cardChunks, chunkHash, ChunkDraft, sessionChunks } from './chunker';
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
+ * 수정: 2026-12-01 02:04 · 박건준
  * 변수: SourceType
- * 목적: 기억 원천 종류. session은 대화 세션, card는 이야기 카드(지금의
- *       `reviews`)다.
+ * 목적: 기억 원천 종류. session은 대화 세션, daily는 하루 카드(청크 1개),
+ *       book은 책 카드(요약 1 + 문단)다.
  */
-export type SourceType = 'session' | 'card';
+export type SourceType = 'session' | 'daily' | 'book';
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
@@ -241,6 +244,7 @@ async function bookMeta(uid: string, bookId: string, fallbackTitle: string): Pro
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
+ * 수정: 2026-12-01 02:04 · 박건준
  * 함수: indexSession
  * 목적: 대화 세션 하나를 색인한다. 세션이 없으면 청크를 지우고, 위기 세션이면
  *       청크를 지우고 건너뛰며, 마친 세션(`ended`)만 색인한다.
@@ -263,8 +267,7 @@ export async function indexSession(uid: string, sessionId: string, deps: IndexDe
   const messages = (await db.collection(`users/${uid}/sessions/${sessionId}/messages`).orderBy('order').get())
     .docs.map((d) => d.data() as ChatMessage);
   const bookId = typeof snap.get('bookId') === 'string' ? snap.get('bookId') as string : '';
-  const review = await db.doc(`users/${uid}/reviews/${snap.get('reviewId') ?? sessionId}`).get();
-  const book = await bookMeta(uid, bookId, String(review.get('bookTitle') ?? ''));
+  const book = await bookMeta(uid, bookId, String(snap.get('bookTitle') ?? ''));
   const isbn = typeof snap.get('isbn') === 'string' ? snap.get('isbn') as string : null;
   return writeChunks(uid, 'session', sessionId, sessionChunks(messages),
     { bookId, isbn, bookTitle: book.title, date: kstDate(snap.get('endedAt') ?? snap.get('updatedAt'), deps.now()),
@@ -272,48 +275,94 @@ export async function indexSession(uid: string, sessionId: string, deps: IndexDe
 }
 
 /**
- * 작성: 2026-11-30 21:26 · 박건준
- * 함수: indexCard
- * 목적: 이야기 카드 하나를 색인한다.
- *       - 이야기가 지워졌으면 카드 청크와 같은 이야기의 대화 청크를 지운다
- *       - draft·completed가 아니면 건너뛴다
- *       - 그 이야기의 세션이 위기 세션이면 카드 청크를 지우고 건너뛴다
- *       - 책·ISBN은 세션 문서에서 읽는다(이야기 문서에는 책 id가 없다)
+ * 작성: 2026-12-01 02:28 · 박건준
+ * 함수: isbnOf
+ * 목적: 책 카드 키에서 ISBN을 꺼낸다(`book:{bookId}`면 null).
+ * 인자: bookKey — 책 카드 키
+ */
+const isbnOf = (bookKey: string): string | null => (/^\d{13}$/u.test(bookKey) ? bookKey : null);
+
+/**
+ * 작성: 2026-12-01 02:28 · 박건준
+ * 함수: indexDaily
+ * 목적: 하루 카드 하나를 색인한다(청크 1개: 한 줄 + 본문). 카드가 지워졌으면
+ *       청크를 지우고, ready가 아니면 건너뛴다. 하루 카드는 위기 세션을 빼고
+ *       만들므로 따로 거르지 않는다.
  * 인자: uid — 사용자 id
- *       reviewId — 이야기 id
+ *       entryId — 하루 카드 id
  *       deps — 색인 의존성
  * 반환: 색인 결과
- * 근거: 기획 — 08단계 결정 "이야기 카드: draft·completed로 저장될 때", "원천이
- *       지워지면 청크도 지운다"
+ * 근거: 기획 — 최종기획서 5장 RAG "하루 카드: 1", 09단계 결정 "기억 색인"
  */
-export async function indexCard(uid: string, reviewId: string, deps: IndexDeps): Promise<IndexResult> {
+export async function indexDaily(uid: string, entryId: string, deps: IndexDeps): Promise<IndexResult> {
   const db = getFirestore();
-  const snap = await db.doc(`users/${uid}/reviews/${reviewId}`).get();
+  const snap = await db.doc(`users/${uid}/dailyEntries/${entryId}`).get();
+  if (!snap.exists) return { status: 'deleted', embedded: 0, kept: 0, deleted: await deleteSourceChunks(uid, 'daily', entryId) };
+  if (snap.get('status') !== 'ready') return { status: 'skipped', embedded: 0, kept: 0, deleted: 0 };
+  if (!(await db.doc(`users/${uid}`).get()).exists) return { status: 'no-user', embedded: 0, kept: 0, deleted: 0 };
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const whole = [text(snap.get('oneLine')), text(snap.get('body'))].filter(Boolean).join('\n');
+  const drafts: ChunkDraft[] = whole ? [{ text: clip(whole, MEMORY_TEXT_MAX), said: clip(whole, MEMORY_SAID_MAX), before: '', after: '' }] : [];
+  const bookKey = text(snap.get('bookKey'));
+  const bookmark = snap.get('bookmark') as { percent?: unknown } | null | undefined;
+  return writeChunks(uid, 'daily', entryId, drafts, { bookId: text(snap.get('bookId')), isbn: isbnOf(bookKey),
+    bookTitle: text(snap.get('bookTitle')), date: text(snap.get('date')) || kstDate(snap.get('updatedAt'), deps.now()),
+    readPercent: typeof bookmark?.percent === 'number' ? bookmark.percent : null }, deps);
+}
+
+/**
+ * 작성: 2026-12-01 02:28 · 박건준
+ * 함수: indexBookCard
+ * 목적: 책 카드 하나를 색인한다(요약 1 + 본문 문단). 카드가 지워졌으면 청크와
+ *       이전 판(`versions`)을 지우고, ready가 아니면 건너뛴다.
+ * 인자: uid — 사용자 id
+ *       bookKey — 책 카드 키
+ *       deps — 색인 의존성
+ * 반환: 색인 결과
+ * 근거: 기획 — 최종기획서 5장 RAG "책 카드: 요약 1 + 본문 문단", 09단계 결정
+ *       "책 카드를 지우면 현재 판과 이전 판, 그 청크를 지운다"
+ */
+export async function indexBookCard(uid: string, bookKey: string, deps: IndexDeps): Promise<IndexResult> {
+  const db = getFirestore();
+  const ref = db.doc(`users/${uid}/bookCards/${bookKey}`);
+  const snap = await ref.get();
   if (!snap.exists) {
-    const deleted = await deleteSourceChunks(uid, 'card', reviewId) + await deleteSourceChunks(uid, 'session', reviewId);
-    return { status: 'deleted', embedded: 0, kept: 0, deleted };
+    await db.recursiveDelete(ref.collection('versions'));
+    return { status: 'deleted', embedded: 0, kept: 0, deleted: await deleteSourceChunks(uid, 'book', bookKey) };
   }
-  if (!['draft', 'completed'].includes(snap.get('status'))) return { status: 'skipped', embedded: 0, kept: 0, deleted: 0 };
-  const sessionId = typeof snap.get('sessionId') === 'string' ? snap.get('sessionId') as string : reviewId;
-  const session = await db.doc(`users/${uid}/sessions/${sessionId}`).get();
-  if (session.get('crisisFlagged') === true) {
-    return { status: 'crisis', embedded: 0, kept: 0, deleted: await deleteSourceChunks(uid, 'card', reviewId) };
-  }
+  if (snap.get('status') !== 'ready') return { status: 'skipped', embedded: 0, kept: 0, deleted: 0 };
   if (!(await db.doc(`users/${uid}`).get()).exists) return { status: 'no-user', embedded: 0, kept: 0, deleted: 0 };
   const text = (v: unknown) => (typeof v === 'string' ? v : '');
-  const details = snap.get('storyDetails') as { summary?: unknown } | undefined;
-  const drafts = cardChunks({ title: text(snap.get('title')), body: text(snap.get('body')), summary: text(details?.summary) });
-  const bookId = text(session.get('bookId'));
-  const book = await bookMeta(uid, bookId, text(snap.get('bookTitle')));
-  const isbn = typeof session.get('isbn') === 'string' ? session.get('isbn') as string : null;
-  return writeChunks(uid, 'card', reviewId, drafts,
-    { bookId, isbn, bookTitle: book.title, date: kstDate(snap.get('updatedAt'), deps.now()), readPercent: book.readPercent }, deps);
+  const drafts = cardChunks({ title: text(snap.get('title')), body: text(snap.get('body')), summary: text(snap.get('summary')) });
+  return writeChunks(uid, 'book', bookKey, drafts, { bookId: text(snap.get('bookId')), isbn: isbnOf(bookKey),
+    bookTitle: text(snap.get('bookTitle')), date: kstDate(snap.get('updatedAt'), deps.now()), readPercent: 100 }, deps);
+}
+
+/**
+ * 작성: 2026-12-01 02:28 · 박건준
+ * 함수: deleteEntrySessions
+ * 목적: 지운 하루 카드에 묶인 세션(메시지 포함)과 그 대화 청크를 지운다.
+ * 인자: uid — 사용자 id
+ *       sessionIds — 하루 카드의 세션 id
+ * 반환: 지운 세션 수
+ * 근거: 기획 — 09단계 결정 "하루 카드를 지우면 그 카드에 묶인 세션·메시지·기억
+ *       청크를 함께 지운다"
+ */
+export async function deleteEntrySessions(uid: string, sessionIds: string[]): Promise<number> {
+  const db = getFirestore();
+  for (const id of sessionIds) {
+    await db.recursiveDelete(db.doc(`users/${uid}/sessions/${id}`));
+    await deleteSourceChunks(uid, 'session', id);
+  }
+  return sessionIds.length;
 }
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
+ * 수정: 2026-12-01 02:04 · 박건준
  * 함수: purgeUserMemory
- * 목적: 사용자의 기억 청크와 막힌 연결을 모두 지운다(회원탈퇴).
+ * 목적: 앱이 지우지 못하는 사용자 데이터를 모두 지운다(회원탈퇴): 기억 청크,
+ *       막힌 연결, 책 카드(앱이 지운 뒤 남는 이전 판 `versions` 포함).
  * 인자: uid — 사용자 id
  * 반환: 없음
  */
@@ -321,5 +370,6 @@ export async function purgeUserMemory(uid: string): Promise<void> {
   const db = getFirestore();
   await db.recursiveDelete(db.collection(memoryChunksPath(uid)));
   await db.recursiveDelete(db.collection(memoryBlocksPath(uid)));
+  await db.recursiveDelete(db.collection(`users/${uid}/bookCards`));
   logger.info('purgeMemory', { uid: uid.slice(0, 6) });
 }
