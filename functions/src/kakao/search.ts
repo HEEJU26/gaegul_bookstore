@@ -33,6 +33,7 @@ export interface KakaoSearchInput {
 
 /**
  * 작성: 2026-11-29 17:15 · 박건준
+ * 수정: 2026-12-02 08:20 · 박건준
  * 클래스: KakaoBook
  * 목적: 앱에 돌려주는 책 한 권. 앱의 `ShelfBook.fromJson`이 읽는 필드만 둔다.
  */
@@ -44,6 +45,8 @@ export interface KakaoBook {
   thumbnail: string;
   contents: string;
   url: string;
+  translators?: string[];
+  datetime?: string;
 }
 
 /**
@@ -85,6 +88,7 @@ export function validateSearch(data: Record<string, unknown>): KakaoSearchInput 
 
 /**
  * 작성: 2026-11-29 17:15 · 박건준
+ * 수정: 2026-12-02 08:20 · 박건준
  * 함수: pickBook
  * 목적: 카카오 응답의 책 하나에서 앱이 쓰는 필드만 고른다. 문자열이 아닌 값은
  *       빈 문자열로 둔다.
@@ -102,6 +106,9 @@ export function pickBook(raw: unknown): KakaoBook {
     thumbnail: text('thumbnail'),
     contents: text('contents'),
     url: text('url'),
+    // 옮긴이·나온 날: 책 자료(dossier) 서버 확인용(AI에 넣지 않는다)
+    translators: Array.isArray(item.translators) ? item.translators.filter((a): a is string => typeof a === 'string') : [],
+    datetime: text('datetime'),
   };
 }
 

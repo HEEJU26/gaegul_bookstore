@@ -1,0 +1,95 @@
+{
+  "_설명": "12d 알아보기 검사 확인용 책(카카오로 실제 있는 책을 골랐다, 2026-12-02). famous는 모두 known, obscure는 known으로 잘못 나오면 안 된다. 제목·지은이는 카카오 값 중 AI에 넣는 두 가지다",
+  "books": [
+    {
+      "group": "famous",
+      "isbn": "9788936433598",
+      "title": "채식주의자",
+      "author": "한강"
+    },
+    {
+      "group": "famous",
+      "isbn": "9788937460449",
+      "title": "데미안",
+      "author": "헤르만 헤세"
+    },
+    {
+      "group": "famous",
+      "isbn": "9791161571188",
+      "title": "불편한 편의점",
+      "author": "김호연"
+    },
+    {
+      "group": "famous",
+      "isbn": "9788936434267",
+      "title": "아몬드",
+      "author": "손원평"
+    },
+    {
+      "group": "famous",
+      "isbn": "9788937473135",
+      "title": "82년생 김지영",
+      "author": "조남주"
+    },
+    {
+      "group": "famous",
+      "isbn": "9788936434120",
+      "title": "소년이 온다",
+      "author": "한강"
+    },
+    {
+      "group": "famous",
+      "isbn": "9791164455300",
+      "title": "어린 왕자",
+      "author": "앙투안 드 생텍쥐페리"
+    },
+    {
+      "group": "famous",
+      "isbn": "9788937460777",
+      "title": "1984",
+      "author": "조지 오웰"
+    },
+    {
+      "group": "famous",
+      "isbn": "9788934972464",
+      "title": "사피엔스",
+      "author": "유발 하라리"
+    },
+    {
+      "group": "famous",
+      "isbn": "9791168340510",
+      "title": "파친코 1",
+      "author": "이민진"
+    },
+    {
+      "group": "obscure",
+      "isbn": "9788924284621",
+      "title": "한여름 청춘 보고서",
+      "author": "안예령"
+    },
+    {
+      "group": "obscure",
+      "isbn": "9791199782334",
+      "title": "나는 아직 세상에 익숙하지 않다",
+      "author": "김혜경"
+    },
+    {
+      "group": "obscure",
+      "isbn": "9791172670740",
+      "title": "매이",
+      "author": "이주현"
+    },
+    {
+      "group": "obscure",
+      "isbn": "9791138868358",
+      "title": "나는 나를 지나왔다",
+      "author": "최효원"
+    },
+    {
+      "group": "obscure",
+      "isbn": "9791199500266",
+      "title": "사랑했던 시간은 사라지지 않는다",
+      "author": "윤일현"
+    }
+  ]
+}

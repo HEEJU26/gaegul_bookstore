@@ -66,7 +66,7 @@ describe('kakaoSearch 카카오 호출', () => {
     expect(seen.url).not.toContain(KEY);
   });
 
-  it('앱이 쓰는 필드만 골라 돌려준다', async () => {
+  it('앱이 쓰는 필드와 옮긴이·나온 날(책 자료 확인용)만 골라 돌려준다', async () => {
     const result = await searchKakao(input, KEY, fakeFetch(200, {
       documents: [{ title: '어린 왕자', authors: ['생텍쥐페리', 7], publisher: '민음사', isbn: '8937460440 9788937460449',
         thumbnail: 'http://img', contents: '소개', url: 'https://book', price: 9000, translators: ['역자'],
@@ -75,7 +75,7 @@ describe('kakaoSearch 카카오 호출', () => {
     }));
     expect(result).toEqual({
       documents: [{ title: '어린 왕자', authors: ['생텍쥐페리'], publisher: '민음사', isbn: '8937460440 9788937460449',
-        thumbnail: 'http://img', contents: '소개', url: 'https://book' }],
+        thumbnail: 'http://img', contents: '소개', url: 'https://book', translators: ['역자'], datetime: '2000-01-01' }],
       meta: { is_end: false, total_count: 42 },
     });
   });
