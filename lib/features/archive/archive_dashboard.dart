@@ -60,7 +60,7 @@ bool _contains(String value, String query) => value.toLowerCase().replaceAll(Reg
 /// 근거: 기획 — 최종기획서 3장 "기록 보관소: 책장 탭, 이야기 탭"
 class ArchiveDashboard extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-12-02 01:12 · 박건준
   /// 함수: ArchiveDashboard
   /// 목적: 기록 보관소를 만든다.
   /// 인자: uid — 사용자 id
@@ -69,14 +69,18 @@ class ArchiveDashboard extends StatefulWidget {
   ///       onOpenBook — 책등을 누르면 책 문서 id로 부른다
   ///       onTalkBook — 읽기 화면에서 "이 책으로 이야기하기"를 고르면 부른다
   ///       initialStories — 이야기 탭으로 열면 true
+  ///       auth — Firebase 로그인. 테스트에서 바꿔 넣을 때만 넘긴다
+  ///       bookCards — 책 카드 구독. 테스트에서 바꿔 넣을 때만 넘긴다
   const ArchiveDashboard({super.key, required this.uid, required this.books,
     required this.reviews, required this.onOpenBook, this.onTalkBook,
-    this.initialStories = false});
+    this.initialStories = false, this.auth, this.bookCards});
   final String uid;
   final bool initialStories;
   final List<_Doc> books, reviews;
   final ValueChanged<String> onOpenBook;
   final void Function(String bookId, Map<String, dynamic> data)? onTalkBook;
+  final FirebaseAuth? auth;
+  final Stream<QuerySnapshot<Map<String, dynamic>>>? bookCards;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -85,6 +89,7 @@ class ArchiveDashboard extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-02 01:12 · 박건준
 /// 클래스: _ArchiveDashboardState
 /// 목적: 탭, 정렬·필터, 검색어, 화면 여는 중 여부를 관리한다.
 class _ArchiveDashboardState extends State<ArchiveDashboard> {
@@ -104,7 +109,13 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   bool _searchOpen = false, _openingGroup = false;
 
   /// 책 카드(다 읽은 이야기) 구독. 다 만든 카드가 있는 서재 책을 표시한다
-  late Stream<QuerySnapshot<Map<String, dynamic>>> _bookCards = BookCardRepository().cards(widget.uid).snapshots();
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _bookCards =
+      widget.bookCards ?? BookCardRepository().cards(widget.uid).snapshots();
+
+  /// 작성: 2026-12-02 01:10 · 박건준
+  /// 함수: _auth
+  /// 목적: 로그인(테스트에서는 넘겨받은 것).
+  FirebaseAuth get _auth => widget.auth ?? FirebaseAuth.instance;
 
   /// 검색어 입력칸
   final _search = TextEditingController();
@@ -115,13 +126,14 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   @override void dispose() { _search.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 01:12 · 박건준
   /// 함수: didUpdateWidget
   /// 목적: 사용자가 바뀌면 검색·필터·탭을 처음으로 되돌린다.
   /// 인자: old — 이전 위젯
   @override void didUpdateWidget(covariant ArchiveDashboard old) {
     super.didUpdateWidget(old);
     if (old.uid != widget.uid) {
-      _bookCards = BookCardRepository().cards(widget.uid).snapshots();
+      _bookCards = widget.bookCards ?? BookCardRepository().cards(widget.uid).snapshots();
       _search.clear(); _query = ''; _searchOpen = false; _filter = 'all'; _tab = widget.initialStories ? 1 : 0;
     }
   }
@@ -135,18 +147,19 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     reviews: widget.reviews.map((d) => ArchiveDocument(d.id, dailyEntryAsStory(d.data()))).toList());
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 01:12 · 박건준
   /// 함수: _openGroup
   /// 목적: 이야기 읽기 화면을 열고, "이 책으로 이야기하기"를 고르고 돌아오면
   ///       그 책으로 이야기를 시작한다(없으면 책 상세를 연다).
   /// 인자: group — 열 이야기 묶음
   Future<void> _openGroup(ArchiveStoryGroup group) async {
-    if (_openingGroup || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
+    if (_openingGroup || _auth.currentUser?.uid != widget.uid) return;
     _openingGroup = true;
     try {
       // → 로직 이동: ArchiveStoryReader()
       final action = await Navigator.of(context).push<ArchiveReaderAction>(
         MaterialPageRoute(builder: (_) => ArchiveStoryReader(uid: widget.uid, initialGroup: group)));
-      if (!mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid || action != ArchiveReaderAction.talk) return;
+      if (!mounted || _auth.currentUser?.uid != widget.uid || action != ArchiveReaderAction.talk) return;
       final books = widget.books.where((b) => b.id == group.book?.id);
       if (books.isEmpty) return;
       final book = books.first;
@@ -161,12 +174,12 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-02 01:12 · 박건준
   /// 함수: build
   /// 목적: 제목·검색 버튼, 두 탭 전환, 검색창, 지금 탭 내용을 그린다. 화면이
-  ///       낮으면 전체를 스크롤한다.
+  ///       낮으면 전체를 스크롤한다(트리 모양은 높이와 상관없이 같다).
   @override Widget build(BuildContext context) {
-    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
+    if (_auth.currentUser?.uid != widget.uid) {
       return const Center(child: Text('로그인하면 기록을 볼 수 있어.'));
     }
     final content = Column(children: [
@@ -195,7 +208,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
         // 검색창(열렸을 때) 또는 검색어 칩
         if (_searchOpen) ...[
           const SizedBox(height: 12),
-          TextField(controller: _search, autofocus: true,
+          TextField(key: const ValueKey('archive-search'), controller: _search, autofocus: true,
             onChanged: (value) => setState(() => _query = value),
             decoration: InputDecoration(hintText: _tab == 0 ? '책 제목·저자 검색' : '책·이야기 제목·본문 검색',
               prefixIcon: const Icon(Icons.search, size: 18),
@@ -217,11 +230,12 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
             colors: [Color(0x00FAF6EF), AppColors.background]))))),
       ])),
     ]);
+    // 높이에 따라 감싸는 위젯을 바꾸지 않는다(바꾸면 검색창이 새로 만들어져
+    // 키보드가 닫힌다). 늘 스크롤 하나로 감싸고 높이만 정한다
     return ColoredBox(color: AppColors.background, child: LayoutBuilder(builder: (context, bounds) {
       final minimum = (_searchOpen ? 430.0 : 350.0) *
         (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.7);
-      return bounds.maxHeight >= minimum ? content
-        : SingleChildScrollView(child: SizedBox(height: minimum, child: content));
+      return SingleChildScrollView(child: SizedBox(height: math.max(bounds.maxHeight, minimum), child: content));
     }));
   }
 

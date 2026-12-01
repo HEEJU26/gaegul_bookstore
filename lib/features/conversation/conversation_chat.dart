@@ -258,10 +258,13 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 14:32 · 박건준
+  /// 수정: 2026-12-02 01:11 · 박건준
   /// 함수: build
-  /// 목적: 대화 화면 전체를 그린다. 화면이 작거나 글자가 크면 전체를 스크롤로
-  ///       감싸 버튼까지 닿게 한다.
+  /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
+  ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
+  ///       키보드가 올라왔거나 화면이 낮으면 책 머리말만 접고, 대화 기록은
+  ///       `Expanded` 안의 스크롤 하나로 줄어든다. 입력칸은 늘 키보드 바로 위다.
+  /// 근거: 기획 — 12c 대표 기기 테스트 "입력칸을 누르면 키보드가 바로 닫힌다"
   @override Widget build(BuildContext context) {
     final lastAi = widget.messages.lastIndexWhere((m) => m['role'] == 'assistant');
     final last = lastAi < 0 ? const <String, dynamic>{} : widget.messages[lastAi];
@@ -272,11 +275,16 @@ class _ConversationChatState extends State<ConversationChat> {
     final chipsReady = !widget.blocked && !widget.locked && _openingReady && !widget.reveal.isRevealing;
     return ColoredBox(color: AppColors.background, child: LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxHeight < 340;
-      final content = Column(children: [
-        // 책 머리말
-        _bookHeading(),
+      // 키보드가 올라왔거나 화면이 낮으면(글자 배율 반영) 책 머리말을 접는다
+      final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.8);
+      final tight = MediaQuery.viewInsetsOf(context).bottom > 0 || bounds.maxHeight < 390.0 * scale;
+      // 자식마다 열쇠를 둬 머리말을 접고 펴도 입력칸 위치가 바뀌지 않게 한다
+      return Column(children: [
+        // 책 머리말(접히면 빈 칸)
+        KeyedSubtree(key: const ValueKey('conversation-heading-slot'),
+          child: tight ? const SizedBox(width: double.infinity) : _bookHeading()),
         // 대화 기록: 사용자가 위로 스크롤하면 맨 아래 따라가기를 멈춘다
-        Expanded(child: NotificationListener<ScrollMetricsNotification>(
+        Expanded(key: const ValueKey('conversation-transcript-slot'), child: NotificationListener<ScrollMetricsNotification>(
           onNotification: (_) { if (_follow) _bottom(); return false; },
           child: NotificationListener<ScrollNotification>(onNotification: (notification) {
             if (notification is UserScrollNotification) _follow = notification.metrics.extentAfter < 80;
@@ -335,18 +343,20 @@ class _ConversationChatState extends State<ConversationChat> {
               ]))))),
         )),
         // 위기 안내로 멈춘 대화: 입력 대신 마치기만 남긴다
-        if (widget.locked) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        if (widget.locked) Padding(key: const ValueKey('conversation-finish-slot'), padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton(key: const ValueKey('conversation-finish'), onPressed: widget.onFinish,
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(46), shape: const StadiumBorder()),
             child: const Text('대화 마치기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)))),
         // 이야기 만들기를 권할 때의 표시
-        if (recommend && !widget.thinking && !widget.failed) const Align(alignment: Alignment.centerRight,
+        if (recommend && !widget.thinking && !widget.failed) const Align(key: ValueKey('conversation-recommend-slot'),
+          alignment: Alignment.centerRight,
           child: Padding(padding: EdgeInsets.only(right: 26, top: 4),
             child: Text('🐸 개굴이 추천', key: ValueKey('conversation-story-recommendation'),
               style: TextStyle(fontSize: 11, color: AppColors.accentGreen, fontWeight: FontWeight.w600)))),
         // 아래 버튼: 다른 질문(또는 조금 더 이야기), 이야기 만들기
-        if (!widget.locked) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 7), child: Row(children: [
+        if (!widget.locked) Padding(key: const ValueKey('conversation-buttons-slot'),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 7), child: Row(children: [
           Expanded(flex: 2, child: OutlinedButton(
             onPressed: widget.blocked || !_openingReady ? null : () {
               _follow = true;
@@ -374,7 +384,8 @@ class _ConversationChatState extends State<ConversationChat> {
                 style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600))))),
         ])),
         // 입력창과 보내기 버튼
-        if (!widget.locked) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Container(
+        if (!widget.locked) Padding(key: const ValueKey('conversation-input-slot'),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Container(
           padding: const EdgeInsets.fromLTRB(15, 3, 5, 3),
           decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.lineGreen), borderRadius: BorderRadius.circular(25)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -397,11 +408,6 @@ class _ConversationChatState extends State<ConversationChat> {
             }),
           ]))),
       ]);
-      // 작은 화면에서 키보드나 큰 글자에도 버튼까지 닿게 한다
-      final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.8);
-      final minimum = 390.0 * scale;
-      return bounds.maxHeight >= minimum ? content
-        : SingleChildScrollView(child: SizedBox(height: minimum, child: content));
     }));
   }
 
