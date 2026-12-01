@@ -37,29 +37,39 @@ Color archiveBookColor({required String bookId, String reviewId = ''}) =>
   archiveBookColors[archiveBookColorIndex(bookId: bookId, reviewId: reviewId)];
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-02 01:16 · 박건준
 /// 클래스: ArchiveBookCover
 /// 목적: 기록 보관소의 책 표지. 표지가 없거나 읽는 중·실패하면 책등 색으로
 ///       칠한 대체 표지를 그린다.
 class ArchiveBookCover extends StatelessWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 01:16 · 박건준
   /// 함수: ArchiveBookCover
   /// 목적: 표지 위젯을 만든다.
   /// 인자: title — 책 제목(화면 읽기 문구)
   ///       color — 대체 표지 색
   ///       url — 표지 주소
   ///       width — 너비. 높이는 너비의 1.43배
+  ///       showTitle — 대체 표지에 제목 글자를 쓰면 true(홈 내 책장·표지 보기)
   const ArchiveBookCover({super.key, required this.title, required this.color,
-    this.url = '', this.width = 60});
+    this.url = '', this.width = 60, this.showTitle = false});
   final String title, url;
   final Color color;
   final double width;
+  final bool showTitle;
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 01:16 · 박건준
   /// 함수: _colored
-  /// 목적: 색으로 칠한 대체 표지(왼쪽 책등 그림자 포함).
+  /// 목적: 색으로 칠한 대체 표지(왼쪽 책등 그림자 포함). `showTitle`이면 제목을
+  ///       가운데에 쓴다(어두운 색이면 밝은 글자).
   Widget _colored() => DecoratedBox(decoration: BoxDecoration(color: color,
     border: Border(left: BorderSide(color: Colors.black.withAlpha(31), width: width * .09))),
-    child: const SizedBox.expand());
+    child: SizedBox.expand(child: !showTitle ? null : Padding(
+      padding: EdgeInsets.fromLTRB(width * .16, 6, width * .08, 6),
+      child: Center(child: Text(title, textAlign: TextAlign.center, maxLines: 4, overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: (width * .13).clamp(9.0, 13.0), height: 1.25, fontWeight: FontWeight.w600,
+          color: color.computeLuminance() < .24 ? const Color(0xFFFFFCF0) : const Color(0xFF413B30)))))));
 
   /// 작성: 기존 개발팀
   /// 함수: build

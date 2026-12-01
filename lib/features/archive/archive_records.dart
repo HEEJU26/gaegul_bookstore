@@ -227,3 +227,52 @@ String archivePreview(ArchiveDocument story) {
   final user = archiveUserWords(story);
   return user.isEmpty ? '개굴이와 첫 이야기를 나눠 보세요.' : user;
 }
+
+/// 작성: 2026-12-02 01:16 · 박건준
+/// 함수: archiveLastTalks
+/// 목적: 책마다 마지막으로 이야기한 시각을 하루 카드로 모은다. 대화를 마치면
+///       그날 하루 카드가 만들어지거나 갱신되므로 하루 카드의 마지막 갱신
+///       시각(없으면 만든 시각)을 마지막 대화 시각으로 본다.
+/// 인자: entries — 하루 카드 문서(`bookId`, `updatedAt`, `createdAt`)
+/// 반환: 서재 책 문서 id → 마지막 대화 시각
+/// 근거: 기획 — 12c 결정 "최근 읽은 책: 마지막 대화 시각 → 다 읽은 날 →
+///       등록일". 세션 구독을 홈에 더하지 않으려고 하루 카드를 쓴다
+Map<String, DateTime> archiveLastTalks(Iterable<ArchiveDocument> entries) {
+  final talks = <String, DateTime>{};
+  for (final entry in entries) {
+    final bookId = entry.text('bookId');
+    final at = entry.date('updatedAt') ?? entry.date('createdAt');
+    if (bookId.isEmpty || at == null) continue;
+    final known = talks[bookId];
+    if (known == null || at.isAfter(known)) talks[bookId] = at;
+  }
+  return talks;
+}
+
+/// 작성: 2026-12-02 01:16 · 박건준
+/// 함수: archiveRecentReadAt
+/// 목적: 책을 "최근 읽은" 시각. 마지막 대화 시각, 없으면 다 읽은 날, 없으면
+///       등록일.
+/// 인자: book — 서재 책 문서 필드
+///       lastTalk — 그 책의 마지막 대화 시각(`archiveLastTalks`). 없으면 null
+/// 반환: 시각. 셋 다 없으면 null
+DateTime? archiveRecentReadAt(Map<String, dynamic> book, DateTime? lastTalk) =>
+  lastTalk ?? archiveDate(book['completedAt']) ?? archiveDate(book['registeredAt']);
+
+/// 작성: 2026-12-02 01:16 · 박건준
+/// 함수: archiveSortRecentRead
+/// 목적: 책을 최근 읽은 순으로 늘어놓는다(홈 내 책장과 기록 보관소의 "최근
+///       읽은 순"이 같이 쓴다). 시각이 같거나 없으면 문서 id 순.
+/// 인자: books — 서재 책
+///       id — 책의 문서 id를 읽는 함수
+///       data — 책의 문서 필드를 읽는 함수
+///       talks — 책별 마지막 대화 시각
+/// 반환: 정렬한 새 목록
+List<T> archiveSortRecentRead<T>(Iterable<T> books, {required String Function(T) id,
+    required Map<String, dynamic> Function(T) data, required Map<String, DateTime> talks}) {
+  int time(T book) => archiveRecentReadAt(data(book), talks[id(book)])?.millisecondsSinceEpoch ?? 0;
+  return books.toList()..sort((a, b) {
+    final order = time(b).compareTo(time(a));
+    return order == 0 ? id(a).compareTo(id(b)) : order;
+  });
+}

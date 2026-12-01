@@ -1,10 +1,36 @@
 import 'package:flutter/material.dart';
+import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+
+/// 작성: 2026-12-02 01:16 · 박건준
+/// 함수: showHomeRecommendationSheet
+/// 목적: 홈 "도서 추천" 버튼의 큰 아래 시트(화면 높이 65%). 안에 추천 카드 두
+///       장(취향 저격·오늘의 메뉴)을 그대로 두고, 카드를 누르면 시트를 닫은 뒤
+///       그 화면으로 간다. 손잡이·닫기는 시스템 기본(끌어내리기·바깥 누르기)이다.
+/// 인자: context — 시트를 띄울 위치
+///       onTaste — 취향 저격 화면 열기
+///       onRecipe — AI 도서 레시피 화면 열기
+/// 근거: 기획 — 12c 결정 "도서 추천은 내 책장 아래 버튼 하나, 누르면 큰 아래 시트"
+Future<void> showHomeRecommendationSheet(BuildContext context, {required VoidCallback onTaste,
+    required VoidCallback onRecipe}) => showModalBottomSheet<void>(
+  context: context, isScrollControlled: true, showDragHandle: true, useSafeArea: true,
+  backgroundColor: AppColors.background,
+  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .65),
+  builder: (sheet) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('도서 추천', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink)),
+      const SizedBox(height: 4),
+      const Text('읽은 책으로 고르거나, 오늘 기분으로 골라 봐.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+      const SizedBox(height: 16),
+      HomeRecommendationCards(
+        onTaste: () { Navigator.pop(sheet); onTaste(); },
+        onRecipe: () { Navigator.pop(sheet); onRecipe(); }),
+    ])));
 
 /// 작성: 기존 개발팀
 /// 클래스: HomeRecommendationCards
-/// 목적: 홈의 도서 추천 카드 두 장(취향 저격, AI 도서 레시피). 좁거나 글자가
-///       크면 세로로 쌓는다.
+/// 목적: 도서 추천 카드 두 장(취향 저격, AI 도서 레시피). 좁거나 글자가
+///       크면 세로로 쌓는다. 12c부터 홈 도서 추천 시트 안에 둔다.
 class HomeRecommendationCards extends StatelessWidget {
   /// 작성: 기존 개발팀
   /// 함수: HomeRecommendationCards

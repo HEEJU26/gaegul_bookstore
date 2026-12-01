@@ -1,7 +1,8 @@
 import 'dart:async';
 import '../recommendation/book_recommendation_page.dart';
 import '../archive/archive_dashboard.dart';
-import '../archive/archive_book_style.dart';
+import '../archive/archive_records.dart';
+import 'home_dashboard.dart';
 import 'home_recommendation_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -94,11 +95,12 @@ void _conversation(BuildContext c, String uid, String sessionId, String cover, {
     MaterialPageRoute<void>(builder: (_) => ConversationWorkspace(uid: uid, sessionId: sessionId, initialCoverUrl: cover, bookId: bookId, previousConversationAt: previousConversationAt)));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 21:22 · 박건준
+/// 수정: 2026-12-02 01:17 · 박건준
 /// 클래스: ReadingHub
 /// 목적: 홈 탭과 기록 보관소 탭 화면. 같은 서재·이야기 구독으로 홈의 지금
 ///       읽는 책·내 책장과 보관소의 개수·책장을 함께 그린다.
-///       - 홈: 인사말, 지금 읽는 책 카드, 도서 추천 카드, 내 책장
+///       - 홈: `HomeDashboard`(인사말, 지금 읽는 책, 내 책장 표지 3권, 도서 추천
+///         버튼과 시트)
 ///       - 서재가 비면 첫 책 안내(`FirstBookHome`)
 ///       - 보관소: `ArchiveDashboard`
 class ReadingHub extends StatefulWidget {
@@ -198,11 +200,11 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 15:27 · 박건준
+  /// 수정: 2026-12-02 01:16 · 박건준
   /// 함수: _home
-  /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 인사말(쪽 표현 없음),
-  ///       지금 읽는 책(읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서
-  ///       추천, 내 책장을 차례로 그린다.
+  /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 `HomeDashboard`
+  ///       (인사말·지금 읽는 책·내 책장 표지 3권·도서 추천 버튼). 지금 읽는
+  ///       책은 읽는 중인 책 중 가장 최근, 없으면 가장 최근 책이다.
   /// 인자: books — 서재 책(최근순)
   ///       reviews — 하루 카드(최근순)
   Widget _home(List<HubDoc> books, List<HubDoc> reviews) {
@@ -217,108 +219,25 @@ class _ReadingHubState extends State<ReadingHub> {
     }
     final reading = books.where((b) => b.data()['status'] == 'reading').toList();
     final current = reading.isEmpty ? books.first : reading.first;
-    final user = FirebaseAuth.instance.currentUser;
-    final name = user?.displayName?.trim();
-    final now = DateTime.now();
-    // 위: 날짜·인사말과 프로필 사진(누르면 마이페이지)
-    return ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 20), children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${now.month}월 ${now.day}일 · 개굴책방',
-              style: const TextStyle(fontSize: 10, height: 1.4, color: AppColors.ink)),
-          const SizedBox(height: 6),
-          Text('${name == null || name.isEmpty ? '독서 친구' : name}님,\n오늘은 어떤 이야기를 나눌까?',
-              style: const TextStyle(fontSize: 19, height: 1.4, color: AppColors.ink)),
-        ])),
-        const SizedBox(width: 12),
-        Semantics(label: '마이페이지 열기', button: true, child: InkWell(
-          // → 로직 이동: AppShell._select()
-          onTap: widget.onProfile, customBorder: const CircleBorder(),
-          child: Padding(padding: const EdgeInsets.all(4), child: Container(
-            width: 40, height: 40, padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: const Color(0xFFE9E6D1), shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFDCD5BF))),
-            child: ProfilePhoto(uid: widget.uid, size: 30,
-                fallback: _frog(30)),
-          )),
-        )),
-      ]),
-      const SizedBox(height: 8),
-      // 지금 읽는 책 카드
-      _CurrentBook(uid: widget.uid!, book: current, onRegister: widget.onRegister,
-          // → 로직 이동: showStoryLauncher()
-          onOpen: () => showStoryLauncher(context, uid: widget.uid!, bookId: current.id, data: current.data())),
-      const Padding(padding: EdgeInsets.only(top: 6, bottom: 10),
-          child: Text('도서 추천', style: TextStyle(fontSize: 16,
-              fontWeight: FontWeight.w700, color: AppColors.ink))),
-      // 도서 추천 카드: 취향 저격, AI 도서 레시피
-      HomeRecommendationCards(onTaste: () {
+    // → 로직 이동: HomeDashboard()
+    return HomeDashboard(
+      name: FirebaseAuth.instance.currentUser?.displayName ?? '', today: DateTime.now(),
+      current: current, books: books,
+      talks: archiveLastTalks(reviews.map((r) => ArchiveDocument(r.id, r.data()))),
+      avatar: ProfilePhoto(uid: widget.uid, size: 30, fallback: _frog(30)),
+      // → 로직 이동: AppShell._select()
+      onProfile: widget.onProfile,
+      // → 로직 이동: showStoryLauncher()
+      onTalk: () => showStoryLauncher(context, uid: widget.uid!, bookId: current.id, data: current.data()),
+      onRegister: widget.onRegister, onBook: widget.onBook, onArchive: widget.onArchive,
+      // → 로직 이동: showHomeRecommendationSheet()
+      onRecommend: () => showHomeRecommendationSheet(context,
         // → 로직 이동: BookRecommendationPage()(서버 추천)
-        Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-            BookRecommendationPage(uid: widget.uid!)));
-      }, onRecipe: () {
+        onTaste: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+            BookRecommendationPage(uid: widget.uid!))),
         // → 로직 이동: openRecipe()
-        openRecipe(context, uid: widget.uid!);
-      }),
-      const SizedBox(height: 8),
-      // 내 책장 제목과 전체 보기
-      Row(children: [
-        const Expanded(child: Text('내 책장', style: TextStyle(fontSize: 16,
-            fontWeight: FontWeight.w700, color: AppColors.ink))),
-        // → 로직 이동: AppShell._select()
-        TextButton(onPressed: widget.onArchive,
-            style: TextButton.styleFrom(foregroundColor: AppColors.primary,
-                minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 4),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            child: const Text('전체 보기 ›', style: TextStyle(fontSize: 12))),
-      ]),
-      _homeShelf(books),
-    ]);
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
-  /// 함수: _homeShelf
-  /// 목적: 내 책장을 가로로 스크롤되는 책등으로 그린다. 책등 색·너비·세 가지
-  ///       높이는 기록 보관소와 같은 규칙을 쓴다. 아래 선반을 누르면 보관소로
-  ///       간다.
-  /// 인자: books — 서재 책(최근순)
-  Widget _homeShelf(List<HubDoc> books) {
-    // 글자 크기에 따라 1~2배로 키운다
-    final scale = (MediaQuery.textScalerOf(context).scale(10) / 10)
-        .clamp(1.0, 2.0).toDouble();
-    final spineWidth = (34 * scale).clamp(34.0, 52.0).toDouble();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(height: 112 * scale, child: ListView.separated(
-        key: PageStorageKey('home-book-spines-${widget.uid}'),
-        primary: false, scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.fromLTRB(8, 4 * scale, 8, 0),
-        itemCount: books.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (_, index) {
-          final book = books[index];
-          final data = book.data();
-          final reviewId = _s(data, 'reviewId');
-          final colorIndex = archiveBookColorIndex(bookId: book.id, reviewId: reviewId);
-          return Align(alignment: Alignment.bottomCenter, child: ArchiveBookSpine(
-              key: ValueKey('home-book-spine-${book.id}'),
-              title: _s(data, 'title'), width: spineWidth,
-              height: (98.0 + colorIndex % 3 * 5) * scale,
-              color: archiveBookColor(bookId: book.id, reviewId: reviewId),
-              // → 로직 이동: HubBookDetail()
-              onTap: () => widget.onBook(book.id)));
-        },
-      )),
-      Semantics(label: '내 책장 전체 보기', button: true,
-          // → 로직 이동: AppShell._select()
-          child: InkWell(onTap: widget.onArchive, child: Container(height: 8,
-              decoration: BoxDecoration(gradient: const LinearGradient(
-                  begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [Color(0xFFE3D1AF), Color(0xFFE3D1AF), Color(0xFFB6A47B), Color(0xFFB6A47B)],
-                  stops: [0, .25, .25, 1]),
-                  borderRadius: BorderRadius.circular(2), boxShadow: const [
-                    BoxShadow(color: AppColors.shadow, offset: Offset(0, 3), blurRadius: 2)])))),
-    ]);
+        onRecipe: () => openRecipe(context, uid: widget.uid!)),
+    );
   }
 
   /// 작성: 기존 개발팀
@@ -335,115 +254,6 @@ class _ReadingHubState extends State<ReadingHub> {
     // → 로직 이동: showStoryLauncher()
     onTalkBook: (id, data) => showStoryLauncher(context, uid: widget.uid!, bookId: id, data: data),
   );
-}
-
-/// 작성: 기존 개발팀
-/// 클래스: _CurrentBook
-/// 목적: 홈의 지금 읽는 책 카드. 표지·상태(읽는 중 N일째)·제목·저자, 책 등록
-///       버튼, "개굴이랑 이야기하기" 버튼을 보여 준다. 위에 개굴이 머리 그림이
-///       걸쳐 있다.
-class _CurrentBook extends StatelessWidget {
-  /// 작성: 기존 개발팀
-  /// 함수: _CurrentBook
-  /// 목적: 카드를 만든다.
-  /// 인자: uid — 사용자 id
-  ///       book — 보여 줄 서재 책 문서
-  ///       onOpen — "개굴이랑 이야기하기"를 누르면 부른다
-  ///       onRegister — "책 등록"을 누르면 부른다
-  const _CurrentBook({required this.uid, required this.book, required this.onOpen, required this.onRegister});
-  final String uid;
-  final HubDoc book;
-  final VoidCallback onOpen, onRegister;
-
-  /// 작성: 기존 개발팀
-  /// 함수: _status
-  /// 목적: 책 상태 문구를 만든다. 다 읽었으면 "다 읽은 책", 읽는 중이면 등록한
-  ///       날을 1일째로 센 "읽는 중 · N일째".
-  /// 인자: data — 서재 책 문서 필드
-  /// 반환: 상태 문구. 등록 시각을 모르면 "읽는 중"
-  String _status(Map<String, dynamic> data) {
-    if (data['status'] == 'completed') return '다 읽은 책';
-    final registered = data['registeredAt'];
-    if (registered is! Timestamp) return '읽는 중';
-    final start = registered.toDate().toLocal();
-    final now = DateTime.now();
-    final elapsed = DateTime(now.year, now.month, now.day)
-        .difference(DateTime(start.year, start.month, start.day)).inDays;
-    final days = elapsed < 0 ? 1 : elapsed + 1;
-    return '읽는 중 · $days일째';
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
-  /// 함수: build
-  /// 목적: 개굴이 머리 그림과 초록 카드를 겹쳐 그린다.
-  @override
-  Widget build(BuildContext context) {
-    final data = book.data();
-    return Padding(padding: const EdgeInsets.only(bottom: 12), child: Stack(
-      // 머리 그림 자리를 위에 남겨 위쪽 인사말을 가리지 않게 한다
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(top: 0, right: 24, child: ExcludeSemantics(child: Image.asset(
-            'assets/images/frog_peek.png', width: 86, height: 47,
-            fit: BoxFit.contain, alignment: Alignment.bottomCenter))),
-        Padding(padding: const EdgeInsets.only(top: 45), child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(26),
-              boxShadow: const [BoxShadow(color: Color(0x14566B3F), blurRadius: 10, offset: Offset(0, 4))]),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            // 표지, 상태·책 등록 버튼, 제목, 저자
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              BookCover(title: _s(data, 'title'), url: _s(data, 'cover'), width: 64),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Align(alignment: Alignment.centerLeft,
-                      child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(color: AppColors.sage, borderRadius: AppShapes.radiusSmall),
-                          child: Text(_status(data), maxLines: 2, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10, height: 1.2,
-                                  fontWeight: FontWeight.w600, color: Colors.white))))),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(onPressed: onRegister,
-                      style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFAF7E5),
-                          side: const BorderSide(color: Color(0xFFB8C3A4), width: 0.8),
-                          minimumSize: const Size(0, 30),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: const StadiumBorder()),
-                      icon: const Icon(Icons.add, size: 12),
-                      label: const Text('책 등록', style: TextStyle(fontSize: 10, height: 1.2))),
-                ]),
-                const SizedBox(height: 7),
-                Text(_s(data, 'title'), maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 18, height: 1.2, fontWeight: FontWeight.bold, color: Colors.white)),
-                const SizedBox(height: 5),
-                Text(_s(data, 'author'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFFE8EDD8), fontSize: 11, height: 1.3)),
-
-              ])),
-            ]),
-            const SizedBox(height: 12),
-            // 개굴이랑 이야기하기 버튼
-            SizedBox(width: double.infinity, child: FilledButton(
-              onPressed: onOpen,
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFAF7E5),
-                  foregroundColor: AppColors.primary, elevation: 0, minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  shape: const StadiumBorder(), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.chat_bubble_outline, size: 15), SizedBox(width: 7),
-                Flexible(child: Text('개굴이랑 이야기하기', textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-              ]),
-            )),
-          ]),
-        )),
-      ],
-    ));
-  }
 }
 
 /// 작성: 기존 개발팀
