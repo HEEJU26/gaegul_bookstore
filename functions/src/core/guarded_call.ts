@@ -32,12 +32,15 @@ export interface GuardedOptions<I> {
 
 /**
  * 작성: 2026-11-29 17:05 · 박건준
+ * 수정: 2026-12-01 19:38 · 박건준
  * 클래스: CallContext
- * 목적: 처리 함수에 넘기는 호출 정보.
+ * 목적: 처리 함수에 넘기는 호출 정보. authTime은 ID 토큰의 로그인 시각
+ *       (`auth_time`, 초. 탈퇴 전 최근 로그인 확인에 쓴다). 모르면 null.
  */
 export interface CallContext {
   uid: string;
   requestId: string;
+  authTime: number | null;
 }
 
 /**
@@ -67,6 +70,7 @@ const defaultDeps: GuardDeps = { now: () => Date.now(), settings: readSettings }
 
 /**
  * 작성: 2026-11-29 17:05 · 박건준
+ * 수정: 2026-12-01 19:38 · 박건준
  * 함수: runGuarded
  * 목적: 안전장치를 차례로 거친 뒤 처리 함수를 부른다.
  *       1. 로그인 확인 → `unauthenticated`
@@ -125,7 +129,8 @@ export async function runGuarded<I, O>(name: string, options: GuardedOptions<I>,
     }
     let result: O;
     try {
-      result = await handler(input, { uid, requestId });
+      const authTime = request.auth?.token?.auth_time;
+      result = await handler(input, { uid, requestId, authTime: typeof authTime === 'number' ? authTime : null });
     } catch (error) {
       if (dedupe) await abandonRequest(uid, requestId);
       await recordUsage(name, settings.dailyLimit, deps.now());
