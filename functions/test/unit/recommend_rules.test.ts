@@ -59,9 +59,11 @@ describe('AI 출력과 프롬프트', () => {
 });
 
 describe('가입 추천 성향 문장', () => {
-  it('AI 문장은 120자 이하·물음표 없음·세 문장 이하일 때만 쓰고, 아니면 빈 글이다', () => {
+  it('AI 문장은 "당신은 \'…마음\'을 가지고 있어요" 꼴·120자 이하·물음표 없음일 때만 쓰고, 아니면 빈 글이다', () => {
     const ok = "당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요. 에세이에서 쉬어 가요.";
     expect(parseSummary(JSON.stringify({ summary: ok, books: [] }))).toBe(ok);
+    expect(parseSummary(JSON.stringify({ summary: "당신은 '외로움'이라는 감정을 가지고 있어요." }))).toBe('');
+    expect(parseSummary(JSON.stringify({ summary: '당신은 마음을 다독일 위로를 찾고 있어요.' }))).toBe('');
     expect(parseSummary(JSON.stringify({ summary: '어떤 책이 좋아?' }))).toBe('');
     expect(parseSummary(JSON.stringify({ summary: '가'.repeat(121) }))).toBe('');
     expect(parseSummary(JSON.stringify({ summary: '   ' }))).toBe('');

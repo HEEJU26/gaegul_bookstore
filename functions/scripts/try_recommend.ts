@@ -10,7 +10,9 @@ import { parseSuggestions } from '../src/recommend/prompts/recommend';
 import { recommend, RecommendDeps, RecommendInput, verifySuggestion } from '../src/recommend/service';
 
 // 작성: 2026-12-01 19:05 · 박건준
+// 수정: 2026-12-01 20:06 · 박건준
 // 목적: 책 추천(recommend)을 실제 모델·실제 카카오로 돌려 결과 표를 남긴다.
+//       --signup이면 가입 추천(감정·관심 분야 3조합의 성향 문장·3권)만 돈다
 //       - Firestore는 에뮬레이터만 쓴다(FIRESTORE_EMULATOR_HOST가 없으면
 //         멈춘다). 끝나면 가상 사용자와 만든 dossier를 지운다
 //       - 기준 책 3권(채식주의자·데미안·불편한 편의점)과 후보 4권의 dossier를
@@ -31,6 +33,14 @@ const model = process.env.AI_MODEL_RECOMMEND ?? 'gemini-3.5-flash-lite';
 const models = { dossier: process.env.AI_MODEL_DOSSIER ?? 'gemini-3.5-flash-lite',
   embedding: process.env.AI_MODEL_EMBEDDING ?? 'gemini-embedding-001' };
 const UID = 'try-recommend-user';
+const signupOnly = process.argv.includes('--signup');
+
+/** 가입 추천 조합(요즘 감정·관심 분야) */
+const SIGNUPS = [
+  { emotions: ['조금 지쳤어요'], interests: ['에세이', '시'] },
+  { emotions: ['새로운 게 궁금해요', '자극이 필요해요'], interests: ['자연과학', '기술/공학'] },
+  { emotions: ['외로워요'], interests: ['소설'] },
+];
 
 /** 기준 책(서재에 다 읽은 책으로 넣는다) */
 const BASES = [
@@ -68,7 +78,7 @@ async function runCase(name: string, input: RecommendInput, deps: RecommendDeps,
   return { name, seconds, aiCalls: counters.ai, tokens: counters.tokens, kakaoCalls: counters.kakao,
     suggested: suggestions.length, notFound: verified.filter((v) => !v).length,
     notFoundTitles: suggestions.filter((_, i) => !verified[i]).map((s) => `${s.title} / ${s.author}`),
-    note: out.note, books: out.books.map((b) => ({ title: b.title, author: b.author, reason: b.reason, source: b.source,
+    note: out.note, summary: out.summary, books: out.books.map((b) => ({ title: b.title, author: b.author, reason: b.reason, source: b.source,
       verified: !!b.isbn, cover: !!b.thumbnail, seenBefore: b.seenBefore })) };
 }
 
@@ -97,8 +107,16 @@ async function main(): Promise<void> {
   } };
   const search = async (input: KakaoSearchInput) => { counters.kakao++; return searchKakao(input, key); };
   const deps: RecommendDeps = { ai, model, search, now: () => Date.now() };
-  const result: Record<string, unknown> = { model, dossiers: {}, taste: [], recipe: [] };
+  const result: Record<string, unknown> = { model, dossiers: {}, taste: [], recipe: [], signup: [] };
   try {
+    if (signupOnly) {
+      await db.doc(`users/${UID}`).set({ nickname: '실제 확인', profile: { gender: '여성', ageBand: '20대' } });
+      for (const s of SIGNUPS) {
+        (result.signup as unknown[]).push(await runCase(`가입: ${s.emotions.join('·')} / ${s.interests.join('·')}`,
+          { mode: 'signup', signup: s, excludeKeys: [] }, deps, counters));
+      }
+      return;
+    }
     await db.doc(`users/${UID}`).set({ nickname: '실제 확인', genres: ['소설', '심리'], topics: ['위로와 공감', '나를 돌아보기'] });
     for (const b of BASES) {
       await db.doc(`users/${UID}/books/${b.id}`).set({ bookId: b.isbn, title: b.title, author: b.author, status: 'completed',

@@ -59,8 +59,8 @@ export function recommendPrompt(context: RecommendContext, count: { min: number;
   const ask = context.mode === 'taste'
     ? `[기준 책]과 주제·분위기·장르가 비슷한 다른 작가의 책을 ${count.min}~${count.max}권 추천해. 기준 책 작가의 책은 빼.`
     : context.mode === 'signup'
-      ? `방금 가입한 사용자의 [사용자 취향](요즘 감정·관심 분야)으로 첫 책을 ${count.min}~${count.max}권 추천해. 관심 분야에서 고르고, 요즘 감정에 어울리는 책을 먼저 놓아. 처음 읽기에 부담 없는 책이 좋아.
-summary는 그 취향으로 본 독서 성향 1~2문장(80자 이내)이야. 첫 문장은 "당신은 '…'을 가지고 있어요"처럼 써. 진단하거나 단정하지 말고 따뜻하게 써.`
+      ? `방금 가입한 사용자의 [사용자 취향](요즘 감정·관심 분야)으로 첫 책을 ${count.min}~${count.max}권 추천해. 책은 꼭 고른 관심 분야에 속해야 해(에세이를 골랐으면 소설·만화 말고 에세이). 요즘 감정에 어울리는 책을 먼저 놓고, 처음 읽기에 부담 없는 책이 좋아.
+summary는 독서 성향 1~2문장(100자 이내)이야. 첫 문장은 꼭 "당신은 '○○ 마음'을 가지고 있어요."의 꼴로 써. ○○ 마음은 감정 낱말을 그대로 옮기지 말고 그 감정 뒤에 있는 바람을 담아(예: 조금 지쳤어요 → '지쳤지만, 다시 힘내고 싶은 마음'). 둘째 문장은 관심 분야와 이어 써도 돼. 진단하거나 단정하지 말고 따뜻하게 존댓말로 써.`
       : `사용자가 고른 [재료](책 종류·분위기·읽고 싶은 이유·분량)에 맞는 책을 ${count.min}~${count.max}권 추천해. 책 종류는 꼭 맞추고, 분위기나 이유 중 하나 이상은 맞아야 해. [최근 읽은 책]은 결과 취향만 참고하고 그 책 자체는 빼.`;
   const data: Record<string, unknown> = {
     ...(context.base ? { '기준 책': context.base } : {}),
@@ -158,8 +158,12 @@ export function parseSuggestions(raw: string, max: number): Suggestion[] {
 /**
  * 작성: 2026-12-01 19:44 · 박건준
  * 함수: parseSummary
- * 목적: 가입 추천의 성향 문장을 읽는다. 1~120자, 물음표 없음, 문장 셋 이하가
- *       아니면 빈 글(부르는 쪽이 규칙 문장을 쓴다).
+ * 목적: 가입 추천의 성향 문장을 읽는다. "당신은 '…마음'을 가지고 있어요"로
+ *       시작하고 120자 이하·물음표 없음·문장 셋 이하가 아니면 빈 글(부르는
+ *       쪽이 규칙 문장을 쓴다).
+ * 근거: 피그마 02 "당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요!".
+ *       실제 확인(12단계)에서 감정 낱말만 옮긴 문장("'외로움'이라는 감정")이
+ *       나와 꼴을 검사한다
  * 인자: raw — AI 응답 글
  */
 export function parseSummary(raw: string): string {
@@ -168,7 +172,8 @@ export function parseSummary(raw: string): string {
     if (typeof v !== 'string') return '';
     const text = v.trim().replace(/\s+/gu, ' ');
     const sentences = text.split(/[.!。]\s*/u).filter(Boolean).length;
-    return text && [...text].length <= 120 && !/[?？]/u.test(text) && sentences <= 3 ? text : '';
+    const shape = /^당신은 '[^']{2,30}마음'을 가지고 있어요[.!]/u.test(text);
+    return shape && [...text].length <= 120 && !/[?？]/u.test(text) && sentences <= 3 ? text : '';
   } catch {
     return '';
   }

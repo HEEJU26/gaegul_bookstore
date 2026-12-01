@@ -527,7 +527,8 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
         taste: signup ? { emotions: input.signup?.emotions ?? [], interests: input.signup?.interests ?? [] } : user.taste,
         exclude: ex.forAi,
       };
-      const count = signup ? { min: SIGNUP_BOOKS, max: SIGNUP_BOOKS + 2 } : { min: config.aiMin, max: config.aiMax };
+      // 가입 추천도 넉넉히 받아(검증에서 떨어지는 책이 있다) 앞 3권만 쓴다
+      const count = { min: config.aiMin, max: config.aiMax };
       for (let round = 0; round < 2 && books.length < (signup ? SIGNUP_BOOKS : config.minResults); round++) {
         const result = await deps.ai.json(deps.model, recommendPrompt(context, count), signup ? SIGNUP_SCHEMA : RECOMMEND_SCHEMA);
         aiCalls++;

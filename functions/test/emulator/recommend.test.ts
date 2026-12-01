@@ -214,7 +214,7 @@ describe('책 추천', () => {
   });
 
   it('가입 추천은 고른 감정·관심 분야로 성향 문장과 3권을 만들고, 성별·연령대는 AI에 넣지 않는다', async () => {
-    const summary = "당신은 '누군가와 마음을 나누고 싶은 마음'을 가지고 있어요.";
+    const summary = "당신은 '누군가와 이야기를 나누고 싶은 마음'을 가지고 있어요.";
     const { ai, prompts } = fakeAi([[['아몬드', '손원평'], ['파친코', '이민진'], ['불편한 편의점', '김호연'], ['데미안', '헤르만 헤세']]],
       summary);
     const out = await recommend(UID, rid(), { mode: 'signup', excludeKeys: [],
