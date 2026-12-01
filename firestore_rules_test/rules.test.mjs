@@ -5,7 +5,7 @@
 //       - 남의 문서 거부, 로그인하지 않으면 거부
 //       - bookDossiers는 로그인 사용자 읽기만 허용, 쓰기 거부
 //       - bookDossiers/{isbn}/private(스포일러)는 앱 읽기·쓰기 거부
-//       - users/{uid}/sessions(대화)는 본인 읽기·삭제만, 만들기·고치기 거부
+//       - users/{uid} 문서·sessions(대화)·추천 이력은 앱이 지우지 못한다(탈퇴는 서버)
 //       - 추천 이력은 반응만 고치기, "이 책 말고"는 ISBN 문서·정해진 필드
 //       - 정하지 않은 경로 거부
 //       - 서버 전용 경로(system, rateLimits, requests)는 로그인해도 거부
@@ -126,7 +126,7 @@ test('bookDossiers/{isbn}/private/spoilers는 로그인한 사용자도 읽고 �
   await assertFails(setDoc(doc(db, 'bookDossiers/9788936434120/private/spoilers'), { spoilers: [] }));
 });
 
-test('대화 세션·메시지는 본인이 읽고 지울 수만 있고 만들거나 고칠 수 없다', async () => {
+test('대화 세션·메시지는 본인이 읽기만 하고 만들거나 고치거나 지울 수 없다', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'users/alice/sessions/s1'), { status: 'active' });
     await setDoc(doc(ctx.firestore(), 'users/alice/sessions/s1/messages/000000'), { role: 'assistant', content: '안녕' });
@@ -137,8 +137,8 @@ test('대화 세션·메시지는 본인이 읽고 지울 수만 있고 만들�
   await assertFails(setDoc(doc(alice, 'users/alice/sessions/s1'), { status: 'ended' }));
   await assertFails(setDoc(doc(alice, 'users/alice/sessions/s2'), { status: 'active' }));
   await assertFails(setDoc(doc(alice, 'users/alice/sessions/s1/messages/000001'), { role: 'user', content: '가짜' }));
-  await assertSucceeds(deleteDoc(doc(alice, 'users/alice/sessions/s1/messages/000000')));
-  await assertSucceeds(deleteDoc(doc(alice, 'users/alice/sessions/s1')));
+  await assertFails(deleteDoc(doc(alice, 'users/alice/sessions/s1/messages/000000')));
+  await assertFails(deleteDoc(doc(alice, 'users/alice/sessions/s1')));
   const bob = env.authenticatedContext('bob').firestore();
   await assertFails(getDoc(doc(bob, 'users/alice/sessions/s1')));
 });
@@ -214,7 +214,15 @@ test('추천 이력은 서버만 만들고, 본인은 반응(reactions)만 고�
   await assertFails(updateDoc(doc(alice, path), { status: 'pending' }));
   const bob = env.authenticatedContext('bob').firestore();
   await assertFails(getDoc(doc(bob, path)));
-  await assertSucceeds(deleteDoc(doc(alice, path)));
+  await assertFails(deleteDoc(doc(alice, path))); // 지우기는 서버(회원탈퇴)만
+});
+
+test('사용자 문서는 본인도 지우지 못한다(회원탈퇴는 서버 deleteAccount)', async () => {
+  const alice = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(setDoc(doc(alice, 'users/alice'), { nickname: '앨리스' }));
+  await assertFails(deleteDoc(doc(alice, 'users/alice')));
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/books/b1'), { title: '책' }));
+  await assertSucceeds(deleteDoc(doc(alice, 'users/alice/books/b1'))); // 책장에서 빼기는 그대로
 });
 
 test('"이 책 말고"는 본인이 ISBN 문서로 만들고 지우며, 정해진 필드만 쓴다', async () => {

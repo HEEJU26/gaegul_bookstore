@@ -103,10 +103,6 @@ void main() {
     expect(cards.card('u1', '9788936433598').path, 'users/u1/bookCards/9788936433598');
     expect(bookKeyOf('b1', '9788936433598'), '9788936433598');
     expect(bookKeyOf('b1', 'kakao:123'), 'book:b1');
-    // 탈퇴 때 지우는 모음
-    expect(FirestorePaths.userCollections, containsAll([FirestorePaths.dailyEntries, FirestorePaths.bookCards,
-      FirestorePaths.recommendations, FirestorePaths.recommendationBlocks]));
-    expect(FirestorePaths.userCollections, isNot(contains('reviews')));
   });
 
   test('프로필 사진은 users/{uid} 문서의 가입 정보를 지우지 않고 합쳐 쓴다', () async {

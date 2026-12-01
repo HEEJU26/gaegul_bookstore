@@ -1,9 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/server/server_api.dart';
 import 'social_auth.dart';
-import '../../core/data/firestore_paths.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: AccountDeletionException
@@ -24,142 +23,89 @@ class AccountDeletionException implements Exception {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 20:01 · 박건준
 /// 클래스: AccountDeletion
-/// 목적: 회원탈퇴. 지금 앱이 쓰는 Firestore 기록을 모두 지우고 마지막에
-///       로그인 계정(Authentication)을 지운다.
-///       Firestore와 Authentication은 한 트랜잭션으로 묶을 수 없어 계정을
-///       마지막에 지운다.
-/// 근거: 기획 — 최종기획서 3장 "회원탈퇴: 재인증 후 전체 데이터 삭제"
+/// 목적: 회원탈퇴. 서버 `deleteAccount`가 개인 데이터 전체·카카오 연결·로그인
+///       계정을 지운다(앱은 Firestore를 직접 지우지 않는다). 서버가 "최근
+///       로그인이 아니다"(`failed-precondition`)라고 하면 로그인 방식별로
+///       본인을 다시 확인하고 한 번 더 부른다.
+/// 근거: 기획 — 최종기획서 7장 "탈퇴 시 모든 개인 데이터 삭제", 12단계 결정
+///       "회원탈퇴(서버)"
 class AccountDeletion {
   /// 탈퇴 처리 중이면 true. 버튼을 두 번 눌러도 한 번만 진행한다
   static bool _running = false;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-01 20:01 · 박건준
   /// 함수: deleteCurrentAccount
-  /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다.
-  ///       1. Google로 본인을 다시 확인한다. 취소하거나 다른 계정을 고르면
-  ///          아무것도 지우지 않는다
-  ///       2. 서버에서 문서를 한 번씩 읽어 권한·연결을 확인한다
-  ///       3. `users/{uid}` 아래 모음(`FirestorePaths.userCollections`: `books`,
-  ///          `dailyEntries`, `bookCards`, `bookNotes`, `sessions`,
-  ///          `savedQuotes`)을 묶음으로 지운다. 문서 아래 모음
-  ///          (`childCollections`: 책 노트의 예측·대화 연결, 세션의 메시지)을
-  ///          먼저 지운다
-  ///       4. `users/{uid}` 문서(가입 정보·프로필 사진)를 지운다
-  ///       5. 다른 기기가 새로 쓴 기록이 없을 때만 로그인 계정을 지운다
-  ///       6. 기기에 남은 검색 기록을 지우고 로그아웃한다
-  ///       단계마다 로그인 계정이 바뀌지 않았는지 확인한다.
-  /// 반환: 없음. 실패하면 단계와 이미 지운 기록이 있는지를 담은
-  ///       `AccountDeletionException`
-  /// 근거: 미확인 — 묶음 크기(`savedQuotes` 20개, 그 밖 200개)와 반복 상한
-  ///       1000번
+  /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다(실제 서버·로그인).
+  /// 반환: 없음. 실패하면 `AccountDeletionException`
   static Future<void> deleteCurrentAccount() async {
-    if (_running) throw const AccountDeletionException('이미 탈퇴를 처리하고 있어요.');
-    final auth = FirebaseAuth.instance;
-    final user = auth.currentUser;
+    final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw const AccountDeletionException('로그인한 뒤 다시 시도해 주세요.');
     final uid = user.uid;
-    // 삭제를 시작한 뒤 실패하면 "일부 기록이 이미 삭제됐을 수 있다"고 알린다
-    var deletionStarted = false;
-    _running = true;
-    // 로그인 계정이 바뀌면 바로 멈춘다
-    void checkUser() {
-      if (auth.currentUser?.uid != uid) {
-        throw const AccountDeletionException('로그인 계정이 변경되어 중단했어요. 원래 계정으로 다시 시도해 주세요.');
-      }
-    }
-    try {
-      // 본인 확인을 취소하거나 다른 계정을 고르면 데이터 삭제를 시작하지 않는다
-      // → 로직 이동: SocialAuth.reauthenticateForDeletion()
-      await SocialAuth.reauthenticateForDeletion(user);
-      checkUser();
-      await user.getIdToken(true);
-      final db = FirebaseFirestore.instance;
-      final root = FirestorePaths.user(uid, db);
-      // 캐시가 아니라 서버에서 읽는다. 인증·읽기 실패는 삭제 전에 멈춘다
-      await root.get(const GetOptions(source: Source.server));
-      for (final name in FirestorePaths.userCollections) {
-        await FirestorePaths.child(root, name).limit(1).get(const GetOptions(source: Source.server));
-      }
-      checkUser();
-      deletionStarted = true;
-      // 매번 남아 있는 첫 묶음을 읽으므로 일부만 지운 뒤 다시 시도해도 안전하다
-      for (final name in FirestorePaths.userCollections) {
-        var batches = 0;
-        while (true) {
-          checkUser();
-          final rows = await FirestorePaths.child(root, name)
-            .limit(name == FirestorePaths.savedQuotes ? 20 : 200)
-            .get(const GetOptions(source: Source.server));
-          if (rows.docs.isEmpty) break;
-          if (++batches > 1000) {
-            throw const AccountDeletionException('삭제할 기록이 많거나 다른 기기에서 저장 중이에요. 다른 기기를 닫고 다시 시도해 주세요.');
-          }
-          checkUser();
-          final batch = db.batch();
-          for (final row in rows.docs) {
-            // 문서 아래 모음(책 노트의 예측·대화 연결, 세션의 메시지)을 먼저 지운다
-            for (final child in FirestorePaths.childCollections[name] ?? const <String>[]) {
-              while (true) {
-                checkUser();
-                final children = await FirestorePaths.child(row.reference, child).limit(200)
-                  .get(const GetOptions(source: Source.server));
-                if (children.docs.isEmpty) break;
-                final childBatch = db.batch();
-                for (final item in children.docs) { childBatch.delete(item.reference); }
-                await childBatch.commit();
-              }
-            }
-            batch.delete(row.reference);
-          }
-          await batch.commit();
+    await run(
+      // → 외부 API: 서버 deleteAccount(5분 이내 로그인만 받는다)
+      call: () => ServerApi.call('deleteAccount', const {}, timeout: const Duration(seconds: 120)),
+      reauthenticate: () async {
+        // → 로직 이동: SocialAuth.reauthenticateForDeletion()
+        await SocialAuth.reauthenticateForDeletion(user);
+        if (FirebaseAuth.instance.currentUser?.uid != uid) {
+          throw const AccountDeletionException('로그인 계정이 바뀌어 중단했어요. 원래 계정으로 다시 시도해 주세요.');
         }
-      }
-      checkUser();
-      await root.delete();
-      // 다른 기기의 새 기록이 보이면 계정을 먼저 지우지 않는다
-      for (final name in FirestorePaths.userCollections) {
-        final left = await FirestorePaths.child(root, name).limit(1)
-          .get(const GetOptions(source: Source.server));
-        if (left.docs.isNotEmpty) {
-          throw const AccountDeletionException('다른 기기에서 새 기록이 저장됐어요. 다른 기기를 닫고 탈퇴를 다시 시도해 주세요.');
-        }
-      }
-      checkUser();
-      // → 외부 API: Firebase Authentication(계정 삭제)
-      await user.delete();
-      // 계정 삭제가 끝난 뒤의 기기 정리 실패는 탈퇴 실패로 보이지 않게 한다
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove('kakao_book_search_history_$uid');
-        await prefs.remove('archive_story_search_history_$uid');
-      } catch (_) {}
-      if (auth.currentUser == null) {
+        // 새 로그인 시각(auth_time)이 담긴 토큰으로 서버를 부른다
+        await FirebaseAuth.instance.currentUser?.getIdToken(true);
+      },
+      cleanUp: () async {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove('kakao_book_search_history_$uid');
+          await prefs.remove('archive_story_search_history_$uid');
+        } catch (_) {}
+        // 서버가 로그인 계정을 지웠으므로 기기에 남은 로그인 정보만 지운다
         try { await SocialAuth.signOut(); } catch (_) {}
+      },
+    );
+  }
+
+  /// 작성: 2026-12-01 20:01 · 박건준
+  /// 함수: run
+  /// 목적: 탈퇴 순서.
+  ///       1. 서버 `deleteAccount`를 부른다
+  ///       2. 최근 로그인이 아니라고 거절하면 본인을 다시 확인하고 한 번 더
+  ///          부른다(확인을 취소하면 아무것도 지우지 않는다)
+  ///       3. 성공하면 기기 정리(검색 기록·로그아웃)를 한다
+  /// 인자: call — 서버 탈퇴 호출
+  ///       reauthenticate — 본인 다시 확인
+  ///       cleanUp — 성공 뒤 기기 정리
+  /// 반환: 없음. 실패하면 `AccountDeletionException`
+  static Future<void> run({required Future<Object?> Function() call, required Future<void> Function() reauthenticate,
+      required Future<void> Function() cleanUp}) async {
+    if (_running) throw const AccountDeletionException('이미 탈퇴를 처리하고 있어요.');
+    _running = true;
+    try {
+      try {
+        await call();
+      } on ServerException catch (e) {
+        if (e.code != 'failed-precondition') rethrow;
+        await reauthenticate();
+        await call();
       }
-    } on GoogleSignInException catch (e) {
-      throw AccountDeletionException(e.code == GoogleSignInExceptionCode.canceled
-        ? '본인 확인을 취소했어요. 계정과 기록은 삭제하지 않았어요.'
-        : '구글 본인 확인을 마치지 못했어요. 다시 시도해 주세요.');
-    } on FirebaseAuthException catch (e) {
-      final message = switch (e.code) {
-        'user-mismatch' => '현재 로그인한 것과 같은 구글 계정을 선택해 주세요.',
-        'popup-closed-by-user' || 'cancelled-popup-request' => '본인 확인을 취소했어요.',
-        'unsupported-provider' => '이 계정의 로그인 방식을 확인해 주세요. 현재 구글 계정 탈퇴를 지원해요.',
-        'requires-recent-login' => '본인 확인 유효 시간이 지났어요. 탈퇴를 다시 눌러 인증해 주세요.',
-        _ => '계정 삭제를 마치지 못했어요. 연결을 확인한 뒤 탈퇴를 다시 시도해 주세요.',
-      };
-      throw AccountDeletionException('$message${deletionStarted ? '\n일부 기록이 이미 삭제됐을 수 있어요. 앱 계정은 삭제 완료되지 않았어요.' : ''}');
-    } on FirebaseException catch (e) {
-      throw AccountDeletionException(
-        '${e.code == 'permission-denied' ? 'Firestore 삭제 권한을 확인해 주세요.' : '데이터 삭제를 마치지 못했어요. 인터넷 연결을 확인해 주세요.'}'
-        '${deletionStarted ? '\n일부 기록이 이미 삭제됐을 수 있어요.' : ''}\n앱 계정은 삭제하지 않았어요. 해결 후 탈퇴를 다시 시도해 주세요.');
+      await cleanUp();
     } on AccountDeletionException {
       rethrow;
-    } catch (_) {
-      throw AccountDeletionException('탈퇴를 완료하지 못했어요. 다시 시도해 주세요.'
-        '${deletionStarted ? '\n일부 기록이 삭제됐을 수 있어요.' : ''}');
+    } on ServerException catch (e) {
+      throw AccountDeletionException('${e.message}\n탈퇴를 마치지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } on FirebaseAuthException catch (e) {
+      throw AccountDeletionException(switch (e.code) {
+        'user-mismatch' => '지금 로그인한 계정과 같은 계정으로 확인해 주세요. 계정과 기록은 삭제하지 않았어요.',
+        'popup-closed-by-user' || 'cancelled-popup-request' => '본인 확인을 취소했어요. 계정과 기록은 삭제하지 않았어요.',
+        _ => '본인 확인을 마치지 못했어요. 다시 시도해 주세요.',
+      });
+    } catch (e) {
+      throw AccountDeletionException(SocialAuth.isCanceled(e)
+          ? '본인 확인을 취소했어요. 계정과 기록은 삭제하지 않았어요.'
+          : '탈퇴를 완료하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
     } finally {
       _running = false;
     }

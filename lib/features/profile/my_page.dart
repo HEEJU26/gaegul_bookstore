@@ -87,10 +87,11 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 20:02 · 박건준
   /// 함수: _accountAction
   /// 목적: 로그아웃 또는 회원탈퇴를 확인 창을 거쳐 실행한다. 탈퇴는 끝날
-  ///       때까지 닫을 수 없는 진행 창을 띄운다.
+  ///       때까지 닫을 수 없는 진행 창을 띄운다. 탈퇴는 서버가 하고, 끝나면
+  ///       로그아웃되어 로그인 화면으로 돌아간다.
   /// 인자: delete — 탈퇴면 true, 로그아웃이면 false
   /// 반환: 없음. 결과는 화면 아래 안내로 알린다
   Future<void> _accountAction({required bool delete}) async {
@@ -99,7 +100,7 @@ class _MyPageState extends State<MyPage> {
       ? (widget.onDeleteAccount ?? AccountDeletion.deleteCurrentAccount) : widget.onLogout;
     final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       backgroundColor: AppColors.background, title: Text(delete ? '회원 탈퇴' : '로그아웃'),
-      content: Text(delete ? '등록한 책, 독후감·대화·형광펜 표시, 취향 정보를 삭제하고 탈퇴할까요?\n\n삭제 후에는 복구할 수 없어요. 구글 계정 자체는 삭제되지 않아요.\n다른 기기에서는 앱을 닫아 주세요.'
+      content: Text(delete ? '등록한 책, 이야기 카드, 개굴이와 나눈 대화, 취향 정보를 모두 삭제하고 탈퇴할까요?\n\n삭제 후에는 복구할 수 없어요. 구글·카카오 계정 자체는 삭제되지 않고, 카카오로 가입했다면 개굴책방과의 연결이 끊겨요.\n본인 확인을 위해 다시 로그인할 수 있어요.'
         : '개굴책방에서 로그아웃할까요?'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
