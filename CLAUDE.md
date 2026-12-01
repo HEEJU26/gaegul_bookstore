@@ -34,18 +34,19 @@ lib/
     widgets/            공용 위젯(app_artwork, book_cover)
   features/
     auth/               구글 로그인, 가입 절차·취향 저장, 가입 때 책 추천, 회원탈퇴
-    home/               홈(reading_hub: 홈·기록 보관소 탭과 책 상세), 추천 카드, 첫 책 안내
+    home/               홈(reading_hub: 홈·기록 보관소 탭과 책 상세), "오늘은 어떤 이야기를 할까?"
+                        시트·대기 화면(story_start_sheet), 추천 카드, 첫 책 안내
     library/            책 검색·등록(library_flow), 카카오 책 API, 책장 저장소
-    conversation/       대화 화면(reading_pages의 ConversationWorkspace, conversation_chat), 앱에 남은
-                        메시지 판단(conversation_turn), 성격(gaegul_tone), 개굴이 연출, 대화·카드
-                        서버 호출(reading_service)
+    conversation/       대화 화면(reading_pages의 ConversationWorkspace, conversation_chat, 이전 대화·
+                        날짜 구분선 previous_conversation), 앱에 남은 메시지 판단(conversation_turn),
+                        성격(gaegul_tone), 개굴이 연출, 대화·카드 서버 호출(reading_service)
     story/              이야기 카드: 하루 카드(daily_card_page, daily_entry_repository), 책 카드
                         (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
                         (story_drafting_scene), 카드 그림·편집·하이라이트·이미지 내보내기
     archive/            기록 보관소 대시보드·이야기 읽기
     recommendation/     취향 저격 추천
     recipe/             AI 도서 레시피(냄비)
-    calendar/           달력 탭(지금은 빈 화면)
+    calendar/           달력 탭(calendar_page: 월 보기·표지·완독일, 날짜별 하루 카드 넘겨 보기)
     profile/            마이페이지·프로필 수정·친밀도
 test/                   lib/와 같은 구조
 tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
@@ -59,7 +60,7 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
   src/books/            책 정보 dossier(createDossier 트리거, 대화가 부르는 requestDossier 트리거,
                         국립중앙도서관 서지정보 nl_seoji, prompts/)
   src/chat/             대화(callables: startSession·chatTurn·endSession, session: 한 턴 처리,
-                        turn_rules: 답 검사, turn_policy: 진행 계획, book_context: 책갈피·로어북,
+                        turn_rules: 답 검사, turn_policy: 진행 계획, book_context: 다 읽기 전·후·로어북,
                         memory_book, crisis·crisis_messages: 위기 대응, prompts/chat)
   src/cards/            이야기 카드(callables: buildCard, build: 하루 카드·책 카드 만들기, evidence: 근거
                         모으기, validate: 작성 원칙 검증, prompts/card)
@@ -123,8 +124,9 @@ flutter test
 
 - 키는 ISBN-13(등록 문서의 `bookId` 필드). ISBN이 없는 책(`kakao:`, `manual:`)은 만들지 않는다
 - AI 입력은 ISBN과 국립중앙도서관 서지정보뿐이다. 카카오 검색 결과(제목·저자·소개)는 AI에 넣지 않는다
-- 문서: `status`, `isbn`, `title`, `authors`, `publisher`, `source`(nl·ai), `totalPages`(국립중앙도서관 `PAGE`, 없으면 null), `summary`, `characters`, `themes`, `moods`, `plotSegments`(`order`, `approxStartPercent`, `title`, `summary`), `confidence`(high·medium·low), `sources`, `embedding`(1536차원, 벡터 인덱스), `model`, `embeddingModel`, `version`, `createdAt`, `updatedAt`
+- 문서: `status`, `isbn`, `title`, `authors`, `publisher`, `source`(nl·ai), `totalPages`(국립중앙도서관 `PAGE`, 없으면 null. 책갈피를 뺀 10단계부터 대화·카드에서 쓰지 않는다), `summary`, `intro`(스포일러 없는 소개, v3부터), `characters`, `themes`, `moods`, `plotSegments`(`order`, `approxStartPercent`, `title`, `summary`), `confidence`(high·medium·low), `sources`, `embedding`(1536차원, 벡터 인덱스), `model`, `embeddingModel`, `version`, `createdAt`, `updatedAt`
 - 스포일러는 `bookDossiers/{isbn}/private/spoilers`에만 둔다. 앱은 규칙으로 읽지 못하고 서버만 읽는다
+- `intro`: 뒤표지 소개 수준 2~3문장(앞부분 설정·분위기까지). 스포일러 문장이나 마지막 구간 요약과 많이 겹치면 빈 글로 저장한다(`introOverlapsEnding`). `version` 3. 예전 판(v1·v2)은 일부러 다시 만들지 않는다(대화는 intro 없이 인물·주제·분위기만)
 - 상태: `pending`(만드는 중) · `ready`(완성) · `unknown`(책을 모름, 확신도 low. 내용·임베딩을 비운다) · `failed`(AI·검증 실패) · `deferred`(kill switch나 사용자 하루 30권 한도로 미룸)
 - 대화를 시작했는데 dossier가 없거나 다시 만들 때가 지났으면 서버가 `dossierRequests/{isbn}`을 만들고, `requestDossier` 트리거가 같은 방법으로 만든다(이미 등록된 책용)
 - 다시 만들기: `bookDossiers/{isbn}` 문서(와 `private/spoilers`)를 콘솔에서 지우면 그 책이 다음에 등록될 때 새로 만든다. `failed`·`deferred`는 1시간, `pending`은 10분이 지나면 다음 등록 때 저절로 다시 만든다
@@ -134,14 +136,21 @@ flutter test
 
 앱은 대화 턴을 서버 함수로만 보낸다(`reading_service.dart` → `startSession`·`chatTurn`·`endSession`). 대화·카드 프롬프트는 서버에만 있다. 앱이 직접 부르는 AI(Firebase AI Logic)는 추천 이유·레시피뿐이다(11에서 옮긴다).
 
-- 흐름: 책을 열면 앱이 세션 id를 만들어 `startSession`(`mode` daily·completion, 첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼낸다) → 말할 때마다 `chatTurn` → 화면을 떠나거나 이야기를 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다. daily 세션이면 하루 카드를 자동으로 만들고, 실패해도 세션 종료는 성공)
-- `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·책갈피·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시) → 사용자 말·답·세션(홈 "이어서 이야기하기"용 `preview` 포함)을 한 배치로 저장
-- 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고, 앱은 읽기와 회원탈퇴 때 지우기만 한다(규칙)
+- 흐름: 홈·책 상세의 '개굴이랑 이야기하기' → "오늘은 어떤 이야기를 할까?" 시트 → 대기 화면에서 `startSession`(`mode` daily·completion, 첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼내고 없으면 "오늘 읽은 부분 어땠어?") → 말할 때마다 `chatTurn` → 화면을 떠나거나 이야기를 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다. daily 세션이면 하루 카드를 자동으로 만들고, 실패해도 세션 종료는 성공)
+- `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·다 읽기 전·후·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시) → 사용자 말·답·세션(홈 "이어서 이야기하기"용 `preview` 포함)을 한 배치로 저장
+- 시작 시트 선택별 서버 동작(`startSession`)
+  - 새 이야기: 새 세션 + 여운 질문
+  - 어제 이야기 이어서(`continueFrom`: 이 책의 지난 대화 중 오늘보다 앞 날짜의 가장 최근, 감상 있는 것): 오늘 날짜 새 세션(오늘 하루 카드)에 `carryOver`(이전 세션 id·날짜·요약·여운 질문·마지막 감상)를 담는다. 첫 인사는 "지난번에 "…"까지 이야기했지", 메모리북(지난 대화 메모) 앞에 이전 요약·여운 질문을 넣는다(원문은 넣지 않는다). 다른 책·마무리 대화·위기 세션은 이어 가지 않는다
+  - 오늘 기록 이어서 하기(`todayResume`): 오늘 같은 책 daily 세션 중 가장 최근 것을 다시 연다(`status: active`, `resumedAt`). 다음 `endSession`이 하루 카드를 갱신한다. 오늘 대화가 없으면 새 세션
+  - 다 읽었어: 앱이 책을 다 읽음으로 바꾸고 완독 화면으로 간다(서버 호출 없음)
+- 대화 화면: `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
+- 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고, 앱은 읽기와 회원탈퇴 때 지우기만 한다(규칙)
 - `chatTurn`은 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값)
 - 대화 길이 제한은 없다. 이야기 만들기 제안은 실제 감상 5개부터(`RECOMMENDED_TURNS`)
-- 책갈피 스포일러: 읽은 위치 앞 구간만 준다. 뒤 구간은 사용자가 결말이 아닌 뒷내용을 직접 물은 차례에만 주고 마지막 구간은 빼며, 책 전체 요약과 결말(`private/spoilers`)은 다 읽은 뒤에만 준다(위치를 모르면 요약만)
+- 스포일러(10단계, 책갈피 삭제 뒤): 다 읽기 전(책 문서 `status`가 completed가 아니고 `completedAt`도 없음)에는 줄거리 구간·결말·책 전체 요약을 주지 않고 `intro`·주제·분위기·로어북 인물만 준다. 결말·뒷내용을 물으면 "다 읽고 나서 같이 이야기하자"로 답하고, 선택지에도 뒷내용을 넣지 않는다. 다 읽은 뒤와 마무리 대화(completion)는 요약·구간 전부·결말까지 준다
+- 책갈피(읽은 쪽) 기능은 2026-12-01에 뺐다(줄거리 구간 위치 %가 대략값이라 쪽으로 스포일러를 정확히 막지 못함). 쪽·총 쪽수·위치 % 처리는 앱·서버에 없다. `bookNotes`는 여운 질문·예측 기록에만 쓴다. "책갈피로 저장" 문구와 나뭇잎 책갈피 에셋은 디자인 모티프라 그대로 둔다
 - 고치는 곳: 프롬프트 `functions/src/chat/prompts/chat.ts`, 진행 계획 `turn_policy.ts`, 답 검사 `turn_rules.ts`(입버릇 `CATCHPHRASES`도 여기), 책 맥락 `book_context.ts`
-- 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_chat.ts --out <결과.json>"`(이 PC의 ADC 필요. Firestore는 에뮬레이터만 쓰고 끝나면 지운다)
+- 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_chat.ts --out <결과.json>"`(이 PC의 ADC 필요. Firestore는 에뮬레이터만 쓰고 끝나면 지운다). `--spoiler`는 채식주의자 다 읽기 전·후 대화, `--memory`는 개인 기억 연결
 
 카카오 값 AI 입력 규칙: 카카오 책 검색 결과 중 AI 입력에 넣는 것은 제목·저자뿐이다(소개·출판사·표지 등은 넣지 않는다). 대화·dossier·카드는 서재 문서의 `title`·`author`만 읽는다.
 
@@ -153,10 +162,10 @@ flutter test
   - 근거: 그날 그 책 daily 세션들(`entryId`가 같은 세션)의 실제 감상. 실제 감상 판단은 기억 청크와 같다(`isIndexableAnswer`). 위기 세션은 뺀다
   - 만들기: 대화 화면 "이야기 만들기", 또는 `endSession` 자동(실제 감상 1개 이상, 세션별 감상 수가 지난번과 다를 때)
   - 같은 날 다시 대화하면 합쳐 다시 만들고 `revision`을 올린다. 사용자가 한 줄·본문을 고쳤으면(`generated`와 다르면) 덮지 않고 `pendingUpdate`에 두고, 앱의 "반영하기"가 `buildCard(apply)`로 반영한다
-  - 필드: `bookId`, `bookKey`, `bookTitle`, `author`, `date`, `sessionIds`, `sources`(세션별 감상 수), `bookmark`(쪽·총 쪽수·%, 없으면 null. 10에서 채운다), `oneLine`, `body`, `comment`, `quotes`(근거 원문과 세션·순서), `materialCount`, `frogIndex`, `highlights`, `style`, `status`(building·ready·failed), `buildStage`, `buildError`, `revision`, `generated`, `pendingUpdate`, `createdAt`, `updatedAt`
+  - 필드: `bookId`, `bookKey`, `bookTitle`, `author`, `date`, `sessionIds`, `sources`(세션별 감상 수), `oneLine`, `body`, `comment`, `quotes`(근거 원문과 세션·순서), `materialCount`, `frogIndex`, `highlights`, `style`, `status`(building·ready·failed), `buildStage`, `buildError`, `revision`, `generated`, `pendingUpdate`, `createdAt`, `updatedAt`
 - 책 카드 `users/{uid}/bookCards/{bookKey}`(`bookKey` = ISBN-13, 없으면 `book:{bookId}`)
   - 근거: 그 책의 모든 세션(하루 카드 대화 + completion 마무리 대화)의 실제 감상. 3개 미만이면 `failed-precondition`("조금 더 이야기해 줘")
-  - 내용: `title`, `summary`, `body`, `timeline`(하루 카드 한 줄을 책갈피 %·없으면 날짜 순으로, 마무리 대화가 있으면 끝에 "완독"), `firstSelf`·`nowSelf`(사용자 원문), `sections`(늘 scene·comment, 감상 7개 이상이면 character·ifMe·change. 실제로 말한 것만), `materialCount`, `extended`
+  - 내용: `title`, `summary`, `body`, `timeline`(하루 카드 한 줄 `{entryId, date, line}`을 날짜 순으로, 마무리 대화가 있으면 끝에 "완독"), `firstSelf`·`nowSelf`(사용자 원문), `sections`(늘 scene·comment, 감상 7개 이상이면 character·ifMe·change. 실제로 말한 것만), `materialCount`, `extended`
   - 표시·편집: `sectionVisibility`, `highlights`, `style`. 판: `version`, `source`(ai·user), 이전 판은 `versions/{n}`(서버만 쓴다)
   - 다시 쓰기와 글 고치기(`buildCard(book, edit)`, 제목·요약·본문)는 지금 판을 `versions`에 남기고 새 판을 만든다
 - 작성 원칙 검증: `functions/src/cards/validate.ts`
@@ -169,8 +178,16 @@ flutter test
   - 하루 카드를 지우면 그 카드의 세션·메시지·기억 청크를 지운다(`indexMemoryDaily`). 앱 확인 문구에 "이날 개굴이와 나눈 대화도 함께 지워져"가 있다
   - 책 카드를 지우면 이전 판(`versions`)과 청크를 지운다(`indexMemoryBookCard`). 하루 카드는 남는다
   - 책장에서 책을 빼도 카드·대화는 남는다. 회원탈퇴는 앱이 사용자 모음을 지우고 서버 `purgeMemory`가 기억과 책 카드 이전 판을 지운다
-- 완독 흐름: 책 상세 '다 읽었어' → 완독 화면(함께한 날·나의 이야기 수·처음의 나와 지금의 나) → '다 읽은 이야기 나누기'(`startSession` completion) → 책 카드. 하루 카드가 없으면 바로 마무리 대화로 간다
+- 완독 흐름: 책 상세 '다 읽었어'(또는 시작 시트의 '다 읽었어') → 완독 화면(함께한 날·나의 이야기 수·처음의 나와 지금의 나) → '다 읽은 이야기 나누기'(`startSession` completion) → 책 카드. 하루 카드가 없으면 바로 마무리 대화로 간다
 - 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_card.ts --out <결과.json>"`(ADC 필요, Firestore는 에뮬레이터만)
+
+### 달력 탭
+
+`lib/features/calendar/calendar_page.dart`. 피그마에 없어 디자인 기초(`core/design`) 값으로 만들었다(디자인·에셋 교체 TODO).
+
+- 데이터: 그 달 하루 카드(`DailyEntryRepository.forMonth`: `status == ready` + `date` 범위. 복합 인덱스 `dailyEntries(status, date)`)와 서재 책(표지 `cover`, 완독일 `completedAt`을 한국 날짜로)
+- 월 보기(일요일 시작): 기록한 날 첫 표지와 "+N", 완독일 깃발, 오늘 표시, 이전·다음 달. 날짜를 누르면 그날 하루 카드를 좌우로 넘겨 본다(여러 장이면 페이지 점) → 카드를 누르면 나의 이야기(`DailyCardPage`)
+- 빈 상태: 로그인 전이거나 그 달 기록이 없으면 "아직 쌓인 기록이 없어" 안내. 알림은 없다
 
 ### 개인 기억(RAG)
 
@@ -180,7 +197,7 @@ flutter test
   - 제외: 주제 칩·건너뛰기·더 이야기하기·잘 모르겠어·맞장구(6자 미만)·연결 부정, 위기 세션(`crisisFlagged`)과 그 카드
   - 원문 해시가 바뀐 청크만 다시 임베딩, 없어진 청크는 지운다. 세션·카드를 지우면 청크도 지운다(하루 카드를 지우면 그날 세션과 그 청크까지)
   - kill switch가 켜졌거나 사용자 하루 임베딩 300개를 넘으면 미루고 다음 저장 때 다시 한다. 재시도는 없다
-- 검색(`chatTurn`, 연결 질문을 쓸 수 있는 차례에만): 질의 임베딩 → 같은 책 10 + 다른 책 10 벡터 검색 → 거르기(지금 세션, 막힌 연결, 다 읽지 않은 같은 책에서 지금 위치보다 뒤에서 남긴 기록) → 점수(유사도 + 최근성 + 같은 책) → MMR → 상위 3 → 유사도 임계값. 1.5초를 넘거나 실패하면 기억 없이 답한다
+- 검색(`chatTurn`, 연결 질문을 쓸 수 있는 차례에만): 질의 임베딩 → 같은 책 10 + 다른 책 10 벡터 검색 → 거르기(지금 세션·지금 하루 카드, 막힌 연결. 같은 책 기록은 위치로 거르지 않는다) → 점수(유사도 + 최근성 + 같은 책) → MMR → 상위 3 → 유사도 임계값. 1.5초를 넘거나 실패하면 기억 없이 답한다
 - 연결 질문: 3번째 턴부터, 세션당 1회, 위기 0단계, 질문한 차례·쉬운 선택지·이야기 제안 차례 제외(세션당 검색 3번까지). 근거 문장("지난번 『책』 이야기할 때 '…'라고 했잖아")의 '…'는 기억의 사용자 말에 그대로 있어야 한다(답 검사). 선택지에 "그건 좀 달라"가 붙고, 이를 고르거나 "아닌데·상관없어"처럼 부정하면 `memoryBlocks/{청크id}`에 막아 다시 쓰지 않는다
 - 조정값(가중치·임계값)은 `functions/src/memory/rank_config.ts` 한곳에 둔다. 바꾸면 평가를 다시 돌린다: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/eval_memory.ts --out <결과.json>"`(ADC 필요, Firestore는 에뮬레이터만). 목표는 recall@3 0.8 이상, 부적절 연결 0
 - 실제 대화 확인: `npx tsx scripts/try_chat.ts --memory`(같은 에뮬레이터 방식)
