@@ -24,7 +24,7 @@ lib/
                         탭 이동 연결점(app_navigation: AppNavigationScope)
   core/
     analytics/          Analytics 핵심 이벤트(app_events)
-    config/             앱 전체 설정(ai_config: Gemini 모델명. Remote Config 값, 없으면 앱 안 기본값)
+    config/             앱 전체 설정(remote_settings: Remote Config 연결. 11단계부터 AI 모델 키 없음)
     data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
                         book_notes_repository), 독서 기록 모델·구독(reading_history), 대화 세션
                         읽기(session_repository)
@@ -44,8 +44,9 @@ lib/
                         (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
                         (story_drafting_scene), 카드 그림·편집·하이라이트·이미지 내보내기
     archive/            기록 보관소 대시보드·이야기 읽기
-    recommendation/     취향 저격 추천
-    recipe/             AI 도서 레시피(냄비)
+    recommendation/     취향 저격(book_recommendation_page: 화면·추천 이유 시트, recommendation_api: 서버
+                        recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기)
+    recipe/             AI 도서 레시피(recipe_page: 칩 선택 → 만드는 중 단계 → 결과)
     calendar/           달력 탭(calendar_page: 월 보기·표지·완독일, 날짜별 하루 카드 넘겨 보기)
     profile/            마이페이지·프로필 수정·친밀도
 test/                   lib/와 같은 구조
@@ -64,29 +65,32 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
                         memory_book, crisis·crisis_messages: 위기 대응, prompts/chat)
   src/cards/            이야기 카드(callables: buildCard, build: 하루 카드·책 카드 만들기, evidence: 근거
                         모으기, validate: 작성 원칙 검증, prompts/card)
+  src/recommend/        책 추천(callables: recommend, service: 흐름·카카오 검증·dossier 보완·이력, edition:
+                        판본 규칙, config: 조정값, prompts/recommend)
   src/memory/           개인 기억 RAG(chunker: 청킹, indexer: 색인, triggers: indexMemorySession·
                         indexMemoryDaily·indexMemoryBookCard·purgeMemory, retriever: 검색·리랭킹,
                         rank_config: 조정값)
   src/ai/               서버 AI(gemini: @google/genai Vertex AI, 위치 global)
-  scripts/              실제 확인 스크립트(try_dossier.ts, try_chat.ts, try_card.ts, eval_crisis.ts,
-                        eval_memory.ts. 배포에 넣지 않는다)
+  scripts/              실제 확인 스크립트(try_dossier.ts, try_chat.ts, try_card.ts, try_recommend.ts,
+                        eval_crisis.ts, eval_memory.ts. 배포에 넣지 않는다)
   src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
   test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
   test/fixtures/crisis/ 위기 판정 테스트 세트(정탐 30, 오탐 30, 1단계 예시)
-  test/fixtures/memory_eval/ 기억 검색 평가 세트(가상 사용자 기록, 질의 30개)
+  test/fixtures/memory_eval/ 기억 검색 평가 세트(가상 사용자 기록, 질의 29개)
   test/emulator/        Firestore 에뮬레이터 테스트
   .env                  배포 매개변수(DAILY_CALL_LIMIT, ENFORCE_APP_CHECK, AI_MODEL_DOSSIER,
-                        AI_MODEL_EMBEDDING, AI_MODEL_CHAT, AI_MODEL_CRISIS, AI_MODEL_CARD). 비밀값은
-                        넣지 않는다
+                        AI_MODEL_EMBEDDING, AI_MODEL_CHAT, AI_MODEL_CRISIS, AI_MODEL_CARD,
+                        AI_MODEL_RECOMMEND). 비밀값은 넣지 않는다
 firestore.rules         Firestore 보안 규칙. firestore.indexes.json(인덱스)과 함께 배포한다
 firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
-remoteconfig.template.json  Remote Config 기본값(앱이 직접 부르는 AI 모델명: 레시피·추천 이유)
+remoteconfig.template.json  Remote Config 기본값(11단계부터 파라미터 없음. 연결만 남김)
 assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다)
 ```
 
 - 패키지 이름은 `gaegulbook`이다. 테스트에서는 `package:gaegulbook/features/...`로 import한다.
+- 앱은 AI를 직접 부르지 않는다(11단계부터 `firebase_ai` 의존성 없음). 대화·카드·추천·레시피 AI는 모두 서버 함수가 부른다.
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
-- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다(회원탈퇴 때 사용자 문서가 지워지면 서버 `purgeMemory`가 지운다).
+- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`, `RecommendationRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다(회원탈퇴 때 사용자 문서가 지워지면 서버 `purgeMemory`가 지운다).
 - `lib/` 안에서는 상대 경로 import를 쓴다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
@@ -107,14 +111,14 @@ flutter test
 |---|---|
 | 프로젝트 | `gaegulbook-app` (westone 계정, 서울 asia-northeast3) |
 | 앱 | Android·iOS `kr.westone.gaegulbook`, 앱 이름 "개굴책방" |
-| 연결 | Auth(Google), Firestore, AI Logic, App Check, Remote Config, Crashlytics, Analytics |
+| 연결 | Auth(Google), Firestore, App Check, Remote Config, Crashlytics, Analytics(AI Logic은 11단계부터 앱에서 쓰지 않는다) |
 
 - `firebase` 명령은 westone 계정(`westone251113@gmail.com`)으로 쓴다. 이 저장소에는 `firebase login:use westone251113@gmail.com`으로 기본 계정을 정해 두었고, `flutterfire`는 `--account=westone251113@gmail.com`을 붙인다.
 - `firebase` 명령에는 `--account westone251113@gmail.com`도 붙인다. 디렉터리 기본 계정만으로는 Secret Manager 같은 일부 명령이 다른 계정으로 불려 403이 난 적이 있다.
 - 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app --account westone251113@gmail.com`
 - 서버 함수 배포: `firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com`(predeploy가 빌드와 단위 테스트를 돈다)
 - 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
-- 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델), `AI_MODEL_CHAT`(대화 모델), `AI_MODEL_CRISIS`(위기 판정 모델), `AI_MODEL_CARD`(이야기 카드 모델). 바꾸면 함수를 다시 배포한다
+- 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델), `AI_MODEL_CHAT`(대화 모델), `AI_MODEL_CRISIS`(위기 판정 모델), `AI_MODEL_CARD`(이야기 카드 모델), `AI_MODEL_RECOMMEND`(추천·레시피 모델). 바꾸면 함수를 다시 배포한다
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 
@@ -126,7 +130,7 @@ flutter test
 - AI 입력은 ISBN과 국립중앙도서관 서지정보뿐이다. 카카오 검색 결과(제목·저자·소개)는 AI에 넣지 않는다
 - 문서: `status`, `isbn`, `title`, `authors`, `publisher`, `source`(nl·ai), `totalPages`(국립중앙도서관 `PAGE`, 없으면 null. 책갈피를 뺀 10단계부터 대화·카드에서 쓰지 않는다), `summary`, `intro`(스포일러 없는 소개, v3부터), `characters`, `themes`, `moods`, `plotSegments`(`order`, `approxStartPercent`, `title`, `summary`), `confidence`(high·medium·low), `sources`, `embedding`(1536차원, 벡터 인덱스), `model`, `embeddingModel`, `version`, `createdAt`, `updatedAt`
 - 스포일러는 `bookDossiers/{isbn}/private/spoilers`에만 둔다. 앱은 규칙으로 읽지 못하고 서버만 읽는다
-- `intro`: 뒤표지 소개 수준 2~3문장(앞부분 설정·분위기까지). 스포일러 문장이나 마지막 구간 요약과 많이 겹치면 빈 글로 저장한다(`introOverlapsEnding`). `version` 3. 예전 판(v1·v2)은 일부러 다시 만들지 않는다(대화는 intro 없이 인물·주제·분위기만)
+- `intro`: 뒤표지 소개 수준 2~3문장(앞부분 설정·분위기까지). 스포일러 문장이나 마지막 구간 요약과 많이 겹치면 빈 글로 저장한다(`introOverlapsEnding`). 구체 사건 없는 출판사 소개식 암시(예: "파국으로 치닫게 된다")는 허용한다(2026-12-01 결정). `version` 3. 예전 판(v1·v2)은 일부러 다시 만들지 않는다(대화는 intro 없이 인물·주제·분위기만)
 - 상태: `pending`(만드는 중) · `ready`(완성) · `unknown`(책을 모름, 확신도 low. 내용·임베딩을 비운다) · `failed`(AI·검증 실패) · `deferred`(kill switch나 사용자 하루 30권 한도로 미룸)
 - 대화를 시작했는데 dossier가 없거나 다시 만들 때가 지났으면 서버가 `dossierRequests/{isbn}`을 만들고, `requestDossier` 트리거가 같은 방법으로 만든다(이미 등록된 책용)
 - 다시 만들기: `bookDossiers/{isbn}` 문서(와 `private/spoilers`)를 콘솔에서 지우면 그 책이 다음에 등록될 때 새로 만든다. `failed`·`deferred`는 1시간, `pending`은 10분이 지나면 다음 등록 때 저절로 다시 만든다
@@ -134,12 +138,12 @@ flutter test
 
 ### 대화(서버)
 
-앱은 대화 턴을 서버 함수로만 보낸다(`reading_service.dart` → `startSession`·`chatTurn`·`endSession`). 대화·카드 프롬프트는 서버에만 있다. 앱이 직접 부르는 AI(Firebase AI Logic)는 추천 이유·레시피뿐이다(11에서 옮긴다).
+앱은 대화 턴을 서버 함수로만 보낸다(`reading_service.dart` → `startSession`·`chatTurn`·`endSession`). 대화·카드·추천 프롬프트는 서버에만 있다. 앱이 직접 부르는 AI는 없다(11단계).
 
 - 흐름: 홈·책 상세의 '개굴이랑 이야기하기' → "오늘은 어떤 이야기를 할까?" 시트 → 대기 화면에서 `startSession`(`mode` daily·completion, 첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼내고 없으면 "오늘 읽은 부분 어땠어?") → 말할 때마다 `chatTurn` → 화면을 떠나거나 이야기를 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다. daily 세션이면 하루 카드를 자동으로 만들고, 실패해도 세션 종료는 성공)
-- `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·다 읽기 전·후·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시) → 사용자 말·답·세션(홈 "이어서 이야기하기"용 `preview` 포함)을 한 배치로 저장
+- `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·다 읽기 전·후·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시. 직전 두 답의 구절 8자 이상 되풀이도 다시 요청) → 사용자 말·답·세션(홈 "이어서 이야기하기"용 `preview` 포함)을 한 배치로 저장
 - 시작 시트 선택별 서버 동작(`startSession`)
-  - 새 이야기: 새 세션 + 여운 질문
+  - 새 이야기: 새 세션 + 여운 질문. 다 읽은 책을 daily로 열면 다 읽은 책에 맞는 첫 인사("다 읽은 책이지…")
   - 어제 이야기 이어서(`continueFrom`: 이 책의 지난 대화 중 오늘보다 앞 날짜의 가장 최근, 감상 있는 것): 오늘 날짜 새 세션(오늘 하루 카드)에 `carryOver`(이전 세션 id·날짜·요약·여운 질문·마지막 감상)를 담는다. 첫 인사는 "지난번에 "…"까지 이야기했지", 메모리북(지난 대화 메모) 앞에 이전 요약·여운 질문을 넣는다(원문은 넣지 않는다). 다른 책·마무리 대화·위기 세션은 이어 가지 않는다
   - 오늘 기록 이어서 하기(`todayResume`): 오늘 같은 책 daily 세션 중 가장 최근 것을 다시 연다(`status: active`, `resumedAt`). 다음 `endSession`이 하루 카드를 갱신한다. 오늘 대화가 없으면 새 세션
   - 다 읽었어: 앱이 책을 다 읽음으로 바꾸고 완독 화면으로 간다(서버 호출 없음)
@@ -152,7 +156,21 @@ flutter test
 - 고치는 곳: 프롬프트 `functions/src/chat/prompts/chat.ts`, 진행 계획 `turn_policy.ts`, 답 검사 `turn_rules.ts`(입버릇 `CATCHPHRASES`도 여기), 책 맥락 `book_context.ts`
 - 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_chat.ts --out <결과.json>"`(이 PC의 ADC 필요. Firestore는 에뮬레이터만 쓰고 끝나면 지운다). `--spoiler`는 채식주의자 다 읽기 전·후 대화, `--memory`는 개인 기억 연결
 
-카카오 값 AI 입력 규칙: 카카오 책 검색 결과 중 AI 입력에 넣는 것은 제목·저자뿐이다(소개·출판사·표지 등은 넣지 않는다). 대화·dossier·카드는 서재 문서의 `title`·`author`만 읽는다.
+카카오 값 규칙: 카카오 책 검색 결과 중 AI 입력에 넣는 것은 제목·저자뿐이다(소개·출판사·표지 등은 넣지 않는다). 대화·dossier·카드·추천은 서재 문서의 `title`·`author`만 읽는다. 표지·출판사·소개(`contents`)는 화면 표시에만 쓰고(추천 이유 시트의 책 소개 포함) 저장하지 않는다. 책 내용 자료가 필요하면 dossier(`intro`·주제·분위기)를 쓴다.
+
+### 책 추천(취향 저격·AI 도서 레시피)
+
+서버 callable `recommend`(`functions/src/recommend/`)만 추천을 만든다. 앱은 `recommendation_api.dart`(`RecommendationApi`)로 부른다.
+
+- 입력: `mode`(taste·recipe. signup은 12단계 자리), taste는 `baseBookId`(서재 책 문서 id) 또는 `base`(검색으로 고른 책의 제목·저자·ISBN)와 `tab`(sameAuthor·similar), recipe는 `chips`(recentBookIds·kinds·moods·reasons·length), 공통 `excludeKeys`("다른 책 추천받기" 때 이번 화면에서 본 책 키)
+- 같은 작가 탭: AI 없이 카카오 저자 검색(인물). 저자가 정확히 같은 책만, 판본·거를 책 제외, 최대 8권
+- 비슷한 장르 탭·레시피: AI 5~8권 제안(입력: 기준 책 제목·저자 + dossier `intro`·주제·분위기, 가입 취향, 칩, 제외 목록) → 카카오 제목 검색으로 병렬 검증(제목·저자 일치, ISBN-13, 판본은 제목 정확히 같은 것 → 표지 → 짧은 제목, 특별판·묶음·오디오북·전자책 제외. 못 찾으면 버린다) → 거르기(책장·"이 책 말고"·이번 화면에서 본 책·같은 작품 판본, 비슷한 장르 탭은 기준 책 작가도) → 3권 미만이면 앞 제안을 제외에 넣어 한 번 더 → dossier 벡터 검색 보완(기준 책·레시피 첫 최근 책의 dossier 임베딩, ready·high·medium, 유사도 임계값 이상, 최대 2권, 이유는 AI가 그 dossier 값으로 쓴다)
+- 이력 `users/{uid}/recommendations/{requestId}`: `mode`, `input`(기준 책 id·탭·칩), `base`(제목·저자), `results[{bookKey, title, author, reason, source(ai·knn·author), seenBefore}]`, `reactions`, `note`, `status`, `createdAt`. 서버가 쓰고 카카오 응답은 저장하지 않는다. 최근 30일 이력에 있던 책은 `seenBefore`("전에 추천했던 책")
+- 중복 요청: `guardedCall`의 결과 보관(`requests`) 대신 이력 문서로 처리한다(같은 requestId면 AI 없이 이력의 ISBN으로 카카오 표시 값만 다시 찾는다. 결과에 카카오 값이 있어 `requests`에 저장하지 않으려고)
+- 반응: 앱이 이력의 `reactions.{bookKey}`(saved·alreadyRead·notThis)만 고친다(규칙). "이 책 말고"는 `users/{uid}/recommendationBlocks/{ISBN}`(제목·저자·만든 시각)에도 남겨 다음 추천에서 뺀다. 시트 버튼: 서재에 담기(등록) / 이미 읽었어요("다 읽은 책으로 등록할까?" → 등록 + 다 읽음) / 이 책 말고
+- 조정값: `functions/src/recommend/config.ts`(AI 권수, 재요청 기준 3권, 카카오 시간 제한 8초, dossier 보완 최대 2권·유사도 0.8, 재노출 30일, 같은 작가 3쪽·8권). 바꾸면 `scripts/try_recommend.ts`로 다시 확인한다
+- 실제 확인: `functions` 폴더에서 카카오 키를 환경 변수로만 넣고(`KAKAO_REST_API_KEY="$(firebase functions:secrets:access KAKAO_REST_API_KEY --project gaegulbook-app --account westone251113@gmail.com)"`, 출력하지 않는다) `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_recommend.ts --out <결과.json>"`(ADC 필요, dossier 7권을 실제로 만든다)
+- 로그에는 제목·칩 원문 없이 개수·단계·시간·토큰만 남긴다
 
 ### 이야기 카드(하루 카드·책 카드)
 

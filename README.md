@@ -27,10 +27,10 @@
    | 키 | 필수 | 설명 |
    |---|---|---|
    | `GOOGLE_WEB_CLIENT_ID` | 예 | 구글 로그인 웹 클라이언트 ID(`google-services.json`의 `client_type: 3`). 예시 파일에 실제 값이 있습니다 |
-   | `BOOK_REASON_AI_MODEL` | 아니오 | 취향 저격 추천 이유를 쓰는 Gemini 모델. 비우면 Remote Config `ai_model_recommendation`, 그것도 없으면 `lib/core/config/ai_config.dart`의 기본 모델을 씁니다 |
    | `GAEGUL_CHAT_DEMO` | 아니오 | `true`면 이야기 만들기 버튼의 재료 표시를 5개에서 3개 기준으로 바꿉니다. 이야기 만들기 제안 시점은 서버가 정하므로(실제 감상 5개) 07단계부터는 표시만 바뀝니다 |
 
 키를 새로 받거나 바꿀 때는 `config/dev.json`만 고치고, `config/dev.example.json`에는 비밀이 아닌 값과 자리표시자만 둡니다.
+앱은 AI를 직접 부르지 않습니다(11단계부터). 대화·이야기 카드·추천·레시피의 AI 모델은 서버 매개변수(`functions/.env`)로 정합니다.
 카카오 REST API 키는 앱에 넣지 않습니다. 서버(Secret Manager `KAKAO_REST_API_KEY`)에만 있고, 앱은 서버 함수 `kakaoSearch`로 책을 검색합니다.
 
 ## 실행과 검사
