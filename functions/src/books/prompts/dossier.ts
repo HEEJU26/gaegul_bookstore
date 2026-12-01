@@ -12,10 +12,11 @@ import type { ShelfTitle } from '../dossier';
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
- * 수정: 2026-11-30 19:01 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 변수: DOSSIER_RULES
  * 목적: 지어내지 않기, 확신도, 스포일러 분리, 줄거리 구간 규칙.
  *       07에서 구간 제목·요약의 결말 금지를 더했다(06 채식주의자 사례).
+ *       10에서 스포일러 없는 소개(intro) 규칙을 더했다(다 읽기 전 대화용).
  */
 export const DOSSIER_RULES = `너는 한국 독서 앱의 책 자료를 만드는 편집자다. Google 검색으로 확인한 사실만 쓴다.
 규칙:
@@ -23,6 +24,9 @@ export const DOSSIER_RULES = `너는 한국 독서 앱의 책 자료를 만드�
 - 이 ISBN의 책을 확실히 찾지 못했거나 내용을 거의 모르면 confidence를 "low"로 하고 나머지는 비운다.
 - 책을 찾았지만 줄거리를 일부만 알면 "medium", 줄거리 전체와 인물을 잘 알면 "high"로 한다.
 - summary는 결말·반전이 없는 소개 3~5문장이다.
+- intro는 책 뒤표지·출판사 소개 수준의 2~3문장이다. 책의 앞부분 설정(배경·주요 인물의 처음 상황)과
+  분위기까지만 쓴다. 중반 이후의 사건, 결말, 반전, 인물의 변화·죽음·정체는 쓰지 않는다. 다 읽지 않은
+  독자에게 그대로 보여 줘도 되는 글이어야 한다.
 - characters는 주요 인물 최대 12명. description은 스포일러 없는 한 줄이다. 소설이 아니면 빈 목록도 된다.
 - themes·moods는 짧은 낱말(2~8자) 3~6개씩이다.
 - plotSegments는 책의 흐름을 순서대로 5~10개 구간으로 나눈다. approxStartPercent는 그 구간이 책에서
@@ -59,7 +63,7 @@ export function bookLine(isbn: string, seoji: SeojiBook | null, shelf: ShelfTitl
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
- * 수정: 2026-11-30 19:01 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 함수: researchPrompt
  * 목적: 첫 호출(검색 요약) 프롬프트를 만든다. 반드시 검색하게 한다.
  * 인자: isbn — ISBN-13
@@ -69,8 +73,8 @@ export function bookLine(isbn: string, seoji: SeojiBook | null, shelf: ShelfTitl
  */
 export function researchPrompt(isbn: string, seoji: SeojiBook | null, shelf: ShelfTitle | null): string {
   return `${DOSSIER_RULES}\n\n반드시 Google 검색을 먼저 해서 다음 책을 찾고, 검색 결과로 확인한 사실만 정리해 줘.
-제목·저자·출판사, 소개, 주요 인물, 주제와 분위기, 처음부터 끝까지의 흐름(대략 위치 %와 함께), 결말·반전을
-나눠서 쓴다. 확인하지 못한 항목은 "확인 못 함"이라고 쓴다. 책 자체를 확인하지 못했으면 그렇다고만 쓴다.
+제목·저자·출판사, 소개, 앞부분 설정(출판사 소개 수준), 주요 인물, 주제와 분위기, 처음부터 끝까지의 흐름
+(대략 위치 %와 함께), 결말·반전을 나눠서 쓴다. 확인하지 못한 항목은 "확인 못 함"이라고 쓴다. 책 자체를 확인하지 못했으면 그렇다고만 쓴다.
 \n${bookLine(isbn, seoji, shelf)}`;
 }
 
@@ -94,6 +98,7 @@ ${bookLine(isbn, seoji, shelf)}\n\n[조사]\n${research}`;
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 변수: DOSSIER_SCHEMA
  * 목적: AI 출력 JSON 스키마. 서버는 `validateDossier`로 한 번 더 검사한다.
  */
@@ -105,6 +110,7 @@ export const DOSSIER_SCHEMA = {
     authors: { type: 'array', items: { type: 'string' } },
     publisher: { type: 'string' },
     summary: { type: 'string' },
+    intro: { type: 'string' },
     characters: {
       type: 'array',
       items: {
@@ -130,6 +136,6 @@ export const DOSSIER_SCHEMA = {
     },
     spoilers: { type: 'array', items: { type: 'string' } },
   },
-  required: ['confidence', 'title', 'authors', 'publisher', 'summary', 'characters', 'themes', 'moods',
+  required: ['confidence', 'title', 'authors', 'publisher', 'summary', 'intro', 'characters', 'themes', 'moods',
     'plotSegments', 'spoilers'],
 } as const;

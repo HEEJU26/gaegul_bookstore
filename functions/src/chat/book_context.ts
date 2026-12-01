@@ -18,15 +18,17 @@ export interface ShelfBookInfo {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-01 14:13 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 클래스: DossierView
  * 목적: 대화에 쓰는 dossier 값(서버가 읽은 `bookDossiers/{isbn}`). 총
- *       쪽수(`totalPages`)는 책갈피를 뺀 뒤로 대화에 쓰지 않는다.
+ *       쪽수(`totalPages`)는 책갈피를 뺀 뒤로 대화에 쓰지 않는다. `intro`는
+ *       v3부터 있다(스포일러 없는 소개, 없거나 빈 글일 수 있다).
  */
 export interface DossierView {
   status: string;
   confidence: string;
   summary: string;
+  intro?: string;
   characters: { name: string; role: string; description: string }[];
   themes: string[];
   moods: string[];
@@ -82,13 +84,13 @@ export function loreFor(characters: DossierView['characters'], recentUserText: s
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-01 14:14 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 함수: buildBookContext
  * 목적: 이번 차례 책 맥락을 만든다.
  *       - 제목 기반 모드: 제목·저자만. 책 내용 지식 없이 사용자가 말한 장면·인물
  *         안에서만 대화
- *       - 다 읽기 전: 주제·분위기와 로어북 인물만. 줄거리 구간·결말·책 전체
- *         요약은 주지 않는다
+ *       - 다 읽기 전: 스포일러 없는 소개(`intro`, 없으면 뺀다)·주제·분위기와
+ *         로어북 인물만. 줄거리 구간·결말·책 전체 요약은 주지 않는다
  *       - 다 읽은 뒤: 요약·줄거리 구간 전부·결말(spoilers)까지 준다
  *       - 인물은 로어북으로 이름이 나온 인물만
  * 인자: book — 서재 책(제목·저자·완독 여부)
@@ -113,6 +115,8 @@ export function buildBookContext(book: ShelfBookInfo, dossier: DossierView | nul
     moods: dossier.moods,
     characters: loreFor(dossier.characters, recentUserText),
   };
+  const intro = typeof dossier.intro === 'string' ? dossier.intro.trim() : '';
+  if (intro) data.intro = intro;
   if (book.completed) {
     data.summary = dossier.summary;
     data.readSegments = dossier.plotSegments;

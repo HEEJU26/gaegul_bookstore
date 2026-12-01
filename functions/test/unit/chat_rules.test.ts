@@ -180,6 +180,12 @@ describe('책 맥락과 책갈피', () => {
     expect(ctx.data).toMatchObject({ themes: ['우정'], moods: ['따뜻함'] });
   });
 
+  it('다 읽기 전에도 스포일러 없는 소개(intro)는 준다(없거나 비면 뺀다)', () => {
+    expect(buildBookContext(book, { ...dossier, intro: '앞부분 소개' }, [], '').data.intro).toBe('앞부분 소개');
+    expect(buildBookContext(book, { ...dossier, intro: ' ' }, [], '').data.intro).toBeUndefined();
+    expect(buildBookContext(book, dossier, [], '').data.intro).toBeUndefined();
+  });
+
   it('다 읽은 뒤에는 요약·구간 전부·결말을 준다', () => {
     const done = buildBookContext({ ...book, completed: true }, dossier, ['결말'], '');
     expect(done.data.readState).toBe('completed');

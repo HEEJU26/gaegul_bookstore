@@ -98,7 +98,7 @@ export const TONE_RULES: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-01 14:13 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 함수: knowledgeRules
  * 목적: 책 지식 모드별 규칙과 스포일러 규칙을 만든다.
  *       - high: 책 자료 안의 인물·장면·해석·작가 의도를 말해도 된다
@@ -128,7 +128,7 @@ export function knowledgeRules(context: BookContext): string {
 - 선택지에도 책 속 장면·인물·사건을 지어 넣지 마. 선택지는 사용자의 느낌·생각 방향으로만 만들어.`;
   }
   return `${common}
-- readState가 reading이면 사용자는 아직 다 읽지 않았어. 너는 주제·분위기와 사용자가 이름을 말한 인물만 알아. 장면·사건은 사용자에게 먼저 물어.
+- readState가 reading이면 사용자는 아직 다 읽지 않았어. 너는 intro(앞부분 소개, 있을 때)·주제·분위기와 사용자가 이름을 말한 인물만 알아. intro에 없는 장면·사건은 사용자에게 먼저 물어.
 - readState가 completed면 사용자는 다 읽었어. summary·readSegments·ending의 장면을 먼저 꺼내도 돼.
 - characters에는 사용자가 방금 이름을 말한 인물만 있어. 다른 인물 정보는 지어내지 마.${context.mode === 'medium'
     ? '\n- 이 책은 조금만 알아. 해석은 "~일 수도 있어"처럼 가능성으로만 말하고, 작가 의도 질문은 하지 마.'

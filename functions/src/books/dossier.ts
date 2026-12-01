@@ -15,23 +15,26 @@ import { DOSSIER_SCHEMA, researchPrompt, structurePrompt } from './prompts/dossi
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
- * 수정: 2026-11-30 19:01 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 변수: DOSSIER_VERSION
  * 목적: dossier 문서 모양·프롬프트 버전. 바꾸면 올린다.
  *       - 1: 첫 버전(06)
  *       - 2: 구간 결말 금지, 검색 강제(두 번 호출), 출처 0개면 확신도 하향,
  *         서재 제목·저자 입력(07)
+ *       - 3: 스포일러 없는 소개 `intro`(10). 예전 판은 일부러 다시 만들지
+ *         않는다(대화는 intro 없이 인물·주제·분위기만 쓴다)
  */
-export const DOSSIER_VERSION = 2;
+export const DOSSIER_VERSION = 3;
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 변수: LIMITS
  * 목적: AI 출력 글자 수·개수 상한. 넘으면 검증에 실패한다.
  * 근거: 미확인 — 화면과 대화 자료에 쓰기 알맞은 길이로 정한 값
  */
 const LIMITS = {
-  title: 300, author: 100, authors: 10, publisher: 200, summary: 1500,
+  title: 300, author: 100, authors: 10, publisher: 200, summary: 1500, intro: 400,
   characters: 12, name: 60, role: 60, description: 200,
   words: 8, word: 20, segmentsMin: 5, segmentsMax: 10, segmentTitle: 80, segmentSummary: 600,
   spoilers: 10, spoiler: 600,
@@ -39,8 +42,11 @@ const LIMITS = {
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 클래스: DossierContent
  * 목적: 검증을 마친 AI 출력.
+ *       - intro: 스포일러 없는 소개. 결말과 많이 겹쳐 버렸으면 빈 글
+ *       - introDropped: intro를 버렸으면 true(로그용)
  */
 export interface DossierContent {
   confidence: 'high' | 'medium' | 'low';
@@ -48,6 +54,8 @@ export interface DossierContent {
   authors: string[];
   publisher: string;
   summary: string;
+  intro: string;
+  introDropped: boolean;
   characters: { name: string; role: string; description: string }[];
   themes: string[];
   moods: string[];
@@ -78,7 +86,50 @@ export function isIsbn13(value: unknown): value is string {
 }
 
 /**
+ * 작성: 2026-12-01 14:23 · 박건준
+ * 변수: INTRO_SHARED_RUN, INTRO_GRAM_SHARE
+ * 목적: intro가 결말 쪽 글과 많이 겹치는지 보는 기준.
+ *       - INTRO_SHARED_RUN: 공백·문장부호 뺀 글자가 이만큼 이어서 같으면 겹침
+ *       - INTRO_GRAM_SHARE: 결말 쪽 글 한 개의 3글자 조각 중 이 비율 넘게
+ *         intro에 있으면 겹침
+ * 근거: 미확인 — 인물 이름·책 제목 정도의 짧은 겹침은 허용하고 결말 문장을
+ *       바꿔 쓴 것은 잡도록 정한 값. 10단계 실제 확인(3권)으로 본다
+ */
+const INTRO_SHARED_RUN = 10;
+const INTRO_GRAM_SHARE = 0.4;
+
+/**
+ * 작성: 2026-12-01 14:23 · 박건준
+ * 함수: introOverlapsEnding
+ * 목적: intro가 스포일러 문장이나 마지막 줄거리 구간 요약과 많이 겹치는지
+ *       본다(공백·문장부호를 빼고 비교).
+ *       - 10글자 넘게 이어서 같은 부분이 있거나
+ *       - 결말 쪽 글 하나의 3글자 조각 40% 넘게가 intro에 있으면 겹침
+ * 인자: intro — 소개
+ *       endings — 스포일러 문장과 마지막 구간 요약
+ * 반환: 겹치면 true
+ * 근거: 결정(2026-12-01, 대표) — "intro에 private/spoilers 문장이나 마지막 구간
+ *       요약과 많이 겹치는 내용이 있으면 버린다"
+ */
+export function introOverlapsEnding(intro: string, endings: string[]): boolean {
+  const bare = (t: string) => [...t.replace(/[\s.,!?…~'"“”‘’「」『』()\-:;·]/gu, '')];
+  const target = bare(intro).join('');
+  for (const ending of endings) {
+    const chars = bare(ending);
+    for (let i = 0; i + INTRO_SHARED_RUN <= chars.length; i++) {
+      if (target.includes(chars.slice(i, i + INTRO_SHARED_RUN).join(''))) return true;
+    }
+    const grams = new Set<string>();
+    for (let i = 0; i + 3 <= chars.length; i++) grams.add(chars.slice(i, i + 3).join(''));
+    const shared = [...grams].filter((g) => target.includes(g)).length;
+    if (grams.size > 0 && shared / grams.size > INTRO_GRAM_SHARE) return true;
+  }
+  return false;
+}
+
+/**
  * 작성: 2026-11-30 15:05 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 함수: validateDossier
  * 목적: AI 출력을 검사한다.
  *       - 필수 필드와 타입, 확신도 값
@@ -86,6 +137,8 @@ export function isIsbn13(value: unknown): value is string {
  *       - 확신도가 high·medium이면 줄거리 구간 5~10개, `order`가 1부터
  *         차례로, `approxStartPercent`가 0~100이고 줄지 않으며 첫 구간 0
  *       - 확신도가 low면 내용 검사는 하지 않는다(뒤에서 비운다)
+ *       - intro는 없어도 된다. 결말 쪽 글(스포일러·마지막 구간 요약)과 많이
+ *         겹치면 빈 글로 바꾼다(`introOverlapsEnding`)
  * 인자: raw — AI가 돌려준 JSON 값
  * 반환: 검증된 내용. 실패하면 이유를 담은 `Error`
  */
@@ -115,7 +168,8 @@ export function validateDossier(raw: unknown): DossierContent {
     publisher: str('publisher', LIMITS.publisher),
   };
   if (base.confidence === 'low') {
-    return { ...base, summary: '', characters: [], themes: [], moods: [], plotSegments: [], spoilers: [] };
+    return { ...base, summary: '', intro: '', introDropped: false, characters: [], themes: [], moods: [], plotSegments: [],
+      spoilers: [] };
   }
   const characters = Array.isArray(o.characters) ? o.characters : fail('characters 목록 아님');
   if ((characters as unknown[]).length > LIMITS.characters) fail('characters 개수');
@@ -140,9 +194,14 @@ export function validateDossier(raw: unknown): DossierContent {
   });
   const summary = str('summary', LIMITS.summary);
   if (!summary) fail('summary 없음');
+  const spoilers = list('spoilers', LIMITS.spoilers, LIMITS.spoiler);
+  const rawIntro = o.intro === undefined ? '' : str('intro', LIMITS.intro);
+  const introDropped = !!rawIntro && introOverlapsEnding(rawIntro, [...spoilers, plot[plot.length - 1].summary]);
   return {
     ...base,
     summary,
+    intro: introDropped ? '' : rawIntro,
+    introDropped,
     characters: (characters as unknown[]).map((c) => {
       const ch = (typeof c === 'object' && c !== null ? c : {}) as Record<string, unknown>;
       return { name: str('characters.name', LIMITS.name, ch.name), role: str('characters.role', LIMITS.role, ch.role),
@@ -151,7 +210,7 @@ export function validateDossier(raw: unknown): DossierContent {
     themes: list('themes', LIMITS.words, LIMITS.word),
     moods: list('moods', LIMITS.words, LIMITS.word),
     plotSegments: plot,
-    spoilers: list('spoilers', LIMITS.spoilers, LIMITS.spoiler),
+    spoilers,
   };
 }
 
@@ -350,7 +409,7 @@ export interface CreateDeps extends BuildDeps {
 
 /**
  * 작성: 2026-11-30 15:05 · 박건준
- * 수정: 2026-11-30 19:01 · 박건준
+ * 수정: 2026-12-01 14:23 · 박건준
  * 함수: createDossierFor
  * 목적: 책 등록 하나에 대해 dossier를 만든다.
  *       순서: ISBN 확인 → 중복 방지 트랜잭션 → kill switch·사용자 한도 →
@@ -403,6 +462,7 @@ export async function createDossierFor(bookId: unknown, uid: string, deps: Creat
     source: seoji ? 'nl' : 'ai',
     totalPages: seoji?.totalPages ?? null,
     summary: content.summary,
+    intro: content.intro,
     characters: content.characters,
     themes: content.themes,
     moods: content.moods,
@@ -422,7 +482,8 @@ export async function createDossierFor(bookId: unknown, uid: string, deps: Creat
     version: DOSSIER_VERSION, updatedAt: now });
   await batch.commit();
   logger.info('dossier 완성', { isbnPrefix: isbn.slice(0, 3), status: built.status, confidence: content.confidence,
-    segments: content.plotSegments.length, totalPages: seoji?.totalPages ?? null, searched: built.searched,
+    segments: content.plotSegments.length, intro: !!content.intro, introDropped: content.introDropped,
+    totalPages: seoji?.totalPages ?? null, searched: built.searched,
     calls: built.calls, ...built.usage });
   return built.status;
 }

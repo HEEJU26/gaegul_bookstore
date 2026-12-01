@@ -1,13 +1,15 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AiClient } from '../../src/ai/gemini';
-import { CreateDeps, createDossierFor, isIsbn13, validateDossier } from '../../src/books/dossier';
+import { CreateDeps, createDossierFor, introOverlapsEnding, isIsbn13, validateDossier } from '../../src/books/dossier';
 import { DOSSIER_DAILY_PER_USER } from '../../src/core/limits';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 15:05 · 박건준
+// 수정: 2026-12-01 14:27 · 박건준
 // 목적: 책 등록 때 dossier를 한 번만 만들고 상태 값을 맞게 남기는지 확인한다.
-//       AI와 서지정보는 가짜로 바꾼다.
+//       10단계 스포일러 없는 소개(intro)의 저장·결말 겹침 검사도 본다. AI와
+//       서지정보는 가짜로 바꾼다.
 
 const ISBN = '9788936433598'; // 채식주의자(창비, 2007)
 
@@ -16,6 +18,7 @@ function content(confidence: 'high' | 'medium' | 'low') {
   return {
     confidence, title: '채식주의자', authors: ['한강'], publisher: '창비',
     summary: '평범한 주부 영혜가 어느 날 고기를 먹지 않겠다고 선언하면서 가족과 부딪히는 이야기다.',
+    intro: '평범한 주부 영혜가 어느 날 꿈을 꾼 뒤 고기를 먹지 않겠다고 말한다. 가족들은 당황한다.',
     characters: [{ name: '영혜', role: '주인공', description: '어느 날부터 고기를 먹지 않는다' }],
     themes: ['폭력', '욕망'], moods: ['서늘함'],
     plotSegments: [0, 20, 40, 60, 80].map((p, i) => ({ order: i + 1, approxStartPercent: p,
@@ -134,7 +137,8 @@ describe('dossier 생성', () => {
     const doc = await readDoc(`bookDossiers/${ISBN}`);
     expect(doc?.sources).toEqual(['https://example.com/a']);
     expect(doc?.searched).toBe(true);
-    expect(doc?.version).toBe(2);
+    expect(doc?.version).toBe(3);
+    expect(doc?.intro).toBe('평범한 주부 영혜가 어느 날 꿈을 꾼 뒤 고기를 먹지 않겠다고 말한다. 가족들은 당황한다.');
   });
 
   it('검색 출처가 0개면 확신도를 한 단계 낮춘다(high → medium, medium → unknown)', async () => {
@@ -181,5 +185,17 @@ describe('dossier 검증', () => {
     expect(() => validateDossier({ ...ok, plotSegments: ok.plotSegments.slice(0, 3) })).toThrow('개수');
     expect(() => validateDossier({ ...ok, summary: '가'.repeat(2000) })).toThrow('초과');
     expect(() => validateDossier({ ...ok, confidence: 'sure' })).toThrow('confidence');
+  });
+
+  it('intro가 스포일러나 마지막 구간 요약과 많이 겹치면 빈 글로 저장하고, 없어도 된다', () => {
+    const ok = { ...content('high'), spoilers: ['마지막에 영혜는 나무가 되고 싶다며 물만 마시게 된다(테스트용)'] };
+    expect(validateDossier(ok)).toMatchObject({ intro: ok.intro, introDropped: false });
+    const leak = validateDossier({ ...ok, intro: '영혜는 결국 나무가 되고 싶다며 물만 마시게 된다.' });
+    expect(leak).toMatchObject({ intro: '', introDropped: true });
+    const last = validateDossier({ ...ok, intro: '앞부분 설정. 구간 5의 흐름이 이어진다.' }); // 마지막 구간 요약과 겹침
+    expect(last.intro).toBe('');
+    const { intro: _unused, ...old } = ok;
+    expect(validateDossier(old).intro).toBe('');
+    expect(introOverlapsEnding('영혜와 가족 이야기', ['영혜는 결국 떠난다'])).toBe(false); // 이름만 겹치면 괜찮다
   });
 });
