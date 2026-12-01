@@ -13,10 +13,10 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'core/design/app_colors.dart';
 import 'core/design/app_theme.dart';
-import 'core/config/ai_config.dart';
+import 'core/config/remote_settings.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 16:16 · 박건준
+/// 수정: 2026-12-01 15:27 · 박건준
 /// 함수: main
 /// 목적: Firebase, 오류 보고(Crashlytics), App Check를 준비한 뒤 앱을 띄운다.
 ///       Remote Config(AI 모델 이름)는 기다리지 않고 가져온다.
@@ -39,8 +39,8 @@ void main() async {
         ? const AppleDebugProvider()
         : const AppleAppAttestWithDeviceCheckFallbackProvider(),
   );
-  // → 로직 이동: AiModels.load()
-  unawaited(AiModels.load());
+  // → 로직 이동: RemoteSettings.load()
+  unawaited(RemoteSettings.load());
   runApp(const BookApp());
 }
 

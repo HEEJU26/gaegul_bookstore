@@ -18,7 +18,6 @@ dependencies:
   cloud_functions: ^6.5.0
   cloud_firestore: ^6.10.0
   kakao_flutter_sdk_auth: ^2.0.1
-  firebase_ai: ^4.0.0
   firebase_app_check: ^0.4.8
   crypto: ^3.0.7
   image_picker: ^1.2.4

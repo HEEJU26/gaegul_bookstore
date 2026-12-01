@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../core/server/server_api.dart';
 import '../../core/widgets/book_cover.dart';
 import 'book_reference_picker.dart';
 import '../library/kakao_book_api.dart';
-import '../../core/data/reading_history.dart';
 import '../conversation/reading_service.dart';
+import 'recommendation_api.dart';
 import 'reference_recommendation_data.dart';
-import 'reference_recommendation_service.dart';
 import '../library/shelf_repository.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
@@ -20,19 +20,25 @@ import '../../core/design/app_shapes.dart';
 const _muted = Color(0xFF98958C); // 보조 글자
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 15:35 · 박건준
 /// 클래스: BookRecommendationPage
-/// 목적: 취향 저격(도서 추천) 화면. 맨 위 대표 추천 한 권, 기준 책 고르기
-///       (최근 3권·한 권·다른 책), 추천 방식 탭(같은 작가·비슷한 장르), 추천
-///       목록을 보여 주고 책을 서재에 등록하게 한다.
+/// 목적: 취향 저격(도서 추천) 화면(피그마 03). 맨 위 대표 추천 한 권, 기준 책
+///       고르기(최근 책 최대 3권·다른 책), 추천 방식 탭(같은 작가·비슷한
+///       장르), 추천 목록, "다른 책 추천받기"를 보여 준다. 추천은 서버
+///       `recommend`가 만들고, 책을 누르면 추천 이유 시트(서재에 담기·이미
+///       읽었어요·이 책 말고)를 띄운다.
 class BookRecommendationPage extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: BookRecommendationPage
   /// 목적: 추천 화면을 만든다.
   /// 인자: uid — 사용자 id
-  ///       history — 독서 기록(읽은 책을 추천에서 뺀다)
-  const BookRecommendationPage({super.key, required this.uid, required this.history});
+  ///       api — 서버 추천 호출기(테스트에서만 넘긴다)
+  ///       loadShelf — 서재 읽기 함수(테스트에서만 넘긴다)
+  const BookRecommendationPage({super.key, required this.uid, this.api, this.loadShelf});
   final String uid;
-  final ReadingHistory history;
+  final RecommendationApi? api;
+  final Future<ReferenceRecommendationShelf> Function(String uid)? loadShelf;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -41,33 +47,28 @@ class BookRecommendationPage extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 15:35 · 박건준
 /// 클래스: _BookRecommendationPageState
-/// 목적: 서재, 기준 책, 추천 방식, 결과 기억, 등록 진행을 관리한다. 로그인이
-///       바뀌면 모두 비운다.
+/// 목적: 서재, 기준 책, 추천 방식, 결과 기억, 이번 화면에서 본 책, 반응·등록
+///       진행을 관리한다. 로그인이 바뀌면 모두 비운다.
 class _BookRecommendationPageState extends State<BookRecommendationPage> {
-  /// 추천 서비스
-  final _service = ReferenceRecommendationService();
+  /// 서버 추천 호출기
+  late final RecommendationApi _api = widget.api ?? RecommendationApi();
 
   /// 화면 스크롤
   final _scroll = ScrollController(keepScrollOffset: false);
 
-  /// 책 등록 저장소
-  final _repository = ShelfRepository();
+  /// 기준 책·방식별 추천 결과 기억
+  final _cache = <String, RecommendationResult>{};
 
-  /// 방식·기준 책·분야별 추천 결과 기억
-  final _cache = <String, ReferenceRecommendations>{};
+  /// 이번 화면에서 본 책 키("다른 책 추천받기" 때 서버에서 뺀다)
+  final _seen = <String>{};
 
-  /// 사용자가 고른 기준 책 분야(책 문서 id별)
-  final _categoryOverrides = <String, ReferenceGenre>{};
+  /// 이 화면에서 반응해 목록에서 뺀 책 키(서재에 담기는 남긴다)
+  final _hidden = <String>{};
 
-  /// 이 화면에서 등록한 책
-  final _added = <ShelfBook>[];
-
-  /// 등록 중인 책 문서 id
-  final _saving = <String>{};
-
-  /// 책 문서 id별 진행 중인 등록(같은 책을 두 번 등록하지 않게)
-  final _registrations = <String, Future<void>>{};
+  /// 이 화면에서 서재에 담은 책 키
+  final _added = <String>{};
 
   /// 로그인 상태 구독
   late final StreamSubscription<User?> _auth;
@@ -76,24 +77,26 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   ReferenceRecommendationShelf? _shelf;
 
   /// 지금 보이는 추천 결과
-  ReferenceRecommendations? _result;
+  RecommendationResult? _result;
 
-  /// `_selected`: 고른 기준 책 한 권. `_other`: "다른 책"으로 고른 책
-  ShelfBook? _selected, _other;
+  /// 기준 책(서재 책이면 `_baseEntry`, 검색으로 고른 책이면 `_other`만)
+  ReferenceShelfEntry? _baseEntry;
+  ShelfBook? _other;
 
   /// 추천 방식
-  ReferenceRecommendationKind _kind = ReferenceRecommendationKind.sameAuthor;
+  ReferenceRecommendationKind _kind = ReferenceRecommendationKind.similarGenre;
 
-  /// `_recentMode`: 최근 3권 기준. `_otherSelected`: 다른 책 기준.
   /// `_loadingShelf`·`_loading`: 서재·추천을 읽는 중
-  bool _recentMode = true, _otherSelected = false, _loadingShelf = true, _loading = false;
+  bool _loadingShelf = true, _loading = false;
 
   /// 추천 목록을 모두 펼쳤으면 true
   bool _showAllBooks = false;
 
-  /// `_request`·`_shelfRequest`: 요청마다 늘려 지난 응답을 버린다.
-  /// `_variation`: 새로고침할 때마다 늘려 결과 순서를 돌린다
-  int _request = 0, _shelfRequest = 0, _variation = 0;
+  /// 요청마다 늘려 지난 응답을 버린다
+  int _request = 0;
+
+  /// 실패한 요청 id. 다시 시도할 때 같은 id로 보내 서버가 한 번만 만든다
+  String? _retryId;
 
   /// 오류 문구
   String? _error;
@@ -103,231 +106,172 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   /// 목적: 로그인 계정이 이 사용자인지 알려 준다.
   bool get _owner => FirebaseAuth.instance.currentUser?.uid == widget.uid;
 
-  /// 작성: 기존 개발팀
-  /// 함수: _recent
-  /// 목적: 최근에 다 읽은 책 3권.
-  List<ShelfBook> get _recent => _shelf?.recent ?? [];
+  /// 작성: 2026-12-01 15:35 · 박건준
+  /// 함수: _base
+  /// 목적: 지금 기준 책. 없으면 null.
+  ShelfBook? get _base => _baseEntry?.book ?? _other;
+
+  /// 작성: 2026-12-01 15:35 · 박건준
+  /// 함수: _cacheKey
+  /// 목적: 기준 책·방식별 결과 기억 열쇠.
+  String get _cacheKey => '${_kind.name}/${_baseEntry?.documentId ?? 'other:${_other?.documentId}'}';
 
   /// 작성: 기존 개발팀
-  /// 함수: _references
-  /// 목적: 지금 기준 책 목록(최근 3권 또는 고른 한 권).
-  List<ShelfBook> get _references => _recentMode ? _recent : _selected == null ? [] : [_selected!];
-
-  /// 작성: 기존 개발팀
-  /// 함수: _registered
-  /// 목적: 이 화면에서 등록했거나 서재에 있는 책인지 알려 준다.
-  /// 인자: book — 책
-  bool _registered(ShelfBook book) => _added.any((item) => sameReferenceBook(item, book)) ||
-    (_shelf?.allBooks.any((item) => sameReferenceBook(item, book)) ?? false);
-
-  /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: initState
   /// 목적: 로그인 상태를 구독하고(바뀌면 모두 비움) 서재를 읽기 시작한다.
   @override void initState() {
     super.initState();
     _auth = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (!mounted || user?.uid == widget.uid) return;
-      _request++; _shelfRequest++; _cache.clear(); _added.clear();
-      setState(() { _shelf = null; _result = null; _selected = null; _other = null;
+      _request++; _cache.clear(); _seen.clear(); _hidden.clear(); _added.clear();
+      setState(() { _shelf = null; _result = null; _baseEntry = null; _other = null;
         _loading = false; _loadingShelf = false; _error = '다시 로그인한 후 추천을 열어 주세요.'; });
     });
     _loadShelf();
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: dispose
-  /// 목적: 진행 중인 요청을 버리고 구독·서비스·스크롤을 정리한다.
-  @override void dispose() {
-    _request++; _shelfRequest++; _auth.cancel(); _service.close(); _scroll.dispose(); super.dispose();
-  }
+  /// 목적: 진행 중인 요청을 버리고 구독·스크롤을 정리한다.
+  @override void dispose() { _request++; _auth.cancel(); _scroll.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _loadShelf
-  /// 목적: 서재를 읽고 이어서 추천을 불러온다.
-  /// 인자: refresh — 새로고침이면 true(결과 순서를 돌린다)
-  Future<void> _loadShelf({bool refresh = false}) async {
-    final request = ++_shelfRequest;
-    _request++;
+  /// 목적: 서재를 읽고 첫 기준 책(최근 다 읽은 책, 없으면 읽는 중인 책)으로
+  ///       추천을 불러온다.
+  Future<void> _loadShelf() async {
+    final request = ++_request;
     setState(() { _loadingShelf = true; _loading = false; _error = null; _result = null; });
     try {
-      // → 로직 이동: ReferenceRecommendationService.loadShelf()
-      final shelf = await _service.loadShelf(widget.uid);
-      if (!mounted || request != _shelfRequest || !_owner) return;
-      setState(() { _shelf = shelf; _loadingShelf = false; if (refresh) _variation++; });
-      _cache.clear();
-      await _loadRecommendations();
-    } on ReferenceRequestCancelled { return; }
-    catch (error) {
-      if (mounted && request == _shelfRequest) {
-        setState(() {
-        _loadingShelf = false; _shelf = null;
-        _error = '책장을 불러오지 못했어요. 연결을 확인하고 다시 불러와 주세요.';
+      // → 로직 이동: loadRecommendationShelf()
+      final shelf = await (widget.loadShelf ?? loadRecommendationShelf)(widget.uid);
+      if (!mounted || request != _request || !_owner) return;
+      setState(() {
+        _shelf = shelf; _loadingShelf = false;
+        if (_baseEntry == null && _other == null && shelf.recent.isNotEmpty) _baseEntry = shelf.recent.first;
       });
+      await _loadRecommendations();
+    } catch (_) {
+      if (mounted && request == _request) {
+        setState(() { _loadingShelf = false; _shelf = null;
+          _error = '책장을 불러오지 못했어요. 연결을 확인하고 다시 불러와 주세요.'; });
       }
     }
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _loadRecommendations
-  /// 목적: 지금 기준 책·방식으로 추천을 불러온다. 같은 조건이면 기억한 결과를
-  ///       쓴다. 받는 사이 등록한 책은 결과에서 뺀다.
-  Future<void> _loadRecommendations() async {
+  /// 목적: 지금 기준 책·방식으로 서버 추천을 불러온다. 같은 조건이면 기억한
+  ///       결과를 쓴다. `fresh`("다른 책 추천받기")면 이번 화면에서 본 책을 빼고
+  ///       새로 받는다.
+  /// 인자: fresh — 다른 책 추천받기면 true
+  Future<void> _loadRecommendations({bool fresh = false}) async {
     final request = ++_request;
     _showAllBooks = false;
-    if (!_owner || _shelf == null) return;
-    final references = [..._references];
-    if (references.isEmpty) { setState(() { _result = null; _loading = false; _error = null; }); return; }
-    final key = '${_kind.name}/$_variation/${references.map((book) => '${book.documentId}:${_categoryOverrides[book.documentId]?.name}').join('|')}';
-    final cached = _cache[key];
+    final base = _base;
+    if (!_owner || _shelf == null || base == null) {
+      setState(() { _result = null; _loading = false; });
+      return;
+    }
+    final cached = fresh ? null : _cache[_cacheKey];
     if (cached != null) { setState(() { _result = cached; _loading = false; _error = null; }); return; }
+    final requestId = _retryId ?? ServerApi.newRequestId();
+    _retryId = requestId;
     setState(() { _loading = true; _error = null; _result = null; });
     try {
-      // → 로직 이동: ReferenceRecommendationService.recommend()
-      final result = await _service.recommend(uid: widget.uid, references: references, kind: _kind,
-        history: widget.history, owned: [..._shelf!.allBooks, ..._added],
-        categoryOverrides: Map.of(_categoryOverrides), variation: _variation,
-        isCurrent: () => mounted && request == _request);
+      // → 로직 이동: RecommendationApi.taste()(서버 recommend)
+      final result = await _api.taste(base: base, baseBookId: _baseEntry?.documentId,
+        sameAuthor: _kind == ReferenceRecommendationKind.sameAuthor,
+        excludeKeys: fresh ? _seen.take(60).toList() : const [], requestId: requestId);
+      _retryId = null;
       if (!mounted || request != _request || !_owner) return;
-      // 요청을 기다리는 사이 등록한 책이 있을 수 있다
-      final current = ReferenceRecommendations(
-        books: result.books.where((item) => !_registered(item.book)).toList(),
-        unclassified: result.unclassified, warning: result.warning);
-      _cache[key] = current;
-      setState(() { _result = current; _loading = false; });
-    } on ReferenceRequestCancelled { return; }
-    catch (_) {
+      _cache[_cacheKey] = result;
+      _seen.addAll(result.books.map((b) => b.bookKey));
+      setState(() { _result = result; _loading = false; });
+    } catch (error) {
       if (mounted && request == _request) {
-        setState(() {
-        _error = '추천을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.'; _loading = false;
-      });
+        setState(() { _error = ReadingApi.error(error); _loading = false; });
       }
     }
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _choose
-  /// 목적: 기준 책을 바꾸고 추천을 다시 불러온다.
-  /// 인자: book — 기준 책. null이면 최근 3권
-  ///       fromOther — "다른 책" 칸에서 골랐으면 true
-  void _choose(ShelfBook? book, {bool fromOther = false}) {
-    setState(() { _recentMode = book == null; _selected = book; _otherSelected = fromOther; });
+  /// 목적: 서재 책을 기준 책으로 바꾸고 추천을 다시 불러온다.
+  /// 인자: entry — 기준 책
+  void _choose(ReferenceShelfEntry entry) {
+    setState(() { _baseEntry = entry; _other = null; _retryId = null; });
     _loadRecommendations();
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _chooseOther
-  /// 목적: 기준 책 고르기 창을 띄우고 고른 책으로 추천을 다시 불러온다.
+  /// 목적: 기준 책 고르기 창(내 책장·책 검색)을 띄우고 고른 책으로 추천을
+  ///       다시 불러온다. 서재에 있는 책이면 서재 책으로 쓴다.
   Future<void> _chooseOther() async {
     if (_shelf == null || !_owner) return;
     // → 로직 이동: showRecommendationReferencePicker()
     final book = await showRecommendationReferencePicker(context, uid: widget.uid,
-      shelf: _shelf!.entries, selected: _recentMode ? null : _selected);
+      shelf: _shelf!.entries, selected: _base);
     if (book == null || !mounted || !_owner) return;
-    setState(() { _other = book; _selected = book; _recentMode = false; _otherSelected = true; });
+    final stored = _shelf!.entries.where((e) => sameReferenceBook(e.book, book)).toList();
+    setState(() { _baseEntry = stored.isEmpty ? null : stored.first; _other = stored.isEmpty ? book : null; _retryId = null; });
     await _loadRecommendations();
   }
 
-  /// 작성: 기존 개발팀
-  /// 함수: _register
-  /// 목적: 책 등록을 시작한다. 같은 책 등록이 진행 중이면 그 작업을 돌려준다.
-  /// 인자: book — 등록할 책
-  Future<void> _register(ShelfBook book) {
-    final pending = _registrations[book.documentId];
-    if (pending != null) return pending;
-    Future<void> run() async {
-      try { await _registerNew(book); }
-      finally { _registrations.remove(book.documentId); }
-    }
-    final operation = run();
-    _registrations[book.documentId] = operation;
-    return operation;
-  }
+  /// 작성: 2026-12-01 15:35 · 박건준
+  /// 함수: _registered
+  /// 목적: 서재에 있거나 이 화면에서 담은 책인지 알려 준다.
+  /// 인자: item — 추천 책
+  bool _registered(RecommendedBook item) => _added.contains(item.bookKey) ||
+    (_shelf?.allBooks.any((b) => sameReferenceBook(b, item.book)) ?? false);
 
   /// 작성: 기존 개발팀
-  /// 함수: _registerNew
-  /// 목적: 책을 서재에 등록하고 결과를 안내한다. 이미 있는 책이면 아무것도 하지
-  ///       않는다.
-  /// 인자: book — 등록할 책
-  Future<void> _registerNew(ShelfBook book) async {
-    if (!_owner) throw StateError('다시 로그인한 후 책을 등록해 주세요.');
-    if (_registered(book)) return;
-    setState(() => _saving.add(book.documentId));
-    try {
-      // → 로직 이동: ShelfRepository.register()
-      final created = await _repository.register(widget.uid, book);
-      if (!_owner) throw StateError('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.');
-      if (!mounted) return;
-      setState(() => _added.add(book));
-      _cache.clear();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(created
-        ? '책장에 등록했어. 홈에서 만나 보자!' : '이미 책장에 있는 책이야.')));
-    } finally {
-      if (mounted) setState(() => _saving.remove(book.documentId));
-    }
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _registerFeatured
-  /// 목적: 대표 추천 책을 등록하고, 실패하면 안내를 띄운다.
-  /// 인자: book — 등록할 책
-  Future<void> _registerFeatured(ShelfBook book) async {
-    try { await _register(book); }
-    catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ReadingApi.error(error)))); }
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _openBook
-  /// 목적: 추천 책 자세히 보기 아래 창을 띄운다.
+  /// 목적: 추천 이유 시트를 띄우고, 고른 반응을 반영한다(이 책 말고·이미
+  ///       읽었어요는 목록에서 뺀다).
   /// 인자: item — 추천 책
-  Future<void> _openBook(ReferenceRecommendedBook item) async {
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true,
-      backgroundColor: AppColors.background, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      // → 로직 이동: _RecommendationBookSheet()
-      builder: (_) => _RecommendationBookSheet(item: item, initiallyAdded: _registered(item.book),
-        onRegister: () => _register(item.book)));
+  Future<void> _openBook(RecommendedBook item) async {
+    final result = _result;
+    if (result == null) return;
+    final reaction = await showRecommendationBookSheet(context, uid: widget.uid, recommendationId: result.id,
+      item: item, referenceTitle: _base?.title ?? '', initiallyAdded: _registered(item));
+    if (!mounted || reaction == null) return;
+    setState(() {
+      if (reaction == RecommendationReaction.saved) { _added.add(item.bookKey); } else { _hidden.add(item.bookKey); }
+    });
   }
 
   /// 작성: 기존 개발팀
-  /// 함수: _featuredTags
-  /// 목적: 대표 추천 책의 해시태그 최대 3개를 고른다(제목·소개의 정해 둔 낱말 →
-  ///       분야 → 추천 방식).
-  /// 인자: item — 추천 책
-  List<String> _featuredTags(ReferenceRecommendedBook item) {
-    final text = '${item.book.title} ${item.book.contents}';
-    const words = ['희망', '일상', '성장', '가족', '우정', '사랑', '모험', '위로', '용기', '자연', '여행', '마음'];
-    final tags = words.where(text.contains).take(3).toList();
-    if (tags.length < 3 && item.genre != null) tags.add(item.genre!.label);
-    if (tags.length < 3) tags.add(item.kind.label);
-    return tags.toSet().take(3).toList();
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _featured
   /// 목적: 맨 위 대표 추천(첫 번째 책)을 개굴이 말풍선과 함께 그린다. 책이
   ///       없으면 상황별 안내를 그린다.
-  Widget _featured() {
-    final items = _result?.books ?? <ReferenceRecommendedBook>[];
+  /// 인자: items — 보일 추천 책
+  Widget _featured(List<RecommendedBook> items) {
     final item = items.isEmpty ? null : items.first;
     final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
     return Column(children: [
-      // 불러오는 중에도 이 자리를 남겨 둔다. 개굴이 그림은 잘린 카드 위가 아니라
-      // 스크롤 범위 안에 그린다.
+      // 불러오는 중에도 이 자리를 남겨 둔다
       SizedBox(height: 65 * math.max(1.0, scale), child: Stack(clipBehavior: Clip.none, children: [
         Positioned(left: 28, bottom: -1, child: Image.asset('assets/images/frog_peek.png',
           width: 91, height: 52, alignment: Alignment.bottomCenter, fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: .55,
-            child: Image.asset('assets/images/frog_reading.png', width: 78, fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 46, color: AppColors.primary)))))),
+          errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 46, color: AppColors.primary))),
         Positioned(left: 132, top: 0, right: 52, child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: const Color(0xFFCFC8BA)),
             borderRadius: BorderRadius.circular(11)),
-          child: Text(_references.isEmpty ? '어떤 책으로\n다음 이야기를 만나볼까?' : '지금까지 읽은 책을 기준으로\n이런 책은 어떨까?',
+          child: Text(_base == null ? '어떤 책으로\n다음 이야기를 만나볼까?' : '읽은 책을 기준으로\n이런 책은 어때?',
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, height: 1.35, color: AppColors.inkDeep)))),
       ])),
-      // 대표 추천 카드: 표지, 제목·등록 버튼, 저자, 소개, 해시태그
+      // 대표 추천 카드: 표지, 제목·등록 버튼, 저자, 추천 이유, 전에 추천했던 책 표시
       Container(width: double.infinity, constraints: const BoxConstraints(minHeight: 142),
         padding: const EdgeInsets.fromLTRB(17, 17, 13, 17),
         decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: const Color(0xFFCDC6BA)),
@@ -335,54 +279,43 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
           boxShadow: const [BoxShadow(color: Color(0x1C000000), blurRadius: 4, offset: Offset(0, 3))]),
         child: item == null ? Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 22),
           child: Text(_loading || _loadingShelf ? '너와 이어질 다음 책을 고르고 있어…'
-            : _references.isEmpty ? '아직 읽은 책이 없어도 괜찮아.\n아래에서 기준 책을 골라줘.'
+            : _base == null ? '아직 읽은 책이 없어도 괜찮아.\n아래에서 기준 책을 골라줘.'
             : '아래에서 다른 기준으로도 찾아볼까?', textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, height: 1.65, color: AppColors.primary))))
           : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             InkWell(onTap: () => _openBook(item), child: _CoverArt(book: item.book, width: 62, height: 94)),
             const SizedBox(width: 22),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Padding(padding: const EdgeInsets.only(top: 5), child: InkWell(onTap: () => _openBook(item),
-                  child: Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.35, color: AppColors.inkDeep))))),
-                const SizedBox(width: 6),
-                Semantics(button: true, label: '${item.book.title} 책 등록하기',
-                  child: InkWell(onTap: _registered(item.book) || _saving.contains(item.book.documentId)
-                    ? null : () => _registerFeatured(item.book), borderRadius: BorderRadius.circular(10),
-                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Container(
-                      constraints: const BoxConstraints(minWidth: 76, minHeight: 25),
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                      decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(9),
-                        boxShadow: const [BoxShadow(color: Color(0x19000000), blurRadius: 3, offset: Offset(0, 2))]),
-                      child: Text(_registered(item.book) ? '등록 완료' : _saving.contains(item.book.documentId) ? '등록 중…' : '책 등록하기',
-                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 8.5, color: Colors.white))))),
-                ),
-              ]),
+              InkWell(onTap: () => _openBook(item), child: Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.35, color: AppColors.inkDeep))),
               const SizedBox(height: 3),
               Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 10, color: Color(0xFF79766D))),
               const SizedBox(height: 7),
-              Text(item.book.contents.isNotEmpty ? item.book.contents : item.reason,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, height: 1.35, color: AppColors.inkDeep)),
+              Text(item.reason, maxLines: 3, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, height: 1.35, color: AppColors.inkDeep)),
               const SizedBox(height: 8),
-              Wrap(spacing: 5, runSpacing: 4, children: _featuredTags(item).map(_tag).toList()),
+              Wrap(spacing: 5, runSpacing: 4, children: [
+                _tag(_kind.label),
+                if (item.seenBefore) _tag('전에 추천했던 책'),
+                if (_registered(item)) _tag('책장에 있음'),
+              ]),
             ])),
           ])),
     ]);
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _tag
-  /// 목적: 해시태그 칩 하나를 그린다.
-  /// 인자: label — 태그 글
+  /// 목적: 작은 표시 칩 하나를 그린다.
+  /// 인자: label — 표시 글
   Widget _tag(String label) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(color: const Color(0xFFECEFDF), borderRadius: BorderRadius.circular(20)),
-    child: Text('#$label', style: const TextStyle(fontSize: 8.5, color: AppColors.primary)));
+    child: Text(label, style: const TextStyle(fontSize: 8.5, color: AppColors.primary)));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _referenceTile
   /// 목적: 기준 책 칸 하나(표지·이름, 고른 표시)를 그린다.
   /// 인자: label — 칸 이름
@@ -390,9 +323,8 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   ///       selected — 고른 칸이면 true
   ///       onTap — 누르면 할 일
   ///       width — 칸 너비
-  ///       other — "다른 책" 칸이면 true(책 바꾸기 버튼을 둔다)
   Widget _referenceTile({required String label, required Widget cover, required bool selected,
-    required VoidCallback onTap, required double width, bool other = false}) => SizedBox(width: width,
+    required VoidCallback onTap, required double width}) => SizedBox(width: width,
       child: Semantics(button: true, selected: selected, label: '$label 기준으로 추천받기',
         child: Tooltip(message: label, child: InkWell(onTap: _loadingShelf || !_owner ? null : onTap,
           borderRadius: BorderRadius.circular(6), child: Column(children: [
@@ -406,88 +338,54 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
               style: TextStyle(fontSize: 9, height: 1.3, color: selected ? AppColors.inkDeep : _muted,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.normal)),
-            if (other && _other != null) TextButton(onPressed: _loadingShelf || !_owner ? null : _chooseOther,
-              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 24),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              child: const Text('책 바꾸기', style: TextStyle(fontSize: 8, color: _muted))),
           ])))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _referencesRow
-  /// 목적: 기준 책 줄(최근 N권, 그 책들 하나씩, 다른 책)을 그린다.
+  /// 목적: 기준 책 줄(최근 책 최대 3권, 다른 책)을 그린다.
   Widget _referencesRow() => LayoutBuilder(builder: (context, constraints) {
     final width = math.min(54.0, (constraints.maxWidth - 40) / 5);
-    final recent = _recent;
-    final custom = _other;
+    final recent = _shelf?.recent ?? const <ReferenceShelfEntry>[];
+    final other = _other;
     final tiles = <Widget>[
-      if (recent.isNotEmpty) ...[
-        _referenceTile(label: '최근 ${recent.length}권', width: width, selected: _recentMode,
-          onTap: () => _choose(null), cover: Container(decoration: BoxDecoration(
-            color: AppColors.lineGreen, borderRadius: BorderRadius.circular(2),
-            border: const Border(left: BorderSide(color: Color(0xFFC6C9BA), width: 2))))),
-        for (final book in recent) _referenceTile(label: book.title,
-          cover: _CoverArt(book: book, width: width - 8, height: 70, shadow: false, contain: true), width: width,
-          selected: !_recentMode && !_otherSelected && _selected != null && sameReferenceBook(_selected!, book), onTap: () => _choose(book)),
-      ],
-      _referenceTile(label: custom?.title ?? '다른 책', width: width, other: true,
-        selected: !_recentMode && _otherSelected && custom != null && _selected != null && sameReferenceBook(_selected!, custom),
-        onTap: custom == null ? _chooseOther : () => _choose(custom, fromOther: true),
-        cover: custom == null ? CustomPaint(painter: _DashedBookOutline(),
+      for (final entry in recent) _referenceTile(label: entry.book.title,
+        cover: _CoverArt(book: entry.book, width: width - 8, height: 70, shadow: false, contain: true), width: width,
+        selected: _baseEntry?.documentId == entry.documentId, onTap: () => _choose(entry)),
+      _referenceTile(label: other?.title ?? '다른 책', width: width, selected: other != null, onTap: _chooseOther,
+        cover: other == null ? CustomPaint(painter: _DashedBookOutline(),
           child: const Center(child: Icon(Icons.add, color: AppColors.inkDeep, size: 21)))
-          : _CoverArt(book: custom, width: width - 8, height: 70, shadow: false, contain: true)),
+          : _CoverArt(book: other, width: width - 8, height: 70, shadow: false, contain: true)),
     ];
     return Padding(padding: const EdgeInsets.fromLTRB(12, 20, 12, 0),
-      child: Row(mainAxisAlignment: tiles.length == 5 ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start, children: [for (var i = 0; i < tiles.length; i++) ...[
-          if (i > 0 && tiles.length < 5) const SizedBox(width: 18), tiles[i],
-        ]]));
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var i = 0; i < tiles.length; i++) ...[
+        if (i > 0) const SizedBox(width: 18), tiles[i],
+      ]]));
   });
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _tabs
   /// 목적: 추천 방식 탭(같은 작가·비슷한 장르)을 그린다.
   Widget _tabs() => Container(decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.lineGreen))),
-    child: SingleChildScrollView(scrollDirection: Axis.horizontal,
-      child: Row(children: [for (final kind in ReferenceRecommendationKind.values) Padding(
+    child: Row(children: [for (final kind in ReferenceRecommendationKind.values) Padding(
       padding: const EdgeInsets.only(right: 8), child: Semantics(selected: _kind == kind, button: true,
-        child: InkWell(onTap: _loadingShelf ? null : () {
-          if (_kind == kind) return; setState(() => _kind = kind); _loadRecommendations();
+        child: InkWell(key: ValueKey('recommend-tab-${kind.name}'), onTap: _loadingShelf ? null : () {
+          if (_kind == kind) return;
+          setState(() { _kind = kind; _retryId = null; });
+          _loadRecommendations();
         }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 13),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _kind == kind ? const Color(0xFF8E9F70) : Colors.transparent, width: 1.5))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(kind.label, style: TextStyle(fontSize: 10.5, color: _kind == kind ? AppColors.inkDeep : _muted,
-              fontWeight: _kind == kind ? FontWeight.w700 : FontWeight.normal)),
-          ])))))])));
+          child: Text(kind.label, style: TextStyle(fontSize: 10.5, color: _kind == kind ? AppColors.inkDeep : _muted,
+            fontWeight: _kind == kind ? FontWeight.w700 : FontWeight.normal))))))]));
 
   /// 작성: 기존 개발팀
-  /// 함수: _categoryCaption
-  /// 목적: 추천 방식별 안내 문구.
-  String get _categoryCaption => switch (_kind) {
-    ReferenceRecommendationKind.sameAuthor => '기준 책 작가의 다른 작품들도 함께 읽어보세요.',
-    ReferenceRecommendationKind.similarGenre => '비슷한 분야에서 이어질 다음 이야기를 골라봤어요.',
-  };
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
-  /// 함수: _showRecommendationNotice
-  /// 목적: 일부 추천 실패 안내를 창으로 보여 준다.
-  Future<void> _showRecommendationNotice() async {
-    final message = _result?.warning;
-    if (message == null) return;
-    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
-      backgroundColor: AppColors.background, title: const Text('추천 안내', style: TextStyle(fontSize: 16)),
-      content: Text(message, style: const TextStyle(fontSize: 13, height: 1.6)),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('확인'))]));
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: _grid
-  /// 목적: 추천 책 격자(좁으면 2열, 아니면 3열)를 그린다. 누르면 자세히 보기.
+  /// 목적: 추천 책 격자(좁으면 2열, 아니면 3열)를 그린다. 누르면 추천 이유
+  ///       시트.
   /// 인자: items — 추천 책
-  Widget _grid(List<ReferenceRecommendedBook> items) => LayoutBuilder(builder: (context, constraints) {
+  Widget _grid(List<RecommendedBook> items) => LayoutBuilder(builder: (context, constraints) {
     final columns = constraints.maxWidth < 260 ? 2 : 3;
     final width = (constraints.maxWidth - (columns - 1) * 24) / columns;
     final coverWidth = math.min(82.0, width);
@@ -496,11 +394,12 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero,
       itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columns, crossAxisSpacing: 24, mainAxisSpacing: 24,
-        mainAxisExtent: coverHeight + 85 * scale),
+        mainAxisExtent: coverHeight + 95 * scale),
       itemBuilder: (_, index) {
         final item = items[index];
         return Semantics(button: true, label: '${item.book.title}, ${item.book.author}, 추천 이유 보기',
-          child: InkWell(onTap: () => _openBook(item), borderRadius: BorderRadius.circular(5),
+          child: InkWell(key: ValueKey('recommend-book-${item.bookKey}'), onTap: () => _openBook(item),
+            borderRadius: BorderRadius.circular(5),
             child: Align(alignment: Alignment.topCenter, child: SizedBox(width: coverWidth,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _CoverArt(book: item.book, width: coverWidth, height: coverHeight),
@@ -510,47 +409,28 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
                 const SizedBox(height: 7),
                 Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 9, height: 1.3, color: Color(0xFF777368))),
-                if (_registered(item.book)) const Padding(padding: EdgeInsets.only(top: 5),
-                  child: Text('✓ 등록 완료', style: TextStyle(fontSize: 9, color: AppColors.primary))),
+                if (item.seenBefore) const Padding(padding: EdgeInsets.only(top: 5),
+                  child: Text('전에 추천했던 책', style: TextStyle(fontSize: 9, color: _muted))),
+                if (_registered(item)) const Padding(padding: EdgeInsets.only(top: 5),
+                  child: Text('✓ 책장에 있음', style: TextStyle(fontSize: 9, color: AppColors.primary))),
               ])))));
       });
   });
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
-  /// 함수: _categoryFallback
-  /// 목적: 분야를 추정하지 못한 기준 책의 분야를 고르게 하는 카드를 그린다.
-  ///       고르면 추천을 다시 불러온다.
-  /// 인자: book — 기준 책
-  Widget _categoryFallback(ShelfBook book) => Padding(padding: const EdgeInsets.only(bottom: 12),
-    child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(
-      color: const Color(0xFFEFEDDF), borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('「${book.title}」은 어떤 분야의 책이야?', style: const TextStyle(fontSize: 12, color: AppColors.inkDeep, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4), const Text('소개만으로 분야를 확인하기 어려워. 골라주면 추천을 이어갈게.',
-          style: TextStyle(fontSize: 11, color: _muted, height: 1.5)),
-        DropdownButton<ReferenceGenre>(isExpanded: true, hint: const Text('책 분야 선택', style: TextStyle(fontSize: 12)),
-          value: _categoryOverrides[book.documentId],
-          items: ReferenceGenre.values.map((genre) => DropdownMenuItem(value: genre, child: Text(genre.label))).toList(),
-          onChanged: (genre) { if (genre == null) return;
-            setState(() => _categoryOverrides[book.documentId] = genre); _cache.clear(); _loadRecommendations(); }),
-      ])));
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: build
-  /// 목적: 대표 추천, 이름·새로고침, 기준 책 줄, 방식 탭, 안내, 진행·오류,
-  ///       추천 목록, 더 보기, 빈 안내, 카카오 출처를 세로로 그린다(최대 너비
-  ///       480).
+  /// 목적: 대표 추천, 이름·다른 책 추천받기, 기준 책 줄, 방식 탭, 진행·오류,
+  ///       추천 목록, 더 보기, 빈 안내, "다른 책 추천받기", 카카오 출처를
+  ///       세로로 그린다(최대 너비 480).
   @override Widget build(BuildContext context) {
     final nickname = _shelf?.nickname ?? '';
     final authName = FirebaseAuth.instance.currentUser?.displayName?.trim() ?? '';
     final name = nickname.isNotEmpty ? nickname : authName.isNotEmpty ? authName : '독서 친구';
-    final items = _result?.books ?? <ReferenceRecommendedBook>[];
-    final unclassified = _result?.unclassified ?? <ShelfBook>[];
+    final items = (_result?.books ?? const <RecommendedBook>[]).where((b) => !_hidden.contains(b.bookKey)).toList();
     final catalog = items.skip(1).toList();
-    final displayed = _showAllBooks ? catalog : catalog.take(3).toList();
-    final warning = _result?.warning;
+    final displayed = _showAllBooks ? catalog : catalog.take(6).toList();
+    final busy = _loadingShelf || _loading || !_owner;
     return Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
         scrolledUnderElevation: 0, toolbarHeight: 54, centerTitle: true, foregroundColor: AppColors.inkDeep,
@@ -559,13 +439,13 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       body: SafeArea(top: false, bottom: false, child: Align(alignment: Alignment.topCenter,
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: ListView(
           controller: _scroll, padding: const EdgeInsets.fromLTRB(14, 7, 14, 26), children: [
-            if (_owner) _featured(),
+            if (_owner) _featured(items),
             const SizedBox(height: 27),
             Row(children: [Expanded(child: Text.rich(TextSpan(children: [
               TextSpan(text: '$name님', style: const TextStyle(color: Color(0xFF819060))),
               const TextSpan(text: '을 위한 도서 추천 리스트'),
             ]), style: const TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w700, color: AppColors.inkDeep))),
-              IconButton(tooltip: '추천 새로고침', onPressed: _loadingShelf || _loading || !_owner ? null : () => _loadShelf(refresh: true),
+              IconButton(tooltip: '다른 책 추천받기', onPressed: busy || _base == null ? null : () => _loadRecommendations(fresh: true),
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36), padding: const EdgeInsets.all(8),
                 icon: const Icon(Icons.refresh_rounded, size: 14, color: AppColors.inkDeep))]),
             const Text('어떤 책을 기준으로 추천할까?', style: TextStyle(fontSize: 9, color: _muted, height: 1.5)),
@@ -574,14 +454,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
             else if (_shelf != null) _referencesRow(),
             const SizedBox(height: 38),
             _tabs(),
-            if (_references.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10, bottom: 20),
-              child: Row(children: [Expanded(child: Text(_categoryCaption,
-                style: const TextStyle(fontSize: 9.5, color: _muted, height: 1.5))),
-                if (warning != null && items.isNotEmpty) Semantics(label: '일부 추천 정보 안내',
-                  child: IconButton(tooltip: warning, onPressed: _showRecommendationNotice,
-                    constraints: const BoxConstraints(minWidth: 30, minHeight: 30), padding: const EdgeInsets.all(6),
-                    icon: const Icon(Icons.info_outline_rounded, size: 15, color: _muted))),
-              ])),
+            const SizedBox(height: 16),
             if (_loading) const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Column(children: [
               CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2), SizedBox(height: 14),
               Text('다음 이야기를 고르고 있어…', style: TextStyle(fontSize: 11, color: AppColors.primary)),
@@ -589,29 +462,23 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
             if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 18),
               child: Column(children: [Text(_error!, textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, height: 1.6, color: AppColors.inkDeep)),
-                TextButton(onPressed: !_owner ? null : _shelf == null ? () => _loadShelf() : _loadRecommendations,
+                TextButton(onPressed: !_owner ? null : _shelf == null ? _loadShelf : _loadRecommendations,
                   child: const Text('다시 불러오기'))])),
-            if (!_loading && warning != null && items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Column(children: [Text(warning, style: const TextStyle(fontSize: 12, color: AppColors.inkDeep, height: 1.6)),
-                TextButton(onPressed: !_owner ? null : _loadRecommendations, child: const Text('다시 불러오기'))])),
             if (!_loading) ...[
-              for (final book in unclassified) _categoryFallback(book),
               if (displayed.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 22), child: _grid(displayed)),
-              if (catalog.length > 3) Align(alignment: Alignment.center,
+              if (catalog.length > 6) Align(alignment: Alignment.center,
                 child: TextButton(onPressed: () => setState(() => _showAllBooks = !_showAllBooks),
                   style: TextButton.styleFrom(foregroundColor: _muted),
                   child: Text(_showAllBooks ? '접기' : '추천 더 보기', style: const TextStyle(fontSize: 10)))),
-              if (items.length == 1) const Padding(padding: EdgeInsets.symmetric(vertical: 22),
-                child: Text('지금은 위의 한 권을 찾았어. 다른 기준으로도 찾아볼까?', textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: _muted, height: 1.6))),
-              if (_references.isNotEmpty && items.isEmpty && _result != null && unclassified.isEmpty && warning == null)
-                Padding(padding: const EdgeInsets.symmetric(vertical: 30), child: Column(children: [
-                  const Text('아직 책장에 없는 책을 찾지 못했어.\n다른 탭이나 기준 책으로 찾아볼까?', textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, height: 1.7, color: AppColors.inkDeep)),
-                  TextButton(onPressed: _chooseOther, child: const Text('다른 책 고르기')),
-                ])),
-              if (_shelf != null && _references.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 24),
+              if (_result != null && items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 30),
+                child: Text(_result!.note ?? '아직 책장에 없는 책을 찾지 못했어.\n다른 탭이나 기준 책으로 찾아볼까?',
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.7, color: AppColors.inkDeep))),
+              if (_shelf != null && _base == null) Padding(padding: const EdgeInsets.symmetric(vertical: 24),
                 child: OutlinedButton(onPressed: _chooseOther, child: const Text('첫 기준 책 고르기'))),
+              if (_base != null && _result != null) Padding(padding: const EdgeInsets.only(top: 18),
+                child: Center(child: OutlinedButton.icon(key: const ValueKey('recommend-more'),
+                  onPressed: busy ? null : () => _loadRecommendations(fresh: true),
+                  icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('다른 책 추천받기')))),
             ],
             const SizedBox(height: 18),
             const Center(child: Text('도서 정보 제공: Daum 검색 · Kakao',
@@ -620,59 +487,135 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   }
 }
 
+/// 작성: 2026-12-01 15:35 · 박건준
+/// 함수: showRecommendationBookSheet
+/// 목적: 추천 이유 시트를 띄운다(피그마 03). 고른 반응을 돌려준다.
+/// 인자: context — 창을 띄울 위치
+///       uid — 사용자 id
+///       recommendationId — 추천 이력 id
+///       item — 추천 책
+///       referenceTitle — 기준 책 제목(없으면 빈 글)
+///       initiallyAdded — 이미 서재에 있는 책이면 true
+///       repository — 반응 저장소(테스트에서만 넘긴다)
+///       shelf — 서재 저장소(테스트에서만 넘긴다)
+/// 반환: 반응. 아무것도 고르지 않고 닫으면 null
+Future<RecommendationReaction?> showRecommendationBookSheet(BuildContext context, {required String uid,
+    required String recommendationId, required RecommendedBook item, String referenceTitle = '', bool initiallyAdded = false,
+    RecommendationRepository? repository, ShelfRepository? shelf}) =>
+  showModalBottomSheet<RecommendationReaction>(context: context, isScrollControlled: true, useSafeArea: true,
+    backgroundColor: AppColors.background, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    // → 로직 이동: RecommendationBookSheet()
+    builder: (_) => RecommendationBookSheet(uid: uid, recommendationId: recommendationId, item: item,
+      referenceTitle: referenceTitle, initiallyAdded: initiallyAdded, repository: repository, shelf: shelf));
+
 /// 작성: 기존 개발팀
-/// 클래스: _RecommendationBookSheet
-/// 목적: 추천 책 자세히 보기 창(표지·제목·저자·기준 책, 개굴이 추천 이유, 책
-///       소개, 등록 버튼).
-class _RecommendationBookSheet extends StatefulWidget {
+/// 수정: 2026-12-01 15:35 · 박건준
+/// 클래스: RecommendationBookSheet
+/// 목적: 추천 이유 시트(표지·제목·저자·기준 책, 개굴이가 추천한 이유, 책
+///       소개, 버튼). 버튼은 셋이다.
+///       - 서재에 담기: 서재에 등록하고 반응 saved
+///       - 이미 읽었어요: "다 읽은 책으로 등록할까?"를 물어 등록하면 서재에
+///         다 읽음으로 넣는다. 반응 alreadyRead
+///       - 이 책 말고: 반응 notThis + 다음 추천에서 빼기(`recommendationBlocks`)
+///       책 소개는 카카오 값을 화면에만 보여 준다.
+class RecommendationBookSheet extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 함수: _RecommendationBookSheet
-  /// 목적: 자세히 보기 창을 만든다.
-  /// 인자: item — 추천 책
-  ///       initiallyAdded — 이미 등록한 책이면 true
-  ///       onRegister — 등록 함수
-  const _RecommendationBookSheet({required this.item, required this.initiallyAdded, required this.onRegister});
-  final ReferenceRecommendedBook item;
+  /// 수정: 2026-12-01 15:35 · 박건준
+  /// 함수: RecommendationBookSheet
+  /// 목적: 시트를 만든다.
+  /// 인자: uid — 사용자 id
+  ///       recommendationId — 추천 이력 id
+  ///       item — 추천 책
+  ///       referenceTitle — 기준 책 제목
+  ///       initiallyAdded — 이미 서재에 있으면 true
+  ///       repository — 반응 저장소(테스트에서만)
+  ///       shelf — 서재 저장소(테스트에서만)
+  const RecommendationBookSheet({super.key, required this.uid, required this.recommendationId, required this.item,
+    this.referenceTitle = '', this.initiallyAdded = false, this.repository, this.shelf});
+  final String uid, recommendationId, referenceTitle;
+  final RecommendedBook item;
   final bool initiallyAdded;
-  final Future<void> Function() onRegister;
+  final RecommendationRepository? repository;
+  final ShelfRepository? shelf;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
-  /// 목적: 등록 상태를 가진 `_RecommendationBookSheetState`를 만든다.
-  @override State<_RecommendationBookSheet> createState() => _RecommendationBookSheetState();
+  /// 목적: 진행 상태를 가진 `_RecommendationBookSheetState`를 만든다.
+  @override State<RecommendationBookSheet> createState() => _RecommendationBookSheetState();
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 15:35 · 박건준
 /// 클래스: _RecommendationBookSheetState
-/// 목적: 등록 진행·완료·오류를 관리한다.
-class _RecommendationBookSheetState extends State<_RecommendationBookSheet> {
-  /// 등록을 마쳤으면 true
-  late bool _added = widget.initiallyAdded;
+/// 목적: 반응 저장·등록 진행과 오류를 관리한다.
+class _RecommendationBookSheetState extends State<RecommendationBookSheet> {
+  /// 반응 저장소
+  late final RecommendationRepository _reactions = widget.repository ?? RecommendationRepository();
 
-  /// 등록 중이면 true(창을 닫지 못한다)
+  /// 서재 저장소
+  late final ShelfRepository _shelf = widget.shelf ?? ShelfRepository();
+
+  /// 저장 중이면 true(창을 닫지 못한다)
   bool _saving = false;
 
-  /// 등록 오류 문구
+  /// 오류 문구
   String? _error;
 
-  /// 작성: 기존 개발팀
-  /// 함수: _register
-  /// 목적: 책을 등록하고 결과를 보여 준다.
-  Future<void> _register() async {
-    if (_saving || _added) return;
+  /// 작성: 2026-12-01 15:35 · 박건준
+  /// 함수: _run
+  /// 목적: 반응 하나를 처리하고 결과를 돌려주며 창을 닫는다. 반응 기록 실패는
+  ///       등록을 막지 않는다(이력이 없는 경우 등).
+  /// 인자: reaction — 반응
+  ///       work — 반응 전에 할 일(등록 등). 없으면 null
+  Future<void> _run(RecommendationReaction reaction, [Future<void> Function()? work]) async {
+    if (_saving) return;
     setState(() { _saving = true; _error = null; });
-    try { await widget.onRegister(); if (mounted) setState(() => _added = true); }
-    catch (error) { if (mounted) setState(() => _error = ReadingApi.error(error)); }
-    finally { if (mounted) setState(() => _saving = false); }
+    try {
+      if (work != null) await work();
+      try {
+        // → 로직 이동: RecommendationRepository.react()
+        await _reactions.react(widget.uid, widget.recommendationId, widget.item, reaction);
+      } catch (_) {
+        // 다음 추천에서 빼기를 못 했으면 알린다
+        if (reaction == RecommendationReaction.notThis) rethrow;
+      }
+      if (mounted) Navigator.pop(context, reaction);
+    } catch (error) {
+      if (mounted) setState(() => _error = ReadingApi.error(error));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// 작성: 2026-12-01 15:35 · 박건준
+  /// 함수: _alreadyRead
+  /// 목적: "다 읽은 책으로 등록할까?"를 묻고, 등록하면 서재에 넣고 다 읽음으로
+  ///       바꾼다. 등록하지 않아도 반응(alreadyRead)은 남긴다.
+  Future<void> _alreadyRead() async {
+    final register = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('다 읽은 책으로 등록할까?'),
+      content: const Text('책장에 다 읽은 책으로 넣어 두면 다음 추천에서도 빠져.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('기록만 할게')),
+        TextButton(key: const ValueKey('already-read-register'), onPressed: () => Navigator.pop(c, true),
+            child: const Text('등록하기')),
+      ]));
+    if (register == null || !mounted) return;
+    await _run(RecommendationReaction.alreadyRead, register ? () async {
+      // → 로직 이동: ShelfRepository.register() / complete()
+      await _shelf.register(widget.uid, widget.item.book);
+      await _shelf.complete(widget.uid, widget.item.book.documentId);
+    } : null);
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 15:35 · 박건준
   /// 함수: build
-  /// 목적: 자세히 보기 내용과 아래 등록·닫기 버튼을 그린다.
+  /// 목적: 시트 내용과 아래 버튼(서재에 담기, 이미 읽었어요·이 책 말고)을
+  ///       그린다.
   @override Widget build(BuildContext context) {
     final item = widget.item, book = item.book;
-    return PopScope(canPop: !_saving, child: SizedBox(height: MediaQuery.sizeOf(context).height * .73,
+    return PopScope(canPop: !_saving, child: SizedBox(height: MediaQuery.sizeOf(context).height * .78,
       child: SafeArea(top: false, child: Column(children: [
         Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -687,9 +630,14 @@ class _RecommendationBookSheetState extends State<_RecommendationBookSheet> {
                   IconButton(tooltip: '닫기', onPressed: _saving ? null : () => Navigator.pop(context), icon: const Icon(Icons.close, size: 19)),
                 ]),
                 Text(book.author, style: const TextStyle(fontSize: 12, color: _muted)), const SizedBox(height: 10),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(color: const Color(0xFFF1EDCC), borderRadius: AppShapes.radiusCard),
-                  child: Text('📖 기준 · ${item.reference.title}', style: const TextStyle(fontSize: 10, color: AppColors.primary))),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  if (widget.referenceTitle.isNotEmpty) Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: const Color(0xFFF1EDCC), borderRadius: AppShapes.radiusCard),
+                    child: Text('📖 기준 · ${widget.referenceTitle}', style: const TextStyle(fontSize: 10, color: AppColors.primary))),
+                  if (item.seenBefore) Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: const Color(0xFFECEFDF), borderRadius: AppShapes.radiusCard),
+                    child: const Text('전에 추천했던 책', style: TextStyle(fontSize: 10, color: AppColors.primary))),
+                ]),
               ])),
             ]),
             const SizedBox(height: 22),
@@ -713,10 +661,23 @@ class _RecommendationBookSheetState extends State<_RecommendationBookSheet> {
             if (_error != null) Padding(padding: const EdgeInsets.only(top: 14),
               child: Text(_error!, style: const TextStyle(fontSize: 12, color: Color(0xFFB0553C)))),
           ]))),
-        Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 20), child: SizedBox(width: double.infinity,
-          child: FilledButton(onPressed: _saving ? null : _added ? () => Navigator.pop(context) : _register,
+        // 아래 버튼: 서재 담기, 이미 읽음, 이 책 말고
+        Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 20), child: Column(children: [
+          SizedBox(width: double.infinity, child: FilledButton(key: const ValueKey('sheet-save'),
+            onPressed: _saving ? null : widget.initiallyAdded ? () => Navigator.pop(context)
+              // → 로직 이동: ShelfRepository.register()
+              : () => _run(RecommendationReaction.saved, () async { await _shelf.register(widget.uid, book); }),
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(48)),
-            child: Text(_saving ? '등록하는 중…' : _added ? '책장에 등록했어 · 닫기' : '책 등록하기')))),
+            child: Text(_saving ? '저장하는 중…' : widget.initiallyAdded ? '이미 책장에 있어 · 닫기' : '서재에 담기'))),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: OutlinedButton(key: const ValueKey('sheet-already-read'),
+              onPressed: _saving ? null : _alreadyRead, child: const Text('이미 읽었어요'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(key: const ValueKey('sheet-not-this'),
+              onPressed: _saving ? null : () => _run(RecommendationReaction.notThis), child: const Text('이 책 말고'))),
+          ]),
+        ])),
       ]))));
   }
 }

@@ -1,6 +1,5 @@
 import 'dart:async';
 import '../recommendation/book_recommendation_page.dart';
-import '../../core/data/reading_history.dart';
 import '../archive/archive_dashboard.dart';
 import '../archive/archive_book_style.dart';
 import 'home_recommendation_cards.dart';
@@ -13,7 +12,7 @@ import '../library/shelf_repository.dart';
 import '../profile/profile_photo.dart';
 import 'first_book_home.dart';
 import 'story_start_sheet.dart';
-import '../recipe/recipe_pot_page.dart';
+import '../recipe/recipe_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../story/book_card_page.dart';
@@ -199,7 +198,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 14:33 · 박건준
+  /// 수정: 2026-12-01 15:27 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 인사말(쪽 표현 없음),
   ///       지금 읽는 책(읽는 중인 책 중 가장 최근, 없으면 가장 최근 책), 도서
@@ -212,8 +211,8 @@ class _ReadingHubState extends State<ReadingHub> {
       return FirstBookHome(
       name: FirebaseAuth.instance.currentUser?.displayName ?? '', today: DateTime.now(),
       onRegister: widget.onFirstRegister ?? widget.onRegister,
-      // → 로직 이동: openRecipePot()
-      onRecommend: () => openRecipePot(context, uid: widget.uid!),
+      // → 로직 이동: openRecipe()
+      onRecommend: () => openRecipe(context, uid: widget.uid!),
     );
     }
     final reading = books.where((b) => b.data()['status'] == 'reading').toList();
@@ -254,15 +253,12 @@ class _ReadingHubState extends State<ReadingHub> {
               fontWeight: FontWeight.w700, color: AppColors.ink))),
       // 도서 추천 카드: 취향 저격, AI 도서 레시피
       HomeRecommendationCards(onTaste: () {
-        final history = ReadingHistory.merge(
-            reviews: reviews.map((d) => HistoryDocument(d.id, dailyEntryAsStory(d.data()))).toList(),
-            shelf: books.map((d) => HistoryDocument(d.id, d.data())).toList());
-        // → 로직 이동: BookRecommendationPage()
+        // → 로직 이동: BookRecommendationPage()(서버 추천)
         Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-            BookRecommendationPage(uid: widget.uid!, history: history)));
+            BookRecommendationPage(uid: widget.uid!)));
       }, onRecipe: () {
-        // → 로직 이동: openRecipePot()
-        openRecipePot(context, uid: widget.uid!);
+        // → 로직 이동: openRecipe()
+        openRecipe(context, uid: widget.uid!);
       }),
       const SizedBox(height: 8),
       // 내 책장 제목과 전체 보기
