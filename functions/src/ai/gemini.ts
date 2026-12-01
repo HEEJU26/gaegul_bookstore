@@ -4,13 +4,64 @@ import { AI_TIMEOUT_MS } from '../core/limits';
 
 /**
  * 작성: 2026-11-30 14:57 · 박건준
+ * 수정: 2026-12-02 08:16 · 박건준
  * 클래스: AiUsage
- * 목적: AI 호출 한 번의 토큰 사용량(숫자만).
+ * 목적: AI 호출 한 번의 토큰 사용량(숫자만). `thoughtTokens`는 생각 모델의
+ *       생각 토큰(출력 값으로 청구된다). `totalTokens`에 들어 있다.
  */
 export interface AiUsage {
   promptTokens: number;
   outputTokens: number;
+  thoughtTokens?: number;
   totalTokens: number;
+}
+
+/**
+ * 작성: 2026-12-02 08:16 · 박건준
+ * 변수: ThinkingLevel
+ * 목적: 생각 모델의 생각 수준. Gemini 3.8 Flash는 low·medium·high를 받고
+ *       minimal은 받지 않는다(2026-12-02 실제 호출로 확인).
+ */
+export type ThinkingLevel = 'low' | 'medium' | 'high';
+
+/**
+ * 작성: 2026-12-02 08:16 · 박건준
+ * 함수: parseModelSpec
+ * 목적: 모델 매개변수 값 "모델[@생각 수준]"을 나눈다(예: gemini-3.8-flash@low).
+ *       생각 수준을 모델 값에 함께 두어, 부르는 쪽은 문자열 하나만 넘긴다.
+ * 인자: spec — 매개변수 값
+ * 반환: 모델 이름과 생각 수준(없으면 null)
+ */
+export function parseModelSpec(spec: string): { model: string; thinking: ThinkingLevel | null } {
+  const [model, level] = spec.trim().split('@');
+  const thinking = level === 'low' || level === 'medium' || level === 'high' ? level : null;
+  return { model, thinking };
+}
+
+/**
+ * 작성: 2026-12-02 08:16 · 박건준
+ * 함수: isThinkingModel
+ * 목적: 생각 수준을 받는(예전 샘플링 값을 넣지 않는) 모델인지 본다.
+ *       Gemini 3.8 이후 Flash·Pro 계열이다.
+ * 인자: model — 모델 이름
+ */
+export const isThinkingModel = (model: string): boolean => /^gemini-(3\.(8|9)|[4-9])/u.test(model);
+
+/**
+ * 작성: 2026-12-02 08:16 · 박건준
+ * 함수: modelConfig
+ * 목적: 모델별 생성 설정.
+ *       - 생각 모델(3.8~): `temperature` 같은 예전 샘플링 값을 넣지 않고
+ *         `thinkingConfig.thinkingLevel`을 넣는다(값이 없으면 low)
+ *       - 예전 모델(3.5 등): 지금처럼 `temperature` 0.2
+ * 인자: model — 모델 이름
+ *       thinking — 생각 수준(없으면 null)
+ * 반환: generateContent의 config에 합칠 값
+ * 근거: 표준 — Gemini 3.8 이관 안내("샘플링 값을 넣지 않는다", thinkingLevel)
+ */
+export function modelConfig(model: string, thinking: ThinkingLevel | null): Record<string, unknown> {
+  if (!isThinkingModel(model)) return { temperature: 0.2 };
+  return { thinkingConfig: { thinkingLevel: (thinking ?? 'low').toUpperCase() } };
 }
 
 /**
@@ -95,14 +146,17 @@ export function toAiError(error: unknown): AiError {
 
 /**
  * 작성: 2026-11-30 14:57 · 박건준
+ * 수정: 2026-12-02 08:16 · 박건준
  * 함수: logUsage
- * 목적: 토큰 사용량을 숫자만 로그로 남긴다(입력·출력 글은 남기지 않는다).
+ * 목적: 토큰 사용량(생각 토큰 포함)과 걸린 시간을 숫자만 로그로 남긴다(입력·
+ *       출력 글은 남기지 않는다).
  * 인자: model — 모델 이름
  *       purpose — 호출 목적
  *       usage — 사용량
+ *       extra — 생각 수준·걸린 시간
  */
-function logUsage(model: string, purpose: string, usage: AiUsage): void {
-  logger.info('ai usage', { model, purpose, ...usage });
+function logUsage(model: string, purpose: string, usage: AiUsage, extra: Record<string, unknown> = {}): void {
+  logger.info('ai usage', { model, purpose, ...usage, ...extra });
 }
 
 /**
@@ -118,12 +172,13 @@ const AI_RETRY = { attempts: 3, initialDelay: 1, maxDelay: 4, httpStatusCodes: [
 
 /**
  * 작성: 2026-11-30 14:57 · 박건준
- * 수정: 2026-11-30 21:22 · 박건준
+ * 수정: 2026-12-02 08:16 · 박건준
  * 함수: vertexClient
  * 목적: Vertex AI(Agent Platform) 방식의 `@google/genai` 클라이언트로
  *       `AiClient`를 만든다. 인증은 함수의 서비스 계정(ADC), 위치는
  *       `global`, 호출마다 시간 제한 90초, 실패하면 `AI_RETRY`대로 다시
- *       부른다.
+ *       부른다. 모델 값은 "모델[@생각 수준]"이고 모델별 설정(`modelConfig`)을
+ *       쓴다.
  * 인자: project — Google Cloud 프로젝트 id. 없으면 실행 환경 값
  * 반환: AI 클라이언트
  * 근거: 기획 — 06단계 결정 "`@google/genai`를 Vertex AI 방식으로, 위치 global"
@@ -132,19 +187,24 @@ export function vertexClient(project = process.env.GCLOUD_PROJECT ?? process.env
   const ai = new GoogleGenAI({ vertexai: true, project, location: 'global',
     httpOptions: { timeout: AI_TIMEOUT_MS, retryOptions: AI_RETRY } });
 
-  /** 생성 요청 하나를 보내고 글·출처·사용량을 꺼낸다 */
-  async function generate(model: string, prompt: string, purpose: string,
+  /** 생성 요청 하나를 보내고 글·출처·사용량을 꺼낸다(spec: "모델[@생각 수준]") */
+  async function generate(spec: string, prompt: string, purpose: string,
       config: Record<string, unknown>): Promise<AiResult> {
+    const { model, thinking } = parseModelSpec(spec);
+    const started = Date.now();
     try {
       // → 외부 API: Vertex AI Gemini
-      const response = await ai.models.generateContent({ model, contents: prompt, config });
+      const response = await ai.models.generateContent({ model, contents: prompt,
+        config: { ...config, ...modelConfig(model, thinking) } });
       const meta = response.usageMetadata;
       const usage: AiUsage = {
         promptTokens: meta?.promptTokenCount ?? 0,
         outputTokens: meta?.candidatesTokenCount ?? 0,
+        thoughtTokens: meta?.thoughtsTokenCount ?? 0,
         totalTokens: meta?.totalTokenCount ?? 0,
       };
-      logUsage(model, purpose, usage);
+      logUsage(model, purpose, usage, { thinking: isThinkingModel(model) ? thinking ?? 'low' : null,
+        ms: Date.now() - started });
       const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
       const sources = [...new Set(chunks.map((c) => c.web?.uri).filter((u): u is string => !!u))].slice(0, 5);
       return { text: response.text ?? '', sources, usage };
@@ -154,11 +214,11 @@ export function vertexClient(project = process.env.GCLOUD_PROJECT ?? process.env
   }
 
   return {
-    searchText: (model, prompt) => generate(model, prompt, 'search',
-      { tools: [{ googleSearch: {} }], temperature: 0.2 }),
+    searchText: (model, prompt) => generate(model, prompt, 'search', { tools: [{ googleSearch: {} }] }),
     json: (model, prompt, schema) => generate(model, prompt, 'json',
-      { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0.2 }),
-    embed: async (model, text, dimensions, taskType = 'RETRIEVAL_DOCUMENT') => {
+      { responseMimeType: 'application/json', responseJsonSchema: schema }),
+    embed: async (spec, text, dimensions, taskType = 'RETRIEVAL_DOCUMENT') => {
+      const { model } = parseModelSpec(spec);
       try {
         // → 외부 API: Vertex AI 임베딩
         const response = await ai.models.embedContent({ model, contents: text,
