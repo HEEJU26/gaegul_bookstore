@@ -3,7 +3,9 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gaegulbook/features/archive/archive_book_style.dart';
 import 'package:gaegulbook/features/archive/archive_dashboard.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 작성: 2026-12-02 01:10 · 박건준
 /// 클래스: _FakeUser
@@ -46,29 +48,47 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-02 01:10 · 박건준
+/// 수정: 2026-12-02 01:19 · 박건준
 /// 함수: main
-/// 목적: 기록 보관소 화면을 확인한다(검색창 키보드 유지).
+/// 목적: 기록 보관소 화면을 확인한다(검색창 키보드 유지, 바깥 스크롤 하나,
+///       표지·책등 보기 전환과 저장, 정렬, 책 12권).
 void main() {
   late FakeFirebaseFirestore db;
 
-  setUp(() => db = FakeFirebaseFirestore());
+  setUp(() {
+    db = FakeFirebaseFirestore();
+    SharedPreferences.setMockInitialValues({});
+  });
 
-  /// 서재 책 n권을 넣고 기록 보관소를 띄운다(360×740)
-  Future<void> open(WidgetTester tester, {int books = 3}) async {
+  /// 서재 책 n권(짝수는 읽는 중, 홀수는 다 읽음)을 넣고 기록 보관소를 띄운다(360×740)
+  Future<void> open(WidgetTester tester, {int books = 3, Map<int, String> titles = const {},
+      Map<String, DateTime> talks = const {}, Key? key}) async {
     tester.view.physicalSize = const Size(1080, 2220);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     for (var i = 0; i < books; i++) {
-      await db.doc('users/u1/books/b$i').set({'title': '책 ${String.fromCharCode(0xAC00 + i)}', 'author': '저자 $i',
+      await db.doc('users/u1/books/b$i').set({'title': titles[i] ?? '책 $i', 'author': '저자 $i',
         'status': i.isEven ? 'reading' : 'completed', 'registeredAt': Timestamp.fromMillisecondsSinceEpoch(1000 * i),
         if (i.isOdd) 'completedAt': Timestamp.fromDate(DateTime(2026, 11, 1 + i))});
     }
+    for (final MapEntry(:key, :value) in talks.entries) {
+      await db.doc('users/u1/dailyEntries/e_$key').set({'bookId': key, 'status': 'ready', 'updatedAt': Timestamp.fromDate(value)});
+    }
     final docs = (await db.collection('users/u1/books').get()).docs;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ArchiveDashboard(uid: 'u1', books: docs, reviews: const [],
-      onOpenBook: (_) {}, auth: _FakeAuth(_FakeUser('u1')),
+    final reviews = (await db.collection('users/u1/dailyEntries').get()).docs;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ArchiveDashboard(key: key, uid: 'u1', books: docs,
+      reviews: reviews, onOpenBook: (_) {}, auth: _FakeAuth(_FakeUser('u1')),
       bookCards: db.collection('users/u1/bookCards').snapshots()))));
     await tester.pumpAndSettle();
   }
+
+  /// 화면 왼쪽 위부터 읽는 순서로 보이는 표지 id
+  List<String> coverOrder(WidgetTester tester, List<String> ids) => ids
+    ..sort((a, b) {
+      final pa = tester.getTopLeft(find.byKey(ValueKey('archive-cover-$a')));
+      final pb = tester.getTopLeft(find.byKey(ValueKey('archive-cover-$b')));
+      return pa.dy == pb.dy ? pa.dx.compareTo(pb.dx) : pa.dy.compareTo(pb.dy);
+    });
 
   Finder field() => find.descendant(of: find.byKey(const ValueKey('archive-search')), matching: find.byType(EditableText));
 
@@ -90,5 +110,56 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('책장은 표지 보기가 기본이고, 책등으로 바꾸면 기기에 저장돼 다시 열어도 책등이다', (tester) async {
+    await open(tester);
+    expect(find.byKey(const ValueKey('archive-cover-b0')), findsOneWidget);
+    expect(find.byType(ArchiveBookSpine), findsNothing);
+    await tester.tap(find.text('책등'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArchiveBookSpine), findsWidgets);
+    expect(find.byKey(const ValueKey('archive-cover-b0')), findsNothing);
+    expect((await SharedPreferences.getInstance()).getString('archive_shelf_view'), 'spines');
+    // 새로 연 화면도 책등으로 시작한다
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, key: const ValueKey('again'));
+    expect(find.byType(ArchiveBookSpine), findsWidgets);
+    expect(find.byKey(const ValueKey('archive-cover-b0')), findsNothing);
+  });
+
+  testWidgets('정렬: 최근 읽은 순(마지막 대화 → 등록일)과 제목 순이 표지 보기에 적용된다', (tester) async {
+    // 읽는 중: b0(다, 가장 먼저 등록), b2(가), b4(나, 가장 늦게 등록). b0은 어제 이야기했다
+    await open(tester, books: 5, titles: {0: '다', 2: '가', 4: '나'}, talks: {'b0': DateTime(2026, 12, 1)});
+    expect(coverOrder(tester, ['b0', 'b2', 'b4']), ['b0', 'b4', 'b2']);
+    await tester.tap(find.byKey(const ValueKey('archive-sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('제목 순').last);
+    await tester.pumpAndSettle();
+    expect(coverOrder(tester, ['b0', 'b2', 'b4']), ['b2', 'b4', 'b0']);
+    // 검색도 표지 보기에 적용된다
+    await tester.tap(find.byTooltip('기록 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('archive-search')), '가');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('archive-cover-b2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('archive-cover-b0')), findsNothing);
+  });
+
+  testWidgets('책 12권: 바깥 스크롤 하나로 마지막 책까지 닿고, 안쪽 스크롤이 없다(표지·책등·이야기)', (tester) async {
+    await open(tester, books: 12);
+    expect(find.byType(Scrollable), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('archive-cover-b11')), 300,
+      scrollable: find.byType(Scrollable));
+    expect(find.byKey(const ValueKey('archive-cover-b11')).hitTestable(), findsOneWidget);
+    // 탭 줄은 위에 붙어 있다
+    expect(find.byKey(const ValueKey('archive-tab-1')).hitTestable(), findsOneWidget);
+    await tester.tap(find.text('책등'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Scrollable), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('archive-tab-1')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Scrollable), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
