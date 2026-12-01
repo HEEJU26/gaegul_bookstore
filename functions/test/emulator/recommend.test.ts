@@ -8,10 +8,12 @@ import { recommend, RecommendDeps, RecommendInput } from '../../src/recommend/se
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-12-01 15:15 · 박건준
+// 수정: 2026-12-01 19:45 · 박건준
 // 목적: 책 추천(recommend)을 확인한다. 지어낸 책 버림, 책장·읽음·제외·"이 책
 //       말고" 거르기, 3권 미만 재요청, dossier 보완 최대 2권, 카카오 소개가
-//       AI 입력에 없음, 같은 작가 탭 AI 미사용, seenBefore, 같은 requestId.
-//       카카오와 AI는 가짜다. 책 정보는 테스트용이다.
+//       AI 입력에 없음, 같은 작가 탭 AI 미사용, seenBefore, 같은 requestId,
+//       가입 추천(성향 문장·3권·실패 때 규칙 문장, 성별·연령대가 AI 입력에
+//       없음). 카카오와 AI는 가짜다. 책 정보는 테스트용이다.
 
 const UID = 'user-recommend';
 const BASE_ISBN = '9788936433598';
@@ -48,8 +50,8 @@ function fakeSearch(calls: KakaoSearchInput[] = []) {
   };
 }
 
-/** 가짜 AI. rounds[n]은 n번째 추천 호출이 돌려줄 책(제목·저자) */
-function fakeAi(rounds: [string, string][][]) {
+/** 가짜 AI. rounds[n]은 n번째 추천 호출이 돌려줄 책(제목·저자), summary는 가입 추천 성향 문장 */
+function fakeAi(rounds: [string, string][][], summary?: string) {
   const prompts: string[] = [];
   const usage = { promptTokens: 1, outputTokens: 1, totalTokens: 2 };
   let n = 0;
@@ -63,7 +65,7 @@ function fakeAi(rounds: [string, string][][]) {
         return { text: JSON.stringify({ reasons: ids.map((id) => ({ id, reason: `비슷한 주제의 책이야 ${id}` })) }), sources: [], usage };
       }
       const books = (rounds[n++] ?? []).map(([title, author]) => ({ title, author, reason: `${title}을(를) 추천해` }));
-      return { text: JSON.stringify({ books }), sources: [], usage };
+      return { text: JSON.stringify({ books, ...(summary === undefined ? {} : { summary }) }), sources: [], usage };
     },
   };
   return { ai, prompts, calls: () => n };
@@ -84,7 +86,9 @@ describe('책 추천', () => {
   beforeEach(async () => {
     await resetFirestore();
     const db = getFirestore();
-    await db.doc(`users/${UID}`).set({ nickname: '테스트', genres: ['소설'], topics: ['위로와 공감'] });
+    // 성별·연령대(profile)는 AI 입력에 들어가면 안 된다(가입 추천 테스트가 확인한다)
+    await db.doc(`users/${UID}`).set({ nickname: '테스트', taste: { emotions: ['편안해요'], interests: ['소설'] },
+      profile: { gender: 'PROFILE_GENDER', ageBand: 'PROFILE_AGE' } });
     await db.doc(`users/${UID}/books/b_veg`).set({ bookId: BASE_ISBN, title: '채식주의자', author: '한강', status: 'completed',
       contents: 'SHELF_KAKAO_CONTENTS' });
   });
@@ -202,6 +206,38 @@ describe('책 추천', () => {
     expect(() => validateRecommend({ mode: 'recipe', chips: { kinds: [] } })).toThrow('책 종류');
     expect(validateRecommend({ mode: 'taste', tab: 'similar', base: { title: '데미안', author: '헤세', isbn: '9788937460449' } }))
       .toMatchObject({ base: { title: '데미안', isbn: '9788937460449' } });
-    expect(validateRecommend({ mode: 'signup' }).mode).toBe('signup'); // 12단계 자리
+    expect(() => validateRecommend({ mode: 'signup' })).toThrow('요즘 감정');
+    expect(() => validateRecommend({ mode: 'signup', signup: { emotions: Array(10).fill('행복해요') } })).toThrow();
+    expect(() => validateRecommend({ mode: 'signup', signup: { interests: ['시', 3] } })).toThrow('관심 분야');
+    expect(validateRecommend({ mode: 'signup', signup: { emotions: ['외로워요'], interests: ['시'] } }))
+      .toMatchObject({ mode: 'signup', signup: { emotions: ['외로워요'], interests: ['시'] } });
+  });
+
+  it('가입 추천은 고른 감정·관심 분야로 성향 문장과 3권을 만들고, 성별·연령대는 AI에 넣지 않는다', async () => {
+    const summary = "당신은 '누군가와 마음을 나누고 싶은 마음'을 가지고 있어요.";
+    const { ai, prompts } = fakeAi([[['아몬드', '손원평'], ['파친코', '이민진'], ['불편한 편의점', '김호연'], ['데미안', '헤르만 헤세']]],
+      summary);
+    const out = await recommend(UID, rid(), { mode: 'signup', excludeKeys: [],
+      signup: { emotions: ['외로워요'], interests: ['소설', '에세이'] } }, deps(ai));
+    expect(out.summary).toBe(summary);
+    expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코', '불편한 편의점']);
+    expect(prompts[0]).toContain('"emotions":["외로워요"]');
+    expect(prompts[0]).toContain('summary');
+    for (const p of prompts) {
+      expect(p).not.toContain('PROFILE_GENDER');
+      expect(p).not.toContain('PROFILE_AGE');
+    }
+    const history = await readDoc(`users/${UID}/recommendations/${out.id}`);
+    expect(history).toMatchObject({ mode: 'signup', summary, input: { signup: { emotions: ['외로워요'] } } });
+    expect(history?.results).toHaveLength(3);
+  });
+
+  it('가입 추천이 3권 미만이면 한 번 더 부르고, 성향 문장이 틀리면 규칙 문장을 쓴다', async () => {
+    const { ai, calls } = fakeAi([[['아몬드', '손원평'], ['없는 책 제목', '지어낸 작가']], [['파친코', '이민진']]], '어떤 책 좋아해?');
+    const out = await recommend(UID, rid(), { mode: 'signup', excludeKeys: [],
+      signup: { emotions: ['조금 지쳤어요'], interests: ['에세이'] } }, deps(ai));
+    expect(calls()).toBe(2);
+    expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코']);
+    expect(out.summary).toBe("당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요. 에세이 책에서 그 마음을 채워 봐요.");
   });
 });

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { isSpecialEdition, sameWork, splitAuthors, workTitleKey } from '../../src/recommend/edition';
-import { parseSuggestions, recommendPrompt } from '../../src/recommend/prompts/recommend';
+import { parseSuggestions, parseSummary, recommendPrompt, ruleSummary } from '../../src/recommend/prompts/recommend';
 import { isbnOf, verifySuggestion } from '../../src/recommend/service';
 
 // 작성: 2026-12-01 15:15 · 박건준
-// 목적: 추천 판본 규칙(앱에서 옮긴 것), AI 출력 읽기, 프롬프트 자료를 확인한다.
+// 수정: 2026-12-01 19:45 · 박건준
+// 목적: 추천 판본 규칙(앱에서 옮긴 것), AI 출력 읽기, 프롬프트 자료, 가입 추천
+//       성향 문장(AI 문장 검사·규칙 문장)을 확인한다.
 
 describe('판본 규칙', () => {
   it('특별판·묶음은 추천하지 않는다(보통 판본·부제는 그대로)', () => {
@@ -49,9 +51,26 @@ describe('AI 출력과 프롬프트', () => {
 
   it('프롬프트 자료는 기준 책 제목·저자·dossier 값, 취향, 제외 목록뿐이다', () => {
     const prompt = recommendPrompt({ mode: 'taste', base: { title: '채식주의자', author: '한강', intro: '소개', themes: ['폭력'], moods: [] },
-      taste: { genres: ['소설'], topics: [] }, exclude: [{ title: '아몬드', author: '손원평' }] }, { min: 5, max: 8 });
+      taste: { emotions: [], interests: ['소설'] }, exclude: [{ title: '아몬드', author: '손원평' }] }, { min: 5, max: 8 });
     expect(prompt).toContain('5~8권');
     expect(prompt).toContain('"제외":[{"title":"아몬드","author":"손원평"}]');
     expect(prompt).toContain('지어낸 제목');
+  });
+});
+
+describe('가입 추천 성향 문장', () => {
+  it('AI 문장은 120자 이하·물음표 없음·세 문장 이하일 때만 쓰고, 아니면 빈 글이다', () => {
+    const ok = "당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요. 에세이에서 쉬어 가요.";
+    expect(parseSummary(JSON.stringify({ summary: ok, books: [] }))).toBe(ok);
+    expect(parseSummary(JSON.stringify({ summary: '어떤 책이 좋아?' }))).toBe('');
+    expect(parseSummary(JSON.stringify({ summary: '가'.repeat(121) }))).toBe('');
+    expect(parseSummary(JSON.stringify({ summary: '   ' }))).toBe('');
+    expect(parseSummary('not json')).toBe('');
+  });
+
+  it('규칙 문장은 첫 감정과 관심 분야(기타 제외, 앞 두 개)로 만든다', () => {
+    expect(ruleSummary(['조금 지쳤어요', '외로워요'], ['에세이', '기타', '시', '철학']))
+      .toBe("당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요. 에세이·시 책에서 그 마음을 채워 봐요.");
+    expect(ruleSummary([], [])).toBe("당신은 '책과 천천히 친해지고 싶은 마음'을 가지고 있어요.");
   });
 });

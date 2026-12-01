@@ -6,8 +6,8 @@ import { isIsbn13 } from '../books/dossier';
 import { KakaoBook, KakaoSearchInput, KakaoSearchResult } from '../kakao/search';
 import { RECOMMEND_CONFIG, RecommendConfig } from './config';
 import { isSpecialEdition, sameWork, splitAuthors, textKey, WorkRef, workTitleKey } from './edition';
-import { KNN_REASON_SCHEMA, knnReasonPrompt, parseSuggestions, RECOMMEND_SCHEMA, RecommendContext,
-  recommendPrompt, Suggestion } from './prompts/recommend';
+import { KNN_REASON_SCHEMA, knnReasonPrompt, parseSuggestions, parseSummary, RECOMMEND_SCHEMA, RecommendContext,
+  recommendPrompt, ruleSummary, SIGNUP_SCHEMA, Suggestion } from './prompts/recommend';
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
@@ -40,10 +40,11 @@ export interface RecipeChips {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 클래스: RecommendInput
  * 목적: 검사를 마친 추천 입력.
- *       - mode: taste(취향 저격)·recipe(레시피). signup(가입 추천)은 12단계에서
- *         쓸 자리만 열어 두었다
+ *       - mode: taste(취향 저격)·recipe(레시피)·signup(가입 추천: 요즘 감정·관심
+ *         분야로 성향 문장과 첫 책 3권)
  *       - baseBookId: 기준 책(서재 책 문서 id). 서재에 없는 책(검색으로 고른
  *         책)이면 base(제목·저자·ISBN)
  *       - tab: sameAuthor(같은 작가)·similar(비슷한 장르)
@@ -55,6 +56,7 @@ export interface RecommendInput {
   base?: { title: string; author: string; isbn: string | null };
   tab?: 'sameAuthor' | 'similar';
   chips?: RecipeChips;
+  signup?: { emotions: string[]; interests: string[] };
   excludeKeys: string[];
 }
 
@@ -84,8 +86,10 @@ export interface RecommendedBook {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 클래스: RecommendOutput
- * 목적: 추천 결과(이력 id = 요청 id, 기준 책 제목·저자, 책, 안내).
+ * 목적: 추천 결과(이력 id = 요청 id, 기준 책 제목·저자, 책, 안내, 가입
+ *       추천의 성향 문장).
  */
 export interface RecommendOutput {
   id: string;
@@ -94,6 +98,7 @@ export interface RecommendOutput {
   base: { title: string; author: string } | null;
   books: RecommendedBook[];
   note: string | null;
+  summary?: string;
 }
 
 /**
@@ -108,6 +113,14 @@ export interface RecommendDeps {
   now: () => number;
   config?: RecommendConfig;
 }
+
+/**
+ * 작성: 2026-12-01 19:44 · 박건준
+ * 변수: SIGNUP_BOOKS
+ * 목적: 가입 추천 권수.
+ * 근거: 기획 — 최종기획서 6장 "취향 분석 결과 + 추천 3권"
+ */
+const SIGNUP_BOOKS = 3;
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
@@ -229,12 +242,13 @@ function excluded(book: RecommendedBook, ex: Exclusions, chosen: RecommendedBook
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 함수: loadUserData
  * 목적: 추천에 쓰는 사용자 자료를 읽는다.
  *       - 서재 책(제목·저자·ISBN·상태)
  *       - "이 책 말고" 모음(`recommendationBlocks`)
  *       - 최근 30일 추천 이력(이미 추천한 책 키, 책 키 → 제목·저자)
- *       - 가입 취향(관심 분야·책의 의미)
+ *       - 가입 취향(요즘 감정·관심 분야). 성별·연령대는 읽지 않는다
  * 인자: uid — 사용자 id
  *       now — 지금 시각(밀리초)
  *       config — 조정값
@@ -263,7 +277,9 @@ async function loadUserData(uid: string, now: number, config: RecommendConfig) {
     shelf,
     blocks: blocks.docs.map((d) => ({ key: d.id, title: text(d.get('title')), author: text(d.get('author')) })),
     seen,
-    taste: { genres: list(user.get('genres')), topics: list(user.get('topics')) },
+    // 가입 취향(12단계 taste.emotions·interests, 예전 문서는 topics·genres). 성별·연령대(profile)는 읽지 않는다
+    taste: { emotions: list(user.get('taste.emotions') ?? user.get('topics')),
+      interests: list(user.get('taste.interests') ?? user.get('genres')) },
   };
 }
 
@@ -312,6 +328,7 @@ async function claimRequest(uid: string, id: string, mode: string, now: number):
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 함수: rehydrate
  * 목적: 끝난 이력으로 결과를 다시 만든다(같은 requestId). AI는 부르지 않고
  *       ISBN으로 카카오 표시 값만 다시 찾는다. 못 찾으면 표시 값 없이 둔다.
@@ -335,7 +352,8 @@ async function rehydrate(id: string, data: FirebaseFirestore.DocumentData, deps:
       authors: splitAuthors(r.author), publisher: '', thumbnail: '', contents: '', url: '', reason: r.reason, source: r.source,
       seenBefore: false }), bookKey: r.bookKey, title: r.title, author: r.author, seenBefore: !!r.seenBefore };
   }));
-  return { id, mode: data.mode, tab: data.input?.tab ?? null, base: data.base ?? null, books, note: data.note ?? null };
+  return { id, mode: data.mode, tab: data.input?.tab ?? null, base: data.base ?? null, books, note: data.note ?? null,
+    ...(typeof data.summary === 'string' ? { summary: data.summary } : {}) };
 }
 
 /**
@@ -440,13 +458,14 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:01 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 함수: recommend
  * 목적: 추천을 만든다.
  *       1. 이력 문서를 요청 id로 잡는다(끝난 요청이면 다시 찾아 돌려준다)
  *       2. 사용자 자료(서재·"이 책 말고"·최근 이력·취향)와 기준 책(서재 문서 →
  *          dossier 소개·주제·분위기)을 읽고 거를 책을 모은다
- *       3. 같은 작가 탭: 카카오 저자 검색만
+ *       3. 같은 작가 탭: 카카오 저자 검색만. 가입 추천: 고른 감정·관심 분야로
+ *          성향 문장과 3권(dossier 보완 없음, 성향 문장이 틀리면 규칙 문장)
  *          그 밖: AI 제안 → 카카오 병렬 검증 → 거르기 → 3권 미만이면 앞 결과를
  *          제외에 더해 한 번 더 → dossier 보완(최대 2권)
  *       4. 최근 30일 안에 추천했던 책은 `seenBefore`
@@ -459,7 +478,7 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
  */
 export async function recommend(uid: string, id: string, input: RecommendInput, deps: RecommendDeps): Promise<RecommendOutput> {
   const config = deps.config ?? RECOMMEND_CONFIG;
-  if (input.mode === 'signup') throw new HttpsError('unimplemented', '가입 추천은 아직 준비 중이에요.');
+  const signup = input.mode === 'signup';
   const started = deps.now();
   const db = getFirestore();
   const done = await claimRequest(uid, id, input.mode, started);
@@ -491,6 +510,7 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
     let books: RecommendedBook[] = [];
     let tokens = 0, aiCalls = 0, suggested = 0, verified = 0;
     let note: string | null = null;
+    let summary = '';
     if (input.mode === 'taste' && input.tab === 'sameAuthor') {
       books = await sameAuthorBooks(base!, ex, deps);
       if (!books.length) note = '같은 작가의 다른 책을 찾지 못했어. 비슷한 장르로 찾아볼까?';
@@ -503,14 +523,16 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
         ...(input.mode === 'recipe' ? { recent: recent.map((b) => ({ title: b.title, author: b.author })),
           chips: { kinds: input.chips?.kinds ?? [], moods: input.chips?.moods ?? [], reasons: input.chips?.reasons ?? [],
             length: input.chips?.length ?? '보통' } } : {}),
-        taste: user.taste,
+        // 가입 추천은 이번에 고른 감정·관심 분야를 쓴다(아직 저장 전일 수 있다)
+        taste: signup ? { emotions: input.signup?.emotions ?? [], interests: input.signup?.interests ?? [] } : user.taste,
         exclude: ex.forAi,
       };
-      for (let round = 0; round < 2 && books.length < config.minResults; round++) {
-        const result = await deps.ai.json(deps.model, recommendPrompt(context, { min: config.aiMin, max: config.aiMax }),
-          RECOMMEND_SCHEMA);
+      const count = signup ? { min: SIGNUP_BOOKS, max: SIGNUP_BOOKS + 2 } : { min: config.aiMin, max: config.aiMax };
+      for (let round = 0; round < 2 && books.length < (signup ? SIGNUP_BOOKS : config.minResults); round++) {
+        const result = await deps.ai.json(deps.model, recommendPrompt(context, count), signup ? SIGNUP_SCHEMA : RECOMMEND_SCHEMA);
         aiCalls++;
         tokens += result.usage.totalTokens;
+        if (signup && !summary) summary = parseSummary(result.text);
         const suggestions = parseSuggestions(result.text, config.aiMax);
         suggested += suggestions.length;
         const docs = await Promise.all(suggestions.map((s) => verifySuggestion(s, deps)));
@@ -524,7 +546,7 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
         // 다음 차례에는 이번에 나온 책을 모두 제외에 넣는다(지어낸 책 포함)
         context.exclude = [...context.exclude, ...suggestions.map((s) => ({ title: s.title, author: s.author }))].slice(-60);
       }
-      if (baseDossier?.embedding?.length) {
+      if (!signup && baseDossier?.embedding?.length) {
         try {
           const knn = await knnBooks(base?.isbn ?? recent[0]?.isbn ?? null, baseDossier.embedding, context, ex, books, deps);
           books.push(...knn.books);
@@ -534,20 +556,22 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
         }
       }
       if (!books.length) note = '지금은 딱 맞는 책을 찾지 못했어. 다른 책 추천받기를 눌러 볼래?';
+      if (signup && !summary) summary = ruleSummary(input.signup?.emotions ?? [], input.signup?.interests ?? []);
     }
-    books = books.slice(0, config.maxResults).map((b) => ({ ...b, seenBefore: user.seen.has(b.bookKey) }));
+    books = books.slice(0, signup ? SIGNUP_BOOKS : config.maxResults).map((b) => ({ ...b, seenBefore: user.seen.has(b.bookKey) }));
     const stamp = Timestamp.fromMillis(deps.now());
     await ref.set({ mode: input.mode, status: 'done', startedAt: FieldValue.delete(),
       input: { ...(input.baseBookId ? { baseBookId: input.baseBookId } : {}), ...(input.tab ? { tab: input.tab } : {}),
-        ...(input.mode === 'recipe' && input.chips ? { chips: input.chips } : {}) },
+        ...(input.mode === 'recipe' && input.chips ? { chips: input.chips } : {}),
+        ...(signup && input.signup ? { signup: input.signup } : {}) },
       base: base ? { title: base.title, author: base.author } : null,
       results: books.map((b) => ({ bookKey: b.bookKey, title: b.title, author: b.author, reason: b.reason, source: b.source,
         seenBefore: b.seenBefore })),
-      reactions: {}, note, updatedAt: stamp }, { merge: true });
+      reactions: {}, note, ...(signup ? { summary } : {}), updatedAt: stamp }, { merge: true });
     logger.info('recommend', { uid: uid.slice(0, 6), mode: input.mode, tab: input.tab ?? null, aiCalls, suggested, verified,
       results: books.length, knn: books.filter((b) => b.source === 'knn').length, tokens, ms: deps.now() - started });
     return { id, mode: input.mode, tab: input.tab ?? null, base: base ? { title: base.title, author: base.author } : null,
-      books, note };
+      books, note, ...(signup ? { summary } : {}) };
   } catch (error) {
     await ref.delete().catch(() => undefined); // 실패하면 같은 요청 id로 다시 시도할 수 있게
     throw error;

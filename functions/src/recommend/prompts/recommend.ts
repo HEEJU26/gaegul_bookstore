@@ -11,20 +11,22 @@
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 클래스: RecommendContext
  * 목적: 추천 프롬프트에 넣는 자료.
  *       - base: 기준 책(제목·저자, dossier 소개·주제·분위기)
  *       - recent: 레시피의 최근 읽은 책 칩(제목·저자)
  *       - chips: 레시피 칩 값(책 종류·분위기·읽고 싶은 이유·분량)
- *       - taste: 가입 때 고른 관심 분야·책의 의미
+ *       - taste: 가입 때 고른 요즘 감정·관심 분야(성별·연령대는 넣지 않는다)
  *       - exclude: 추천하면 안 되는 책(제목·저자)
+ *       - signup: 가입 추천이면 true(성향 문장도 함께 쓴다)
  */
 export interface RecommendContext {
-  mode: 'taste' | 'recipe';
+  mode: 'taste' | 'recipe' | 'signup';
   base?: { title: string; author: string; intro?: string; themes?: string[]; moods?: string[] };
   recent?: { title: string; author: string }[];
   chips?: { kinds: string[]; moods: string[]; reasons: string[]; length: string };
-  taste: { genres: string[]; topics: string[] };
+  taste: { emotions: string[]; interests: string[] };
   exclude: { title: string; author: string }[];
 }
 
@@ -45,6 +47,7 @@ const RECOMMEND_RULES = `너는 독서 앱 개굴책방의 개굴이야. 사용�
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 함수: recommendPrompt
  * 목적: 추천 프롬프트를 만든다. 취향 저격은 기준 책과 비슷한 결의 다른 작가
  *       책, 레시피는 고른 재료에 맞는 책을 요청한다.
@@ -55,7 +58,10 @@ const RECOMMEND_RULES = `너는 독서 앱 개굴책방의 개굴이야. 사용�
 export function recommendPrompt(context: RecommendContext, count: { min: number; max: number }): string {
   const ask = context.mode === 'taste'
     ? `[기준 책]과 주제·분위기·장르가 비슷한 다른 작가의 책을 ${count.min}~${count.max}권 추천해. 기준 책 작가의 책은 빼.`
-    : `사용자가 고른 [재료](책 종류·분위기·읽고 싶은 이유·분량)에 맞는 책을 ${count.min}~${count.max}권 추천해. 책 종류는 꼭 맞추고, 분위기나 이유 중 하나 이상은 맞아야 해. [최근 읽은 책]은 결과 취향만 참고하고 그 책 자체는 빼.`;
+    : context.mode === 'signup'
+      ? `방금 가입한 사용자의 [사용자 취향](요즘 감정·관심 분야)으로 첫 책을 ${count.min}~${count.max}권 추천해. 관심 분야에서 고르고, 요즘 감정에 어울리는 책을 먼저 놓아. 처음 읽기에 부담 없는 책이 좋아.
+summary는 그 취향으로 본 독서 성향 1~2문장(80자 이내)이야. 첫 문장은 "당신은 '…'을 가지고 있어요"처럼 써. 진단하거나 단정하지 말고 따뜻하게 써.`
+      : `사용자가 고른 [재료](책 종류·분위기·읽고 싶은 이유·분량)에 맞는 책을 ${count.min}~${count.max}권 추천해. 책 종류는 꼭 맞추고, 분위기나 이유 중 하나 이상은 맞아야 해. [최근 읽은 책]은 결과 취향만 참고하고 그 책 자체는 빼.`;
   const data: Record<string, unknown> = {
     ...(context.base ? { '기준 책': context.base } : {}),
     ...(context.recent?.length ? { '최근 읽은 책': context.recent } : {}),
@@ -63,7 +69,8 @@ export function recommendPrompt(context: RecommendContext, count: { min: number;
     '사용자 취향': context.taste,
     '제외': context.exclude,
   };
-  return `${RECOMMEND_RULES}\n\n${ask}\n출력은 books(title, author, reason) JSON이야.\n\n[자료]\n${JSON.stringify(data)}`;
+  const output = context.mode === 'signup' ? 'summary, books(title, author, reason)' : 'books(title, author, reason)';
+  return `${RECOMMEND_RULES}\n\n${ask}\n출력은 ${output} JSON이야.\n\n[자료]\n${JSON.stringify(data)}`;
 }
 
 /**
@@ -84,8 +91,8 @@ export function knnReasonPrompt(context: RecommendContext,
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 변수: RECOMMEND_SCHEMA, KNN_REASON_SCHEMA
- * 목적: 추천·보완 이유 출력 스키마.
+ * 변수: RECOMMEND_SCHEMA, SIGNUP_SCHEMA, KNN_REASON_SCHEMA
+ * 목적: 추천·가입 추천(성향 문장 포함)·보완 이유 출력 스키마.
  */
 export const RECOMMEND_SCHEMA = {
   type: 'object',
@@ -93,6 +100,11 @@ export const RECOMMEND_SCHEMA = {
     properties: { title: { type: 'string' }, author: { type: 'string' }, reason: { type: 'string' } },
     required: ['title', 'author', 'reason'] } } },
   required: ['books'],
+};
+export const SIGNUP_SCHEMA = {
+  type: 'object',
+  properties: { summary: { type: 'string' }, books: RECOMMEND_SCHEMA.properties.books },
+  required: ['summary', 'books'],
 };
 export const KNN_REASON_SCHEMA = {
   type: 'object',
@@ -141,4 +153,52 @@ export function parseSuggestions(raw: string, max: number): Suggestion[] {
     if (out.length >= max) break;
   }
   return out;
+}
+
+/**
+ * 작성: 2026-12-01 19:44 · 박건준
+ * 함수: parseSummary
+ * 목적: 가입 추천의 성향 문장을 읽는다. 1~120자, 물음표 없음, 문장 셋 이하가
+ *       아니면 빈 글(부르는 쪽이 규칙 문장을 쓴다).
+ * 인자: raw — AI 응답 글
+ */
+export function parseSummary(raw: string): string {
+  try {
+    const v = (JSON.parse(raw) as { summary?: unknown }).summary;
+    if (typeof v !== 'string') return '';
+    const text = v.trim().replace(/\s+/gu, ' ');
+    const sentences = text.split(/[.!。]\s*/u).filter(Boolean).length;
+    return text && [...text].length <= 120 && !/[?？]/u.test(text) && sentences <= 3 ? text : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 작성: 2026-12-01 19:44 · 박건준
+ * 변수: EMOTION_PHRASES
+ * 목적: 요즘 감정 칩 → 성향 문장의 마음 표현(AI가 실패했을 때 규칙 문장용).
+ * 근거: 피그마 02 "당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요!".
+ *       미확인 — 그 밖의 표현은 칩 뜻에 맞춰 정했다
+ */
+const EMOTION_PHRASES: Record<string, string> = {
+  '행복해요': '좋은 기분을 오래 간직하고 싶은 마음', '생각이 많아요': '생각을 차분히 정리하고 싶은 마음',
+  '조금 지쳤어요': '지쳤지만, 다시 힘내고 싶은 마음', '새로운 게 궁금해요': '새로운 세상을 만나고 싶은 마음',
+  '의욕이 나요': '무언가를 시작하고 싶은 마음', '편안해요': '느긋하게 쉬어 가고 싶은 마음',
+  '외로워요': '누군가와 마음을 나누고 싶은 마음', '불안해요': '마음을 단단히 붙잡고 싶은 마음',
+  '자극이 필요해요': '일상에 새 바람을 들이고 싶은 마음',
+};
+
+/**
+ * 작성: 2026-12-01 19:44 · 박건준
+ * 함수: ruleSummary
+ * 목적: AI 성향 문장이 없을 때 쓰는 규칙 문장. 첫 감정과 관심 분야(앞 두
+ *       개)로 만든다. 앱도 같은 규칙을 쓴다(`signup_taste.dart`).
+ * 인자: emotions — 요즘 감정
+ *       interests — 관심 분야
+ */
+export function ruleSummary(emotions: string[], interests: string[]): string {
+  const phrase = EMOTION_PHRASES[emotions[0] ?? ''] ?? '책과 천천히 친해지고 싶은 마음';
+  const fields = interests.filter((i) => i !== '기타').slice(0, 2);
+  return `당신은 '${phrase}'을 가지고 있어요.${fields.length ? ` ${fields.join('·')} 책에서 그 마음을 채워 봐요.` : ''}`;
 }

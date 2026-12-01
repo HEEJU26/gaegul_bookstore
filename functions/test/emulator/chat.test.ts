@@ -8,9 +8,10 @@ import { chatTurn, ChatDeps, endSession, startSession } from '../../src/chat/ses
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 19:16 · 박건준
-// 수정: 2026-12-01 18:55 · 박건준
+// 수정: 2026-12-01 19:46 · 박건준
 // 목적: 대화 세션(startSession·chatTurn·endSession)의 저장 순서, 반대편 개굴이,
-//       위기 안내, 다 읽기 전·후 스포일러, 카카오 값 제한, 남의 세션 거부,
+//       위기 안내, 다 읽기 전·후 스포일러, 카카오 값 제한, 성별·연령대 제외,
+//       남의 세션 거부,
 //       어제 이야기 이어서·오늘 기록 이어서 하기, 다 읽은 책 첫 인사·여운
 //       질문 말투를 확인한다.
 //       AI는 프롬프트 종류(위기 판정·요약·마무리·대화)를 보고 답하는 가짜다.
@@ -182,6 +183,19 @@ describe('대화 세션', () => {
     const prompt = prompts.find((p) => p.kind === 'chat')!.text;
     expect(prompt).toContain('채식주의자');
     for (const kakao of ['KAKAO_COVER_URL', 'KAKAO_PUBLISHER', 'KAKAO_CONTENTS_소개']) expect(prompt).not.toContain(kakao);
+  });
+
+  it('가입 때 고른 성별·연령대는 대화·마무리 AI 입력에 넣지 않는다', async () => {
+    await getFirestore().doc(`users/${UID}`).set({ nickname: '테스트', profile: { gender: 'PROFILE_GENDER', ageBand: 'PROFILE_AGE' } });
+    const { ai, prompts } = fakeAi();
+    await startSession(UID, { sessionId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    await endSession(UID, REVIEW, deps(ai));
+    expect(prompts.some((p) => p.kind === 'chat')).toBe(true);
+    for (const p of prompts) {
+      expect(p.text).not.toContain('PROFILE_GENDER');
+      expect(p.text).not.toContain('PROFILE_AGE');
+    }
   });
 
   it('남의 세션은 찾지 못한다', async () => {

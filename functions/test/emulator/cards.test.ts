@@ -10,9 +10,11 @@ import { endSession } from '../../src/chat/session';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-12-01 02:50 · 박건준
+// 수정: 2026-12-01 19:46 · 박건준
 // 목적: 이야기 카드 만들기(하루 카드 생성·같은 날 갱신·고친 본문 보호, 책 카드
 //       3개 미만 거절·기본/확장 섹션·판 보관·날짜 순 타임라인, 인용 불일치·
-//       반대편 말 거절, 같은 requestId, 세션 종료 때 자동 생성)를 확인한다.
+//       반대편 말 거절, 같은 requestId, 세션 종료 때 자동 생성, 성별·연령대
+//       제외)를 확인한다.
 //       AI는 프롬프트의 사용자 말로 답을 만드는 가짜다.
 
 const UID = 'user-cards';
@@ -29,11 +31,13 @@ const saidOf = (prompt: string) => (JSON.parse(prompt.split('[사용자 말]\n')
  */
 function fakeAi(options: { bad?: 'once' | 'always'; counter?: boolean } = {}) {
   const calls: string[] = [];
+  const prompts: string[] = [];
   const usage = { promptTokens: 1, outputTokens: 1, totalTokens: 2 };
   const ai: AiClient = {
     searchText: async () => { throw new Error('안 씀'); },
     embed: async () => [],
     json: async (_m, prompt) => {
+      prompts.push(prompt);
       if (prompt.includes('독서 대화를 마무리한다')) {
         return { text: JSON.stringify({ lingeringQuestion: '', summary: '' }), sources: [], usage };
       }
@@ -53,7 +57,7 @@ function fakeAi(options: { bad?: 'once' | 'always'; counter?: boolean } = {}) {
         quotes: [quote] }), sources: [], usage };
     },
   };
-  return { ai, calls };
+  return { ai, calls, prompts };
 }
 
 const deps = (ai: AiClient): CardDeps => ({ ai, model: 'card-model', now: () => Date.now() });
@@ -80,7 +84,8 @@ describe('이야기 카드', () => {
   beforeEach(async () => {
     await resetFirestore();
     const db = getFirestore();
-    await db.doc(`users/${UID}`).set({ nickname: '테스트' });
+    // 성별·연령대(profile)는 카드 AI 입력에 들어가면 안 된다
+    await db.doc(`users/${UID}`).set({ nickname: '테스트', profile: { gender: 'PROFILE_GENDER', ageBand: 'PROFILE_AGE' } });
     await db.doc(`users/${UID}/books/${BOOK}`).set({ bookId: ISBN, title: '채식주의자', author: '한강', status: 'reading' });
   });
 
@@ -133,6 +138,18 @@ describe('이야기 카드', () => {
   it('위기 세션은 근거로 쓰지 않는다', async () => {
     await session('s1', ['요즘 너무 힘들어서 책도 겨우 읽었어'], { crisis: true });
     await expect(buildDaily(UID, ENTRY, deps(fakeAi().ai))).rejects.toThrow(HttpsError);
+  });
+
+  it('가입 때 고른 성별·연령대는 하루 카드·책 카드 AI 입력에 넣지 않는다', async () => {
+    await session('s1', ['영혜가 고기를 거부하는 장면이 답답했어', '가족들이 너무 강압적이라 화가 났어', '끝까지 읽으니 영혜가 이해됐어']);
+    const { ai, prompts } = fakeAi();
+    await buildDaily(UID, ENTRY, deps(ai));
+    await buildBook(UID, ISBN, deps(ai));
+    expect(prompts.length).toBeGreaterThanOrEqual(2);
+    for (const p of prompts) {
+      expect(p).not.toContain('PROFILE_GENDER');
+      expect(p).not.toContain('PROFILE_AGE');
+    }
   });
 
   it('책 카드는 감상 3개보다 적으면 만들지 않는다', async () => {

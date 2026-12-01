@@ -47,9 +47,11 @@ function list(value: unknown, maxItems: number, maxLen: number, name: string): s
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:44 · 박건준
  * 함수: validateRecommend
  * 목적: 추천 입력을 검사한다.
- *       - mode: taste·recipe(signup은 12단계 자리)
+ *       - mode: taste·recipe·signup
+ *       - signup: signup(emotions 9개·interests 12개까지, 둘 중 하나는 있어야)
  *       - taste: tab(sameAuthor·similar) + baseBookId(서재 책 문서 id) 또는
  *         base(제목 100자·저자 100자·ISBN)
  *       - recipe: chips(recentBookIds 3개, kinds·moods·reasons 각 3개,
@@ -62,7 +64,12 @@ export function validateRecommend(data: Record<string, unknown>): RecommendInput
   const mode = data.mode;
   if (mode !== 'taste' && mode !== 'recipe' && mode !== 'signup') throw invalidArgument('추천 방식을 확인해 주세요.');
   const excludeKeys = list(data.excludeKeys, 60, 40, '제외할 책');
-  if (mode === 'signup') return { mode, excludeKeys };
+  if (mode === 'signup') {
+    const s = (typeof data.signup === 'object' && data.signup !== null ? data.signup : {}) as Record<string, unknown>;
+    const signup = { emotions: list(s.emotions, 9, 20, '요즘 감정'), interests: list(s.interests, 12, 20, '관심 분야') };
+    if (!signup.emotions.length && !signup.interests.length) throw invalidArgument('요즘 감정이나 관심 분야를 골라 줘.');
+    return { mode, signup, excludeKeys };
+  }
   if (mode === 'taste') {
     const tab = data.tab;
     if (tab !== 'sameAuthor' && tab !== 'similar') throw invalidArgument('추천 탭을 확인해 주세요.');
