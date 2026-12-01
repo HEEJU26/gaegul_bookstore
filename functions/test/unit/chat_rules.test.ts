@@ -6,10 +6,11 @@ import { splitMemory } from '../../src/chat/memory_book';
 import { catchphraseRule, replySchema, systemPrompt } from '../../src/chat/prompts/chat';
 import { allowConnection, allowedQuestionTypes, planTurn } from '../../src/chat/turn_policy';
 import { ChatMessage, CONNECTION_DENY, CONTINUE_REQUEST, isDenial, isMaterial, OPENING_CHOICES, parseReply, QUESTION_REQUEST,
+  wantsExplanation,
   ReplyFormatError, repeatsPhrase, shouldSuggestStory } from '../../src/chat/turn_rules';
 
 // 작성: 2026-11-30 19:06 · 박건준
-// 수정: 2026-12-01 18:55 · 박건준
+// 수정: 2026-12-02 08:40 · 박건준
 // 목적: 대화 규칙(앱 conversation_flow_test에서 옮긴 것)과 진행 규칙·책 맥락·
 //       메모리북·지난 기록 연결 규칙을 확인한다.
 
@@ -20,8 +21,8 @@ const user = (content: string, kind = 'answer'): ChatMessage => ({ role: 'user',
 const bot = (content: string, extra: Partial<ChatMessage> = {}): ChatMessage =>
   ({ role: 'assistant', content, kind: 'reply', order: order++, ...extra });
 /** AI 답 JSON */
-const reply = (o: { text?: string; quote?: string; perspective?: string; choices?: unknown[]; type?: string } = {}) =>
-  JSON.stringify({ reply: o.text ?? '그 장면이 남았구나. 그때 어떤 마음이었어?', quote: o.quote ?? '',
+const reply = (o: { text?: string; quote?: string; perspective?: string; choices?: unknown[]; type?: string; kind?: string } = {}) =>
+  JSON.stringify({ kind: o.kind ?? 'talk', reply: o.text ?? '그 장면이 남았구나. 그때 어떤 마음이었어?', quote: o.quote ?? '',
     choices: o.choices ?? ['슬펐어', '기뻤어'], perspective: o.perspective ?? 'normal', questionType: o.type ?? 'emotion' });
 const opts = { allowCounterpoint: false, suggestStory: false, allowedTypes: ['emotion', 'scene'] };
 
@@ -77,7 +78,7 @@ describe('대화 메시지 규칙(앱에서 옮김)', () => {
 
   it('질문이 여럿이거나 되풀이되거나 너무 긴 답은 다시 요청한다', () => {
     const messages = [bot('어떤 기분이 들었어?'), user('기뻤어')];
-    for (const text of ['왜 기뻤어? 어떤 장면이었어?', '기뻤구나. 어떤 기분이 들었어?', '하나야. 둘이야. 셋이야. 넷이야. 다섯이야.', '가'.repeat(361)]) {
+    for (const text of ['왜 기뻤어? 어떤 장면이었어?', '기뻤구나. 어떤 기분이 들었어?', '하나야. 둘이야. 셋이야. 넷이야. 다섯이야. 여섯이야.', '가'.repeat(601)]) {
       expect(() => parseReply(reply({ text }), messages, opts)).toThrow(ReplyFormatError);
     }
     expect(() => parseReply(reply({ perspective: 'opposite', text: '다르게 볼 수도 있지 않을까?' }), messages, opts))
@@ -124,7 +125,7 @@ describe('대화 메시지 규칙(앱에서 옮김)', () => {
   it('입버릇은 문장 수에 세지 않는다', () => {
     const text = '정리하면 이거야. 영혜는 끝까지 버텼어. 가족은 그걸 못 받아들였지. 너는 누구 편이야?';
     expect(parseReply(reply({ text }), [user('영혜가 답답했어')], opts).content).toBe(text);
-    expect(() => parseReply(reply({ text: '하나야. 둘이야. 셋이야. 넷이야. 다섯이야?' }), [user('영혜가 답답했어')], opts))
+    expect(() => parseReply(reply({ text: '하나야. 둘이야. 셋이야. 넷이야. 다섯이야. 여섯이야?' }), [user('영혜가 답답했어')], opts))
       .toThrow(ReplyFormatError);
   });
 
@@ -218,8 +219,8 @@ describe('책 맥락과 책갈피', () => {
 
   it('제목 기반 모드에서는 제목·저자만 넣는다', () => {
     const ctx = buildBookContext(book, { ...dossier, status: 'unknown' }, [], '');
-    expect(ctx.data).toEqual({ title: '책', author: '저자', mode: 'title' });
-    expect(systemPrompt('basic', planTurn([user('좋았어')], { ...session, mode: 'title' }), ctx, 0)).toContain('제목 기반 모드');
+    expect(ctx.data).toEqual({ title: '책', author: '저자', mode: 'title', readState: 'reading' });
+    expect(systemPrompt('basic', planTurn([user('좋았어')], { ...session, mode: 'title' }), ctx, 0)).toContain('내용(줄거리·인물)을 확실히 알지 못해');
   });
 });
 
@@ -297,5 +298,64 @@ describe('지난 기록 연결 규칙', () => {
         expect(readFileSync(join(dir, file), 'utf8')).not.toMatch(/collectionGroup\(/);
       }
     }
+  });
+});
+
+describe('설명 차례와 깊이 있는 답(12d)', () => {
+  const long = (n: number) => '아브락사스는 선과 악을 함께 품은 신이야. '.repeat(Math.ceil(n / 10)).slice(0, n);
+
+  it('설명 답(explain)은 2,500자까지 받고 문단·목록 줄바꿈을 남긴다. 넘으면 다시 요청한다', () => {
+    const text = '아브락사스는 헤세가 그노시스 전통에서 가져온 이름이야.\n\n• 선과 악을 하나로 품는 신\n• 싱클레어가 두 세계를 함께 받아들이는 상징\n\n그래서 이 이름이 중요한 거야. 너는 어느 쪽 세계에 더 끌렸어?';
+    const parsed = parseReply(reply({ kind: 'explain', text }), [user('아브락사스가 뭐야?')], opts);
+    expect(parsed.kind).toBe('explain');
+    expect(parsed.content).toContain('\n\n• 선과 악을');
+    expect(() => parseReply(reply({ kind: 'explain', text: long(2400) }), [user('자세히 설명해 줘')], opts)).not.toThrow();
+    expect(() => parseReply(reply({ kind: 'explain', text: long(2501) }), [user('자세히 설명해 줘')], opts)).toThrow('reply');
+    expect(() => parseReply(reply({ kind: 'explain', text: '왜일까? 정말 왜일까? 너는 왜라고 봐?' }), [user('왜야?')], opts))
+      .toThrow('문장 수');
+  });
+
+  it('설명을 원했는데 300자 미만 감상 답(talk)이면 다시 요청하고, 감상 답은 600자까지 받는다', () => {
+    const asked = { ...opts, wantExplain: true };
+    expect(() => parseReply(reply(), [user('싱클레어와 데미안 관계를 어떻게 봐야 해?')], asked)).toThrow('설명 부족');
+    expect(() => parseReply(reply({ kind: 'explain', text: '데미안은 싱클레어를 이끄는 거울 같은 인물이야. 너는 어떻게 봤어?' }),
+      [user('관계를 어떻게 봐야 해?')], asked)).not.toThrow();
+    expect(() => parseReply(reply({ text: `${'영혜의 마음이 이해되고 '.repeat(60)}`.slice(0, 590) + ' 너는?' }),
+      [user('영혜가 답답했어')], opts)).not.toThrow();
+    expect(wantsExplanation('아브락사스가 뭐야', false)).toBe(true);
+    expect(wantsExplanation('헤세가 쓴 시대 배경 알려 줘', false)).toBe(true);
+    expect(wantsExplanation('영혜가 답답했어', false)).toBe(false);
+  });
+
+  it('설명 답은 책 용어 되풀이를 8자가 아니라 24자 넘게 이어질 때만 되풀이로 본다', () => {
+    const prev = bot('싱클레어와 데미안의 관계는 서로를 비추는 거울 같아. 너는 어땠어?');
+    const again = '싱클레어와 데미안의 관계를 시대 배경으로 보면 더 넓어져. 1차 대전 전후의 불안이 깔려 있거든.';
+    expect(() => parseReply(reply({ kind: 'explain', text: again }), [prev, user('시대 배경은?')], opts)).not.toThrow();
+  });
+
+  it('책 맥락: 다 읽기 전에도 작가·시대·개념·해석·읽기 안내는 넣고 줄거리·결말은 빼며, 모르는 책은 limited만', () => {
+    const v4: DossierView = { status: 'ready', confidence: 'high', summary: '소개', themes: ['성장'], moods: ['몽환'],
+      characters: [], plotSegments: [{ order: 1, approxStartPercent: 0, title: '구간1', summary: '요약1' }],
+      authorContext: '헤세는 독일 작가다', historicalContext: '1차 대전 무렵', keyConcepts: [{ term: '아브락사스', explanation: '선과 악의 신' }],
+      interpretations: ['자기 찾기의 이야기'], readingGuide: ['두 세계를 생각해 본다'] };
+    const book = { title: '데미안', author: '헤르만 헤세', isbn: '9788937460449', completed: false };
+    const reading = buildBookContext(book, v4, ['결말'], '');
+    expect(reading.data).toMatchObject({ readState: 'reading', authorContext: '헤세는 독일 작가다',
+      keyConcepts: [{ term: '아브락사스', explanation: '선과 악의 신' }], interpretations: ['자기 찾기의 이야기'] });
+    expect(reading.data.summary).toBeUndefined();
+    expect(reading.data.ending).toBeUndefined();
+    const partial = buildBookContext(book, { ...v4, confidence: 'low' }, [], '');
+    expect(partial.mode).toBe('title');
+    expect(partial.data).toMatchObject({ authorContext: '헤세는 독일 작가다' });
+    expect(partial.data.readSegments).toBeUndefined();
+    const limited = buildBookContext(book, { ...v4, status: 'limited' }, [], '');
+    expect(limited.data).toEqual({ title: '데미안', author: '헤르만 헤세', mode: 'title', readState: 'reading', limited: true });
+    const prompt = systemPrompt('basic', planTurn([user('좋았어')], { ...session, mode: 'title' }), limited, 0);
+    expect(prompt).toContain('자세히 모르는 책');
+    expect(prompt).toContain('따옴표로 인용하지 마');
+    const known = systemPrompt('basic', planTurn([user('좋았어')], session), reading, 0);
+    expect(known).toContain('네가 원래 아는 일반 지식');
+    expect(known).toContain('사용자가 직접 말한 장면·사건은 그 장면까지 깊게 설명해도 돼');
+    expect(JSON.stringify(replySchema(planTurn([user('좋았어')], session)))).toContain('"explain"');
   });
 });

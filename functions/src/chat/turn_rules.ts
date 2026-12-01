@@ -36,7 +36,7 @@ export type UserKind = 'answer' | 'topic' | 'skip' | 'continue' | 'unsure' | 'co
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-11-30 21:31 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 클래스: ChatMessage
  * 목적: 세션 메시지 하나(`users/{uid}/sessions/{sessionId}/messages`).
  *       - role: user·assistant
@@ -61,6 +61,7 @@ export interface ChatMessage {
   crisis?: number;
   bookDocumentId?: string;
   connection?: string; // 연결 질문이면 근거로 쓴 기억 청크 id(앱은 쓰지 않는다)
+  answerKind?: 'explain' | 'talk'; // 개굴이 답 종류(12d, 설명·감상)
 }
 
 /**
@@ -364,11 +365,12 @@ export class ReplyFormatError extends Error {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-11-30 21:31 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 클래스: ParsedReply
  * 목적: 검사를 마친 개굴이 답.
  */
 export interface ParsedReply {
+  kind: 'explain' | 'talk';
   content: string;
   quote: string;
   choices: Choice[];
@@ -469,23 +471,52 @@ function echoes(reply: string, userText: string): boolean {
 const REPEAT_RUN = 8;
 
 /**
+ * 작성: 2026-12-02 08:40 · 박건준
+ * 변수: REPLY_LIMITS
+ * 목적: 답 종류별 길이 상한(글자)과 검사 값.
+ * 근거: 기획 — 12d 결정 "설명 차례 서버 상한 2,500자, 감상 차례 600자 이하,
+ *       설명을 원했는데 talk로 300자 미만이면 다시 요청". explainRun은 미확인 —
+ *       설명 답은 책 용어·인물 이름을 되풀이할 수밖에 없어 8자 대신 24자로 본다
+ */
+export const REPLY_LIMITS = {
+  explain: 2500, // 설명 차례 상한
+  talk: 600, // 감상 차례 상한
+  shortExplain: 300, // 설명을 원했는데 이보다 짧은 talk면 다시 요청
+  explainRun: 24, // 설명 답의 되풀이 검사 길이
+};
+
+/**
+ * 작성: 2026-12-02 08:40 · 박건준
+ * 함수: wantsExplanation
+ * 목적: 사용자 말이 설명을 원하는지 본다(물음표·의문 어미·"설명·알려·뭐야·왜·
+ *       자세히"). 짧은 감상 답을 다시 요청하는 데 쓴다.
+ * 인자: text — 사용자 말
+ *       asked — 진행 계획이 본 "물었는지"(`lastUserAsked`)
+ */
+export function wantsExplanation(text: string, asked: boolean): boolean {
+  return asked || /[?？]|설명|알려|뭐야|무슨 뜻|의미가|왜 |자세히/u.test(text);
+}
+
+/**
  * 작성: 2026-12-01 18:52 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 함수: repeatsPhrase
  * 목적: 새 답이 바로 앞 두 개굴이 답의 구절을 다시 쓰는지 본다. 사용자가 한
  *       말에 있는 구절(인용·받아 주기)은 되풀이로 보지 않는다.
  * 인자: reply — 새 답
  *       previous — 바로 앞 개굴이 답(최대 둘)
  *       userTexts — 사용자 말
- * 반환: 8자 넘게 이어서 같은 구절이 있으면 true
+ *       run — 같은 구절로 볼 길이(기본 8, 설명 답은 `REPLY_LIMITS.explainRun`)
+ * 반환: run자 넘게 이어서 같은 구절이 있으면 true
  */
-export function repeatsPhrase(reply: string, previous: string[], userTexts: string[]): boolean {
+export function repeatsPhrase(reply: string, previous: string[], userTexts: string[], run = REPEAT_RUN): boolean {
   const bare = (s: string) => [...s.replace(/[\s.,!?…~'"“”‘’「」『』()·:;\-]/gu, '')];
   const target = bare(reply).join('');
   const said = userTexts.map((t) => bare(t).join('')).join('|');
   for (const prev of previous) {
     const chars = bare(prev);
-    for (let i = 0; i + REPEAT_RUN <= chars.length; i++) {
-      const piece = chars.slice(i, i + REPEAT_RUN).join('');
+    for (let i = 0; i + run <= chars.length; i++) {
+      const piece = chars.slice(i, i + run).join('');
       if (target.includes(piece) && !said.includes(piece)) return true;
     }
   }
@@ -514,12 +545,14 @@ function distance(a: string, b: string): number {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-01 18:52 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 함수: parseReply
  * 목적: AI 답(JSON)을 검사해 저장할 개굴이 답으로 만든다. 기존 앱의
  *       `parseConversationReply` 규칙을 옮겼다.
- *       - 답: 1~4문장(질문에 답할 때는 5문장, 입버릇은 세지 않는다), 360자
- *         이하, 물음표 하나 이하,
+ *       - 답 종류(12d): explain(설명)은 2,500자 이하·물음표 두 개 이하·문단
+ *         유지, talk(감상)는 1~5문장·600자 이하·물음표 하나 이하(입버릇은
+ *         세지 않는다). 설명을 원했는데(`wantExplain`) 300자 미만 talk면
+ *         다시 요청한다
  *         마크다운 없음, 직전 두 답의 질문 반복 없음, 직전 두 답의 구절(8자
  *         이상) 되풀이 없음, 사용자 말 그대로 되풀이 없음, 내부 말(자료·규칙
  *         이름) 없음
@@ -544,8 +577,9 @@ function distance(a: string, b: string): number {
  *       그대로 권한다
  */
 export function parseReply(raw: string, messages: ChatMessage[],
-    options: { allowCounterpoint: boolean; suggestStory: boolean; allowedTypes: string[]; memories?: MemoryRef[] }): ParsedReply {
-  if (raw.length > 16000) throw new ReplyFormatError('너무 김');
+    options: { allowCounterpoint: boolean; suggestStory: boolean; allowedTypes: string[]; memories?: MemoryRef[];
+      wantExplain?: boolean }): ParsedReply {
+  if (raw.length > 30000) throw new ReplyFormatError('너무 김');
   let decoded: unknown;
   try {
     decoded = JSON.parse(raw);
@@ -556,17 +590,26 @@ export function parseReply(raw: string, messages: ChatMessage[],
   const o = decoded as Record<string, unknown>;
   const reply = o.reply, rawQuote = o.quote ?? '', choices = o.choices ?? [];
   const perspective = o.perspective ?? 'normal';
-  if (typeof reply !== 'string' || !reply.trim() || [...reply].length > 360) throw new ReplyFormatError('reply');
+  const kind = o.kind === 'explain' ? 'explain' : 'talk';
+  const max = kind === 'explain' ? REPLY_LIMITS.explain : REPLY_LIMITS.talk;
+  if (typeof reply !== 'string' || !reply.trim() || [...reply].length > max) throw new ReplyFormatError('reply');
   if (typeof rawQuote !== 'string' || rawQuote.length > 100) throw new ReplyFormatError('quote');
   if (!Array.isArray(choices) || choices.length > 3) throw new ReplyFormatError('choices');
   if (perspective !== 'normal' && perspective !== 'opposite') throw new ReplyFormatError('perspective');
-  const text = reply.replace(/\s+/gu, ' ').trim();
+  // 문단(빈 줄)과 목록 줄바꿈은 남기고 줄 안의 공백만 하나로 줄인다
+  const text = reply.split('\n').map((line) => line.replace(/[ \t]+/gu, ' ').trim()).join('\n')
+    .replace(/\n{3,}/gu, '\n\n').trim();
   const questions = (text.match(/[?？]/gu) ?? []).length;
   // 입버릇("정리하면 이거야." 등)은 문장으로 세지 않는다
   const body = Object.values(CATCHPHRASES).flat().reduce((acc, phrase) => acc.split(phrase).join(' '), text);
-  const sentences = (body.match(/[^.!?。？！]+[.!?。？！]*/gu) ?? []).filter((s) => /[가-힣a-zA-Z0-9]/u.test(s)).length;
-  const asked = lastUserAsked(messages);
-  if (questions > 1 || sentences < 1 || sentences > (asked ? 5 : 4)) throw new ReplyFormatError('문장 수');
+  const sentences = (body.match(/[^.!?。？！\n]+[.!?。？！]*/gu) ?? []).filter((s) => /[가-힣a-zA-Z0-9]/u.test(s)).length;
+  if (sentences < 1) throw new ReplyFormatError('문장 수');
+  if (kind === 'talk' && (questions > 1 || sentences > 5)) throw new ReplyFormatError('문장 수');
+  if (kind === 'explain' && questions > 2) throw new ReplyFormatError('문장 수');
+  // 사용자가 설명을 원했는데 짧은 감상 답으로 넘기면 다시 요청한다
+  if (options.wantExplain && kind === 'talk' && [...text].length < REPLY_LIMITS.shortExplain) {
+    throw new ReplyFormatError('설명 부족');
+  }
   if (perspective === 'opposite' && (!options.allowCounterpoint || questions !== 1)) {
     throw new ReplyFormatError('반대편 차례 아님');
   }
@@ -589,7 +632,8 @@ export function parseReply(raw: string, messages: ChatMessage[],
   }
   // 바로 앞 두 답의 구절(8자 이상)을 다시 쓰면 다시 요청한다(사용자 말 안의 구절은 괜찮다)
   if (repeatsPhrase(text, messages.filter((m) => m.role === 'assistant' && m.kind !== 'opening').slice(-2)
-    .map((m) => m.content ?? ''), messages.filter((m) => m.role === 'user').map((m) => m.content))) {
+    .map((m) => m.content ?? ''), messages.filter((m) => m.role === 'user').map((m) => m.content),
+    kind === 'explain' ? REPLY_LIMITS.explainRun : undefined)) {
     throw new ReplyFormatError('되풀이');
   }
   const clean: Choice[] = [];
@@ -619,6 +663,7 @@ export function parseReply(raw: string, messages: ChatMessage[],
     : connection ? [...clean.slice(0, 1), { label: CONNECTION_DENY, value: CONNECTION_DENY, kind: 'answer' }]
     : clean.slice(0, 2);
   return {
+    kind,
     content: text,
     quote: actualQuote,
     choices: [...picked, { label: '잘 모르겠어', value: '잘 모르겠어', kind: 'unsure' }],

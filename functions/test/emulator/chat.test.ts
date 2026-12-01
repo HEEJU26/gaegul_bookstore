@@ -45,7 +45,10 @@ function fakeAi(options: { crisisLevel?: number; opposite?: boolean; lingering?:
       prompts.push({ kind: 'chat', text: prompt });
       n++;
       const opposite = options.opposite && prompt.includes('이번 차례는 반대편 차례야');
-      return { text: JSON.stringify({
+      // 사용자가 물으면 설명 답(explain)으로 답한다(12d: 짧은 감상 답은 다시 요청된다)
+      const lastUser = [...prompt.split('\n')].reverse().find((l) => l.startsWith('사용자')) ?? '';
+      const asked = /\?|알려/u.test(lastUser);
+      return { text: JSON.stringify({ kind: asked ? 'explain' : 'talk',
         reply: opposite ? `나는 반대로 생각해 봤어. 다르게 보면 어떨까 ${n}?` : `${REPLIES[n % REPLIES.length]} ${n}?`,
         quote: '', choices: ['슬펐어', '기뻤어'], perspective: opposite ? 'opposite' : 'normal', questionType: 'emotion',
       }), sources: [], usage };

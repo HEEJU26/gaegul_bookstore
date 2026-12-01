@@ -69,7 +69,7 @@ export const startSession = guardedCall('startSession', {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-02 00:03 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴(callable). 입력: sessionId, message(1~1500자),
  *       choiceIndex(선택지를 눌렀을 때), tone.
@@ -87,10 +87,12 @@ export const chatTurn = guardedCall('chatTurn', {
     return { sessionId: id(data.sessionId, '대화'), message, choiceIndex: choiceIndex as number | null,
       tone: normalizeTone(data.tone) };
   },
-}, (input, ctx) => runChatTurn(ctx.uid, input, chatDeps()), { timeoutSeconds: 60, memory: '512MiB' });
+  // 12d: 생각 모델·긴 설명 답과 한 번 다시 요청까지 담도록 150초
+}, (input, ctx) => runChatTurn(ctx.uid, input, chatDeps()), { timeoutSeconds: 150, memory: '512MiB' });
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 함수: endSession
  * 목적: 대화 세션 종료(callable). 입력: sessionId. 여운 질문과 최종 요약을
  *       저장한다.
@@ -98,4 +100,4 @@ export const chatTurn = guardedCall('chatTurn', {
 export const endSession = guardedCall('endSession', {
   rateLimit: RATE_LIMITS.ai,
   validate: (data) => ({ sessionId: id(data.sessionId, '대화') }),
-}, (input, ctx) => runEndSession(ctx.uid, input.sessionId, chatDeps()), { timeoutSeconds: 60 });
+}, (input, ctx) => runEndSession(ctx.uid, input.sessionId, chatDeps()), { timeoutSeconds: 120 });

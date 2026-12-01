@@ -18,11 +18,12 @@ export interface ShelfBookInfo {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-01 14:23 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 클래스: DossierView
  * 목적: 대화에 쓰는 dossier 값(서버가 읽은 `bookDossiers/{isbn}`). 총
  *       쪽수(`totalPages`)는 책갈피를 뺀 뒤로 대화에 쓰지 않는다. `intro`는
- *       v3부터 있다(스포일러 없는 소개, 없거나 빈 글일 수 있다).
+ *       v3부터, 작가·시대 배경·개념·해석·읽기 안내는 v4부터 있다(스포일러
+ *       없음, 없을 수 있다).
  */
 export interface DossierView {
   status: string;
@@ -33,6 +34,11 @@ export interface DossierView {
   themes: string[];
   moods: string[];
   plotSegments: { order: number; approxStartPercent: number; title: string; summary: string }[];
+  authorContext?: string;
+  historicalContext?: string;
+  keyConcepts?: { term: string; explanation: string }[];
+  interpretations?: string[];
+  readingGuide?: string[];
 }
 
 /**
@@ -84,7 +90,7 @@ export function loreFor(characters: DossierView['characters'], recentUserText: s
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-01 14:23 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 함수: buildBookContext
  * 목적: 이번 차례 책 맥락을 만든다.
  *       - 제목 기반 모드: 제목·저자만. 책 내용 지식 없이 사용자가 말한 장면·인물
@@ -93,6 +99,9 @@ export function loreFor(characters: DossierView['characters'], recentUserText: s
  *         로어북 인물만. 줄거리 구간·결말·책 전체 요약은 주지 않는다
  *       - 다 읽은 뒤: 요약·줄거리 구간 전부·결말(spoilers)까지 준다
  *       - 인물은 로어북으로 이름이 나온 인물만
+ *       - v4(12d): 작가·시대 배경·개념·해석·읽기 안내(스포일러 없음)는 다 읽기
+ *         전에도 준다. 작가만 아는 책(partial)은 제목 기반 모드에 배경만, 모르는
+ *         책(limited)은 `limited` 표시만 준다
  * 인자: book — 서재 책(제목·저자·완독 여부)
  *       dossier — dossier. 없으면 null
  *       spoilers — 결말 목록(다 읽었을 때만 서버가 읽어 넘긴다)
@@ -105,15 +114,31 @@ export function loreFor(characters: DossierView['characters'], recentUserText: s
 export function buildBookContext(book: ShelfBookInfo, dossier: DossierView | null, spoilers: string[],
     recentUserText: string): BookContext {
   const mode = bookMode(dossier);
-  const base: Record<string, unknown> = { title: book.title, author: book.author, mode };
-  if (mode === 'title' || !dossier) return { mode, data: base };
+  const base: Record<string, unknown> = { title: book.title, author: book.author, mode,
+    readState: book.completed ? 'completed' : 'reading' };
+  // 모르는 책(v4 limited)은 아는 척하지 않게 표시만 한다
+  if (dossier?.status === 'limited') return { mode, data: { ...base, limited: true } };
+  // 배경(스포일러 없음): 작가·시대·개념·해석·읽기 안내. 있는 것만 넣는다
+  const background: Record<string, unknown> = {};
+  if (dossier?.status === 'ready') {
+    if (dossier.authorContext) background.authorContext = dossier.authorContext;
+    if (dossier.historicalContext) background.historicalContext = dossier.historicalContext;
+    if (dossier.keyConcepts?.length) background.keyConcepts = dossier.keyConcepts;
+    if (dossier.interpretations?.length) background.interpretations = dossier.interpretations;
+    if (dossier.readingGuide?.length) background.readingGuide = dossier.readingGuide;
+  }
+  // 작가만 아는 책(v4 partial, 확신도 low)은 제목 기반 모드에 배경만 더한다
+  if (mode === 'title' || !dossier) {
+    return { mode, data: { ...base, ...background, ...(dossier?.status === 'ready' && dossier.themes?.length
+      ? { themes: dossier.themes, moods: dossier.moods } : {}) } };
+  }
   const data: Record<string, unknown> = {
     ...base,
     confidence: dossier.confidence,
-    readState: book.completed ? 'completed' : 'reading',
     themes: dossier.themes,
     moods: dossier.moods,
     characters: loreFor(dossier.characters, recentUserText),
+    ...background,
   };
   const intro = typeof dossier.intro === 'string' ? dossier.intro.trim() : '';
   if (intro) data.intro = intro;

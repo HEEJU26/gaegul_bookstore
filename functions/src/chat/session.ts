@@ -2,7 +2,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { AiClient } from '../ai/gemini';
-import { isIsbn13 } from '../books/dossier';
+import { DOSSIER_VERSION, isIsbn13 } from '../books/dossier';
 import { buildDaily, bookKeyOf, BuildResult, entryIdOf } from '../cards/build';
 import { DOSSIER_RETRY_AFTER_MS } from '../core/limits';
 import { kstDateKey } from '../core/paths';
@@ -15,7 +15,7 @@ import { RECENT_TURNS, rollSummary, splitMemory, transcript } from './memory_boo
 import { catchphraseRule, replySchema, systemPrompt } from './prompts/chat';
 import { allowConnection, planTurn, TurnPlan } from './turn_policy';
 import { ChatMessage, Choice, CONTINUE_REQUEST, isDenial, isMaterial, materialCounts, OPENING_CHOICES,
-  parseReply, ReplyFormatError, userKindOf } from './turn_rules';
+  parseReply, ReplyFormatError, userKindOf, wantsExplanation } from './turn_rules';
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
@@ -191,8 +191,10 @@ export async function readShelfBook(uid: string, bookId: string): Promise<ShelfB
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-02 08:21 · 박건준
  * 함수: requestDossierIfNeeded
- * 목적: dossier가 없거나 실패·미룸(1시간 지남)이면 다시 만들기를 요청한다.
+ * 목적: dossier가 없거나 실패·미룸(1시간 지남)이거나 예전 판(v3 이하)이면
+ *       다시 만들기를 요청한다.
  *       기다리지 않도록 `dossierRequests/{isbn}` 문서만 만들고, 트리거
  *       (`requestDossier`)가 처리한다. 이미 요청이 있으면 그대로 둔다.
  * 인자: uid — 사용자 id
@@ -208,7 +210,9 @@ export async function requestDossierIfNeeded(uid: string, isbn: string, book: Sh
   const status = dossier.get('status');
   const updated = (dossier.get('updatedAt') as Timestamp | undefined)?.toMillis() ?? 0;
   const stale = (status === 'failed' || status === 'deferred') && now - updated >= DOSSIER_RETRY_AFTER_MS;
-  if (dossier.exists && !stale) return false;
+  // 예전 판(v3 이하)의 완성·모름 자료는 v4로 다시 만든다(12d)
+  const old = (status === 'ready' || status === 'unknown') && Number(dossier.get('version') ?? 0) < DOSSIER_VERSION;
+  if (dossier.exists && !stale && !old) return false;
   try {
     await db.doc(`dossierRequests/${isbn}`).create({ uid, title: book.title, author: book.author,
       requestedAt: Timestamp.fromMillis(now) });
@@ -331,6 +335,8 @@ export async function startSession(uid: string,
   const noteLingering = mode === 'daily' && typeof note.get('lingeringQuestion') === 'string'
     ? (note.get('lingeringQuestion') as string).trim() : '';
   const lingering = carryOver ? carryOver.lingeringQuestion : noteLingering;
+  // 모르는 책(v4 limited)이면 첫 인사에서 솔직하게 말한다
+  const limited = !!book.isbn && (await db.doc(`bookDossiers/${book.isbn}`).get()).get('status') === 'limited';
   const opening: ChatMessage = mode === 'completion' ? {
     role: 'assistant', kind: 'opening', order: 0, tone: input.tone,
     greeting: `「${book.title}」 다 읽었구나! 끝까지 함께해서 기뻐. 🐸`,
@@ -341,6 +347,8 @@ export async function startSession(uid: string,
       ? carryOver.lastUserWords
         ? `왔구나! 지난번에 "${carryOver.lastUserWords}"까지 이야기했지. 🐸`
         : `왔구나! 「${book.title}」 지난번 이야기에 이어서 해 보자. 🐸`
+      : limited
+        ? `왔구나! 「${book.title}」은 내가 자세히 몰라서, 네가 읽은 내용을 들려주면 같이 이야기할게. 🐸`
       : book.completed
         ? `왔구나! 「${book.title}」 다 읽은 책이지. 다시 떠오른 생각을 들려줘. 🐸`
         : `왔구나! 「${book.title}」, 오늘 읽은 만큼만 이야기해 보자. 🐸`,
@@ -441,7 +449,7 @@ export function withCarryOver(carry: CarryOver | undefined, summary: string): st
 
 /**
  * 작성: 2026-11-30 20:37 · 박건준
- * 수정: 2026-12-01 18:52 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 변수: FORMAT_HINTS
  * 목적: 답 형식 오류 이유(`ReplyFormatError`)를 다시 요청할 때 모델에게 알려
  *       줄 말로 바꾼다. 없는 이유는 그대로 쓴다.
@@ -449,8 +457,9 @@ export function withCarryOver(carry: CarryOver | undefined, summary: string): st
  *       나는 경우가 있었다
  */
 const FORMAT_HINTS: Record<string, string> = {
-  '문장 수': '문장이 너무 많거나 물음표가 둘 이상이었어',
-  reply: '답이 비었거나 360자를 넘었어',
+  '문장 수': '감상 답(talk)이 5문장을 넘었거나 물음표가 너무 많았어',
+  reply: '답이 비었거나 너무 길었어(설명은 2,500자, 감상은 600자까지)',
+  '설명 부족': '사용자가 설명을 원했어. kind를 explain으로 하고 핵심·근거·배경·여러 해석을 충분히(400자 이상) 설명해',
   choices: '선택지 모양이 틀렸어',
   '질문 반복': '바로 앞에서 한 질문을 다시 했어',
   '선택지 부족': '선택지가 두 개보다 적었어',
@@ -464,7 +473,7 @@ const FORMAT_HINTS: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-02 00:03 · 박건준
+ * 수정: 2026-12-02 08:37 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -587,8 +596,10 @@ export async function chatTurn(uid: string,
   const prompt = chatPrompt(input.tone, plan, context, levelMax, withCarryOver(session.carryOver, summary), recent, memories);
   const tContext = deps.now();
   const schema = replySchema(plan);
+  // 사용자가 묻거나 설명을 원하면(위기 0단계) 짧은 감상 답을 다시 요청한다
+  const wantExplain = levelMax === 0 && wantsExplanation(userMessage.content, plan.userAsked);
   const options = { allowCounterpoint: plan.counterpointAllowed, suggestStory: plan.suggestStory,
-    allowedTypes: plan.allowedTypes as string[],
+    allowedTypes: plan.allowedTypes as string[], wantExplain,
     memories: plan.connectionAllowed ? memories.map((m) => ({ id: m.id, said: m.said, bookTitle: m.bookTitle })) : [] };
   let parsed;
   let tokens = 0;
@@ -601,9 +612,9 @@ export async function chatTurn(uid: string,
     const reason = error.message.replace(/^대화 답 형식 오류: /u, '');
     logger.info('대화 답 형식 다시 요청', { reason });
     const retry = await deps.ai.json(deps.models.chat, `${prompt}\n방금 답은 형식이 틀렸어(${FORMAT_HINTS[reason] ?? reason}). ` +
-      '출력 형식을 다시 확인해 줘. 입버릇 빼고 2~3문장, 최대 300자, 질문 하나, ' +
-      '앞에서 했던 질문 반복 금지, 정리 차례가 아니면 서로 다른 선택지 두 개(각 30자 이내). ' +
-      `reply/quote/choices/perspective/questionType${plan.connectionAllowed ? '/memoryId/memoryQuote' : ''} JSON.`, schema);
+      '출력 형식을 다시 확인해 줘. 설명 차례(kind=explain)는 충분히 자세히 2,500자 이하, 감상 차례(kind=talk)는 ' +
+      '2~5문장 600자 이하·질문 하나, 앞에서 했던 질문 반복 금지, 정리 차례가 아니면 서로 다른 선택지 두 개(각 30자 이내). ' +
+      `kind/reply/quote/choices/perspective/questionType${plan.connectionAllowed ? '/memoryId/memoryQuote' : ''} JSON.`, schema);
     tokens += retry.usage.totalTokens;
     try {
       parsed = parseReply(retry.text, all, options);
@@ -617,7 +628,7 @@ export async function chatTurn(uid: string,
   }
   const tGenerate = deps.now();
   const reply: ChatMessage = {
-    role: 'assistant', kind: 'reply', order: order + 1, content: parsed.content, quote: parsed.quote,
+    role: 'assistant', kind: 'reply', answerKind: parsed.kind, order: order + 1, content: parsed.content, quote: parsed.quote,
     choices: parsed.choices, perspective: parsed.counterpoint ? 'opposite' : 'normal', counterpoint: parsed.counterpoint,
     suggestStory: plan.suggestStory, tone: input.tone, questionType: parsed.questionType,
     ...(parsed.connection ? { connection: parsed.connection } : {}),
