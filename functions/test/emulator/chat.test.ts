@@ -8,9 +8,10 @@ import { chatTurn, ChatDeps, endSession, startSession } from '../../src/chat/ses
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 19:16 · 박건준
-// 수정: 2026-12-01 02:40 · 박건준
+// 수정: 2026-12-01 14:29 · 박건준
 // 목적: 대화 세션(startSession·chatTurn·endSession)의 저장 순서, 반대편 개굴이,
-//       위기 안내, 책갈피 스포일러, 카카오 값 제한, 남의 세션 거부를 확인한다.
+//       위기 안내, 다 읽기 전·후 스포일러, 카카오 값 제한, 남의 세션 거부,
+//       어제 이야기 이어서·오늘 기록 이어서 하기를 확인한다.
 //       AI는 프롬프트 종류(위기 판정·요약·마무리·대화)를 보고 답하는 가짜다.
 
 const UID = 'user-aaaaaa';
@@ -194,6 +195,67 @@ describe('대화 세션', () => {
     const next = await startSession(UID, { sessionId: 'review_2', bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
     expect(next.messages[0].content).toContain('영혜는 왜 침묵했을까?');
     expect((await readDoc(`users/${UID}/bookNotes/${BOOK}`))?.lingeringQuestion).toBeUndefined();
+  });
+
+  it('새 이야기의 첫 질문은 "오늘 읽은 부분 어땠어?"다(여운 질문이 없을 때)', async () => {
+    const first = await startSession(UID, { sessionId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    expect(first.messages[0].content).toBe('오늘 읽은 부분 어땠어?');
+  });
+
+  it('어제 이야기 이어서: 새 세션에 이전 요약·여운 질문을 담고, 첫 인사와 메모리북 앞에 잇는다', async () => {
+    const db = getFirestore();
+    await db.doc(`users/${UID}/sessions/prev_1`).set({ bookId: BOOK, mode: 'daily', date: '2026-11-28', status: 'ended',
+      summary: '사용자는 영혜가 안쓰럽다고 했다.', lingeringQuestion: '영혜는 왜 침묵했을까?', crisisFlagged: false,
+      preview: { lastUserWords: '영혜가 혼자 버티는 게 마음 아팠어' } });
+    await db.doc(`users/${UID}/sessions/prev_1/messages/000001`).set({ role: 'user', kind: 'answer', order: 1,
+      content: '이전대화원문표시용문장' });
+    await db.doc(`users/${UID}/bookNotes/${BOOK}`).set({ lingeringQuestion: '영혜는 왜 침묵했을까?', lingeringFrom: 'prev_1' });
+    const { ai, prompts } = fakeAi();
+    const start = await startSession(UID, { sessionId: REVIEW, bookId: BOOK, tone: 'basic', continueFrom: 'prev_1' },
+      { now: () => Date.now() });
+    expect(start.sessionId).toBe(REVIEW);
+    expect(start.messages[0].greeting).toContain('지난번에 "영혜가 혼자 버티는 게 마음 아팠어"까지 이야기했지');
+    expect(start.messages[0].content).toContain('영혜는 왜 침묵했을까?');
+    const session = await readDoc(`users/${UID}/sessions/${REVIEW}`);
+    expect(session?.carryOver).toMatchObject({ sessionId: 'prev_1', date: '2026-11-28' });
+    expect(session?.date).not.toBe('2026-11-28'); // 오늘 날짜·오늘 하루 카드로 만든다
+    expect((await readDoc(`users/${UID}/bookNotes/${BOOK}`))?.lingeringQuestion).toBeUndefined();
+    await say(ai, '오늘은 남편이 더 이상해 보였어');
+    const prompt = prompts.find((p) => p.kind === 'chat')!.text;
+    expect(prompt).toContain('이전 대화(2026-11-28) 요약: 사용자는 영혜가 안쓰럽다고 했다.');
+    expect(prompt).not.toContain('이전대화원문표시용문장'); // 이전 대화 원문은 화면에만 쓴다
+  });
+
+  it('어제 이야기 이어서: 다른 책·마무리 대화·위기 세션은 이어 가지 않는다', async () => {
+    const db = getFirestore();
+    await db.doc(`users/${UID}/sessions/other`).set({ bookId: 'other_book', mode: 'daily', date: '2026-11-28' });
+    await db.doc(`users/${UID}/sessions/done`).set({ bookId: BOOK, mode: 'completion', date: '2026-11-28' });
+    await db.doc(`users/${UID}/sessions/crisis`).set({ bookId: BOOK, mode: 'daily', date: '2026-11-28', crisisFlagged: true });
+    for (const prev of ['other', 'done', 'crisis', 'missing']) {
+      await expect(startSession(UID, { sessionId: `s_${prev}`, bookId: BOOK, tone: 'basic', continueFrom: prev },
+        { now: () => Date.now() })).rejects.toThrow('이어 갈 지난 대화');
+    }
+  });
+
+  it('오늘 기록 이어서 하기: 오늘 같은 책 대화를 다시 열고, 다른 날짜 대화는 열지 않는다', async () => {
+    const { ai } = fakeAi();
+    await startSession(UID, { sessionId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    await endSession(UID, REVIEW, deps(ai));
+    const resumed = await startSession(UID, { sessionId: 'new_id', bookId: BOOK, tone: 'basic', todayResume: true },
+      { now: () => Date.now() });
+    expect(resumed.sessionId).toBe(REVIEW);
+    expect(resumed.messages.length).toBeGreaterThan(1);
+    expect((await readDoc(`users/${UID}/sessions/${REVIEW}`))?.status).toBe('active');
+    expect((await getFirestore().doc(`users/${UID}/sessions/new_id`).get()).exists).toBe(false);
+    // 다른 날짜 대화만 있으면 새 세션을 만든다
+    await resetFirestore();
+    await seed();
+    await getFirestore().doc(`users/${UID}/sessions/old`).set({ bookId: BOOK, mode: 'daily', date: '2020-01-01', status: 'ended' });
+    const fresh = await startSession(UID, { sessionId: 'new_id', bookId: BOOK, tone: 'basic', todayResume: true },
+      { now: () => Date.now() });
+    expect(fresh.sessionId).toBe('new_id');
+    expect((await readDoc(`users/${UID}/sessions/old`))?.status).toBe('ended');
   });
 
   it('dossier가 없으면 세션 시작 때 다시 만들기를 요청한다', async () => {

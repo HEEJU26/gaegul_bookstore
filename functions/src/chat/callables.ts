@@ -43,11 +43,13 @@ function id(value: unknown, name: string): string {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 02:03 · 박건준
+ * 수정: 2026-12-01 14:27 · 박건준
  * 함수: startSession
  * 목적: 대화 세션 시작(callable). 입력: sessionId(앱이 만든 id),
  *       bookId(서재 책 문서 id), tone, mode(daily 기본, 다 읽은 뒤 마무리
- *       대화는 completion).
+ *       대화는 completion), continueFrom(어제 이야기 이어서: 이전 세션 id),
+ *       todayResume(오늘 기록 이어서 하기). 오늘 기록을 다시 열면 돌려주는
+ *       sessionId가 보낸 값과 다르다.
  */
 export const startSession = guardedCall('startSession', {
   rateLimit: RATE_LIMITS.ai,
@@ -56,8 +58,11 @@ export const startSession = guardedCall('startSession', {
     if (typeof bookId !== 'string' || !bookId || bookId.includes('/') || bookId.length > 1500) {
       throw invalidArgument('책 연결 정보를 확인해 주세요.');
     }
+    const continueFrom = data.continueFrom === undefined || data.continueFrom === null ? undefined
+      : id(data.continueFrom, '이어 갈 대화');
     return { sessionId: id(data.sessionId, '대화'), bookId, tone: normalizeTone(data.tone),
-      mode: data.mode === 'completion' ? 'completion' as const : 'daily' as const };
+      mode: data.mode === 'completion' ? 'completion' as const : 'daily' as const, continueFrom,
+      todayResume: data.todayResume === true };
   },
 }, (input, ctx) => runStartSession(ctx.uid, input, { now: () => Date.now() }), { timeoutSeconds: 30 });
 

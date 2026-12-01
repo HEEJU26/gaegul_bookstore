@@ -54,7 +54,7 @@ export interface ChatDeps {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 02:02 · 박건준
+ * 수정: 2026-12-01 14:27 · 박건준
  * 클래스: SessionDoc
  * 목적: 세션 문서 모양.
  *       - materialCount·lastContinueAt: 실제 감상 수, 마지막 더 이야기하기 때의
@@ -67,6 +67,10 @@ export interface ChatDeps {
  *       - date: 시작한 한국 날짜(YYYY-MM-DD). entryId: 하루 카드 id
  *         (`YYYYMMDD_{bookId}`, 마무리 대화는 null). bookKey: 책 카드 키
  *       - preview: 홈 "이어서 이야기하기"용 마지막 감상·감상 수·시각
+ *       - carryOver: "어제 이야기 이어서"로 시작했을 때 이전 세션 id·날짜·
+ *         요약·여운 질문·마지막 감상(메모리북 앞에 넣고, 앱은 이전 대화를
+ *         날짜 구분선과 함께 보여 준다)
+ *       - resumedAt: "오늘 기록 이어서 하기"로 다시 연 시각
  */
 export interface SessionDoc {
   bookId: string;
@@ -94,6 +98,21 @@ export interface SessionDoc {
   connectionUsed?: boolean;
   connectionChunkId?: string;
   memorySearches?: number;
+  carryOver?: CarryOver;
+}
+
+/**
+ * 작성: 2026-12-01 14:27 · 박건준
+ * 클래스: CarryOver
+ * 목적: "어제 이야기 이어서" 때 이전 세션에서 가져온 값. 요약과 여운 질문은
+ *       서버가 만든 값이고, lastUserWords는 사용자가 마지막으로 한 감상이다.
+ */
+export interface CarryOver {
+  sessionId: string;
+  date: string;
+  summary: string;
+  lingeringQuestion: string;
+  lastUserWords: string;
 }
 
 /**
@@ -200,24 +219,95 @@ export async function requestDossierIfNeeded(uid: string, isbn: string, book: Sh
 }
 
 /**
+ * 작성: 2026-12-01 14:27 · 박건준
+ * 함수: kstDate
+ * 목적: 한국 날짜(YYYY-MM-DD)를 만든다.
+ * 인자: ms — 시각(밀리초)
+ */
+const kstDate = (ms: number): string => {
+  const key = kstDateKey(ms);
+  return `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}`;
+};
+
+/**
+ * 작성: 2026-12-01 14:27 · 박건준
+ * 함수: reopenToday
+ * 목적: "오늘 기록 이어서 하기". 오늘 같은 책으로 나눈 읽는 동안의 대화 중
+ *       가장 최근 것을 다시 연다(`status: active`). 위기로 잠긴 대화와 다른
+ *       날짜 대화는 열지 않는다. 다음 `endSession`이 하루 카드를 갱신한다.
+ * 인자: uid — 사용자 id
+ *       bookId — 서재 책 문서 id
+ *       now — 지금 시각(밀리초)
+ * 반환: 다시 연 세션 결과. 오늘 대화가 없으면 null(부르는 쪽이 새로 만든다)
+ * 근거: 기획 — 최종기획서 4-4 "같은 날 같은 책 재진입: 오늘 기록 이어서
+ *       하기", 10단계 결정 표
+ */
+async function reopenToday(uid: string, bookId: string, now: number): Promise<TurnResult | null> {
+  const db = getFirestore();
+  const today = kstDate(now);
+  const rows = (await db.collection(`users/${uid}/sessions`).where('bookId', '==', bookId).where('date', '==', today).get())
+    .docs.filter((d) => d.get('mode') !== 'completion' && d.get('crisisFlagged') !== true &&
+      (d.get('crisisNotifiedLevel') ?? 0) < 2)
+    .sort((a, b) => ((b.get('updatedAt') as Timestamp | undefined)?.toMillis() ?? 0) -
+      ((a.get('updatedAt') as Timestamp | undefined)?.toMillis() ?? 0));
+  const target = rows[0];
+  if (!target) return null;
+  const stamp = Timestamp.fromMillis(now);
+  await target.ref.update({ status: 'active', resumedAt: stamp, updatedAt: stamp });
+  logger.info('startSession', { uid: uid.slice(0, 6), mode: 'daily', todayResume: true });
+  return { sessionId: target.id, messages: await loadMessages(uid, target.id), locked: false,
+    crisisLevel: target.get('crisisLevelMax') ?? 0 };
+}
+
+/**
+ * 작성: 2026-12-01 14:27 · 박건준
+ * 함수: readCarryOver
+ * 목적: "어제 이야기 이어서"의 이전 세션을 읽는다. 본인 세션이고 같은 책의
+ *       읽는 동안 대화이며 위기 세션이 아니어야 한다.
+ * 인자: uid — 사용자 id
+ *       bookId — 서재 책 문서 id
+ *       previousId — 이전 세션 id
+ * 반환: 이어 갈 값. 쓸 수 없으면 `failed-precondition`
+ */
+async function readCarryOver(uid: string, bookId: string, previousId: string): Promise<CarryOver> {
+  const db = getFirestore();
+  const prev = await db.doc(sessionPath(uid, previousId)).get();
+  if (!prev.exists || prev.get('bookId') !== bookId || prev.get('mode') === 'completion' || prev.get('crisisFlagged') === true) {
+    throw new HttpsError('failed-precondition', '이어 갈 지난 대화를 찾지 못했어. 새 이야기로 시작해 줘.');
+  }
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const preview = prev.get('preview') as { lastUserWords?: unknown } | undefined;
+  return { sessionId: previousId, date: text(prev.get('date'), 10), summary: text(prev.get('summary'), 800),
+    lingeringQuestion: text(prev.get('lingeringQuestion'), 120), lastUserWords: text(preview?.lastUserWords, 120) };
+}
+
+/**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 02:02 · 박건준
+ * 수정: 2026-12-01 14:27 · 박건준
  * 함수: startSession
  * 목적: 대화 세션을 시작한다.
  *       1. 이미 있는 세션이면 그 메시지를 그대로 돌려준다(다시 불러도 안전)
- *       2. 서재 책을 확인한다
- *       3. 같은 책의 지난 여운 질문(`bookNotes/{bookId}.lingeringQuestion`)이
- *          있으면 첫 질문으로 쓰고 지운다(마무리 대화는 다 읽은 인사로 연다)
- *       4. 세션 문서(책 제목·저자·날짜·하루 카드 id·책 카드 키)와 첫 메시지를
+ *       2. `todayResume`이면 오늘 같은 책 대화를 다시 연다(없으면 새로 만든다)
+ *       3. 서재 책을 확인한다
+ *       4. `continueFrom`이면 이전 세션의 요약·여운 질문·마지막 감상을
+ *          `carryOver`로 담고 첫 인사를 "지난번에 ~까지 이야기했지"로 잇는다.
+ *          아니면 같은 책의 지난 여운 질문(`bookNotes/{bookId}
+ *          .lingeringQuestion`)이 있으면 첫 질문으로 쓰고 지운다. 없으면
+ *          "오늘 읽은 부분 어땠어?"(마무리 대화는 다 읽은 인사로 연다)
+ *       5. 세션 문서(책 제목·저자·날짜·하루 카드 id·책 카드 키)와 첫 메시지를
  *          한 배치로 만든다
- *       5. dossier가 없거나 실패했으면 다시 만들기를 요청한다(기다리지 않음)
+ *       6. dossier가 없거나 실패했으면 다시 만들기를 요청한다(기다리지 않음)
  * 인자: uid — 사용자 id
- *       input — sessionId·bookId·tone·mode
+ *       input — sessionId·bookId·tone·mode·continueFrom(이전 세션 id)·
+ *       todayResume
  *       deps — 시계
- * 반환: 세션 id와 첫 메시지
+ * 반환: 세션 id와 첫 메시지(오늘 기록을 다시 열면 그 세션 id와 메시지)
+ * 근거: 기획 — 최종기획서 4-4 "오늘의 이야기" 흐름 3("오늘 읽은 부분 어땠어?"
+ *       부터, 지난 여운 질문이 있으면 이어서), 10단계 결정 "시작 시트" 표
  */
 export async function startSession(uid: string,
-    input: { sessionId: string; bookId: string; tone: string; mode?: 'daily' | 'completion' },
+    input: { sessionId: string; bookId: string; tone: string; mode?: 'daily' | 'completion'; continueFrom?: string;
+      todayResume?: boolean },
     deps: Pick<ChatDeps, 'now'>): Promise<TurnResult> {
   const db = getFirestore();
   const sessionId = input.sessionId;
@@ -228,25 +318,34 @@ export async function startSession(uid: string,
     return { sessionId, messages: await loadMessages(uid, sessionId), locked: (existing.get('crisisNotifiedLevel') ?? 0) >= 2,
       crisisLevel: existing.get('crisisLevelMax') ?? 0 };
   }
+  if (mode === 'daily' && input.todayResume) {
+    const reopened = await reopenToday(uid, input.bookId, deps.now());
+    if (reopened) return reopened;
+  }
   const book = await readShelfBook(uid, input.bookId);
   if (!book || !book.title) throw new HttpsError('failed-precondition', '책장에서 이 책을 찾지 못했어요.');
+  const carryOver = mode === 'daily' && input.continueFrom ? await readCarryOver(uid, input.bookId, input.continueFrom) : null;
   const noteRef = db.doc(`users/${uid}/bookNotes/${input.bookId}`);
   const note = await noteRef.get();
-  const lingering = mode === 'daily' && typeof note.get('lingeringQuestion') === 'string'
+  const noteLingering = mode === 'daily' && typeof note.get('lingeringQuestion') === 'string'
     ? (note.get('lingeringQuestion') as string).trim() : '';
+  const lingering = carryOver ? carryOver.lingeringQuestion : noteLingering;
   const opening: ChatMessage = mode === 'completion' ? {
     role: 'assistant', kind: 'opening', order: 0, tone: input.tone,
     greeting: `「${book.title}」 다 읽었구나! 끝까지 함께해서 기뻐. 🐸`,
     content: '다 읽은 지금, 가장 오래 남는 생각은 뭐야?', choices: OPENING_CHOICES, bookDocumentId: input.bookId,
   } : {
     role: 'assistant', kind: 'opening', order: 0, tone: input.tone,
-    greeting: `왔구나! 「${book.title}」, 오늘 읽은 만큼만 이야기해 보자. 🐸`,
-    content: lingering ? `지난번에 남겨 둔 질문이 있어. ${lingering}` : '오늘은 어떤 이야기부터 해 볼까?',
+    greeting: carryOver
+      ? carryOver.lastUserWords
+        ? `왔구나! 지난번에 "${carryOver.lastUserWords}"까지 이야기했지. 🐸`
+        : `왔구나! 「${book.title}」 지난번 이야기에 이어서 해 보자. 🐸`
+      : `왔구나! 「${book.title}」, 오늘 읽은 만큼만 이야기해 보자. 🐸`,
+    content: lingering ? `지난번에 남겨 둔 질문이 있어. ${lingering}` : '오늘 읽은 부분 어땠어?',
     choices: OPENING_CHOICES, bookDocumentId: input.bookId,
   };
   const now = Timestamp.fromMillis(deps.now());
-  const key = kstDateKey(deps.now());
-  const date = `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}`;
+  const date = kstDate(deps.now());
   const session: SessionDoc = {
     bookId: input.bookId, bookTitle: book.title, author: book.author, isbn: book.isbn, mode, date,
     entryId: mode === 'daily' ? entryIdOf(date, input.bookId) : null, bookKey: bookKeyOf(book.isbn, input.bookId),
@@ -254,14 +353,19 @@ export async function startSession(uid: string,
     turnCount: 0, nextOrder: 1, summary: '', summarizedUpTo: -1, usedQuestionTypes: [], counterpointUsed: false,
     crisisLevelMax: 0, crisisNotifiedLevel: 0, crisisFlagged: false, lingeringQuestion: '',
     materialCount: 0, lastContinueAt: -1, connectionUsed: false, memorySearches: 0,
+    ...(carryOver ? { carryOver } : {}),
   };
   const batch = db.batch();
   batch.create(sessionRef, { ...session, createdAt: now, updatedAt: now });
   batch.set(db.doc(messagePath(uid, sessionId, 0)), { ...opening, createdAt: now });
-  if (lingering) batch.set(noteRef, { lingeringQuestion: FieldValue.delete(), lingeringUsedBy: sessionId }, { merge: true });
+  // 책 노트의 여운 질문은 이번에 썼거나 이어 간 이전 세션의 것이면 지운다
+  if (noteLingering && (!carryOver || note.get('lingeringFrom') === carryOver.sessionId || noteLingering === lingering)) {
+    batch.set(noteRef, { lingeringQuestion: FieldValue.delete(), lingeringUsedBy: sessionId }, { merge: true });
+  }
   await batch.commit();
   if (book.isbn) await requestDossierIfNeeded(uid, book.isbn, book, deps.now());
-  logger.info('startSession', { uid: uid.slice(0, 6), mode, lingering: !!lingering, hasIsbn: !!book.isbn });
+  logger.info('startSession', { uid: uid.slice(0, 6), mode, lingering: !!lingering, continued: !!carryOver,
+    hasIsbn: !!book.isbn });
   return { sessionId, messages: [opening], locked: false, crisisLevel: 0 };
 }
 
@@ -314,6 +418,24 @@ export function chatPrompt(tone: string, plan: TurnPlan, context: BookContext, c
 }
 
 /**
+ * 작성: 2026-12-01 14:27 · 박건준
+ * 함수: withCarryOver
+ * 목적: "어제 이야기 이어서"로 시작한 세션이면 이전 대화의 요약·여운 질문을
+ *       메모리북(지난 대화 메모) 앞에 붙인다. 이전 대화 원문은 넣지 않는다.
+ * 인자: carry — 이전 세션 값. 없으면 undefined
+ *       summary — 이번 세션 롤링 요약
+ * 반환: 지난 대화 메모 글
+ * 근거: 결정(2026-12-01, 대표) — "이전 메시지는 화면 표시에만 쓴다. 서버
+ *       맥락에는 요약만 들어간다"
+ */
+export function withCarryOver(carry: CarryOver | undefined, summary: string): string {
+  if (!carry || (!carry.summary && !carry.lingeringQuestion)) return summary;
+  const head = [`이전 대화(${carry.date || '지난번'}) 요약: ${carry.summary || '(없음)'}`,
+    carry.lingeringQuestion ? `그때 남긴 질문: ${carry.lingeringQuestion}` : ''].filter(Boolean).join('\n');
+  return summary ? `${head}\n이번 대화: ${summary}` : head;
+}
+
+/**
  * 작성: 2026-11-30 20:37 · 박건준
  * 변수: FORMAT_HINTS
  * 목적: 답 형식 오류 이유(`ReplyFormatError`)를 다시 요청할 때 모델에게 알려
@@ -336,7 +458,7 @@ const FORMAT_HINTS: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 14:13 · 박건준
+ * 수정: 2026-12-01 14:27 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -456,7 +578,7 @@ export async function chatTurn(uid: string,
     if (memory.hits.length > 0) plan = allowConnection(plan);
   }
   const memories = memory?.hits ?? [];
-  const prompt = chatPrompt(input.tone, plan, context, levelMax, summary, recent, memories);
+  const prompt = chatPrompt(input.tone, plan, context, levelMax, withCarryOver(session.carryOver, summary), recent, memories);
   const tContext = deps.now();
   const schema = replySchema(plan);
   const options = { allowCounterpoint: plan.counterpointAllowed, suggestStory: plan.suggestStory,

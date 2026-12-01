@@ -17,15 +17,17 @@ export 'conversation_turn.dart' show conversationQuestionRequest;
 bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversationMaterial);
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-30 20:29 · 박건준
+/// 수정: 2026-12-01 14:32 · 박건준
 /// 클래스: ConversationChat
 /// 목적: 개굴이 대화 화면. 책 머리말, 대화 기록(개굴이 첫 인사 연출, 말풍선,
 ///       반대편 표시, 인용 강조, 위기 안내), 선택지 칩, 다른 질문·이야기
 ///       만들기 버튼, 입력창을 그린다. 위기 안내로 잠기면 입력 대신 "대화
-///       마치기"만 보인다. 데이터 저장은 부르는 쪽(`ReviewWorkspace`)이 맡는다.
+///       마치기"만 보인다. 이어서 연 대화면 대화 기록 맨 위에 이전 대화
+///       영역(`earlier`)을 둔다. 데이터 저장은 부르는 쪽
+///       (`ConversationWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-01 14:32 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -49,13 +51,14 @@ class ConversationChat extends StatefulWidget {
   ///       onFinish — "대화 마치기"를 누르면 부른다
   ///       draftLabel — 이야기 만들기 버튼 이름(마무리 대화는 "다 읽은 이야기
   ///       만들기")
+  ///       earlier — 대화 기록 맨 위에 둘 이전 대화 영역. 없으면 null
   const ConversationChat({super.key, required this.messages, required this.controller,
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
     this.onChoice, this.onContinue, this.onRetry,
     this.bookTitle = '', this.author = '', this.publisher = '', this.coverUrl = '',
     this.pendingText, this.failed = false, this.failureText = '', this.locked = false, this.onFinish,
-    this.draftLabel = '이야기 만들기'});
+    this.draftLabel = '이야기 만들기', this.earlier});
   final List<Map> messages;
   final TextEditingController controller;
   final ReplyRevealController reveal;
@@ -66,6 +69,7 @@ class ConversationChat extends StatefulWidget {
   final VoidCallback onSend, onTopic, onDraft;
   final ValueChanged<int>? onChoice;
   final VoidCallback? onContinue, onRetry, onFinish;
+  final Widget? earlier;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -254,7 +258,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-01 14:32 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 화면이 작거나 글자가 크면 전체를 스크롤로
   ///       감싸 버튼까지 닿게 한다.
@@ -287,6 +291,7 @@ class _ConversationChatState extends State<ConversationChat> {
               minHeight: math.max(0.0, transcript.maxHeight - 22)),
               child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ?widget.earlier,
                 for (var i = 0; i < widget.messages.length; i++) ...[
                   if (widget.messages[i]['greeting'] is String)
                     _assistant(i, transcript.maxWidth - 32,

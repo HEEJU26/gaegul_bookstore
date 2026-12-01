@@ -55,19 +55,27 @@ class ReadingApi {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-01 14:30 · 박건준
   /// 함수: start
   /// 목적: 대화 세션을 연다(서버 `startSession`). 같은 id로 다시 부르면 서버가
   ///       있는 세션을 그대로 돌려준다.
   /// 인자: sessionId — 세션 id(`id`로 만든다)
   ///       bookId — 서재 책 문서 id
   ///       mode — daily(읽는 동안) 또는 completion(다 읽은 뒤 마무리 대화)
-  static Future<void> start({required String sessionId, required String bookId, String mode = 'daily'}) async {
+  ///       continueFrom — 어제 이야기 이어서: 이전 세션 id
+  ///       todayResume — 오늘 기록 이어서 하기면 true
+  /// 반환: 열 세션 id. 오늘 기록을 다시 열면 보낸 id와 다를 수 있다
+  static Future<String> start({required String sessionId, required String bookId, String mode = 'daily',
+      String? continueFrom, bool todayResume = false}) async {
     _uid();
     final tone = await GaegulTone.load(); // 사용자가 고른 개굴이 성격(기기 저장)
     try {
       // → 외부 API: 서버 startSession
-      await ServerApi.call('startSession', {'sessionId': sessionId, 'bookId': bookId, 'tone': tone.id, 'mode': mode});
+      final result = await ServerApi.call('startSession', {'sessionId': sessionId, 'bookId': bookId, 'tone': tone.id,
+        'mode': mode, 'continueFrom': ?continueFrom, if (todayResume) 'todayResume': true});
       AppEvents.storyStarted();
+      final opened = result['sessionId'];
+      return opened is String && opened.isNotEmpty ? opened : sessionId;
     } catch (e) {
       _logFailure(e, 'start');
       rethrow;

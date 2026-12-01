@@ -2,6 +2,8 @@ import 'dart:async';
 import 'conversation_chat.dart';
 import 'conversation_entry.dart';
 import 'conversation_turn.dart';
+import 'previous_conversation.dart';
+import '../../core/data/session_repository.dart';
 import '../../core/server/server_api.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -420,12 +422,21 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-01 14:30 · 박건준
   /// 함수: _chat
   /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다.
+  ///       "어제 이야기 이어서"로 연 세션(`carryOver`)이면 대화 위에 이전
+  ///       대화 영역(접힘, 날짜 구분선)을 둔다.
   /// 인자: blocked — 요청 처리 중이면 true
   Widget _chat(bool blocked) {
     final messages = (_doc!['messages'] as List).cast<Map>();
+    final carry = _doc!['carryOver'];
+    final previousId = carry is Map ? readingText(carry['sessionId']) : '';
+    // → 로직 이동: PreviousConversation()(이전 세션 메시지는 읽기만 한다)
+    final earlier = previousId.isEmpty || previousId.contains('/') ? null : PreviousConversation(
+        key: ValueKey('previous-$previousId'), previousDate: readingText((carry as Map)['date']),
+        todayDate: readingText(_doc!['date']),
+        load: () async => (await SessionRepository().read(widget.uid, previousId)).messages);
     return FutureBuilder<Map<String, dynamic>>(
         future: _bookInfoFuture ??= _bookInfo(),
         builder: (context, snapshot) {
@@ -445,7 +456,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
                 bookTitle: readingText(_doc!['bookTitle']), author: readingText(_doc!['author']),
                 publisher: readingText(book['publisher']),
                 coverUrl: widget.initialCoverUrl.isNotEmpty ? widget.initialCoverUrl : cover,
-                draftLabel: _completion ? '다 읽은 이야기 만들기' : '이야기 만들기',
+                draftLabel: _completion ? '다 읽은 이야기 만들기' : '이야기 만들기', earlier: earlier,
                 onSend: () => _send({'message': _answer.text.trim()}),
                 onTopic: _differentQuestion, onDraft: _draft)),
           ]);
