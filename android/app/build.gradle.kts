@@ -9,6 +9,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// 실행 값(--dart-define, --dart-define-from-file)을 읽는다. Flutter가 "키=값"을
+// base64로 바꿔 쉼표로 이어 `dart-defines` 속성에 넘긴다
+val dartDefines: Map<String, String> = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.mapNotNull { runCatching { String(java.util.Base64.getDecoder().decode(it)) }.getOrNull() }
+    ?.mapNotNull { entry -> entry.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+    ?.toMap() ?: emptyMap()
+
 android {
     namespace = "kr.westone.gaegulbook"
     compileSdk = flutter.compileSdkVersion
@@ -31,6 +39,9 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // 카카오 로그인 리다이렉트 스킴(kakao{네이티브 앱 키}). 키는 config/dev.json
+        // (gitignore)에만 두고 저장소에 넣지 않는다. 없으면 로그인만 실패한다
+        manifestPlaceholders["kakaoNativeAppKey"] = dartDefines["KAKAO_NATIVE_APP_KEY"] ?: "unset"
     }
 
     buildTypes {

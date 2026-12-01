@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'features/auth/signup_preferences.dart';
 import 'features/auth/signup_flow.dart';
 import 'firebase_options.dart';
@@ -14,12 +13,13 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'core/design/app_colors.dart';
 import 'core/design/app_theme.dart';
 import 'core/config/remote_settings.dart';
+import 'core/server/server_api.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 15:27 · 박건준
+/// 수정: 2026-12-01 19:51 · 박건준
 /// 함수: main
-/// 목적: Firebase, 오류 보고(Crashlytics), App Check를 준비한 뒤 앱을 띄운다.
-///       Remote Config(AI 모델 이름)는 기다리지 않고 가져온다.
+/// 목적: Firebase, 오류 보고(Crashlytics), App Check, 카카오 SDK를 준비한 뒤
+///       앱을 띄운다. Remote Config는 기다리지 않고 가져온다.
 /// 근거: 표준 — Firebase App Check 문서. 디버그 빌드는 debug provider,
 ///       출시 빌드는 Android Play Integrity, iOS App Attest(지원하지 않는
 ///       기기는 DeviceCheck)로 기기를 확인한다
@@ -39,6 +39,8 @@ void main() async {
         ? const AppleDebugProvider()
         : const AppleAppAttestWithDeviceCheckFallbackProvider(),
   );
+  // → 로직 이동: SocialAuth.initKakao()
+  await SocialAuth.initKakao();
   // → 로직 이동: RemoteSettings.load()
   unawaited(RemoteSettings.load());
   runApp(const BookApp());
@@ -133,8 +135,11 @@ void _openHome(BuildContext context) {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 19:51 · 박건준
 /// 클래스: AuthPage
-/// 목적: 로그인 화면. Google로 시작하기 버튼 하나와 가입 안내를 보여 준다.
+/// 목적: 로그인 화면. 카카오·구글로 시작하기 버튼 두 개와 가입 안내를 보여
+///       준다(Apple 로그인은 없다).
+/// 근거: 피그마 01 로그인 화면, 기획 — 12단계 결정 "로그인 방식은 Google·카카오"
 class AuthPage extends StatefulWidget {
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-27 21:33 · 박건준
@@ -147,39 +152,50 @@ class AuthPage extends StatefulWidget {
   @override State<AuthPage> createState() => _AuthPageState();
 }
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 19:51 · 박건준
 /// 클래스: _AuthPageState
 /// 목적: 로그인 버튼의 진행 중 표시와 오류 문구를 관리한다.
 class _AuthPageState extends State<AuthPage> {
-  /// 로그인 요청 중이면 true. 버튼을 막고 "로그인 중…"을 보여 준다
-  bool _busy = false;
+  /// 작성: 2026-12-01 19:51 · 박건준
+  /// 변수: _kakaoYellow
+  /// 목적: 카카오 로그인 버튼 배경색.
+  /// 근거: 표준 — Kakao Developers 디자인 가이드 "카카오 로그인 버튼"(#FEE500,
+  ///       글자 검정 85%)
+  static const _kakaoYellow = Color(0xFFFEE500);
+
+  /// 로그인 요청 중인 방식(kakao·google). null이면 대기 중이다
+  String? _busy;
   /// 마지막 로그인 실패 문구. 다시 시도하면 null로 비운다
   String? _error;
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:33 · 박건준
+  /// 수정: 2026-12-01 19:51 · 박건준
   /// 함수: _login
-  /// 목적: Google 로그인을 하고 성공하면 `HomePage`부터 다시 시작한다.
-  ///       사용자가 로그인 창을 닫은 경우(`canceled`)는 오류를 보여 주지 않는다.
+  /// 목적: 고른 방식으로 로그인하고 성공하면 `HomePage`부터 다시 시작한다.
+  ///       사용자가 로그인 창을 닫은 경우는 오류를 보여 주지 않는다.
+  /// 인자: method — kakao·google
   /// 반환: 없음. 실패하면 `_error`에 안내 문구를 채운다
-  Future<void> _login() async {
-    if (_busy) return;
-    setState(() { _busy = true; _error = null; });
+  Future<void> _login(String method) async {
+    if (_busy != null) return;
+    setState(() { _busy = method; _error = null; });
     try {
-      // → 로직 이동: SocialAuth.google()
-      final result = await SocialAuth.google();
+      // → 로직 이동: SocialAuth.kakao() 또는 SocialAuth.google()
+      final result = method == 'kakao' ? await SocialAuth.kakao() : await SocialAuth.google();
       final user = result.user;
       if (user == null) throw StateError('로그인 정보를 확인하지 못했어요.');
       if (!mounted) return;
       // → 로직 이동: HomePage()
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil<void>(
         MaterialPageRoute(builder: (_) => const HomePage()), (_) => false);
-    } on GoogleSignInException catch (e) {
-      if (mounted && e.code != GoogleSignInExceptionCode.canceled) setState(() => _error = '구글 로그인 설정과 인터넷 연결을 확인해 주세요.');
-    } catch (_) {
-      if (mounted) setState(() => _error = '로그인을 마치지 못했어요. 다시 시도해 주세요.');
-    } finally { if (mounted) setState(() => _busy = false); }
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (!mounted || SocialAuth.isCanceled(e)) return;
+      setState(() => _error = method == 'kakao' ? '카카오 로그인을 마치지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'
+          : '구글 로그인 설정과 인터넷 연결을 확인해 주세요.');
+    } finally { if (mounted) setState(() => _busy = null); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-01 19:51 · 박건준
   /// 함수: build
   /// 목적: 로그인 화면을 그린다. 화면이 작으면 세로로 스크롤된다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
@@ -189,20 +205,25 @@ class _AuthPageState extends State<AuthPage> {
       child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
         child: Padding(padding: const EdgeInsets.all(28), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 36),
-          const Text('간편로그인 후\n나만의 책방을\n시작해요.', style: TextStyle(fontSize: 29, height: 1.5, color: AppColors.inkBrown)),
+          const Text('간편로그인 후\n이용이 가능합니다.', style: TextStyle(fontSize: 29, height: 1.5, color: AppColors.inkBrown)),
           const SizedBox(height: 42),
           // 책 읽는 개굴이 그림. 파일이 없으면 책 아이콘으로 대신한다
           Image.asset('assets/images/frog_reading.png', height: 155, fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 100, color: AppColors.sageLight)),
           const SizedBox(height: 48),
-          OutlinedButton(onPressed: _busy ? null : _login,
+          FilledButton(onPressed: _busy != null ? null : () => _login('kakao'),
+            style: FilledButton.styleFrom(backgroundColor: _kakaoYellow, foregroundColor: Colors.black87,
+              disabledBackgroundColor: _kakaoYellow.withValues(alpha: 0.6), minimumSize: const Size.fromHeight(52)),
+            child: Text(_busy == 'kakao' ? '로그인 중…' : '카카오 계정으로 시작하기')),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: _busy != null ? null : () => _login('google'),
             style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87,
               minimumSize: const Size.fromHeight(52)),
-            child: Text(_busy ? '로그인 중…' : 'Google로 시작하기')),
+            child: Text(_busy == 'google' ? '로그인 중…' : '구글 계정으로 시작하기')),
           if (_error != null) Padding(padding: const EdgeInsets.only(top: 16),
             child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
           const SizedBox(height: 18),
-          const Text('처음 가입하면 닉네임과 책 취향을 설정할 수 있어요.',
+          const Text('처음 시작하면 약관 동의와 닉네임·책 취향 설정을 거쳐요.',
             textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.inkBrown)),
         ])))))));
 }

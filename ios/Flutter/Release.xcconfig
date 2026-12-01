@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+// 카카오 네이티브 앱 키(KAKAO_NATIVE_APP_KEY=...). 저장소에 넣지 않는 파일이다
+#include? "Kakao.xcconfig"

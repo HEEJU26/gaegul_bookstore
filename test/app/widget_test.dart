@@ -7,7 +7,7 @@ import 'package:gaegulbook/features/calendar/calendar_page.dart';
 import 'package:gaegulbook/main.dart';
 
 /// 작성: 2026-11-27 15:16 · 박건준
-/// 수정: 2026-12-01 14:38 · 박건준
+/// 수정: 2026-12-01 19:52 · 박건준
 /// 함수: main
 /// 목적: 앱 첫 화면 흐름을 확인한다(하단 탭 4개와 이동, 달력 빈 화면,
 ///       로그인 화면).
@@ -54,13 +54,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('로그인 화면에 Google 시작 버튼과 가입 안내가 보인다', (tester) async {
+  testWidgets('로그인 화면에 카카오·구글 시작 버튼 두 개와 가입 안내가 보이고 Apple 버튼은 없다', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AuthPage()));
     await tester.pumpAndSettle();
 
     expect(find.text('개굴책방'), findsOneWidget);
-    expect(find.text('Google로 시작하기'), findsOneWidget);
-    expect(find.text('처음 가입하면 닉네임과 책 취향을 설정할 수 있어요.'), findsOneWidget);
+    expect(find.text('카카오 계정으로 시작하기'), findsOneWidget);
+    expect(find.text('구글 계정으로 시작하기'), findsOneWidget);
+    expect(find.textContaining('Apple'), findsNothing);
+    expect(find.text('처음 시작하면 약관 동의와 닉네임·책 취향 설정을 거쳐요.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
