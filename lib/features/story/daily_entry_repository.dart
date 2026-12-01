@@ -43,6 +43,19 @@ class DailyEntryRepository {
   ///       bookId — 서재 책 문서 id
   Query<Map<String, dynamic>> forBook(String uid, String bookId) => entries(uid).where('bookId', isEqualTo: bookId);
 
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: forMonth
+  /// 목적: 한 달의 다 만든 하루 카드(달력 탭). `date`(YYYY-MM-DD) 범위로
+  ///       찾는다. 인덱스: `status` + `date`(firestore.indexes.json).
+  /// 인자: uid — 사용자 id
+  ///       month — 그 달의 아무 날(연·월만 쓴다)
+  Query<Map<String, dynamic>> forMonth(String uid, DateTime month) {
+    String key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-01';
+    return entries(uid).where('status', isEqualTo: 'ready')
+        .where('date', isGreaterThanOrEqualTo: key(DateTime(month.year, month.month)))
+        .where('date', isLessThan: key(DateTime(month.year, month.month + 1)));
+  }
+
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: saveEdits
   /// 목적: 편집 필드를 저장한다(형광펜·꾸미기, 고쳤으면 한 줄·본문).

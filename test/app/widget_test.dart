@@ -7,7 +7,7 @@ import 'package:gaegulbook/features/calendar/calendar_page.dart';
 import 'package:gaegulbook/main.dart';
 
 /// 작성: 2026-11-27 15:16 · 박건준
-/// 수정: 2026-11-29 15:05 · 박건준
+/// 수정: 2026-12-01 14:38 · 박건준
 /// 함수: main
 /// 목적: 앱 첫 화면 흐름을 확인한다(하단 탭 4개와 이동, 달력 빈 화면,
 ///       로그인 화면).
@@ -41,7 +41,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('달력 탭은 기록이 쌓일 자리를 알리는 빈 화면을 보여 준다', (tester) async {
+  testWidgets('달력 탭은 로그인 전이면 빈 달력과 기록이 쌓일 자리를 알린다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: CalendarPage()));
     await tester.pumpAndSettle();
 

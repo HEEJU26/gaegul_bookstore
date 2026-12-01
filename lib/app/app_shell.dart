@@ -119,11 +119,11 @@ class _AppShellState extends State<AppShell> {
   final _rebuild = ValueNotifier<int>(0);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:05 · 박건준
+  /// 수정: 2026-12-01 14:37 · 박건준
   /// 함수: _root
   /// 목적: 선택된 탭의 첫 화면을 만든다.
   ///       - 홈·기록 보관소: `ReadingHub`(보관소는 `archive: true`)
-  ///       - 달력: `CalendarPage`(빈 화면)
+  ///       - 달력: `CalendarPage`(월 보기·날짜별 하루 카드)
   ///       - 마이페이지: `ReadingMyPage`
   /// 인자: context — 안쪽 Navigator 아래 위치
   /// 반환: 탭 첫 화면
@@ -131,7 +131,7 @@ class _AppShellState extends State<AppShell> {
     switch (_tab) {
       case AppTab.calendar:
         // → 로직 이동: CalendarPage()
-        return const CalendarPage();
+        return CalendarPage(key: ValueKey('calendar-$_uid'), uid: _uid);
       case AppTab.myPage:
         // → 로직 이동: ReadingMyPage()
         return ReadingMyPage(key: ValueKey(_uid), uid: _uid,
