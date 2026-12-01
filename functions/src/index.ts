@@ -20,3 +20,4 @@ export { requestDossier } from './books/dossier_request';
 export { startSession, chatTurn, endSession } from './chat/callables';
 export { indexMemorySession, indexMemoryDaily, indexMemoryBookCard, purgeMemory } from './memory/triggers';
 export { buildCard } from './cards/callables';
+export { recommend } from './recommend/callables';

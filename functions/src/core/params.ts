@@ -102,3 +102,21 @@ export const AI_MODEL_CARD = defineString('AI_MODEL_CARD', { default: 'gemini-3.
 export function readCardModel(): string {
   return process.env.AI_MODEL_CARD ? AI_MODEL_CARD.value() : 'gemini-3.5-flash-lite';
 }
+
+/**
+ * 작성: 2026-12-01 15:15 · 박건준
+ * 변수: AI_MODEL_RECOMMEND
+ * 목적: 책 추천(취향 저격·AI 도서 레시피) 모델 이름(배포 매개변수).
+ * 근거: 기획 — 11단계 결정 "모델 매개변수: AI_MODEL_RECOMMEND(기본
+ *       gemini-3.5-flash-lite)"
+ */
+export const AI_MODEL_RECOMMEND = defineString('AI_MODEL_RECOMMEND', { default: 'gemini-3.5-flash-lite' });
+
+/**
+ * 작성: 2026-12-01 15:15 · 박건준
+ * 함수: readRecommendModel
+ * 목적: 추천 모델 이름을 읽는다. 값이 없으면(테스트 등) 기본값.
+ */
+export function readRecommendModel(): string {
+  return process.env.AI_MODEL_RECOMMEND ? AI_MODEL_RECOMMEND.value() : 'gemini-3.5-flash-lite';
+}
