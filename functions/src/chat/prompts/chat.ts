@@ -98,14 +98,16 @@ export const TONE_RULES: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-01 14:23 · 박건준
+ * 수정: 2026-12-01 14:41 · 박건준
  * 함수: knowledgeRules
  * 목적: 책 지식 모드별 규칙과 스포일러 규칙을 만든다.
  *       - high: 책 자료 안의 인물·장면·해석·작가 의도를 말해도 된다
  *       - medium: 해석은 가능성 표현만, 작가 의도는 피한다
  *       - title: 책 내용 지식 없이 사용자가 말한 장면·인물 안에서만
  *       - 다 읽기 전(readState reading)에는 줄거리·결말 자료가 없다. 장면은
- *         사용자에게 묻는다. 다 읽은 뒤에는 readSegments·ending까지 있다
+ *         사용자에게 묻고, 선택지에도 뒷내용을 넣지 않는다(모델이 원래 아는
+ *         결말을 짐작 선택지로 꺼낸 사례, 10단계 실제 확인). 다 읽은 뒤에는
+ *         readSegments·ending까지 있다
  * 인자: context — 책 맥락
  * 반환: 프롬프트 글
  * 근거: 기획 — 07단계 결정 "dossier 상태에 따른 대화 방식", 최종기획서 4-4.
@@ -129,6 +131,7 @@ export function knowledgeRules(context: BookContext): string {
   }
   return `${common}
 - readState가 reading이면 사용자는 아직 다 읽지 않았어. 너는 intro(앞부분 소개, 있을 때)·주제·분위기와 사용자가 이름을 말한 인물만 알아. intro에 없는 장면·사건은 사용자에게 먼저 물어.
+- readState가 reading이면 선택지에도 뒷내용·결말·인물의 마지막 변화를 넣지 마. 네가 원래 이 책을 알더라도 마찬가지야. "앞으로 어떻게 될 것 같아?"의 선택지는 "더 힘들어질 것 같아"처럼 사용자의 느낌·짐작 방향으로만 만들어.
 - readState가 completed면 사용자는 다 읽었어. summary·readSegments·ending의 장면을 먼저 꺼내도 돼.
 - characters에는 사용자가 방금 이름을 말한 인물만 있어. 다른 인물 정보는 지어내지 마.${context.mode === 'medium'
     ? '\n- 이 책은 조금만 알아. 해석은 "~일 수도 있어"처럼 가능성으로만 말하고, 작가 의도 질문은 하지 마.'
