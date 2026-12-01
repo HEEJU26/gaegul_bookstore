@@ -8,6 +8,7 @@ import { RecipeChips, recommend as runRecommend, RecommendDeps, RecommendInput }
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: text
  * 목적: 글 입력을 검사한다(앞뒤 공백 제거, 길이 상한).
  * 인자: value — 받은 값
@@ -17,17 +18,18 @@ import { RecipeChips, recommend as runRecommend, RecommendDeps, RecommendInput }
  */
 function text(value: unknown, max: number, name: string, required = false): string {
   if (value === undefined || value === null) {
-    if (required) throw invalidArgument(`${name}을(를) 확인해 주세요.`);
+    if (required) throw invalidArgument(`${name}을(를) 다시 골라 줘.`);
     return '';
   }
   if (typeof value !== 'string' || [...value.trim()].length > max || (required && !value.trim())) {
-    throw invalidArgument(`${name}을(를) 확인해 주세요.`);
+    throw invalidArgument(`${name}을(를) 다시 골라 줘.`);
   }
   return value.trim();
 }
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: list
  * 목적: 글 목록 입력을 검사한다(개수·글자 수 상한, `/` 없는 id).
  * 인자: value — 받은 값
@@ -37,17 +39,17 @@ function text(value: unknown, max: number, name: string, required = false): stri
  */
 function list(value: unknown, maxItems: number, maxLen: number, name: string): string[] {
   if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || value.length > maxItems) throw invalidArgument(`${name}을(를) 확인해 주세요.`);
+  if (!Array.isArray(value) || value.length > maxItems) throw invalidArgument(`${name}을(를) 다시 골라 줘.`);
   return value.map((v) => {
     const t = text(v, maxLen, name, true);
-    if (t.includes('/')) throw invalidArgument(`${name}을(를) 확인해 주세요.`);
+    if (t.includes('/')) throw invalidArgument(`${name}을(를) 다시 골라 줘.`);
     return t;
   });
 }
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:44 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: validateRecommend
  * 목적: 추천 입력을 검사한다.
  *       - mode: taste·recipe·signup
@@ -62,7 +64,7 @@ function list(value: unknown, maxItems: number, maxLen: number, name: string): s
  */
 export function validateRecommend(data: Record<string, unknown>): RecommendInput {
   const mode = data.mode;
-  if (mode !== 'taste' && mode !== 'recipe' && mode !== 'signup') throw invalidArgument('추천 방식을 확인해 주세요.');
+  if (mode !== 'taste' && mode !== 'recipe' && mode !== 'signup') throw invalidArgument('추천 방식이 이상해. 다시 열어 줘.');
   const excludeKeys = list(data.excludeKeys, 60, 40, '제외할 책');
   if (mode === 'signup') {
     const s = (typeof data.signup === 'object' && data.signup !== null ? data.signup : {}) as Record<string, unknown>;
@@ -72,10 +74,10 @@ export function validateRecommend(data: Record<string, unknown>): RecommendInput
   }
   if (mode === 'taste') {
     const tab = data.tab;
-    if (tab !== 'sameAuthor' && tab !== 'similar') throw invalidArgument('추천 탭을 확인해 주세요.');
+    if (tab !== 'sameAuthor' && tab !== 'similar') throw invalidArgument('추천 탭이 이상해. 다시 골라 줘.');
     const baseBookId = text(data.baseBookId, 200, '기준 책');
     if (baseBookId) {
-      if (baseBookId.includes('/')) throw invalidArgument('기준 책을 확인해 주세요.');
+      if (baseBookId.includes('/')) throw invalidArgument('기준 책을 다시 골라 줘.');
       return { mode, tab, baseBookId, excludeKeys };
     }
     const b = (typeof data.base === 'object' && data.base !== null ? data.base : {}) as Record<string, unknown>;
@@ -85,7 +87,7 @@ export function validateRecommend(data: Record<string, unknown>): RecommendInput
   }
   const c = (typeof data.chips === 'object' && data.chips !== null ? data.chips : {}) as Record<string, unknown>;
   const length = text(c.length, 4, '분량') || '보통';
-  if (!['짧게', '보통', '길게'].includes(length)) throw invalidArgument('분량을 확인해 주세요.');
+  if (!['짧게', '보통', '길게'].includes(length)) throw invalidArgument('분량을 다시 골라 줘.');
   const chips: RecipeChips = { recentBookIds: list(c.recentBookIds, 3, 200, '최근 읽은 책'),
     kinds: list(c.kinds, 3, 20, '책 종류'), moods: list(c.moods, 3, 20, '분위기'), reasons: list(c.reasons, 3, 20, '읽고 싶은 이유'),
     length };

@@ -29,7 +29,7 @@ void main() {
       call: () async { log.add('call'); throw const ServerException('failed-precondition', '다시 로그인해 줘.'); },
       reauthenticate: () async => throw PlatformException(code: 'CANCELED'),
       cleanUp: () async => log.add('cleanUp')),
-      throwsA(isA<AccountDeletionException>().having((e) => e.message, 'message', contains('삭제하지 않았어요'))));
+      throwsA(isA<AccountDeletionException>().having((e) => e.message, 'message', contains('지우지 않았어'))));
     expect(log, ['call']);
   });
 

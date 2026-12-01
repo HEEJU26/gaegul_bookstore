@@ -77,6 +77,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   void dispose() { _name.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _recover
   /// 목적: 안드로이드에서 앨범을 여는 사이 앱이 종료됐다면, 그때 고른 사진을
   ///       되찾아 미리보기로 만든다. 이 사용자가 고르던 중이었을 때만 한다.
@@ -94,7 +95,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         }
       }
     } catch (_) {
-      if (mounted) setState(() => _error = '사진을 다시 선택해 주세요.');
+      if (mounted) setState(() => _error = '사진을 다시 골라 줘.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -138,6 +139,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _pick
   /// 목적: 앨범을 열어 사진을 고르고 미리보기를 만든다. 고르는 동안 기기에
   ///       고르는 중 표시(`_pendingKey`)를 남기고 끝나면 지운다.
@@ -154,7 +156,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         maxWidth: 1024, maxHeight: 1024, imageQuality: 85);
       if (file != null && mounted && _owner) await _prepare(file);
     } catch (_) {
-      if (mounted) setState(() => _error = '사진을 불러오지 못했어요. 앨범 접근 권한을 확인하거나 다른 사진을 선택해 주세요.');
+      if (mounted) setState(() => _error = '사진을 불러오지 못했어. 앨범 권한을 확인하거나 다른 사진을 골라 줘.');
     } finally {
       await prefs?.remove(_pendingKey);
       if (mounted) setState(() => _busy = false);
@@ -162,7 +164,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _save
   /// 목적: 사진과 닉네임을 저장하고 화면을 닫는다.
   ///       - 사진: `users/{uid}`에 `avatarBase64`, `avatarUpdatedAt`을
@@ -173,7 +175,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   ///       문구로 알린다
   Future<void> _save() async {
     if (_busy || !_form.currentState!.validate()) return;
-    if (!_owner) { setState(() => _error = '다시 로그인한 후 수정해 주세요.'); return; }
+    if (!_owner) { setState(() => _error = '다시 로그인한 뒤에 고쳐 줘.'); return; }
     setState(() { _busy = true; _error = null; });
     bool photoSaved = false;
     try {
@@ -191,10 +193,10 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     } catch (e) {
       if (mounted) {
         setState(() => _error = photoSaved
-        ? '사진은 저장됐지만 이름을 저장하지 못했어요. 다시 저장해 주세요.'
+        ? '사진은 저장했는데 이름은 저장하지 못했어. 다시 저장해 줘.'
         : e is FirebaseException && e.code == 'permission-denied'
-          ? '저장 권한이 없어요. 프로필 사진용 Firestore 규칙이 적용됐는지 확인해 주세요.'
-          : '저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+          ? '저장할 권한이 없어. 다시 로그인해 줘.'
+          : '저장하지 못했어. 인터넷 연결을 확인하고 다시 해 줘.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);

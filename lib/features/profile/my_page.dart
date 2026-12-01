@@ -87,7 +87,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 20:02 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _accountAction
   /// 목적: 로그아웃 또는 회원탈퇴를 확인 창을 거쳐 실행한다. 탈퇴는 끝날
   ///       때까지 닫을 수 없는 진행 창을 띄운다. 탈퇴는 서버가 하고, 끝나면
@@ -127,10 +127,10 @@ class _MyPageState extends State<MyPage> {
     } on AccountDeletionException catch (e) {
       _message(e.message);
     } on FirebaseAuthException catch (e) {
-      _message(e.code == 'requires-recent-login' ? '다시 로그인한 후 시도해 주세요.'
-        : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      _message(e.code == 'requires-recent-login' ? '다시 로그인한 뒤에 해 줘.'
+        : '처리하지 못했어. 잠시 뒤에 다시 해 줘.');
     } catch (_) {
-      _message('처리하지 못했어요. 연결을 확인해 주세요.');
+      _message('처리하지 못했어. 연결을 확인해 줘.');
     } finally {
       if (progress != null && navigator.mounted && progress.isActive) {
         navigator.removeRoute(progress);

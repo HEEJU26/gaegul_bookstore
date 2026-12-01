@@ -160,7 +160,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: build
   /// 목적: 로그아웃이면 로그인 안내, 로그인이면 두 구독을 받아 최근순으로
   ///       정렬한 뒤 홈 또는 보관소를 그린다.
@@ -175,7 +175,7 @@ class _ReadingHubState extends State<ReadingHub> {
         StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: reviewsStream, builder: (c, r) {
           if (b.hasError || r.hasError) {
             return Center(child: Padding(padding: const EdgeInsets.all(24),
-              child: Text('기록을 불러오지 못했어요.\n${ReadingApi.error(b.error ?? r.error!)}')));
+              child: Text('기록을 불러오지 못했어.\n${ReadingApi.error(b.error ?? r.error!)}')));
           }
           if (!b.hasData || !r.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
           final books = [...b.data!.docs]..sort((a,b) => _time(b.data()).compareTo(_time(a.data())));
@@ -488,7 +488,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   String? _pendingNewId;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _start
   /// 목적: 이 책으로 새 대화 세션을 열고 대화 화면을 연다.
   /// 인자: d — 서재 책 문서 필드
@@ -498,7 +498,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
     setState(() => busy = true);
     try {
       final id = _pendingNewId ??= ReadingApi.id(widget.uid);
-      if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('책 연결 정보를 확인해 주세요.');
+      if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('책 연결 정보가 이상해. 홈에서 다시 열어 줘.');
       // → 로직 이동: ReadingApi.start()
       await ReadingApi.start(sessionId: id, bookId: widget.bookId);
       if (mounted && FirebaseAuth.instance.currentUser?.uid == widget.uid) {
@@ -641,7 +641,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 14:21 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: build
   /// 목적: 책 문서를 구독해 표지·정보, 상태 스위치, 이어서 이야기하기, 이 책과
   ///       나눈 이야기, 새 이야기 시작, 나의 예측, 그만 읽기를 그린다.
@@ -650,7 +650,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, title: const Text('책장', style: TextStyle(fontSize: 16))),
       body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: bookStream, builder: (context,snap) {
-        if (snap.hasError) return const Center(child: Text('책 정보를 불러오지 못했어요.'));
+        if (snap.hasError) return const Center(child: Text('책 정보를 불러오지 못했어.'));
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final d = snap.data!.data();
         if (d == null) return const Center(child: Text('책장에 없는 책이에요.'));
@@ -692,7 +692,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
           // 이 책과 나눈 이야기: 이 책의 하루 카드
           StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: reviewsStream, builder: (context,s) {
             if (s.hasError) {
-              return const Padding(padding: EdgeInsets.only(top: 16), child: Text('이야기를 불러오지 못했어요.'));
+              return const Padding(padding: EdgeInsets.only(top: 16), child: Text('이야기를 불러오지 못했어.'));
             }
             if (!s.hasData) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
             final rows = [...s.data!.docs]..sort((a, b) => '${a.data()['date']}'.compareTo('${b.data()['date']}'));
@@ -778,13 +778,13 @@ class _PredictionsState extends State<_Predictions> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: build
   /// 목적: 제목·개수와 기록하기 버튼, 예측 카드 목록을 그린다.
   @override Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: stream, builder: (c,s) => Column(
       crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [_label('나의 예측 ${s.data?.docs.length ?? 0}'), const Spacer(),
     TextButton(onPressed: busy ? null : _add, child: const Text('+ 기록하기'))]),
-    if (s.hasError) const Text('예측 기록 권한을 확인해 주세요.', style: TextStyle(color: Colors.orange)),
+    if (s.hasError) const Text('예측 기록을 저장하지 못했어. 다시 로그인해 줘.', style: TextStyle(color: Colors.orange)),
     if (s.hasData && s.data!.docs.isEmpty) _card(const Text('다음 장면을 예상하고, 다 읽은 뒤 다시 확인해 보세요.'), color: const Color(0xFFF9F2D0)),
     for (final r in s.data?.docs ?? <HubDoc>[]) _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('“${_s(r.data(),'text')}”', style: const TextStyle(color: AppColors.ink, height: 1.6)), const SizedBox(height: 8),

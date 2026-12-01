@@ -168,7 +168,7 @@ class _AuthPageState extends State<AuthPage> {
   /// 마지막 로그인 실패 문구. 다시 시도하면 null로 비운다
   String? _error;
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 19:51 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _login
   /// 목적: 고른 방식으로 로그인하고 성공하면 `HomePage`부터 다시 시작한다.
   ///       사용자가 로그인 창을 닫은 경우는 오류를 보여 주지 않는다.
@@ -187,7 +187,14 @@ class _AuthPageState extends State<AuthPage> {
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil<void>(
         MaterialPageRoute(builder: (_) => const HomePage()), (_) => false);
     } on ServerException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      // 로그인 화면은 존댓말이다. 카카오 확인 거절(서버 존댓말 문구)만 그대로 보인다
+      if (mounted) {
+        setState(() => _error = switch (e.code) {
+          'permission-denied' || 'unauthenticated' => e.message,
+          'resource-exhausted' => '로그인 시도가 많아요. 1분 뒤에 다시 시도해 주세요.',
+          _ => '로그인을 마치지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+        });
+      }
     } catch (e) {
       if (!mounted || SocialAuth.isCanceled(e)) return;
       setState(() => _error = method == 'kakao' ? '카카오 로그인을 마치지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'

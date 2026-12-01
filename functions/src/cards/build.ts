@@ -193,7 +193,7 @@ async function bookInfo(uid: string, bookId: string, session: QueryDocumentSnaps
 
 /**
  * 작성: 2026-12-01 02:12 · 박건준
- * 수정: 2026-12-01 14:14 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: buildDaily
  * 목적: 하루 카드를 만들거나 갱신한다.
  *       1. 그날 그 책 세션들(`entryId`가 같은 세션)의 실제 감상을 모은다. 없으면
@@ -219,14 +219,14 @@ export async function buildDaily(uid: string, entryId: string, deps: CardDeps,
   if (options.apply) {
     const snap = await ref.get();
     const pending = snap.get('pendingUpdate') as Record<string, unknown> | undefined;
-    if (!pending) throw new HttpsError('failed-precondition', '반영할 새 대화 내용이 없어요.');
+    if (!pending) throw new HttpsError('failed-precondition', '반영할 새 대화가 없어.');
     await ref.update({ ...pending, generated: { oneLine: pending.oneLine, body: pending.body },
       pendingUpdate: FieldValue.delete(), highlights: [], revision: FieldValue.increment(1),
       updatedAt: Timestamp.fromMillis(deps.now()) });
     return { kind: 'daily', id: entryId, status: 'ready' };
   }
   const sessions = (await db.collection(`users/${uid}/sessions`).where('entryId', '==', entryId).get()).docs;
-  if (!sessions.length) throw new HttpsError('not-found', '이날 나눈 대화를 찾지 못했어요.');
+  if (!sessions.length) throw new HttpsError('not-found', '이날 나눈 대화를 찾지 못했어.');
   const evidence = await collectEvidence(uid, sessions);
   if (!evidence.materials.length) {
     if (options.auto) return { kind: 'daily', id: entryId, status: 'skipped' };
@@ -312,7 +312,7 @@ function orderForBook(materials: Material[]): Material[] {
 
 /**
  * 작성: 2026-12-01 02:12 · 박건준
- * 수정: 2026-12-01 14:14 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: buildBook
  * 목적: 책 카드(다 읽은 이야기)를 만들거나 다시 쓴다.
  *       1. 그 책의 모든 세션(`bookKey`가 같은 세션)과 하루 카드를 읽는다
@@ -335,7 +335,7 @@ export async function buildBook(uid: string, bookKey: string, deps: CardDeps,
   const started = deps.now();
   if (options.edit) {
     const snap = await ref.get();
-    if (snap.get('status') !== 'ready') throw new HttpsError('failed-precondition', '아직 고칠 수 있는 책 카드가 없어요.');
+    if (snap.get('status') !== 'ready') throw new HttpsError('failed-precondition', '아직 고칠 수 있는 책 카드가 없어.');
     const version = await snapshotVersion(ref, deps.now());
     await ref.update({ ...options.edit, source: 'user', version: version + 1, updatedAt: Timestamp.fromMillis(deps.now()) });
     return { kind: 'book', id: bookKey, status: 'ready' };

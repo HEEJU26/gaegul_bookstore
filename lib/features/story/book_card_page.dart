@@ -208,6 +208,7 @@ class BookCardPage extends StatefulWidget {
 }
 
 /// 작성: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-02 00:02 · 박건준
 /// 클래스: _BookCardPageState
 /// 목적: 카드 구독, 만들기 요청, 섹션 표시·꾸미기 편집을 관리한다.
 class _BookCardPageState extends State<BookCardPage> {
@@ -225,6 +226,9 @@ class _BookCardPageState extends State<BookCardPage> {
   /// 요청 id(같은 요청을 다시 보낼 때)
   String? _requestId;
 
+  /// 만드는 중으로 멈춘 카드를 알아채는 타이머
+  final _watch = CardBuildWatch();
+
   /// 섹션 표시(편집 중인 값)와 그 값을 읽은 판
   Map<String, bool> _visibility = {};
   StoryCardStyle _style = const StoryCardStyle();
@@ -238,6 +242,12 @@ class _BookCardPageState extends State<BookCardPage> {
     super.initState();
     if (widget.build) _request();
   }
+
+  /// 작성: 2026-12-02 00:02 · 박건준
+  /// 함수: dispose
+  /// 목적: 타이머를 정리한다.
+  @override
+  void dispose() { _watch.dispose(); super.dispose(); }
 
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: _request
@@ -312,6 +322,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _editText
   /// 목적: 제목·요약·본문을 고치는 창을 띄우고, 고친 글로 새 판을 만든다(서버).
   /// 인자: data — 책 카드 문서
@@ -334,7 +345,7 @@ class _BookCardPageState extends State<BookCardPage> {
     title.dispose(); summary.dispose(); body.dispose();
     if (!saved || !mounted) return;
     if (edit.values.any((v) => v.isEmpty)) {
-      setState(() => _error = '제목·요약·종합 글을 모두 써 주세요.');
+      setState(() => _error = '제목·요약·종합 글을 모두 써 줘.');
       return;
     }
     await _request(edit: edit);
@@ -402,15 +413,22 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:02 · 박건준
   /// 함수: build
-  /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다.
+  /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다. 만드는
+  ///       중으로 멈춘 카드는 실패로 본다(전 판이 있었으면 그 판).
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
     stream: _stream,
     builder: (context, snap) {
       final data = snap.data?.data();
       final status = data?['status'];
-      final building = status == 'building' || (_requesting && !_notEnough && (data == null || status != 'ready'));
+      // 서버가 "만드는 중"을 남긴 채 멈췄으면(200초) 전 판을 보이거나 실패 안내로
+      final left = cardBuildTimeLeft(data, DateTime.now());
+      _watch.watch(left, () { if (mounted) setState(() {}); });
+      final stale = left == Duration.zero && !_requesting;
+      final building = (status == 'building' && !stale) || (_requesting && !_notEnough && (data == null || status != 'ready'));
+      final failed = data == null || status == 'failed' || (stale && data['previousStatus'] != 'ready');
       if (data != null && status == 'ready') _sync(data);
       return StoryPageMode(active: true, child: Scaffold(backgroundColor: AppColors.background,
         appBar: building ? null : AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
@@ -432,8 +450,9 @@ class _BookCardPageState extends State<BookCardPage> {
           ? StoryDraftingScene(stage: StoryDraftStage.fromBuildStage(data?['buildStage']),
               title: '다 읽은 이야기를\n쓰는 중이야')
           : _notEnough ? _message(_error ?? '조금 더 이야기해 줘.', '더 이야기하기', () => Navigator.pop(context))
-          : data == null || status == 'failed'
-            ? _message(_error ?? (data == null ? '아직 다 읽은 이야기가 없어.' : '이야기를 정리하지 못했어.'), '다시 만들기', _request)
+          : failed
+            ? _message(_error ?? (data == null ? '아직 다 읽은 이야기가 없어.'
+                : stale ? '이야기를 쓰는 데 너무 오래 걸렸어. 다시 만들어 볼까?' : '이야기를 정리하지 못했어.'), '다시 만들기', _request)
           : _card(data)),
       ));
     });

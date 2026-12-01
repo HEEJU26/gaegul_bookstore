@@ -88,10 +88,14 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:02 · 박건준
   /// 함수: dispose
-  /// 목적: 편집 칸을 정리한다.
+  /// 목적: 편집 칸과 타이머를 정리한다.
   @override
-  void dispose() { _oneLineInput.dispose(); _bodyInput.dispose(); super.dispose(); }
+  void dispose() { _oneLineInput.dispose(); _bodyInput.dispose(); _watch.dispose(); super.dispose(); }
+
+  /// 만드는 중으로 멈춘 카드를 알아채는 타이머
+  final _watch = CardBuildWatch();
 
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: _request
@@ -160,6 +164,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _finishEdit
   /// 목적: 고친 한 줄·본문을 카드에 반영한다(저장은 "책갈피로 저장"). 본문이
   ///       바뀌면 형광펜을 지운다.
@@ -167,7 +172,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   void _finishEdit() {
     final oneLine = _oneLineInput.text.trim(), body = _bodyInput.text.trim();
     if (oneLine.isEmpty || oneLine.length > 120 || body.isEmpty || body.length > 2000) {
-      setState(() => _error = '오늘의 한 줄(120자)과 본문(2,000자)을 확인해 주세요.');
+      setState(() => _error = '오늘의 한 줄(120자)과 본문(2,000자)을 확인해 줘.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -215,15 +220,22 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:02 · 박건준
   /// 함수: build
-  /// 목적: 카드 문서 상태에 따라 쓰는 중·실패·카드를 그린다.
+  /// 목적: 카드 문서 상태에 따라 쓰는 중·실패·카드를 그린다. 만드는 중으로
+  ///       멈춘 카드는 실패로 본다(전에 내용이 있었으면 그 내용).
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
     stream: _stream,
     builder: (context, snap) {
       final data = snap.data?.data();
       final status = data?['status'];
-      final building = status == 'building' || (_requesting && (data == null || status != 'ready'));
+      // 서버가 "만드는 중"을 남긴 채 멈췄으면(200초) 전 내용을 보이거나 실패 안내로
+      final left = cardBuildTimeLeft(data, DateTime.now());
+      _watch.watch(left, () { if (mounted) setState(() {}); });
+      final stale = left == Duration.zero && !_requesting;
+      final building = (status == 'building' && !stale) || (_requesting && (data == null || status != 'ready'));
+      final failed = data == null || status == 'failed' || (stale && data['previousStatus'] != 'ready');
       final scale = storyLayoutScale(MediaQuery.sizeOf(context).width);
       if (data != null && status == 'ready') _sync(data);
       return StoryPageMode(active: true, child: PopScope(canPop: !_dirty && !_exporting,
@@ -249,21 +261,24 @@ class _DailyCardPageState extends State<DailyCardPage> {
             ]),
           body: SafeArea(top: building, child: building
             ? StoryDraftingScene(stage: StoryDraftStage.fromBuildStage(data?['buildStage']))
-            : data == null || status == 'failed' ? _failed(data == null && snap.connectionState != ConnectionState.waiting)
+            : failed ? _failed(data == null && snap.connectionState != ConnectionState.waiting, stale: stale)
             : _editing ? _editor() : _card(data)),
         )));
     });
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:02 · 박건준
   /// 함수: _failed
   /// 목적: 카드를 만들지 못했을 때(또는 아직 없을 때) 안내와 다시 만들기를 그린다.
   /// 인자: missing — 카드 문서가 없으면 true
-  Widget _failed(bool missing) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(
+  ///       stale — 만드는 중으로 멈췄으면 true
+  Widget _failed(bool missing, {bool stale = false}) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(
     mainAxisSize: MainAxisSize.min, children: [
       Image.asset('assets/images/frog_reading.png', width: 110, height: 110,
           errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: AppColors.sage)),
       const SizedBox(height: 16),
-      Text(_error ?? (missing ? '아직 이날의 이야기가 없어.' : '이야기를 정리하지 못했어.'), textAlign: TextAlign.center,
+      Text(_error ?? (missing ? '아직 이날의 이야기가 없어.' : stale ? '이야기를 쓰는 데 너무 오래 걸렸어. 다시 만들어 볼까?'
+          : '이야기를 정리하지 못했어.'), textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 14, height: 1.6, color: AppColors.inkBrown)),
       const SizedBox(height: 16),
       FilledButton(key: const ValueKey('daily-card-retry'), onPressed: _requesting ? null : () => _request(),

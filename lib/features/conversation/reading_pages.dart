@@ -287,7 +287,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _draft
   /// 목적: 카드 화면으로 가서 서버가 카드를 만들게 한다. 감상이 없거나 입력 중인
   ///       글이 있으면 안내만 한다.
@@ -296,11 +296,11 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   Future<void> _draft() async {
     if (_busy || _pending != null || _doc == null) return;
     if (!hasConversationReply((_doc!['messages'] as List).cast<Map>())) {
-      setState(() => _error = '생각이나 느낌을 먼저 들려주면, 그 대화로 이야기를 만들어 줄게요.');
+      setState(() => _error = '생각이나 느낌을 먼저 들려주면, 그 대화로 이야기를 만들어 줄게.');
       return;
     }
     if (_answer.text.trim().isNotEmpty) {
-      setState(() => _error = '입력 중인 답변을 먼저 보내거나 지운 뒤 정리해 주세요.');
+      setState(() => _error = '입력 중인 답을 먼저 보내거나 지운 뒤에 정리해 줘.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -593,7 +593,7 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _page
   /// 목적: 독서 기록으로 마이페이지 값을 계산한다.
   ///       - 남긴 이야기: 다 만든 하루 카드 수
@@ -602,8 +602,8 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
   ///       state — 독서 기록 읽기 상태
   Widget _page(BuildContext context, ReadingHistoryState state) {
     final saved = state.history.saved;
-    final error = state.reviewsError != null ? '이야기 목록을 불러오지 못했어요. ${ReadingApi.error(state.reviewsError!)}'
-        : state.booksError != null ? '책 표지를 불러오지 못했어요. ${ReadingApi.error(state.booksError!)}' : null;
+    final error = state.reviewsError != null ? '이야기 목록을 불러오지 못했어. ${ReadingApi.error(state.reviewsError!)}'
+        : state.booksError != null ? '책 표지를 불러오지 못했어. ${ReadingApi.error(state.booksError!)}' : null;
     // → 로직 이동: MyPage()
     return MyPage(onLogin: widget.onLogin, onLogout: widget.onLogout,
       onAllStories: widget.onAllStories,

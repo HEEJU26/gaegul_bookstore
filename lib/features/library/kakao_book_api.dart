@@ -174,7 +174,7 @@ class KakaoBookApi {
   final Duration timeout;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 17:09 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: search
   /// 목적: 책을 검색한다. 한 쪽에 20권, 정확도순(서버가 정한다).
   /// 인자: keyword — 검색어(100자 이하). 비면 빈 결과
@@ -189,7 +189,7 @@ class KakaoBookApi {
     if (query.isEmpty) {
       return const KakaoBookPage(books: [], isEnd: true, totalCount: 0);
     }
-    if (query.length > 100) throw const BookSearchException('검색어는 100자까지 입력해 주세요.');
+    if (query.length > 100) throw const BookSearchException('검색어는 100자까지 쓸 수 있어.');
     if (page < 1 || page > 50) throw const BookSearchException('검색 페이지 범위를 벗어났어요.');
     if (target != null && !{'title', 'isbn', 'publisher', 'person'}.contains(target)) {
       throw const BookSearchException('지원하지 않는 검색 방식이에요.');
@@ -202,7 +202,7 @@ class KakaoBookApi {
     } on ServerException catch (e) {
       throw BookSearchException(e.message);
     } on TimeoutException {
-      throw const BookSearchException('책 검색 응답이 늦어지고 있어요. 잠시 후 다시 검색해 주세요.');
+      throw const BookSearchException('책 검색이 늦어지고 있어. 잠시 뒤에 다시 찾아봐.');
     }
     try {
       if (json['documents'] is! List || json['meta'] is! Map) {
@@ -222,9 +222,9 @@ class KakaoBookApi {
         totalCount: meta['total_count'] is int ? meta['total_count'] as int : unique.length,
       );
     } on FormatException {
-      throw const BookSearchException('카카오 검색 결과를 읽지 못했어요. 잠시 후 다시 시도해 주세요.');
+      throw const BookSearchException('검색 결과를 읽지 못했어. 잠시 뒤에 다시 해 줘.');
     } on TypeError {
-      throw const BookSearchException('카카오 검색 결과의 형식이 달라졌어요. 앱 업데이트가 필요해요.');
+      throw const BookSearchException('검색 결과 모양이 달라졌어. 앱을 업데이트해 줘.');
     }
   }
 

@@ -34,6 +34,7 @@ export function cardDeps(): CardDeps {
 
 /**
  * 작성: 2026-12-01 02:16 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: textField
  * 목적: 고친 글 입력을 검사한다.
  * 인자: value — 받은 값
@@ -42,12 +43,13 @@ export function cardDeps(): CardDeps {
  */
 function textField(value: unknown, max: number, name: string): string {
   const text = typeof value === 'string' ? value.trim() : '';
-  if (!text || [...text].length > max) throw invalidArgument(`${name}을(를) 1~${max}자로 써 주세요.`);
+  if (!text || [...text].length > max) throw invalidArgument(`${name}을(를) 1~${max}자로 써 줘.`);
   return text;
 }
 
 /**
  * 작성: 2026-12-01 02:16 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: buildCard
  * 목적: 하루 카드·책 카드를 만들거나 갱신한다(callable).
  */
@@ -62,7 +64,7 @@ export const buildCard = guardedCall('buildCard', {
       return { kind: 'book' as const, id, edit: edit ? { title: textField(edit.title, 60, '제목'),
         summary: textField(edit.summary, 300, '요약'), body: textField(edit.body, 2000, '본문') } : undefined };
     }
-    throw invalidArgument('카드 정보를 확인해 주세요.');
+    throw invalidArgument('카드 정보가 이상해. 다시 열어 줘.');
   },
 }, (input, ctx) => input.kind === 'daily'
   ? buildDaily(ctx.uid, input.id, cardDeps(), { apply: input.apply })

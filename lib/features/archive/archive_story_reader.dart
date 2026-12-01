@@ -82,19 +82,19 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
       ]))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: build
   /// 목적: 두 구독을 받아 묶음을 다시 만들고, 연 묶음을 열쇠로 찾는다. 열쇠가
   ///       바뀌었으면 같은 이야기를 가진 묶음을 찾는다.
   @override Widget build(BuildContext context) {
-    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return _message('로그인 후 이야기를 확인해 주세요.');
+    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return _message('로그인하면 이야기를 볼 수 있어.');
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(key: ValueKey('books-$_reload'),
       stream: _books, builder: (context, books) =>
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(key: ValueKey('reviews-$_reload'),
         stream: _reviews, builder: (context, reviews) {
           if (books.hasError || reviews.hasError) {
             return _message(
-            '이야기를 불러오지 못했어요.\n${ReadingApi.error(books.error ?? reviews.error!)}', retry: true);
+            '이야기를 불러오지 못했어.\n${ReadingApi.error(books.error ?? reviews.error!)}', retry: true);
           }
           if (!books.hasData || !reviews.hasData) {
             return const Scaffold(backgroundColor: AppColors.background,
@@ -114,7 +114,7 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
               if (candidate.stories.any((s) => oldIds.contains(s.id))) { group = candidate; break; }
             }
           }
-          if (group == null) return _message('이 기록은 삭제되었거나 더 이상 볼 수 없어요.');
+          if (group == null) return _message('이 기록은 지워졌거나 더 볼 수 없어.');
           // → 로직 이동: _StoryPager()
           return _StoryPager(uid: widget.uid, group: group,
             initialId: widget.initialGroup.representative.id);

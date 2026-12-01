@@ -44,6 +44,7 @@ class BookCardRepository {
       FirestorePaths.child(card(uid, bookKey), FirestorePaths.versions).orderBy('version', descending: true);
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: saveDisplay
   /// 목적: 표시 필드를 저장한다(형광펜·꾸미기·섹션 표시).
   /// 인자: uid — 사용자 id
@@ -53,18 +54,19 @@ class BookCardRepository {
   ///       sectionVisibility — 섹션 이름 → 보이기
   Future<void> saveDisplay(String uid, String bookKey, {required List<Map<String, dynamic>> highlights,
       required Map<String, dynamic> style, required Map<String, bool> sectionVisibility}) async {
-    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.');
+    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어. 다시 로그인해 줘.');
     await card(uid, bookKey).update({'highlights': highlights, 'style': style,
       'sectionVisibility': sectionVisibility, 'updatedAt': FieldValue.serverTimestamp()});
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: delete
   /// 목적: 책 카드를 지운다(서버가 이전 판·기억을 함께 지운다).
   /// 인자: uid — 사용자 id
   ///       bookKey — 책 카드 키
   Future<void> delete(String uid, String bookKey) async {
-    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.');
+    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어. 다시 로그인해 줘.');
     await card(uid, bookKey).delete();
   }
 }

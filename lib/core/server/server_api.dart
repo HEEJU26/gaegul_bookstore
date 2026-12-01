@@ -44,24 +44,27 @@ abstract final class ServerApi {
   static const region = 'asia-northeast3';
 
   /// 작성: 2026-11-29 17:06 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 변수: messages
-  /// 목적: 서버 오류 코드별 기본 안내 문구. 서버가 한국어 문구를 보내면 그
-  ///       문구를 먼저 쓴다. kill switch("개굴이가 잠깐 쉬는 중이야…")와 함수별
-  ///       입력 오류는 서버 문구로 온다. 기기가 인터넷에 연결되지 않아도
+  /// 목적: 서버 오류 코드별 기본 안내 문구(개굴이 반말). 서버가 한국어
+  ///       문구를 보내면 그 문구를 먼저 쓴다. kill switch("개굴이가 잠깐
+  ///       쉬는 중이야…")와 함수별 입력 오류는 서버 문구로 온다. 기기가 인터넷에 연결되지 않아도
   ///       `unavailable`이 오므로 그 기본 문구는 연결 안내다.
   static const messages = <String, String>{
-    'unavailable': '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.',
+    'unavailable': '서버에 연결하지 못했어. 인터넷 연결을 확인해 줘.',
     'resource-exhausted': '조금 천천히! 잠시 뒤에 다시 해 줘.',
-    'unauthenticated': '로그인이 필요해요. 다시 로그인해 주세요.',
-    'invalid-argument': '요청 정보를 확인해 주세요.',
-    'deadline-exceeded': '응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.',
-    'aborted': '같은 요청을 처리하고 있어요. 잠시 뒤에 다시 시도해 주세요.',
+    'unauthenticated': '로그인이 필요해. 다시 로그인해 줘.',
+    'invalid-argument': '요청 정보가 이상해. 화면을 닫았다가 다시 해 줘.',
+    'deadline-exceeded': '답이 늦어지고 있어. 잠시 뒤에 다시 해 줘.',
+    'aborted': '같은 요청을 처리하고 있어. 잠시 뒤에 다시 해 줘.',
+    'internal': '개굴이가 잠깐 헤맸어. 잠시 뒤에 다시 해 줘.',
   };
 
   /// 작성: 2026-11-29 17:06 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 변수: fallbackMessage
   /// 목적: 표에 없는 오류의 안내 문구.
-  static const fallbackMessage = '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  static const fallbackMessage = '서버에 연결하지 못했어. 잠시 뒤에 다시 해 줘.';
 
   /// 작성: 2026-11-29 17:06 · 박건준
   /// 함수: newRequestId

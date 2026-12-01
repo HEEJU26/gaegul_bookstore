@@ -12,7 +12,7 @@ import '../../core/design/app_colors.dart';
 /// 목적: 이야기 카드를 PNG로 그려 휴대폰 사진에 저장한다.
 class StoryImageExport {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:49 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: save
   /// 목적: 카드를 이미지로 저장한다.
   ///       1. 사진 저장 권한("개굴책방" 앨범 포함)을 확인하고 없으면 요청한다
@@ -30,14 +30,14 @@ class StoryImageExport {
       String coverUrl = '', required String frogAsset}) async {
     if (kIsWeb || (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS)) {
-      throw StateError('이미지 저장은 안드로이드·아이폰 앱에서 이용해 주세요.');
+      throw StateError('이미지 저장은 안드로이드·아이폰 앱에서 할 수 있어.');
     }
     try {
       // → 외부 API: 기기 사진 저장소(gal). "개굴책방" 앨범에 넣으므로 앨범 권한을 본다
       if (!await Gal.hasAccess(toAlbum: true)) {
         await Gal.requestAccess(toAlbum: true);
         if (!await Gal.hasAccess(toAlbum: true)) {
-          throw StateError('사진 저장 권한이 필요해요. 휴대폰 설정에서 허용해 주세요.');
+          throw StateError('사진 저장 권한이 필요해. 휴대폰 설정에서 허용해 줘.');
         }
       }
       if (!context.mounted) return;
@@ -80,15 +80,15 @@ class StoryImageExport {
         await WidgetsBinding.instance.endOfFrame;
         final render = key.currentContext?.findRenderObject();
         if (render is! RenderRepaintBoundary || !render.hasSize) {
-          throw StateError('이미지를 준비하지 못했어요. 다시 눌러 주세요.');
+          throw StateError('이미지를 준비하지 못했어. 다시 눌러 줘.');
         }
         final size = render.size;
         final ratio = math.min(3.0, math.min(16384 / math.max(size.width, size.height),
           math.sqrt(20000000 / (size.width * size.height))));
-        if (ratio < 1) throw StateError('한 장으로 저장하기에는 이야기가 길어요. 본문을 줄여 주세요.');
+        if (ratio < 1) throw StateError('한 장으로 저장하기엔 이야기가 길어. 본문을 줄여 줘.');
         image = await render.toImage(pixelRatio: ratio);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (bytes == null) throw StateError('이미지를 만들지 못했어요. 다시 시도해 주세요.');
+        if (bytes == null) throw StateError('이미지를 만들지 못했어. 다시 해 줘.');
         // → 외부 API: 기기 사진 저장소(gal)
         await Gal.putImageBytes(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
           name: 'gaegul_story_${DateTime.now().microsecondsSinceEpoch}', album: '개굴책방');
@@ -98,13 +98,13 @@ class StoryImageExport {
       }
     } on GalException catch (error) {
       throw StateError(switch (error.type) {
-        GalExceptionType.accessDenied => '사진 저장 권한이 필요해요. 휴대폰 설정에서 허용해 주세요.',
-        GalExceptionType.notEnoughSpace => '휴대폰 저장 공간이 부족해요. 공간을 확보한 뒤 다시 저장해 주세요.',
-        GalExceptionType.notSupportedFormat => '이미지 형식을 저장하지 못했어요. 다시 시도해 주세요.',
-        GalExceptionType.unexpected => '사진을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        GalExceptionType.accessDenied => '사진 저장 권한이 필요해. 휴대폰 설정에서 허용해 줘.',
+        GalExceptionType.notEnoughSpace => '휴대폰 저장 공간이 부족해. 공간을 비운 뒤에 다시 저장해 줘.',
+        GalExceptionType.notSupportedFormat => '이미지 형식을 저장하지 못했어. 다시 해 줘.',
+        GalExceptionType.unexpected => '사진을 저장하지 못했어. 잠시 뒤에 다시 해 줘.',
       });
     } on MissingPluginException {
-      throw StateError('이미지 저장 기능을 불러오지 못했어요. 앱을 완전히 종료한 뒤 다시 실행해 주세요.');
+      throw StateError('이미지 저장 기능을 불러오지 못했어. 앱을 완전히 껐다가 다시 켜 줘.');
     }
   }
 }

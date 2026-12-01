@@ -105,6 +105,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _search
   /// 목적: 카카오에서 책을 검색한다. 더 보기는 같은 검색어의 다음 쪽을 붙인다.
   ///       그사이 다른 검색을 시작했으면 지난 결과를 버린다.
@@ -112,7 +113,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
   Future<void> _search({bool more = false}) async {
     _debounce?.cancel();
     final query = _query.text.trim();
-    if (!_owner) { setState(() => _error = '다시 로그인한 후 책을 골라 주세요.'); return; }
+    if (!_owner) { setState(() => _error = '다시 로그인한 뒤에 책을 골라 줘.'); return; }
     if (query.isEmpty) return;
     if (more && (_busy || _isEnd || query != _submitted)) return;
     final request = ++_request;
@@ -130,7 +131,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
     } catch (error) {
       if (mounted && request == _request) {
         setState(() => _error = error is BookSearchException
-        ? error.message : '책을 검색하지 못했어요. 다시 시도해 주세요.');
+        ? error.message : '책을 검색하지 못했어. 다시 해 줘.');
       }
     } finally {
       if (mounted && request == _request) setState(() => _busy = false);

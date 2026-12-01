@@ -117,7 +117,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   String get _cacheKey => '${_kind.name}/${_baseEntry?.documentId ?? 'other:${_other?.documentId}'}';
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 15:35 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: initState
   /// 목적: 로그인 상태를 구독하고(바뀌면 모두 비움) 서재를 읽기 시작한다.
   @override void initState() {
@@ -126,7 +126,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       if (!mounted || user?.uid == widget.uid) return;
       _request++; _cache.clear(); _seen.clear(); _hidden.clear(); _added.clear();
       setState(() { _shelf = null; _result = null; _baseEntry = null; _other = null;
-        _loading = false; _loadingShelf = false; _error = '다시 로그인한 후 추천을 열어 주세요.'; });
+        _loading = false; _loadingShelf = false; _error = '다시 로그인한 뒤에 추천을 열어 줘.'; });
     });
     _loadShelf();
   }
@@ -138,7 +138,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   @override void dispose() { _request++; _auth.cancel(); _scroll.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 15:35 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _loadShelf
   /// 목적: 서재를 읽고 첫 기준 책(최근 다 읽은 책, 없으면 읽는 중인 책)으로
   ///       추천을 불러온다.
@@ -157,7 +157,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     } catch (_) {
       if (mounted && request == _request) {
         setState(() { _loadingShelf = false; _shelf = null;
-          _error = '책장을 불러오지 못했어요. 연결을 확인하고 다시 불러와 주세요.'; });
+          _error = '책장을 불러오지 못했어. 연결을 확인하고 다시 불러와 줘.'; });
       }
     }
   }

@@ -309,6 +309,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     highlights: widget.highlights, bodyWidget: interactive ? _body() : null);
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _saveImage
   /// 목적: 카드를 이미지로 휴대폰 사진에 저장하고 결과를 안내한다. 저장 중에는
   ///       다른 동작을 막는다.
@@ -329,7 +330,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        error is StateError ? error.message.toString() : '이미지를 저장하지 못했어요. 다시 시도해 주세요.')));
+        error is StateError ? error.message.toString() : '이미지를 저장하지 못했어. 다시 해 줘.')));
       }
     } finally {
       if (mounted) { setState(() => _exporting = false); widget.onExportingChanged?.call(false); }

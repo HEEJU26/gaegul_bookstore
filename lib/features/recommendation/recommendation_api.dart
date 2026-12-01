@@ -174,6 +174,7 @@ class RecommendationRepository {
   final FirebaseAuth _auth;
 
   /// 작성: 2026-12-01 15:30 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: react
   /// 목적: 추천 이력에 책 반응을 남긴다(`reactions.{bookKey}`). "이 책 말고"면
   ///       `recommendationBlocks/{bookKey}`에 제목·저자도 쓴다.
@@ -183,7 +184,7 @@ class RecommendationRepository {
   ///       reaction — 반응
   /// 반환: 없음. 로그인 계정이 다르면 `StateError`
   Future<void> react(String uid, String recommendationId, RecommendedBook item, RecommendationReaction reaction) async {
-    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.');
+    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어. 다시 로그인해 줘.');
     final batch = _db.batch();
     if (recommendationId.isNotEmpty && !recommendationId.contains('/')) {
       batch.update(FirestorePaths.userCollection(uid, FirestorePaths.recommendations, _db).doc(recommendationId),

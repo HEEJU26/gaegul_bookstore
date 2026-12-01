@@ -283,7 +283,7 @@ async function readCarryOver(uid: string, bookId: string, previousId: string): P
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 18:52 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: startSession
  * 목적: 대화 세션을 시작한다.
  *       1. 이미 있는 세션이면 그 메시지를 그대로 돌려준다(다시 불러도 안전)
@@ -324,7 +324,7 @@ export async function startSession(uid: string,
     if (reopened) return reopened;
   }
   const book = await readShelfBook(uid, input.bookId);
-  if (!book || !book.title) throw new HttpsError('failed-precondition', '책장에서 이 책을 찾지 못했어요.');
+  if (!book || !book.title) throw new HttpsError('failed-precondition', '책장에서 이 책을 찾지 못했어.');
   const carryOver = mode === 'daily' && input.continueFrom ? await readCarryOver(uid, input.bookId, input.continueFrom) : null;
   const noteRef = db.doc(`users/${uid}/bookNotes/${input.bookId}`);
   const note = await noteRef.get();
@@ -464,7 +464,7 @@ const FORMAT_HINTS: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 14:27 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -490,7 +490,7 @@ export async function chatTurn(uid: string,
   const db = getFirestore();
   const sessionRef = db.doc(sessionPath(uid, input.sessionId));
   const snap = await sessionRef.get();
-  if (!snap.exists) throw new HttpsError('not-found', '대화를 찾지 못했어요. 홈에서 책을 다시 열어 주세요.');
+  if (!snap.exists) throw new HttpsError('not-found', '대화를 찾지 못했어. 홈에서 책을 다시 열어 줘.');
   const session = snap.data() as SessionDoc;
   // 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값. 07 세션은 전부 읽는다)
   const counted = typeof session.materialCount === 'number';
@@ -716,7 +716,7 @@ export async function endSession(uid: string, sessionId: string, deps: ChatDeps)
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 18:52 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: finishSession
  * 목적: 세션을 마치는 본체(여운 질문·최종 요약 저장). `endSession`이 부른다.
  * 인자: uid — 사용자 id
@@ -728,7 +728,7 @@ async function finishSession(uid: string, sessionId: string, deps: ChatDeps): Pr
   const db = getFirestore();
   const sessionRef = db.doc(sessionPath(uid, sessionId));
   const snap = await sessionRef.get();
-  if (!snap.exists) throw new HttpsError('not-found', '대화를 찾지 못했어요.');
+  if (!snap.exists) throw new HttpsError('not-found', '대화를 찾지 못했어.');
   const session = snap.data() as SessionDoc;
   const now = Timestamp.fromMillis(deps.now());
   if (session.status === 'ended' && session.lingeringQuestion) return { lingeringQuestion: session.lingeringQuestion };

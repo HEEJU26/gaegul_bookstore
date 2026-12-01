@@ -58,6 +58,7 @@ export interface KakaoSearchResult {
 
 /**
  * 작성: 2026-11-29 17:15 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: validateSearch
  * 목적: 검색 입력을 검사한다. 앱의 `KakaoBookApi.search`와 같은 규칙이다.
  *       - query: 앞뒤 공백을 지운 1~100자
@@ -68,16 +69,16 @@ export interface KakaoSearchResult {
  */
 export function validateSearch(data: Record<string, unknown>): KakaoSearchInput {
   const query = typeof data.query === 'string' ? data.query.trim() : '';
-  if (query.length === 0) throw invalidArgument('검색어를 입력해 주세요.');
-  if (query.length > 100) throw invalidArgument('검색어는 100자까지 입력해 주세요.');
+  if (query.length === 0) throw invalidArgument('검색어를 써 줘.');
+  if (query.length > 100) throw invalidArgument('검색어는 100자까지 쓸 수 있어.');
   const page = data.page ?? 1;
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > 50) {
-    throw invalidArgument('검색 페이지 범위를 벗어났어요.');
+    throw invalidArgument('검색 페이지 범위를 벗어났어.');
   }
   const target = data.target;
   if (target !== undefined && target !== null &&
       !(typeof target === 'string' && (TARGETS as readonly string[]).includes(target))) {
-    throw invalidArgument('지원하지 않는 검색 방식이에요.');
+    throw invalidArgument('지원하지 않는 검색 방식이야.');
   }
   return { query, page, target: (target ?? undefined) as KakaoSearchInput['target'] };
 }
@@ -106,6 +107,7 @@ export function pickBook(raw: unknown): KakaoBook {
 
 /**
  * 작성: 2026-11-29 17:15 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: searchKakao
  * 목적: 카카오 `/v3/search/book`을 부르고 결과에서 필요한 필드만 돌려준다.
  *       - 한 쪽 20권, 정확도순, 시간 제한 10초
@@ -122,7 +124,7 @@ export function pickBook(raw: unknown): KakaoBook {
  */
 export async function searchKakao(input: KakaoSearchInput, key: string,
     fetchImpl: typeof fetch = fetch): Promise<KakaoSearchResult> {
-  if (!key.trim()) throw new HttpsError('failed-precondition', '책 검색 설정이 아직 끝나지 않았어요.');
+  if (!key.trim()) throw new HttpsError('failed-precondition', '책 검색 설정이 아직 끝나지 않았어.');
   const params = new URLSearchParams({ query: input.query, size: '20', page: String(input.page), sort: 'accuracy' });
   if (input.target) params.set('target', input.target);
   let response: Response;
@@ -136,31 +138,31 @@ export async function searchKakao(input: KakaoSearchInput, key: string,
     const timeout = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     logger.warn('카카오 검색 연결 실패', { timeout, queryLength: input.query.length });
     throw new HttpsError('unavailable', timeout
-      ? '책 검색 응답이 늦어지고 있어요. 잠시 후 다시 검색해 주세요.'
-      : '책 검색에 연결하지 못했어요. 잠시 후 다시 검색해 주세요.');
+      ? '책 검색이 늦어지고 있어. 잠시 뒤에 다시 찾아봐.'
+      : '책 검색에 연결하지 못했어. 잠시 뒤에 다시 찾아봐.');
   }
   logger.info('카카오 검색', { status: response.status, queryLength: input.query.length,
     page: input.page, target: input.target ?? null });
   if (response.status === 401 || response.status === 403) {
     logger.error('카카오 검색 키 거절', { status: response.status });
-    throw new HttpsError('failed-precondition', '책 검색 설정에 문제가 있어요. 잠시 후 다시 시도해 주세요.');
+    throw new HttpsError('failed-precondition', '책 검색 설정에 문제가 있어. 잠시 뒤에 다시 해 줘.');
   }
   if (response.status === 429) {
-    throw new HttpsError('resource-exhausted', '책 검색 요청이 많아요. 잠시 후 다시 시도해 주세요.');
+    throw new HttpsError('resource-exhausted', '책 검색 요청이 많아. 잠시 뒤에 다시 해 줘.');
   }
   if (!response.ok) {
-    throw new HttpsError('unavailable', `책 검색 응답 오류(${response.status}). 잠시 후 다시 시도해 주세요.`);
+    throw new HttpsError('unavailable', `책 검색 응답 오류(${response.status}). 잠시 뒤에 다시 해 줘.`);
   }
   let body: unknown;
   try {
     body = await response.json();
   } catch {
-    throw new HttpsError('unavailable', '책 검색 결과를 읽지 못했어요. 잠시 후 다시 시도해 주세요.');
+    throw new HttpsError('unavailable', '책 검색 결과를 읽지 못했어. 잠시 뒤에 다시 해 줘.');
   }
   const json = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
   const meta = json.meta as Record<string, unknown> | undefined;
   if (!Array.isArray(json.documents) || typeof meta !== 'object' || meta === null) {
-    throw new HttpsError('unavailable', '책 검색 결과를 읽지 못했어요. 잠시 후 다시 시도해 주세요.');
+    throw new HttpsError('unavailable', '책 검색 결과를 읽지 못했어. 잠시 뒤에 다시 해 줘.');
   }
   return {
     documents: json.documents.map(pickBook),

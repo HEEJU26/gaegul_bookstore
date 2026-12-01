@@ -21,7 +21,8 @@ void main() {
   test('영어 문구나 빈 문구는 코드별 기본 문구로 바꾼다', () {
     expect(ServerApi.describe('resource-exhausted', 'RESOURCE_EXHAUSTED').message, '조금 천천히! 잠시 뒤에 다시 해 줘.');
     expect(ServerApi.describe('unavailable', 'UNAVAILABLE').message, contains('인터넷 연결'));
-    expect(ServerApi.describe('internal', null).message, ServerApi.fallbackMessage);
+    expect(ServerApi.describe('internal', null).message, '개굴이가 잠깐 헤맸어. 잠시 뒤에 다시 해 줘.');
+    expect(ServerApi.describe('data-loss', null).message, ServerApi.fallbackMessage);
   });
 
   test('로그인 오류는 다시 로그인해야 한다고 알린다', () {

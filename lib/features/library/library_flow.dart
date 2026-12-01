@@ -149,6 +149,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _search
   /// 목적: 카카오에서 책을 검색한다. 새 검색은 결과를 비우고 1쪽부터, 더
   ///       보기는 같은 검색어의 다음 쪽을 이어 붙인다.
@@ -196,7 +197,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
     } on BookSearchException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = '책 검색에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+      if (mounted) setState(() => _error = '책 검색에 연결하지 못했어. 인터넷 연결을 확인해 줘.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -230,7 +231,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다. 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   /// 반환: 검색 전 빈칸, 결과 없음 안내, 또는 결과 목록
@@ -238,7 +239,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
     if (!_searched) return _beforeSearch();
     if (_books.isEmpty) {
       if (_busy || _error != null) return const SizedBox.shrink();
-      return const Center(child: Text('검색 결과가 없어요. 제목이나 저자 이름을 바꿔 검색해 주세요.', textAlign: TextAlign.center));
+      return const Center(child: Text('검색 결과가 없어. 제목이나 저자 이름을 바꿔서 찾아봐.', textAlign: TextAlign.center));
     }
     return ListView.builder(
       itemCount: _books.length + (_isEnd ? 0 : 1),
@@ -468,7 +469,7 @@ class _ManualBookPageState extends State<_ManualBookPage> {
   @override void dispose() { _title.dispose(); _author.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: build
   /// 목적: 제목·저자 입력칸과 선택 버튼을 그린다. 선택하면 `manual:제목|저자`
   ///       id를 가진 책을 돌려준다.
@@ -477,7 +478,7 @@ class _ManualBookPageState extends State<_ManualBookPage> {
     body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(24), children: [
       const Text('검색에 없는 책도 내 서재에 담을 수 있어요.'), const SizedBox(height: 24),
       TextFormField(controller: _title, maxLength: 150, decoration: const InputDecoration(labelText: '책 제목'),
-        validator: (v) => v == null || v.trim().isEmpty ? '책 제목을 입력해 주세요.' : null),
+        validator: (v) => v == null || v.trim().isEmpty ? '책 제목을 써 줘.' : null),
       TextFormField(controller: _author, maxLength: 100, decoration: const InputDecoration(labelText: '저자 (선택)')),
       const SizedBox(height: 24), FilledButton(onPressed: () {
         if (!_form.currentState!.validate()) return;

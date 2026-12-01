@@ -28,12 +28,13 @@ class ReadingApi {
   static String id(String uid) => FirestorePaths.newId(uid);
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _uid
   /// 목적: 로그인한 사용자 id를 돌려준다.
   /// 반환: 사용자 id. 로그인하지 않았으면 `StateError`
   static String _uid() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) throw StateError('로그인 후 다시 시도해 주세요.');
+    if (uid == null) throw StateError('로그인하고 다시 해 줘.');
     return uid;
   }
 
@@ -83,6 +84,7 @@ class ReadingApi {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: chat
   /// 목적: 대화 한 턴을 보낸다(서버 `chatTurn`). 다시 보낼 때는 같은
   ///       requestId를 써서 서버가 한 번만 처리한다.
@@ -96,7 +98,7 @@ class ReadingApi {
     _uid();
     if (locked) throw StateError('오늘 대화는 여기서 멈췄어. 대화 마치기를 눌러 줘.');
     final text = message.trim();
-    if (text.isEmpty || text.length > 1500) throw StateError('답변은 1~1500자로 입력해 주세요.');
+    if (text.isEmpty || text.length > 1500) throw StateError('답은 1~1500자로 써 줘.');
     final tone = await GaegulTone.load();
     try {
       // → 외부 API: 서버 chatTurn
@@ -175,14 +177,18 @@ class ReadingApi {
       const ['invalid-argument', 'failed-precondition', 'not-found', 'unauthenticated'].contains(e.code));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-02 00:05 · 박건준
   /// 함수: conversationError
-  /// 목적: 대화 중 오류를 개굴이 말투(반말) 안내로 바꾼다. 사용자가 쓴 말은
-  ///       화면에 남아 있다고 알린다.
+  /// 목적: 대화 중 오류를 개굴이 말투(반말) 안내로 바꾼다. 다시 보내면 될 수
+  ///       있는 오류면 사용자가 쓴 말은 화면에 남아 있다고 알린다.
   /// 인자: e — 받은 오류
   /// 반환: 안내 문구
   static String conversationError(Object e) {
-    if (e is ServerException) return e.message;
+    if (e is ServerException) {
+      // 다시 보내면 될 수 있는 오류(연결·시간 초과·서버·쉬는 중)는 쓴 말이 남아 있다고 덧붙인다
+      const transient = ['unavailable', 'deadline-exceeded', 'internal', 'resource-exhausted', 'aborted'];
+      return transient.contains(e.code) ? '${e.message} 네 말은 이 화면에 그대로 있어.' : e.message;
+    }
     if (e is StateError) {
       if (e.message == 'signed out') return '로그인이 바뀌었어. 홈에서 다시 열어 줘.';
       if (e.message == 'missing') return '이 대화를 찾지 못했어. 홈에서 다시 열어 줄래?';
@@ -196,7 +202,7 @@ class ReadingApi {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: error
   /// 목적: 요청 오류를 화면 안내 문구로 바꾼다(서버 안내, 입력·상태, 시간 초과,
   ///       로그인·권한·연결).
@@ -205,19 +211,19 @@ class ReadingApi {
   static String error(Object e) {
     if (e is ServerException) return e.message;
     if (e is StateError) {
-      if (e.message == 'signed out') return '로그인 계정이 바뀌었어요. 홈에서 다시 로그인해 주세요.';
-      if (e.message == 'missing') return '대화 기록을 찾지 못했어요. 홈에서 책을 다시 열어 주세요.';
+      if (e.message == 'signed out') return '로그인 계정이 바뀌었어. 홈에서 다시 로그인해 줘.';
+      if (e.message == 'missing') return '대화 기록을 찾지 못했어. 홈에서 책을 다시 열어 줘.';
       return e.message.toString();
     }
-    if (e is TimeoutException) return '답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.';
+    if (e is TimeoutException) return '답이 늦어지고 있어. 잠시 뒤에 다시 해 줘.';
     if (e is FirebaseException) {
-      if (e.code == 'unauthenticated') return '로그인이 만료됐어요. 다시 로그인해 주세요.';
-      if (e.code == 'permission-denied') return '기록을 읽거나 저장할 권한이 없어요. 다시 로그인해 주세요.';
+      if (e.code == 'unauthenticated') return '로그인이 끝났어. 다시 로그인해 줘.';
+      if (e.code == 'permission-denied') return '기록을 읽거나 저장할 권한이 없어. 다시 로그인해 줘.';
       if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
-        return '연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+        return '연결하지 못했어. 인터넷 연결을 확인하고 다시 해 줘.';
       }
     }
-    if (kDebugMode) return '요청에 실패했어요. Run 콘솔의 READING_AI 기록을 확인해 주세요. (${e.runtimeType})';
-    return '연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    if (kDebugMode) return '요청에 실패했어. Run 콘솔의 READING_AI 기록을 확인해 줘. (${e.runtimeType})';
+    return '연결하지 못했어. 인터넷 연결을 확인하고 다시 해 줘.';
   }
 }

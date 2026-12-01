@@ -49,6 +49,6 @@ void main() {
   test('결과 모양이 다르면 읽지 못했다고 안내한다', () async {
     final api = KakaoBookApi(call: (_) async => {'documents': 'x'});
     await expectLater(api.search('책'), throwsA(isA<BookSearchException>()
-        .having((e) => e.message, 'message', contains('읽지 못했어요'))));
+        .having((e) => e.message, 'message', contains('읽지 못했어'))));
   });
 }

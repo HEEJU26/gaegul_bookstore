@@ -161,13 +161,13 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: build
   /// 목적: 제목·검색 버튼, 두 탭 전환, 검색창, 지금 탭 내용을 그린다. 화면이
   ///       낮으면 전체를 스크롤한다.
   @override Widget build(BuildContext context) {
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
-      return const Center(child: Text('로그인 후 기록을 확인해 주세요.'));
+      return const Center(child: Text('로그인하면 기록을 볼 수 있어.'));
     }
     final content = Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 22, 20, 12), child: Column(children: [

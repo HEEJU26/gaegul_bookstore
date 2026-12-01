@@ -161,7 +161,7 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   /// 작성: 2026-11-29 15:05 · 박건준
-  /// 수정: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: build
   /// 목적: 제목, 달 이동, 월 보기를 그린다. 로그인 전이면 빈 달력과 안내를
   ///       그린다.
@@ -173,7 +173,7 @@ class _CalendarPageState extends State<CalendarPage> {
         : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _books, builder: (context, books) =>
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _entries, builder: (context, entries) {
               if (books.hasError || entries.hasError) {
-                return _body(const {}, error: '기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.');
+                return _body(const {}, error: '기록을 불러오지 못했어. 잠시 뒤에 다시 열어 줘.');
               }
               if (!books.hasData || !entries.hasData) {
                 return const Center(child: CircularProgressIndicator(color: AppColors.primary));

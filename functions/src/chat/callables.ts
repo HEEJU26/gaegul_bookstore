@@ -30,6 +30,7 @@ function chatDeps(): ChatDeps {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: id
  * 목적: id 입력을 검사한다.
  * 인자: value — 받은 값
@@ -37,13 +38,13 @@ function chatDeps(): ChatDeps {
  * 반환: id
  */
 function id(value: unknown, name: string): string {
-  if (typeof value !== 'string' || !SAFE_ID.test(value)) throw invalidArgument(`${name} 정보를 확인해 주세요.`);
+  if (typeof value !== 'string' || !SAFE_ID.test(value)) throw invalidArgument(`${name} 정보가 이상해. 다시 열어 줘.`);
   return value;
 }
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 14:27 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: startSession
  * 목적: 대화 세션 시작(callable). 입력: sessionId(앱이 만든 id),
  *       bookId(서재 책 문서 id), tone, mode(daily 기본, 다 읽은 뒤 마무리
@@ -56,7 +57,7 @@ export const startSession = guardedCall('startSession', {
   validate: (data) => {
     const bookId = data.bookId;
     if (typeof bookId !== 'string' || !bookId || bookId.includes('/') || bookId.length > 1500) {
-      throw invalidArgument('책 연결 정보를 확인해 주세요.');
+      throw invalidArgument('책 연결 정보가 이상해. 다시 열어 줘.');
     }
     const continueFrom = data.continueFrom === undefined || data.continueFrom === null ? undefined
       : id(data.continueFrom, '이어 갈 대화');
@@ -68,6 +69,7 @@ export const startSession = guardedCall('startSession', {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴(callable). 입력: sessionId, message(1~1500자),
  *       choiceIndex(선택지를 눌렀을 때), tone.
@@ -76,11 +78,11 @@ export const chatTurn = guardedCall('chatTurn', {
   rateLimit: RATE_LIMITS.ai,
   validate: (data) => {
     const message = typeof data.message === 'string' ? data.message.trim() : '';
-    if (!message || message.length > 1500) throw invalidArgument('답변은 1~1500자로 입력해 주세요.');
+    if (!message || message.length > 1500) throw invalidArgument('답은 1~1500자로 써 줘.');
     const choiceIndex = data.choiceIndex ?? null;
     if (choiceIndex !== null && (typeof choiceIndex !== 'number' || !Number.isInteger(choiceIndex) ||
         choiceIndex < 0 || choiceIndex > 5)) {
-      throw invalidArgument('선택지 정보를 확인해 주세요.');
+      throw invalidArgument('선택지 정보가 이상해. 다시 골라 줘.');
     }
     return { sessionId: id(data.sessionId, '대화'), message, choiceIndex: choiceIndex as number | null,
       tone: normalizeTone(data.tone) };

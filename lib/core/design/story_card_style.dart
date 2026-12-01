@@ -46,7 +46,7 @@ class StoryCardStyle {
     'showChangedThought': showChangedThought, 'showFrogComment': showFrogComment};
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: read
   /// 목적: 저장된 값을 읽어 설정으로 바꾼다. 값이 없거나 빈 맵(서버가 새 카드에
   ///       넣는 처음 값)이면 기본 설정이다.
@@ -58,7 +58,7 @@ class StoryCardStyle {
         value['background'] is! int || (value['background'] as int) < 0 ||
         (value['background'] as int) >= storyFrameColors.length || value['showChangedThought'] is! bool ||
         value['showFrogComment'] is! bool) {
-      throw const FormatException('이야기 카드 설정을 확인해 주세요.');
+      throw const FormatException('이야기 카드 설정이 이상해. 다시 골라 줘.');
     }
     return StoryCardStyle(background: value['background'] as int,
       showChangedThought: value['showChangedThought'] as bool,

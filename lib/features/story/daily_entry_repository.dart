@@ -57,6 +57,7 @@ class DailyEntryRepository {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: saveEdits
   /// 목적: 편집 필드를 저장한다(형광펜·꾸미기, 고쳤으면 한 줄·본문).
   /// 인자: uid — 사용자 id
@@ -67,18 +68,19 @@ class DailyEntryRepository {
   /// 반환: 없음. 로그인 계정이 바뀌었으면 `StateError`
   Future<void> saveEdits(String uid, String entryId, {required List<Map<String, dynamic>> highlights,
       required Map<String, dynamic> style, required String oneLine, required String body}) async {
-    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.');
+    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어. 다시 로그인해 줘.');
     await entry(uid, entryId).update({'highlights': highlights, 'style': style, 'oneLine': oneLine, 'body': body,
       'updatedAt': FieldValue.serverTimestamp()});
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: delete
   /// 목적: 하루 카드를 지운다(서버가 묶인 대화·기억을 함께 지운다).
   /// 인자: uid — 사용자 id
   ///       entryId — 하루 카드 id
   Future<void> delete(String uid, String entryId) async {
-    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.');
+    if (_auth.currentUser?.uid != uid) throw StateError('로그인 계정이 바뀌었어. 다시 로그인해 줘.');
     await entry(uid, entryId).delete();
   }
 }

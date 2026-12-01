@@ -458,7 +458,7 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:44 · 박건준
+ * 수정: 2026-12-02 00:03 · 박건준
  * 함수: recommend
  * 목적: 추천을 만든다.
  *       1. 이력 문서를 요청 id로 잡는다(끝난 요청이면 다시 찾아 돌려준다)
@@ -489,7 +489,7 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
     // 기준 책(취향 저격) 또는 최근 읽은 책 칩(레시피)
     const shelfBook = input.baseBookId ? user.shelf.find((b) => b.id === input.baseBookId) : undefined;
     if (input.mode === 'taste' && input.baseBookId && !shelfBook) {
-      throw new HttpsError('failed-precondition', '책장에서 기준 책을 찾지 못했어요.');
+      throw new HttpsError('failed-precondition', '책장에서 기준 책을 찾지 못했어.');
     }
     const base = input.mode === 'taste' ? (shelfBook ?? (input.base ? { ...input.base, id: '' } : null)) : null;
     if (input.mode === 'taste' && !base) throw new HttpsError('invalid-argument', '기준 책을 골라 줘.');

@@ -18,6 +18,7 @@ class StoryHighlight {
   Map<String, dynamic> toMap() => {'start': start, 'end': end, 'color': color};
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: read
   /// 목적: 저장된 형광펜 목록을 검사해 읽는다. 최대 20곳, 위치가 본문 안이고
   ///       글자(서로게이트 쌍)를 자르지 않으며 서로 겹치지 않아야 한다.
@@ -27,12 +28,12 @@ class StoryHighlight {
   /// 근거: 미확인 — 최대 20곳
   static List<StoryHighlight> read(Object? value, String body) {
     if (value == null) return [];
-    if (value is! List || value.length > 20) throw StateError('강조 표시는 최대 20곳까지 저장할 수 있어요.');
+    if (value is! List || value.length > 20) throw StateError('강조 표시는 20곳까지 저장할 수 있어.');
     final result = <StoryHighlight>[];
     for (final item in value) {
       if (item is! Map || item.length != 3 || item['start'] is! int ||
           item['end'] is! int || item['color'] is! int) {
-        throw StateError('강조 표시 정보를 확인해 주세요.');
+        throw StateError('강조 표시 정보가 이상해.');
       }
       final s = item['start'] as int, e = item['end'] as int, c = item['color'] as int;
       if (s < 0 || e <= s || e > body.length || c < 0 || c > 3 ||
@@ -43,7 +44,7 @@ class StoryHighlight {
     }
     result.sort((a, b) => a.start.compareTo(b.start));
     for (var i = 1; i < result.length; i++) {
-      if (result[i].start < result[i - 1].end) throw StateError('강조 영역이 겹쳐 있어요.');
+      if (result[i].start < result[i - 1].end) throw StateError('강조 영역이 겹쳐 있어.');
     }
     return result;
   }
