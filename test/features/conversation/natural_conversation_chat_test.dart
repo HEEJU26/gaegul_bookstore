@@ -6,9 +6,10 @@ import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-02 08:47 · 박건준
 /// 함수: main
 /// 목적: 자연스러운 대화 화면(짧은 답, 인용, 반대편 표시, 다시 보내기, 늦은
-///       답)을 확인한다.
+///       답, 긴 설명 답의 문단·목록과 보여 주기 시간)을 확인한다.
 void main() {
   late TextEditingController input;
   late ReplyRevealController reveal;
@@ -124,7 +125,34 @@ void main() {
     expect(find.text('개굴이가 생각 중이야…'), findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
     expect(find.text('조금만 기다려 줘. 네 말을 천천히 읽고 있어…'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 17));
+    expect(find.text('자세히 생각하느라 조금 오래 걸려. 곧 답할게…'), findsOneWidget);
     expect(input.text, '기다려 주는 친구가 있으면 든든할 것 같아');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('긴 설명 답은 문단과 내어쓴 목록으로 보이고 1,500자도 3.5초 안에 다 보인다', (tester) async {
+    final filler = '아브락사스는 선과 악을 함께 품은 신이라서 싱클레어가 두 세계를 받아들이는 상징이 돼. ' * 30;
+    final body = '아브락사스는 헤세가 그노시스 전통에서 가져온 이름이야.\n\n'
+      '• 선과 악을 하나로 품는 신\n• 싱클레어가 두 세계를 함께 받아들이는 상징\n\n${filler.substring(0, 1400)}';
+    await show(tester, [
+      {'role': 'user', 'content': '아브락사스가 뭐야?'},
+      {'role': 'assistant', 'content': body},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('•'), findsNWidgets(2));
+    expect(find.text('선과 악을 하나로 품는 신'), findsOneWidget);
+    expect(find.byType(SelectionArea), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // 글자씩 보여 주기: 32ms × 1,500자 = 48초가 아니라 3.5초 안에 끝난다
+    reveal.show(id: 'long', text: body, animate: true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(reveal.isRevealing, isTrue);
+    expect(find.text('•'), findsNWidgets(2)); // 보여 주는 중에도 같은 모양
+    await tester.pump(const Duration(milliseconds: 2600));
+    expect(reveal.isRevealing, isFalse);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'archive_book_style.dart';
 import 'archive_records.dart';
 import 'archive_story_reader.dart';
@@ -54,8 +53,8 @@ bool _contains(String value, String query) => value.toLowerCase().replaceAll(Reg
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-02 01:20 · 박건준
 /// 클래스: ArchiveDashboard
-/// 목적: 기록 보관소 탭. 책장 탭(읽는 중·완독 월별 묶음을 표지 격자나 나무
-///       책장 책등으로)과 이야기 탭(필터, 책별 이야기 묶음)을 그리고, 검색을
+/// 목적: 기록 보관소 탭. 책장 탭(읽는 중·완독 월별 묶음을 나무 책장에
+///       표지로)과 이야기 탭(필터, 책별 이야기 묶음)을 그리고, 검색을
 ///       제공한다. 화면 전체가 바깥 스크롤 하나로 움직이고 탭 줄만 위에 붙는다.
 ///       홈이 이미 가진 본인 구독 결과를 받으며 `savedQuotes`·`bookNotes` 읽기
 ///       권한은 필요 없다.
@@ -68,7 +67,7 @@ class ArchiveDashboard extends StatefulWidget {
   /// 인자: uid — 사용자 id
   ///       books — 서재 책 문서(최근순)
   ///       reviews — 이야기 문서(최근순)
-  ///       onOpenBook — 책등을 누르면 책 문서 id로 부른다
+  ///       onOpenBook — 표지를 누르면 책 문서 id로 부른다
   ///       onTalkBook — 읽기 화면에서 "이 책으로 이야기하기"를 고르면 부른다
   ///       initialStories — 이야기 탭으로 열면 true
   ///       auth — Firebase 로그인. 테스트에서 바꿔 넣을 때만 넘긴다
@@ -91,7 +90,7 @@ class ArchiveDashboard extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-02 01:20 · 박건준
+/// 수정: 2026-12-02 08:49 · 박건준
 /// 클래스: _ArchiveDashboardState
 /// 목적: 탭, 정렬·필터, 검색어, 화면 여는 중 여부를 관리한다.
 class _ArchiveDashboardState extends State<ArchiveDashboard> {
@@ -99,37 +98,10 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   late int _tab;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:20 · 박건준
+  /// 수정: 2026-12-02 08:49 · 박건준
   /// 함수: initState
   /// 목적: 처음 탭을 정한다.
-  @override void initState() { super.initState(); _tab = widget.initialStories ? 1 : 0; _loadView(); }
-
-  /// 작성: 2026-12-02 01:19 · 박건준
-  /// 함수: _loadView
-  /// 목적: 기기에 저장한 책장 보기를 읽는다. 읽지 못하면 표지 보기.
-  Future<void> _loadView() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(viewModeKey);
-      if (mounted && saved != null) setState(() => _covers = saved != 'spines');
-    } catch (_) {
-      // 저장소를 못 읽어도 표지 보기로 쓴다
-    }
-  }
-
-  /// 작성: 2026-12-02 01:19 · 박건준
-  /// 함수: _setView
-  /// 목적: 책장 보기를 바꾸고 기기에 저장한다.
-  /// 인자: covers — 표지 보기면 true
-  Future<void> _setView(bool covers) async {
-    setState(() => _covers = covers);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(viewModeKey, covers ? 'covers' : 'spines');
-    } catch (_) {
-      // 저장하지 못해도 지금 화면에는 반영된다
-    }
-  }
+  @override void initState() { super.initState(); _tab = widget.initialStories ? 1 : 0; }
 
   /// `_sort`: 책장 정렬(`recent`·`registered`·`title`). `_filter`: 이야기
   /// 필터(`all`·`reading`·`completed`). `_query`: 검색어
@@ -137,14 +109,6 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
 
   /// 검색창을 열었는지, 이야기 읽기 화면을 여는 중인지
   bool _searchOpen = false, _openingGroup = false;
-
-  /// 책장 보기: 표지(기본)이면 true, 책등이면 false. 기기에 저장한다
-  bool _covers = true;
-
-  /// 작성: 2026-12-02 01:19 · 박건준
-  /// 변수: viewModeKey
-  /// 목적: 책장 보기(covers·spines)를 기기에 저장하는 열쇠.
-  static const viewModeKey = 'archive_shelf_view';
 
   /// 책 카드(다 읽은 이야기) 구독. 다 만든 카드가 있는 서재 책을 표시한다
   late Stream<QuerySnapshot<Map<String, dynamic>>> _bookCards =
@@ -304,7 +268,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   /// 수정: 2026-12-02 01:19 · 박건준
   /// 함수: _bookshelf
   /// 목적: 책장 탭(바깥 스크롤에 들어갈 조각들). 검색·정렬한 책을 읽는 중과
-  ///       완독 월별로 묶어 표지 격자(기본) 또는 나무 책장 책등으로 보여 준다.
+  ///       완독 월별로 묶어 나무 책장 칸마다 표지로 보여 준다.
   ///       "최근 읽은 순"은 홈 내 책장과 같은 기준(`archiveSortRecentRead`)이다.
   List<Widget> _bookshelf() {
     final found = widget.books.where((b) => _contains('${_text(b.data(), 'title')} ${_text(b.data(), 'author')}', _query));
@@ -334,7 +298,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
       if (keys.isEmpty) ('다 읽은 책 · 0', const <_Doc>[]),
     ];
     return [
-      // 개수 · 정렬 · 보기 전환
+      // 개수 · 정렬
       SliverPadding(padding: const EdgeInsets.fromLTRB(20, 2, 12, 4), sliver: SliverToBoxAdapter(child: Row(children: [
         Expanded(child: Text('책 ${books.length}권 · 이야기 ${widget.reviews.length}장',
           style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.ink))),
@@ -344,64 +308,19 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
           child: Padding(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
             child: Text('${{'recent': '최근 읽은 순', 'registered': '최근 등록 순', 'title': '제목 순'}[_sort]} ⌄',
               style: const TextStyle(fontSize: 11, color: AppColors.ink)))),
-        _viewToggle(),
       ]))),
       if (books.isEmpty && _query.isNotEmpty)
         SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 20), sliver: SliverToBoxAdapter(child: _empty('검색한 책이 없어요.')))
-      else if (_covers)
-        for (final (label, list) in groups) SliverPadding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-          sliver: SliverToBoxAdapter(child: _coverGroup(label, list)))
       else
         SliverPadding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 0), sliver: SliverToBoxAdapter(child: _woodShelf(groups))),
     ];
   }
 
   /// 작성: 2026-12-02 01:19 · 박건준
-  /// 함수: _viewToggle
-  /// 목적: 책장 보기 전환("표지" / "책등"). 고른 값은 기기에 저장한다.
-  Widget _viewToggle() => SegmentedButton<bool>(
-    key: const ValueKey('archive-view'),
-    segments: const [ButtonSegment(value: true, label: Text('표지', style: TextStyle(fontSize: 11))),
-      ButtonSegment(value: false, label: Text('책등', style: TextStyle(fontSize: 11)))],
-    selected: {_covers}, showSelectedIcon: false,
-    onSelectionChanged: (value) => _setView(value.first),
-    style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact, selectedBackgroundColor: AppColors.primarySoft,
-      side: const BorderSide(color: AppColors.line), tapTargetSize: MaterialTapTargetSize.shrinkWrap));
-
-  /// 작성: 2026-12-02 01:19 · 박건준
-  /// 함수: _coverGroup
-  /// 목적: 표지 보기의 묶음 하나. 나무색 이름 띠 아래 3열 표지 격자로 모든 책을
-  ///       보여 준다("+N" 접기 없음). 표지 아래에 제목 한 줄.
-  /// 인자: label — 묶음 이름(읽는 중 · N, ○월에 다 읽음 · N)
-  ///       books — 묶음의 책(정렬한 순서)
-  Widget _coverGroup(String label, List<_Doc> books) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: const Color(0xFFD6C2A0), borderRadius: AppShapes.radiusSmall,
-        border: Border.all(color: const Color(0xFFB7A17C))),
-      child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4F4330)))),
-    const SizedBox(height: 10),
-    if (books.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 14),
-      child: Text('새로운 책을 기다리는 자리', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)))
-    else LayoutBuilder(builder: (context, bounds) {
-      const gap = 12.0;
-      final width = (bounds.maxWidth - gap * 2) / 3;
-      return Wrap(spacing: gap, runSpacing: 14, children: [for (final book in books) SizedBox(width: width,
-        child: Semantics(label: '${_text(book.data(), 'title')} 책 기록 열기', button: true, child: InkWell(
-          key: ValueKey('archive-cover-${book.id}'), onTap: () => widget.onOpenBook(book.id),
-          child: ExcludeSemantics(child: Column(children: [
-            ArchiveBookCover(title: _text(book.data(), 'title'), url: _text(book.data(), 'cover'), width: width,
-              showTitle: true, color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId'))),
-            const SizedBox(height: 5),
-            Text(_text(book.data(), 'title'), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, color: AppColors.ink)),
-          ])))))]);
-    }),
-  ]);
-
-  /// 작성: 2026-12-02 01:19 · 박건준
+  /// 수정: 2026-12-02 08:49 · 박건준
   /// 함수: _woodShelf
-  /// 목적: 책등 보기의 나무 책장(묶음마다 선반 한 칸). 예전 책장과 같은 모양이고
-  ///       높이는 내용만큼이다(바깥 스크롤이 움직인다).
+  /// 목적: 나무 책장(묶음마다 선반 한 칸). 12c 이전 책장 그림(바깥 틀·칸·선반
+  ///       띠·`frog_peek`)과 같고 높이는 내용만큼이다(바깥 스크롤이 움직인다).
   /// 인자: groups — 묶음 이름과 책
   Widget _woodShelf(List<(String, List<_Doc>)> groups) => Align(alignment: Alignment.topCenter, child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 440),
@@ -426,62 +345,61 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-02 08:49 · 박건준
   /// 함수: _shelfRow
-  /// 목적: 선반 한 칸(이름표와 책등). 너비에 들어가는 만큼(최대 7권) 꽂고 남은
-  ///       책은 "+N" 버튼으로 모아 보여 준다.
+  /// 목적: 선반 한 칸(이름표와 표지). 책을 책등 대신 표지로 세우고, 한 줄에 다
+  ///       들어가지 않으면 같은 칸 안에서 다음 줄로 넘긴다("+N" 없이 모두
+  ///       보인다). 줄 사이에는 얇은 선반 띠를 깐다.
   /// 인자: label — 선반 이름표
-  ///       books — 꽂을 책
+  ///       books — 꽂을 책(정렬한 순서)
+  /// 식: 한 줄 권수 = ⌊(칸 너비 + 8) / (56 + 8)⌋(최소 1),
+  ///     표지 너비 = min(64, (칸 너비 − 8 × (권수 − 1)) / 권수). 높이는 너비의
+  ///     1.43배(`ArchiveBookCover`)
+  /// 근거: 기획 — 12d "표지 너비 56~64, 비율 약 1:1.45, 한 줄에 들어가지 않으면
+  ///       같은 칸 안에서 다음 줄로"
   Widget _shelfRow(String label, List<_Doc> books) => LayoutBuilder(builder: (context, bounds) {
-    final scale = (MediaQuery.textScalerOf(context).scale(10) / 10).clamp(1.0, 2.0).toDouble();
-    final spineWidth = (34 * scale).clamp(34.0, 52.0).toDouble();
-    final capacity = math.min(7, math.max(1, ((bounds.maxWidth - 20) / (spineWidth + 6)).floor()));
-    final count = books.length <= capacity ? books.length
-      : math.max(0, math.min(capacity - 1, ((bounds.maxWidth - 64) / (spineWidth + 6)).floor()));
+    const gap = 8.0;
+    final inner = bounds.maxWidth - 20;
+    final perRow = math.max(1, ((inner + gap) / (56 + gap)).floor());
+    final width = math.min(64.0, (inner - gap * (perRow - 1)) / perRow);
+    final rows = [for (var i = 0; i < books.length; i += perRow) books.sublist(i, math.min(i + perRow, books.length))];
     return Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE3D1AF), width: 7))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(color: AppColors.background, borderRadius: AppShapes.radiusSmall),
           child: Text(label, style: const TextStyle(fontSize: 10, height: 1.25, color: AppColors.primary))),
-        const SizedBox(height: 5),
-        if (books.isEmpty) SizedBox(height: 96 * scale, child: const Center(child: Text('새로운 책을 기다리는 자리',
+        const SizedBox(height: 7),
+        if (books.isEmpty) SizedBox(height: width * 1.43, child: const Center(child: Text('새로운 책을 기다리는 자리',
           style: TextStyle(fontSize: 11, color: Color(0xFFF5EBD6)))))
-        else Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (final book in books.take(count)) Padding(padding: const EdgeInsets.only(right: 6),
-            child: ArchiveBookSpine(title: _text(book.data(), 'title'), width: spineWidth,
-              height: (98.0 + archiveBookColorIndex(bookId: book.id, reviewId: _text(book.data(), 'reviewId')) % 3 * 5) * scale,
-              color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId')),
-              // → 로직 이동: HubBookDetail()
-              onTap: () => widget.onOpenBook(book.id))),
-          if (count < books.length) Padding(padding: const EdgeInsets.only(bottom: 36),
-            child: Semantics(label: '이 칸의 책 ${books.length}권 모두 보기', button: true,
-              child: InkWell(onTap: () => _showShelfBooks(label, books), borderRadius: AppShapes.radiusCard,
-                child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(color: AppColors.background, borderRadius: AppShapes.radiusCard),
-                  child: Text('+${books.length - count}', style: const TextStyle(fontSize: 11, color: AppColors.ink)))))),
-        ]),
+        else for (var r = 0; r < rows.length; r++) Container(width: double.infinity,
+          margin: EdgeInsets.only(bottom: r == rows.length - 1 ? 0 : 10),
+          // 마지막 줄은 칸 아래 선반 띠에, 나머지 줄은 얇은 띠에 올린다
+          decoration: r == rows.length - 1 ? null
+            : const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE3D1AF), width: 4))),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var k = 0; k < rows[r].length; k++) ...[
+              if (k > 0) const SizedBox(width: gap),
+              _shelfCover(rows[r][k], width),
+            ],
+          ])),
       ]));
   });
 
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
-  /// 함수: _showShelfBooks
-  /// 목적: 선반의 책 전체를 아래 창 목록으로 보여 준다.
-  /// 인자: title — 선반 이름표
-  ///       books — 선반의 책
-  void _showShelfBooks(String title, List<_Doc> books) => showModalBottomSheet<void>(
-    context: context, showDragHandle: true, backgroundColor: AppColors.background,
-    builder: (c) => SafeArea(child: Column(children: [
-      Padding(padding: const EdgeInsets.all(14), child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink))),
-      Expanded(child: ListView(children: [for (final book in books) ListTile(
-        leading: ArchiveBookCover(title: _text(book.data(), 'title'), url: _text(book.data(), 'cover'), width: 34,
-          color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId'))),
-        title: Text(_text(book.data(), 'title')), subtitle: Text(_text(book.data(), 'author')),
-        // → 로직 이동: HubBookDetail()
-        onTap: () { Navigator.pop(c); widget.onOpenBook(book.id); },
-      )])),
-    ])));
+  /// 작성: 2026-12-02 08:49 · 박건준
+  /// 함수: _shelfCover
+  /// 목적: 선반에 세운 표지 하나. 표지가 없으면 책등 색 대체 표지에 제목을 쓴다.
+  ///       누르면 책 상세를 연다.
+  /// 인자: book — 서재 책 문서
+  ///       width — 표지 너비
+  Widget _shelfCover(_Doc book, double width) => Semantics(label: '${_text(book.data(), 'title')} 책 기록 열기',
+    button: true, child: InkWell(key: ValueKey('archive-cover-${book.id}'),
+      // → 로직 이동: HubBookDetail()
+      onTap: () => widget.onOpenBook(book.id),
+      child: ExcludeSemantics(child: DecoratedBox(
+        decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(1, 2))]),
+        child: ArchiveBookCover(title: _text(book.data(), 'title'), url: _text(book.data(), 'cover'), width: width,
+          showTitle: true, color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId')))))));
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-02 01:19 · 박건준

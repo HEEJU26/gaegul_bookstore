@@ -84,7 +84,7 @@ class ReadingApi {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: chat
   /// 목적: 대화 한 턴을 보낸다(서버 `chatTurn`). 다시 보낼 때는 같은
   ///       requestId를 써서 서버가 한 번만 처리한다.
@@ -93,6 +93,8 @@ class ReadingApi {
   ///       choiceIndex — 선택지를 눌렀으면 그 순번
   ///       requestId — 요청 id(UUID)
   ///       locked — 위기 안내로 잠긴 대화면 true(보내지 않는다)
+  /// 근거: 기획 — 12d 생각 모델·긴 설명 답. 서버 chatTurn 시간 제한 150초보다
+  ///       조금 길게 기다린다(160초)
   static Future<void> chat({required String sessionId, required String message, int? choiceIndex,
       required String requestId, bool locked = false}) async {
     _uid();
@@ -103,7 +105,7 @@ class ReadingApi {
     try {
       // → 외부 API: 서버 chatTurn
       await ServerApi.call('chatTurn', {'sessionId': sessionId, 'message': text, 'choiceIndex': ?choiceIndex,
-        'tone': tone.id}, requestId: requestId, timeout: const Duration(seconds: 60));
+        'tone': tone.id}, requestId: requestId, timeout: const Duration(seconds: 160));
       AppEvents.chatTurnCompleted();
     } catch (e) {
       _logFailure(e, 'chat');
@@ -112,7 +114,7 @@ class ReadingApi {
   }
 
   /// 작성: 2026-11-30 19:21 · 박건준
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: endSession
   /// 목적: 대화 세션을 마친다(서버가 여운 질문·최종 요약을 저장하고, 실제
   ///       감상이 있으면 하루 카드를 자동으로 만든다). 대화 화면을 떠날 때
@@ -121,7 +123,7 @@ class ReadingApi {
   static Future<void> endSession(String sessionId) async {
     try {
       // → 외부 API: 서버 endSession
-      await ServerApi.call('endSession', {'sessionId': sessionId}, timeout: const Duration(seconds: 90));
+      await ServerApi.call('endSession', {'sessionId': sessionId}, timeout: const Duration(seconds: 130));
     } catch (e) {
       if (kDebugMode) debugPrint('[READING_AI] endSession 실패 ${e.runtimeType}');
     }

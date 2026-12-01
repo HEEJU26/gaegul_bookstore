@@ -4,9 +4,9 @@ import { cardChunks, chunkHash, sessionChunks } from '../../src/memory/chunker';
 import { cardDecision, sessionDecision } from '../../src/memory/triggers';
 
 // 작성: 2026-11-30 21:33 · 박건준
-// 수정: 2026-12-01 02:40 · 박건준
-// 목적: 개인 기억 청킹(질문·답 쌍, 제외 규칙, 카드 문단 겹침)과 트리거가 할
-//       일을 정하는 규칙을 확인한다. 문장은 테스트용이다.
+// 수정: 2026-12-02 08:47 · 박건준
+// 목적: 개인 기억 청킹(질문·답 쌍, 제외 규칙, 긴 설명 답, 카드 문단 겹침)과
+//       트리거가 할 일을 정하는 규칙을 확인한다. 문장은 테스트용이다.
 
 let order = 0;
 const bot = (content: string, kind = 'reply'): ChatMessage => ({ role: 'assistant', kind, content, order: order++ });
@@ -46,6 +46,16 @@ describe('대화 청크', () => {
   it('위기 안내 메시지는 질문으로 붙이지 않는다', () => {
     const chunks = sessionChunks([bot('안내 문구', 'crisis'), user('그래도 책 이야기는 계속하고 싶어')]);
     expect(chunks[0].text).toBe('나: 그래도 책 이야기는 계속하고 싶어');
+  });
+
+  it('긴 설명 답(12d)은 끝의 질문 부분(180자 이하)만 붙여 청크가 사용자 말 중심이다', () => {
+    const explain = `${'아브락사스는 선과 악을 함께 품은 신이야. '.repeat(60)}\n\n• 두 세계의 상징\n• 자기를 찾는 길\n\n너는 어느 세계에 더 끌렸어?`;
+    const chunks = sessionChunks([bot(explain), user('나는 어두운 세계가 더 솔직해 보여서 끌렸어')]);
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0].said).toBe('나는 어두운 세계가 더 솔직해 보여서 끌렸어');
+    expect(chunks[0].text).toContain('너는 어느 세계에 더 끌렸어?');
+    expect([...chunks[0].text].length).toBeLessThanOrEqual(180 + 60);
+    expect(chunks[0].text).not.toContain('\n');
   });
 });
 

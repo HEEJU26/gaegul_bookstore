@@ -92,12 +92,14 @@ class _ConversationChatState extends State<ConversationChat> {
   final _greeting = ReplyRevealController();
 
   /// `_openingTimer`: 첫 인사 뒤 첫 질문을 띄우는 시계(0.5초).
-  /// `_thinkingTimer`: 8초 넘게 기다리면 "조금만 기다려 줘"로 바꾸는 시계
-  Timer? _openingTimer, _thinkingTimer;
+  /// `_thinkingTimer`: 8초 넘게 기다리면 "조금만 기다려 줘"로 바꾸는 시계.
+  /// `_slowerTimer`: 25초 넘게 기다리면 "자세히 생각하느라"로 바꾸는 시계
+  Timer? _openingTimer, _thinkingTimer, _slowerTimer;
 
   /// `_follow`: 맨 아래를 따라가면 true. `_scrollScheduled`: 맨 아래 이동을
-  /// 예약했다. `_openingReady`: 첫 질문까지 보였다. `_slow`: 답이 늦다
-  bool _follow = true, _scrollScheduled = false, _openingReady = true, _slow = false;
+  /// 예약했다. `_openingReady`: 첫 질문까지 보였다. `_slow`: 답이 늦다(8초).
+  /// `_slower`: 답이 아주 늦다(25초, 생각 모델의 긴 설명 답)
+  bool _follow = true, _scrollScheduled = false, _openingReady = true, _slow = false, _slower = false;
 
   /// 작성: 기존 개발팀
   /// 함수: _opening
@@ -166,15 +168,20 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: _syncThinking
-  /// 목적: 생각 중이면 8초 시계를 걸어 늦을 때 안내를 바꾼다.
+  /// 목적: 생각 중이면 8초·25초 시계를 걸어 늦을 때 안내를 바꾼다.
   void _syncThinking() {
     _thinkingTimer?.cancel();
-    _slow = false;
+    _slowerTimer?.cancel();
+    _slow = _slower = false;
     if (widget.thinking) {
       _thinkingTimer = Timer(const Duration(seconds: 8), () {
       if (mounted && widget.thinking) setState(() => _slow = true);
     });
+      _slowerTimer = Timer(const Duration(seconds: 25), () {
+        if (mounted && widget.thinking) setState(() => _slower = true);
+      });
     }
   }
 
@@ -220,10 +227,11 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: dispose
   /// 목적: 시계·제어기·스크롤·초점을 정리한다.
   @override void dispose() {
-    _openingTimer?.cancel(); _thinkingTimer?.cancel();
+    _openingTimer?.cancel(); _thinkingTimer?.cancel(); _slowerTimer?.cancel();
     widget.reveal.removeListener(_revealChanged);
     _greeting.removeListener(_greetingChanged); _greeting.dispose();
     _scroll.dispose(); _focus.dispose();
@@ -258,7 +266,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:11 · 박건준
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -324,7 +332,8 @@ class _ConversationChatState extends State<ConversationChat> {
                     ])),
                 ],
                 if (widget.thinking) Padding(padding: const EdgeInsets.only(left: 44, bottom: 14),
-                  child: Semantics(liveRegion: true, child: Text(_slow ? '조금만 기다려 줘. 네 말을 천천히 읽고 있어…' : '개굴이가 생각 중이야…',
+                  child: Semantics(liveRegion: true, child: Text(_slower ? '자세히 생각하느라 조금 오래 걸려. 곧 답할게…'
+                    : _slow ? '조금만 기다려 줘. 네 말을 천천히 읽고 있어…' : '개굴이가 생각 중이야…',
                     style: const TextStyle(fontSize: 12, color: AppColors.accentGreen, height: 1.5)))),
                 // 선택지 칩
                 if (choices.isNotEmpty && widget.onChoice != null && !recommend && _openingReady &&
@@ -453,7 +462,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: _assistant
   /// 목적: 개굴이 말풍선(왼쪽)을 그린다. 반대편이면 "🔄 반대편 개굴이" 표시와
   ///       다른 색을 쓴다.
@@ -464,7 +473,8 @@ class _ConversationChatState extends State<ConversationChat> {
   Widget _assistant(int index, double width, Widget child, {bool opposite = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _avatar(index), const SizedBox(width: 9),
-      Flexible(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width * .86),
+      // 긴 설명 답이 넓은 화면(펼친 폴더블)에서 한 줄이 너무 길지 않게 560으로 막는다
+      Flexible(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: math.min(width * .86, 560)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (opposite) Container(margin: const EdgeInsets.only(bottom: 5), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(color: const Color(0xFFF0E4CD), borderRadius: BorderRadius.circular(10)),
@@ -549,9 +559,11 @@ class _ConversationChatState extends State<ConversationChat> {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-02 08:46 · 박건준
 /// 클래스: _InlineConversationReply
 /// 목적: 개굴이 답 글. 인용 구절은 연분홍으로 강조하고, 마지막 답은 글자씩
-///       보여 준다.
+///       보여 준다. 줄바꿈이 있는 긴 설명 답(12d)은 문단 사이를 조금 띄우고
+///       "• " 목록은 내어쓰기로 그린다.
 class _InlineConversationReply extends StatelessWidget {
   /// 작성: 기존 개발팀
   /// 함수: _InlineConversationReply
@@ -569,6 +581,12 @@ class _InlineConversationReply extends StatelessWidget {
   /// 목적: 답 글자 모양.
   static const style = TextStyle(fontSize: 14, height: 1.6, color: AppColors.inkGreen);
 
+  /// 작성: 2026-12-02 08:46 · 박건준
+  /// 변수: _bulletPattern
+  /// 목적: 목록 줄의 앞머리("• ", "· ", "- ", "* "). 서버 프롬프트는 "• "를 쓰라고
+  ///       하지만 모델이 다른 표시를 쓸 때도 같은 모양으로 그린다.
+  static final _bulletPattern = RegExp(r'^\s*[•·\-*]\s+');
+
   /// 작성: 기존 개발팀
   /// 함수: _span
   /// 목적: 글에서 인용 구절의 첫 위치를 찾아 강조 조각으로 나눈다.
@@ -584,18 +602,71 @@ class _InlineConversationReply extends StatelessWidget {
     ]);
   }
 
+  /// 작성: 2026-12-02 08:46 · 박건준
+  /// 함수: _blocks
+  /// 목적: 줄바꿈이 있는 답을 줄마다 위젯으로 나눈다. 빈 줄은 8 간격(문단
+  ///       사이), 목록 줄은 "•"와 내어쓴 글, 나머지는 글 한 줄(문단)이다.
+  ///       보여 주는 중이면 줄마다 투명한 전체 글 위에 보이는 부분을 겹쳐서
+  ///       다 보인 뒤와 말풍선 크기·줄바꿈이 같다.
+  /// 인자: shown — 지금 보이는 글 길이(UTF-16). null이면 전체
+  /// 반환: 위에서 아래로 놓을 위젯 목록
+  List<Widget> _blocks(int? shown) {
+    final out = <Widget>[];
+    var start = 0;
+    for (final line in text.split('\n')) {
+      final end = start + line.length;
+      if (line.trim().isEmpty) {
+        // 빈 줄이 겹쳐도 간격은 한 번만 둔다
+        if (out.isNotEmpty && out.last is! SizedBox) out.add(const SizedBox(height: 8));
+      } else {
+        final bullet = _bulletPattern.firstMatch(line);
+        final from = start + (bullet?.end ?? 0);
+        final full = text.substring(from, end);
+        final visible = shown == null || shown >= end ? full : shown <= from ? '' : text.substring(from, shown);
+        final body = shown == null ? Text.rich(_span(full), style: style) : Stack(children: [
+          Text(full, style: style.copyWith(color: Colors.transparent)),
+          Text.rich(_span(visible), style: style),
+        ]);
+        out.add(bullet == null ? body : Padding(padding: const EdgeInsets.only(top: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 16, child: Text('•', style: shown == null || shown > start
+              ? style : style.copyWith(color: Colors.transparent))),
+            Expanded(child: body),
+          ])));
+      }
+      start = end + 1;
+    }
+    if (out.isNotEmpty && out.last is SizedBox) out.removeLast();
+    return out;
+  }
+
+  /// 작성: 2026-12-02 08:46 · 박건준
+  /// 함수: _formatted
+  /// 목적: 줄바꿈 있는 답을 줄 위젯으로 세로로 놓는다. 다 보인 뒤에는 여러 줄을
+  ///       이어서 고를 수 있게 `SelectionArea`로 감싼다.
+  /// 인자: shown — 지금 보이는 글 길이. null이면 전체(고를 수 있음)
+  Widget _formatted(int? shown) {
+    final column = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+      children: _blocks(shown));
+    return shown == null ? SelectionArea(child: column) : column;
+  }
+
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: build
   /// 목적: 보여 주는 중이면 누르면 전체를 보이는 겹친 글, 아니면 선택할 수
-  ///       있는 글로 그린다.
+  ///       있는 글로 그린다. 줄바꿈이 있는 답은 문단·목록 모양(`_formatted`)으로
+  ///       그린다.
   @override Widget build(BuildContext context) {
     final controller = reveal;
-    if (controller == null) return SelectableText.rich(_span(text), style: style);
+    final lines = text.contains('\n');
+    Widget done() => lines ? _formatted(null) : SelectableText.rich(_span(text), style: style);
+    if (controller == null) return done();
     return AnimatedBuilder(animation: controller, builder: (context, _) {
-      if (!controller.isRevealing) return SelectableText.rich(_span(text), style: style);
+      if (!controller.isRevealing) return done();
       return Semantics(label: text, hint: '누르면 답변 전체를 바로 볼 수 있어', onTap: controller.finish,
         child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: controller.finish,
-          child: ExcludeSemantics(child: Stack(children: [
+          child: ExcludeSemantics(child: lines ? _formatted(controller.visibleText.length) : Stack(children: [
             Text(text, style: style.copyWith(color: Colors.transparent)),
             Text.rich(_span(controller.visibleText), style: style),
           ]))));

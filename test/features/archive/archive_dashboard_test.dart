@@ -48,10 +48,10 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-02 01:10 · 박건준
-/// 수정: 2026-12-02 01:19 · 박건준
+/// 수정: 2026-12-02 08:49 · 박건준
 /// 함수: main
 /// 목적: 기록 보관소 화면을 확인한다(검색창 키보드 유지, 바깥 스크롤 하나,
-///       표지·책등 보기 전환과 저장, 정렬, 책 12권).
+///       나무 책장 + 표지(전환 없음), 정렬, 책 12권).
 void main() {
   late FakeFirebaseFirestore db;
 
@@ -112,23 +112,27 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('책장은 표지 보기가 기본이고, 책등으로 바꾸면 기기에 저장돼 다시 열어도 책등이다', (tester) async {
-    await open(tester);
-    expect(find.byKey(const ValueKey('archive-cover-b0')), findsOneWidget);
+  testWidgets('책장은 나무 책장에 표지로만 꽂고 보기 전환·+N이 없다', (tester) async {
+    await open(tester, books: 12);
+    expect(find.byKey(const ValueKey('archive-view')), findsNothing);
+    expect(find.text('책등'), findsNothing);
     expect(find.byType(ArchiveBookSpine), findsNothing);
-    await tester.tap(find.text('책등'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ArchiveBookSpine), findsWidgets);
-    expect(find.byKey(const ValueKey('archive-cover-b0')), findsNothing);
-    expect((await SharedPreferences.getInstance()).getString('archive_shelf_view'), 'spines');
-    // 새로 연 화면도 책등으로 시작한다
-    await tester.pumpWidget(const SizedBox());
-    await open(tester, key: const ValueKey('again'));
-    expect(find.byType(ArchiveBookSpine), findsWidgets);
-    expect(find.byKey(const ValueKey('archive-cover-b0')), findsNothing);
+    expect(find.textContaining('+'), findsNothing);
+    expect(find.image(const AssetImage('assets/images/frog_peek.png')), findsOneWidget);
+    // 12권 모두 표지(너비 56~64)로 보인다. 한 칸에 다 안 들어가면 같은 칸 안 다음 줄로
+    for (var i = 0; i < 12; i++) {
+      final cover = find.byKey(ValueKey('archive-cover-b$i'));
+      expect(cover, findsOneWidget);
+      final width = tester.getSize(cover).width;
+      expect(width, inInclusiveRange(56, 64));
+    }
+    final reading = coverOrder(tester, ['b0', 'b2', 'b4', 'b6', 'b8', 'b10']);
+    final rows = reading.map((id) => tester.getTopLeft(find.byKey(ValueKey('archive-cover-$id'))).dy).toSet();
+    expect(rows.length, greaterThan(1));
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('정렬: 최근 읽은 순(마지막 대화 → 등록일)과 제목 순이 표지 보기에 적용된다', (tester) async {
+  testWidgets('정렬: 최근 읽은 순(마지막 대화 → 등록일)과 제목 순이 책장 표지 순서에 적용된다', (tester) async {
     // 읽는 중: b0(다, 가장 먼저 등록), b2(가), b4(나, 가장 늦게 등록). b0은 어제 이야기했다
     await open(tester, books: 5, titles: {0: '다', 2: '가', 4: '나'}, talks: {'b0': DateTime(2026, 12, 1)});
     expect(coverOrder(tester, ['b0', 'b2', 'b4']), ['b0', 'b4', 'b2']);
@@ -137,7 +141,7 @@ void main() {
     await tester.tap(find.text('제목 순').last);
     await tester.pumpAndSettle();
     expect(coverOrder(tester, ['b0', 'b2', 'b4']), ['b2', 'b4', 'b0']);
-    // 검색도 표지 보기에 적용된다
+    // 검색도 책장에 적용된다
     await tester.tap(find.byTooltip('기록 검색'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('archive-search')), '가');
@@ -146,7 +150,7 @@ void main() {
     expect(find.byKey(const ValueKey('archive-cover-b0')), findsNothing);
   });
 
-  testWidgets('책 12권: 바깥 스크롤 하나로 마지막 책까지 닿고, 안쪽 스크롤이 없다(표지·책등·이야기)', (tester) async {
+  testWidgets('책 12권: 바깥 스크롤 하나로 마지막 책까지 닿고, 안쪽 스크롤이 없다(책장·이야기)', (tester) async {
     await open(tester, books: 12);
     expect(find.byType(Scrollable), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('archive-cover-b11')), 300,
@@ -154,9 +158,6 @@ void main() {
     expect(find.byKey(const ValueKey('archive-cover-b11')).hitTestable(), findsOneWidget);
     // 탭 줄은 위에 붙어 있다
     expect(find.byKey(const ValueKey('archive-tab-1')).hitTestable(), findsOneWidget);
-    await tester.tap(find.text('책등'));
-    await tester.pumpAndSettle();
-    expect(find.byType(Scrollable), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('archive-tab-1')));
     await tester.pumpAndSettle();
     expect(find.byType(Scrollable), findsOneWidget);

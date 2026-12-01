@@ -8,12 +8,15 @@ import 'package:flutter/material.dart';
 ///       재생하지 않는다.
 class ReplyRevealController extends ChangeNotifier {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-02 08:46 · 박건준
   /// 함수: ReplyRevealController
   /// 목적: 보여 주기 제어기를 만든다.
   /// 인자: characterDelay — 글자 하나당 시간. 기본 32ms
-  ///       maximumDuration — 한 답을 다 보여 주는 최대 시간. 기본 5초
+  ///       maximumDuration — 한 답을 다 보여 주는 최대 시간. 기본 3.5초
+  /// 근거: 기획 — 12d "1,500자 설명 답도 전체 3~4초 안". 짧은 답(110자 미만)은
+  ///       글자당 32ms 그대로, 긴 답은 3.5초에 맞춰 빨라진다
   ReplyRevealController({this.characterDelay = const Duration(milliseconds: 32),
-    this.maximumDuration = const Duration(seconds: 5)});
+    this.maximumDuration = const Duration(milliseconds: 3500)});
   final Duration characterDelay, maximumDuration;
 
   /// 글자를 늘려 가는 반복 시계
