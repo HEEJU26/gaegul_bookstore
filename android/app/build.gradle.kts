@@ -48,9 +48,11 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // 12b 테스트 빌드: 이 PC 디버그 키로 서명한다(Google 로그인 SHA-1과
+            // 카카오 키 해시가 이 키로 등록돼 있다). 출시 키는 15단계에서 만든다
             signingConfig = signingConfigs.getByName("debug")
+            // 코드 축소(R8)에서 지키는 규칙(카카오 SDK 플러그인)
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

@@ -15,14 +15,24 @@ import 'core/design/app_theme.dart';
 import 'core/config/remote_settings.dart';
 import 'core/server/server_api.dart';
 
+/// 작성: 2026-12-02 00:18 · 박건준
+/// 변수: appCheckDebug
+/// 목적: 출시 빌드에서도 App Check 디버그 제공자를 쓸지(실행 값
+///       `APP_CHECK_DEBUG`, 기본 false). 폰에 직접 설치하는 테스트 APK는 Play
+///       스토어 앱이 아니라 Play Integrity 토큰을 받지 못해 true로 빌드한다.
+///       출시 빌드(15)에서는 false다.
+/// 근거: 기획 — 12b 결정 "테스트 빌드의 App Check"
+const appCheckDebug = bool.fromEnvironment('APP_CHECK_DEBUG');
+
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 19:51 · 박건준
+/// 수정: 2026-12-02 00:18 · 박건준
 /// 함수: main
 /// 목적: Firebase, 오류 보고(Crashlytics), App Check, 카카오 SDK를 준비한 뒤
 ///       앱을 띄운다. Remote Config는 기다리지 않고 가져온다.
-/// 근거: 표준 — Firebase App Check 문서. 디버그 빌드는 debug provider,
-///       출시 빌드는 Android Play Integrity, iOS App Attest(지원하지 않는
-///       기기는 DeviceCheck)로 기기를 확인한다
+/// 근거: 표준 — Firebase App Check 문서. 디버그 빌드(또는
+///       `APP_CHECK_DEBUG`)는 debug provider, 출시 빌드는 Android Play
+///       Integrity, iOS App Attest(지원하지 않는 기기는 DeviceCheck)로 기기를
+///       확인한다
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
@@ -32,10 +42,10 @@ void main() async {
   await _setUpCrashReports();
   // → 외부 API: Firebase App Check
   await FirebaseAppCheck.instance.activate(
-    providerAndroid: kDebugMode
+    providerAndroid: kDebugMode || appCheckDebug
         ? const AndroidDebugProvider()
         : const AndroidPlayIntegrityProvider(),
-    providerApple: kDebugMode
+    providerApple: kDebugMode || appCheckDebug
         ? const AppleDebugProvider()
         : const AppleAppAttestWithDeviceCheckFallbackProvider(),
   );
