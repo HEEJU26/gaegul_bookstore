@@ -108,6 +108,16 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
+테스트 빌드(폰에 직접 설치하는 릴리스 APK, 12b):
+
+```sh
+flutter build apk --release --dart-define-from-file=config/dev.json --dart-define=APP_CHECK_DEBUG=true
+```
+
+- `APP_CHECK_DEBUG`(기본 false): true면 출시 빌드에서도 App Check 디버그 제공자를 쓴다. 직접 설치한 APK는 Play 스토어 앱이 아니라 Play Integrity 토큰을 못 받기 때문이다. **출시 빌드(15)에서는 넣지 않는다(false)**
+- 서명은 이 PC 디버그 키다(Google 로그인 SHA-1·카카오 키 해시가 이 키로 등록돼 있다). 출시 키는 15에서 만든다. R8 규칙은 `android/app/proguard-rules.pro`
+- 결과는 바탕화면 `개굴책방_출시준비/개굴책방_{버전}_테스트.apk`로 복사한다. 기기 확인 목록은 `docs/dev/1차_기기테스트_목록.md`
+
 ## Firebase
 
 | 항목 | 값 |
@@ -124,6 +134,8 @@ flutter test
 - 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델), `AI_MODEL_CHAT`(대화 모델), `AI_MODEL_CRISIS`(위기 판정 모델), `AI_MODEL_CARD`(이야기 카드 모델), `AI_MODEL_RECOMMEND`(추천·레시피 모델). 바꾸면 함수를 다시 배포한다
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
+- 운영 점검: `functions` 폴더에서 `npx tsx scripts/smoke_prod.ts`. 운영 함수를 테스트 사용자 `smoke-{날짜시각}`로 한 바퀴 부르고(kakaoSearch → requestDossier → startSession → chatTurn 2 → endSession → buildCard → recommend taste·signup → deleteAccount) 성공·시간·AI 재시도 표를 낸다. 끝나면 사용자·데이터가 지워졌는지 확인한다. ADC가 westone 계정이어야 하고, westone 계정에 compute 서비스 계정의 "서비스 계정 토큰 생성자" 권한이 있어야 한다(커스텀 토큰 서명). `kakaoSignIn`은 기기에서 확인한다
+- TTL 정책은 `firestore.indexes.json`의 `fieldOverrides`(`"ttl": true`)로 관리한다: `requests.expireAt`, `rateLimits.expireAt`(로그인 전 IP 문서만 이 필드가 있다)
 
 ### 책 정보(dossier)
 
@@ -174,6 +186,7 @@ flutter test
 - 반응: 앱이 이력의 `reactions.{bookKey}`(saved·alreadyRead·notThis)만 고친다(규칙). "이 책 말고"는 `users/{uid}/recommendationBlocks/{ISBN}`(제목·저자·만든 시각)에도 남겨 다음 추천에서 뺀다. 시트 버튼: 서재에 담기(등록) / 이미 읽었어요("다 읽은 책으로 등록할까?" → 등록 + 다 읽음) / 이 책 말고
 - 조정값: `functions/src/recommend/config.ts`(AI 권수, 재요청 기준 3권, 카카오 시간 제한 8초, dossier 보완 최대 2권·유사도 0.8, 재노출 30일, 같은 작가 3쪽·8권). 바꾸면 `scripts/try_recommend.ts`로 다시 확인한다
 - 실제 확인: `functions` 폴더에서 카카오 키를 환경 변수로만 넣고(`KAKAO_REST_API_KEY="$(firebase functions:secrets:access KAKAO_REST_API_KEY --project gaegulbook-app --account westone251113@gmail.com)"`, 출력하지 않는다) `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_recommend.ts --out <결과.json>"`(ADC 필요, dossier 7권을 실제로 만든다). 가입 추천만 보려면 `--signup`(감정·관심 분야 3조합, dossier 없음)
+- 말투(12b): 가입 결과(signup)의 성향 문장·이유는 존댓말, 취향 저격·레시피·보완 이유는 개굴이 반말(`toneRule`)
 - 로그에는 제목·칩 원문 없이 개수·단계·시간·토큰만 남긴다
 
 ### 이야기 카드(하루 카드·책 카드)
@@ -233,7 +246,7 @@ flutter test
 
 로그인은 Google·카카오 두 가지다(Apple은 만들지 않았다. iOS 출시 전 심사 지침 4.8 대응을 다시 정한다).
 
-- 카카오 로그인: 앱 `kakao_flutter_sdk_user`(카카오톡이 있으면 카카오톡, 없거나 실패하면 카카오계정) → 서버 `kakaoSignIn`(로그인 전 함수라 `guardedCall` 대신 App Check 설정·IP별 1분 10회·토큰 형식 검사) → 카카오 `/v1/user/access_token_info`로 앱 id 1669547 확인 → `/v2/user/me` 회원번호 → Firebase 사용자 `kakao:{회원번호}`가 없으면 만들고 커스텀 토큰 → 앱 `signInWithCustomToken`. 카카오 동의항목은 받지 않는다. 커스텀 토큰은 함수 서비스 계정에 `roles/iam.serviceAccountTokenCreator`가 있어야 만든다
+- 카카오 로그인: 앱 `kakao_flutter_sdk_user`(카카오톡이 있으면 카카오톡, 없거나 실패하면 카카오계정) → 서버 `kakaoSignIn`(로그인 전 함수라 `guardedCall` 대신 App Check 설정·IP별 1분 10회(`rateLimits/ip_*`, 마지막 호출 1일 뒤 TTL로 지움)·토큰 형식 검사) → 카카오 `/v1/user/access_token_info`로 앱 id 1669547 확인 → `/v2/user/me` 회원번호 → Firebase 사용자 `kakao:{회원번호}`가 없으면 만들고 커스텀 토큰 → 앱 `signInWithCustomToken`. 카카오 동의항목은 받지 않는다. 커스텀 토큰은 함수 서비스 계정에 `roles/iam.serviceAccountTokenCreator`가 있어야 만든다
 - 가입 9단계(`users/{uid}`, 단계마다 저장, `signupStep`으로 이어서): 1 시작 → 2 약관(필수 3개 `consents.terms/privacy/age14 = {version, agreedAt}`) → 3 연구 보관(선택, 기본 꺼짐, `consents.research = {agreed, version, at}`) → 4 닉네임(2~12자) → 5 요즘 감정(`taste.emotions`) → 6 관심 분야(`taste.interests`, 각 최대 3개) → 7 성별·연령대(선택·건너뛰기, `profile.gender`·`ageBand`, 건너뛰면 null) → 8 취향 결과(`recommend(signup)`, `taste.summary`, 실패하면 규칙 문장과 "나중에 홈에서 추천받기") → 9 첫 책 꽂기(`signupCompletedAt`)
 - `SignupGate`: 필수 동의(지금 버전)·닉네임·`signupCompletedAt`이 모두 있어야 앱으로 간다. 약관 버전은 `signup_store.dart`의 `consentVersions`. 바꾸면 가입을 마친 사용자도 약관 화면만 다시 본다. 정책 문서 URL은 14단계(지금은 앱 안 임시 안내)
 - 성별·연령대는 통계·추천 참고용이다. 대화·카드·추천 AI 입력에 넣지 않는다(서버 테스트로 확인)
