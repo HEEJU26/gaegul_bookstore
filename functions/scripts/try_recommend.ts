@@ -10,9 +10,10 @@ import { parseSuggestions } from '../src/recommend/prompts/recommend';
 import { recommend, RecommendDeps, RecommendInput, verifySuggestion } from '../src/recommend/service';
 
 // 작성: 2026-12-01 19:05 · 박건준
-// 수정: 2026-12-01 20:06 · 박건준
+// 수정: 2026-12-02 00:11 · 박건준
 // 목적: 책 추천(recommend)을 실제 모델·실제 카카오로 돌려 결과 표를 남긴다.
-//       --signup이면 가입 추천(감정·관심 분야 3조합의 성향 문장·3권)만 돈다
+//       --signup이면 가입 추천(감정·관심 분야 3조합의 성향 문장·3권)만,
+//       --taste면 채식주의자 dossier 하나로 비슷한 장르 1번만 돈다
 //       - Firestore는 에뮬레이터만 쓴다(FIRESTORE_EMULATOR_HOST가 없으면
 //         멈춘다). 끝나면 가상 사용자와 만든 dossier를 지운다
 //       - 기준 책 3권(채식주의자·데미안·불편한 편의점)과 후보 4권의 dossier를
@@ -34,6 +35,7 @@ const models = { dossier: process.env.AI_MODEL_DOSSIER ?? 'gemini-3.5-flash-lite
   embedding: process.env.AI_MODEL_EMBEDDING ?? 'gemini-embedding-001' };
 const UID = 'try-recommend-user';
 const signupOnly = process.argv.includes('--signup');
+const tasteOnly = process.argv.includes('--taste');
 
 /** 가입 추천 조합(요즘 감정·관심 분야) */
 const SIGNUPS = [
@@ -124,21 +126,22 @@ async function main(): Promise<void> {
     }
     // dossier(기준 책 + 후보). 후보는 서재에 넣지 않으므로 서재 값 없이 만든다
     const pool: { isbn: string; title: string; author: string }[] = [];
-    for (const p of POOL) {
+    for (const p of tasteOnly ? [] : POOL) {
       const found = await verifySuggestion({ ...p, reason: '' }, deps);
       const isbn = found?.isbn.split(/\s+/u).find((v) => /^\d{13}$/u.test(v));
       if (isbn) pool.push({ ...p, isbn });
     }
-    for (const b of [...BASES, ...pool]) {
+    for (const b of tasteOnly ? [BASES[0]] : [...BASES, ...pool]) {
       const status = await createDossierFor(b.isbn, UID, { ai: inner, seoji: (isbn) => lookupSeoji(isbn, process.env.NL_CERT_KEY),
         models, shelf: { title: b.title, author: b.author }, now: () => Date.now(), dailyLimit: 5000 });
       const d = await db.doc(`bookDossiers/${b.isbn}`).get();
       (result.dossiers as Record<string, unknown>)[b.title] = { status, confidence: d.get('confidence'), intro: !!d.get('intro') };
     }
-    for (const b of BASES) {
+    for (const b of tasteOnly ? [BASES[0]] : BASES) {
       (result.taste as unknown[]).push(await runCase(`비슷한 장르: ${b.title}`,
         { mode: 'taste', tab: 'similar', baseBookId: b.id, excludeKeys: [] }, deps, counters));
     }
+    if (tasteOnly) return;
     (result.taste as unknown[]).push(await runCase('같은 작가: 채식주의자',
       { mode: 'taste', tab: 'sameAuthor', baseBookId: 'b_veg', excludeKeys: [] }, deps, counters));
     for (const r of RECIPES) {

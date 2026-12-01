@@ -1,13 +1,17 @@
-import { getFirestore } from 'firebase-admin/firestore';
+import { createHash } from 'node:crypto';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AuthAdmin } from '../../src/auth/account';
-import { runDeleteAccount, runKakaoSignIn, runUnlinkWebhook, SIGN_IN_PER_IP } from '../../src/auth/callables';
+import { IP_LIMIT_TTL_MS, runDeleteAccount, runKakaoSignIn, runUnlinkWebhook, SIGN_IN_PER_IP } from '../../src/auth/callables';
 import { KAKAO_APP_ID, KakaoApi } from '../../src/auth/kakao_api';
+import { consumeRateLimit } from '../../src/core/rate_limit';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-12-01 19:37 · 박건준
-// 목적: 카카오 로그인(다른 앱 토큰 거절, 같은 회원번호 같은 uid, IP 호출 제한,
+// 수정: 2026-12-02 00:09 · 박건준
+// 목적: 카카오 로그인(다른 앱 토큰 거절, 같은 회원번호 같은 uid, IP 호출 제한과
+//       그 문서의 TTL 시각,
 //       입력 검사), 회원탈퇴(최근 로그인, 모든 하위 모음·서버 전용 경로 삭제,
 //       공용 dossier 유지, 카카오 사용자만 연결 끊기), 연결 해제 웹훅(인증 헤더)
 //       을 확인한다. 카카오 API와 Firebase Auth는 가짜다.
@@ -84,6 +88,12 @@ describe('카카오 로그인·회원탈퇴·연결 해제 웹훅', () => {
     for (let i = 0; i < SIGN_IN_PER_IP; i++) await runKakaoSignIn({ accessToken: 'good' }, {}, '2.2.2.2', deps);
     expect(await codeOf(runKakaoSignIn({ accessToken: 'good' }, {}, '2.2.2.2', deps))).toBe('resource-exhausted');
     expect(await codeOf(runKakaoSignIn({ accessToken: 'good' }, {}, '3.3.3.3', deps))).toBe('ok');
+    // IP 문서에는 마지막 호출 + 1일의 expireAt(TTL)이 있다
+    const ipDoc = await readDoc(`rateLimits/ip_${createHash('sha256').update('3.3.3.3').digest('hex').slice(0, 32)}`);
+    expect((ipDoc?.expireAt as Timestamp).toMillis()).toBe(1_000_000 + IP_LIMIT_TTL_MS);
+    // 사용자 문서(로그인 뒤 함수의 호출 제한)에는 넣지 않는다(TTL이 지우지 않게)
+    await consumeRateLimit('user-ttl', 'chatTurn', 5, 1_000_000);
+    expect((await readDoc('rateLimits/user-ttl'))?.expireAt).toBeUndefined();
   });
 
   it('탈퇴는 최근 로그인(5분)이 아니면 다시 로그인을 요청한다', async () => {

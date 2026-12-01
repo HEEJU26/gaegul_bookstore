@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isSpecialEdition, sameWork, splitAuthors, workTitleKey } from '../../src/recommend/edition';
-import { parseSuggestions, parseSummary, recommendPrompt, ruleSummary } from '../../src/recommend/prompts/recommend';
+import { knnReasonPrompt, parseSuggestions, parseSummary, recommendPrompt, ruleSummary } from '../../src/recommend/prompts/recommend';
 import { isbnOf, verifySuggestion } from '../../src/recommend/service';
 
 // 작성: 2026-12-01 15:15 · 박건준
@@ -74,5 +74,23 @@ describe('가입 추천 성향 문장', () => {
     expect(ruleSummary(['조금 지쳤어요', '외로워요'], ['에세이', '기타', '시', '철학']))
       .toBe("당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요. 에세이·시 책에서 그 마음을 채워 봐요.");
     expect(ruleSummary([], [])).toBe("당신은 '책과 천천히 친해지고 싶은 마음'을 가지고 있어요.");
+  });
+});
+
+describe('추천 말투', () => {
+  const taste = { emotions: ['외로워요'], interests: ['소설'] };
+  it('가입 결과(signup)는 존댓말, 취향 저격·레시피·보완 이유는 개굴이 반말로 쓰라고 한다', () => {
+    const signup = recommendPrompt({ mode: 'signup', taste, exclude: [] }, { min: 5, max: 8 });
+    expect(signup).toContain('summary와 reason 모두 존댓말');
+    expect(signup).not.toContain('편한 반말');
+    const similar = recommendPrompt({ mode: 'taste', base: { title: '데미안', author: '헤르만 헤세', intro: '', themes: [],
+      moods: [] }, taste, exclude: [] }, { min: 5, max: 8 });
+    const recipe = recommendPrompt({ mode: 'recipe', chips: { kinds: ['소설'], moods: [], reasons: [], length: '보통' },
+      taste, exclude: [] }, { min: 5, max: 8 });
+    const knn = knnReasonPrompt({ mode: 'taste', taste, exclude: [] }, []);
+    for (const p of [similar, recipe, knn]) {
+      expect(p).toContain('reason은 개굴이의 편한 반말');
+      expect(p).not.toContain('존댓말로 써');
+    }
   });
 });

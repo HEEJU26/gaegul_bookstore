@@ -28,6 +28,15 @@ export const KAKAO_ADMIN_KEY = defineSecret('KAKAO_ADMIN_KEY');
 export const SIGN_IN_PER_IP = 10;
 
 /**
+ * 작성: 2026-12-02 00:09 · 박건준
+ * 변수: IP_LIMIT_TTL_MS
+ * 목적: IP 호출 제한 문서(`rateLimits/ip_*`)를 지워도 되는 때(마지막 호출 + 1일).
+ *       TTL 정책(`rateLimits`의 `expireAt`)이 지운다.
+ * 근거: 기획 — 12b 결정 "rateLimits/ip_*에 expireAt"
+ */
+export const IP_LIMIT_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
  * 작성: 2026-12-01 19:37 · 박건준
  * 함수: firebaseAuthAdmin
  * 목적: 실제 Firebase Auth 기능을 묶는다.
@@ -62,10 +71,11 @@ export interface SignInDeps {
 
 /**
  * 작성: 2026-12-01 19:37 · 박건준
+ * 수정: 2026-12-02 00:09 · 박건준
  * 함수: runKakaoSignIn
  * 목적: 카카오 로그인 처리. 로그인 전 호출이라 `guardedCall` 대신 따로 막는다.
  *       1. App Check(`ENFORCE_APP_CHECK`가 true면 없을 때 거절, 아니면 경고)
- *       2. IP별 1분 10회(`rateLimits/ip_{IP 해시}`)
+ *       2. IP별 1분 10회(`rateLimits/ip_{IP 해시}`, 마지막 호출 1일 뒤 TTL로 지움)
  *       3. 입력: 카카오 액세스 토큰 1~512자(영문·숫자·`-_.~+/=`)
  *       4. 카카오 토큰 확인 → 앱 id가 개굴책방(1669547)이 아니면 거절 →
  *          사용자 정보의 회원번호가 같은지 본다
@@ -85,7 +95,7 @@ export async function runKakaoSignIn(data: unknown, app: unknown, ip: string, de
     logger.warn('App Check 토큰 없음(강제 꺼짐이라 통과)', { fn: 'kakaoSignIn' });
   }
   const ipKey = `ip_${createHash('sha256').update(ip || 'unknown').digest('hex').slice(0, 32)}`;
-  await consumeRateLimit(ipKey, 'kakaoSignIn', SIGN_IN_PER_IP, deps.now());
+  await consumeRateLimit(ipKey, 'kakaoSignIn', SIGN_IN_PER_IP, deps.now(), IP_LIMIT_TTL_MS);
   const token = (data as { accessToken?: unknown } | null)?.accessToken;
   if (typeof token !== 'string' || token.length < 1 || token.length > 512 || !/^[A-Za-z0-9\-_.~+/=]+$/u.test(token)) {
     throw new HttpsError('invalid-argument', MESSAGES.badRequest);

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Material } from '../../src/cards/evidence';
+import { bookPrompt, dailyPrompt } from '../../src/cards/prompts/card';
 import { CardFormatError, checkForbidden, locateQuote, validateBook, validateDaily } from '../../src/cards/validate';
 
 // 작성: 2026-12-01 02:45 · 박건준
-// 목적: 이야기 카드 작성 원칙 검증(인용 원문 일치, 금지 출처, 섹션 규칙)을
-//       확인한다. 문장은 테스트용이다.
+// 수정: 2026-12-02 00:09 · 박건준
+// 목적: 이야기 카드 작성 원칙 검증(인용 원문 일치, 금지 출처, 섹션 규칙)과
+//       프롬프트의 덧붙임 금지 규칙을 확인한다. 문장은 테스트용이다.
 
 /** 사용자 말 */
 const m = (i: number, said: string, extra: Partial<Material> = {}): Material => ({ id: `m${i}`, sessionId: 's1', order: i * 2,
@@ -100,5 +102,15 @@ describe('책 카드 검증', () => {
     expect(content.sections.change).toEqual({ before: '처음엔 무서웠는데', after: '지금은 고마운 사람이라고 생각해' });
     expect(() => validateBook(book({ changeBefore: '지금은 고마운 사람이라고 생각해', changeAfter: '처음엔 무서웠는데' }), seven, forbidden))
       .toThrow(CardFormatError);
+  });
+});
+
+describe('카드 프롬프트', () => {
+  it('하루 카드·책 카드 모두 하지 않은 말·평가를 덧붙이지 말라고 하고, 제목만 해석을 허용한다', () => {
+    const book = { title: '채식주의자', author: '한강' };
+    for (const prompt of [dailyPrompt(book, '2026-11-02', materials), bookPrompt(book, materials)]) {
+      expect(prompt).toContain('사용자가 하지 않은 말·평가를 사실처럼 덧붙이지 마');
+      expect(prompt).toContain('제목(oneLine·title)만 사용자 말을 묶은 해석까지');
+    }
   });
 });
