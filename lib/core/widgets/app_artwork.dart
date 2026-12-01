@@ -34,6 +34,13 @@ class AppArtwork {
   /// 변수: readingFrog
   /// 목적: 책 읽는 개굴이 그림.
   static const readingFrog = 'assets/images/frog_reading.png';
+  /// 작성: 2026-12-02 00:50 · 박건준
+  /// 변수: appIcon, appIconFrog
+  /// 목적: 앱 아이콘 그림(D안). `appIcon`은 연두 배경을 포함한 정사각형
+  ///       (512px, 모서리는 화면에서 둥글게 자른다), `appIconFrog`는 배경 없이
+  ///       책 읽는 개굴이만 있는 그림이다. 원본은 `assets/icon/`에 둔다.
+  static const appIcon = 'assets/images/app_icon.png';
+  static const appIconFrog = 'assets/images/app_icon_frog.png'; // 배경 없음
 }
 
 /// 작성: 기존 개발팀
