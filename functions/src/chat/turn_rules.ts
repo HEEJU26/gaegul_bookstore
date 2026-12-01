@@ -459,6 +459,40 @@ function echoes(reply: string, userText: string): boolean {
 }
 
 /**
+ * 작성: 2026-12-01 18:52 · 박건준
+ * 변수: REPEAT_RUN
+ * 목적: 앞 두 답과 이만큼(공백·문장부호 뺀 글자) 이어서 같은 구절이 있으면
+ *       되풀이로 본다.
+ * 근거: 기획 — 11단계 결정 "앞 두 답과 같은 구절(8자 이상) 되풀이 검사".
+ *       10단계 실제 확인에서 "몽환적이고 충격적인 그 장면"을 세 번 되풀이했다
+ */
+const REPEAT_RUN = 8;
+
+/**
+ * 작성: 2026-12-01 18:52 · 박건준
+ * 함수: repeatsPhrase
+ * 목적: 새 답이 바로 앞 두 개굴이 답의 구절을 다시 쓰는지 본다. 사용자가 한
+ *       말에 있는 구절(인용·받아 주기)은 되풀이로 보지 않는다.
+ * 인자: reply — 새 답
+ *       previous — 바로 앞 개굴이 답(최대 둘)
+ *       userTexts — 사용자 말
+ * 반환: 8자 넘게 이어서 같은 구절이 있으면 true
+ */
+export function repeatsPhrase(reply: string, previous: string[], userTexts: string[]): boolean {
+  const bare = (s: string) => [...s.replace(/[\s.,!?…~'"“”‘’「」『』()·:;\-]/gu, '')];
+  const target = bare(reply).join('');
+  const said = userTexts.map((t) => bare(t).join('')).join('|');
+  for (const prev of previous) {
+    const chars = bare(prev);
+    for (let i = 0; i + REPEAT_RUN <= chars.length; i++) {
+      const piece = chars.slice(i, i + REPEAT_RUN).join('');
+      if (target.includes(piece) && !said.includes(piece)) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * 작성: 2026-11-30 20:37 · 박건준
  * 함수: distance
  * 목적: 두 글의 편집 거리(레벤슈타인)를 구한다. 답은 360자 이하라 그대로 센다.
@@ -480,14 +514,15 @@ function distance(a: string, b: string): number {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-11-30 21:31 · 박건준
+ * 수정: 2026-12-01 18:52 · 박건준
  * 함수: parseReply
  * 목적: AI 답(JSON)을 검사해 저장할 개굴이 답으로 만든다. 기존 앱의
  *       `parseConversationReply` 규칙을 옮겼다.
  *       - 답: 1~4문장(질문에 답할 때는 5문장, 입버릇은 세지 않는다), 360자
  *         이하, 물음표 하나 이하,
- *         마크다운 없음, 직전 두 답의 질문 반복 없음, 사용자 말 그대로 되풀이
- *         없음, 내부 말(자료·규칙 이름) 없음
+ *         마크다운 없음, 직전 두 답의 질문 반복 없음, 직전 두 답의 구절(8자
+ *         이상) 되풀이 없음, 사용자 말 그대로 되풀이 없음, 내부 말(자료·규칙
+ *         이름) 없음
  *       - 자해·자살·성폭력 장면: 사용자가 먼저 말하지 않았으면 답·선택지에
  *         넣지 않는다
  *       - 반대편: 허락된 차례에만, 질문 하나와 함께, "반대로·다르게"가 있어야
@@ -551,6 +586,11 @@ export function parseReply(raw: string, messages: ChatMessage[],
   if (question && messages.filter((m) => m.role === 'assistant').slice(-2)
     .some((m) => lastQuestion(m.content) === question)) {
     throw new ReplyFormatError('질문 반복');
+  }
+  // 바로 앞 두 답의 구절(8자 이상)을 다시 쓰면 다시 요청한다(사용자 말 안의 구절은 괜찮다)
+  if (repeatsPhrase(text, messages.filter((m) => m.role === 'assistant' && m.kind !== 'opening').slice(-2)
+    .map((m) => m.content ?? ''), messages.filter((m) => m.role === 'user').map((m) => m.content))) {
+    throw new ReplyFormatError('되풀이');
   }
   const clean: Choice[] = [];
   for (const choice of choices) {

@@ -7,7 +7,7 @@ import { CONNECTION_DENY } from '../../src/chat/turn_rules';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 22:05 · 박건준
-// 수정: 2026-12-01 02:40 · 박건준
+// 수정: 2026-12-01 18:55 · 박건준
 // 목적: 대화의 지난 기록 연결(세션당 1회, 위기 때 미사용, 부정하면 막고 다시
 //       쓰지 않음, 근거 없는 연결 버림)과 세션이 센 감상 수를 확인한다. AI는
 //       프롬프트에 지난 기록이 있으면 그 기록으로 연결 질문을 하는 가짜다.
@@ -48,7 +48,7 @@ function fakeAi(options: { badQuote?: boolean; crisisLevel?: number } = {}) {
           quote: '', choices: ['응 비슷했어'], perspective: 'normal', questionType: 'connection', memoryId: memory.id, memoryQuote: quote }),
         sources: [], usage };
       }
-      return { text: JSON.stringify({ reply: `그 마음이 남았구나. 그 장면은 어땠어 ${n}?`, quote: '', choices: ['슬펐어', '기뻤어'],
+      return { text: JSON.stringify({ reply: `${['그 마음이 남았구나. 그때 기분은', '음, 그렇게 봤구나. 어느 장면이', '듣고 보니 궁금해. 누가 제일', '오 그랬구나. 다음엔 뭐가'][n % 4]} ${n}?`, quote: '', choices: ['슬펐어', '기뻤어'],
         perspective: 'normal', questionType: 'emotion' }), sources: [], usage };
     },
   };

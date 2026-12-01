@@ -8,10 +8,11 @@ import { chatTurn, ChatDeps, endSession, startSession } from '../../src/chat/ses
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-11-30 19:16 · 박건준
-// 수정: 2026-12-01 14:29 · 박건준
+// 수정: 2026-12-01 18:55 · 박건준
 // 목적: 대화 세션(startSession·chatTurn·endSession)의 저장 순서, 반대편 개굴이,
 //       위기 안내, 다 읽기 전·후 스포일러, 카카오 값 제한, 남의 세션 거부,
-//       어제 이야기 이어서·오늘 기록 이어서 하기를 확인한다.
+//       어제 이야기 이어서·오늘 기록 이어서 하기, 다 읽은 책 첫 인사·여운
+//       질문 말투를 확인한다.
 //       AI는 프롬프트 종류(위기 판정·요약·마무리·대화)를 보고 답하는 가짜다.
 
 const UID = 'user-aaaaaa';
@@ -19,8 +20,11 @@ const REVIEW = 'review_1';
 const BOOK = 'book_doc_1';
 const ISBN = '9788936433598';
 
+/** 가짜 답 문장(턴마다 달라 앞 답의 구절을 되풀이하지 않는다) */
+const REPLIES = ['그 마음이 남았구나. 그때 기분은', '음, 그렇게 봤구나. 어느 장면이', '듣고 보니 궁금해. 누가 제일', '오 그랬구나. 다음엔 뭐가'];
+
 /** 부른 프롬프트를 모으고 정해진 답을 주는 가짜 AI */
-function fakeAi(options: { crisisLevel?: number; opposite?: boolean } = {}) {
+function fakeAi(options: { crisisLevel?: number; opposite?: boolean; lingering?: string } = {}) {
   const prompts: { kind: string; text: string }[] = [];
   const usage = { promptTokens: 1, outputTokens: 1, totalTokens: 2 };
   let n = 0;
@@ -34,13 +38,14 @@ function fakeAi(options: { crisisLevel?: number; opposite?: boolean } = {}) {
       }
       if (prompt.includes('독서 대화를 마무리한다')) {
         prompts.push({ kind: 'end', text: prompt });
-        return { text: JSON.stringify({ lingeringQuestion: '영혜는 왜 침묵했을까?', summary: '사용자는 영혜가 안쓰럽다고 했다.' }), sources: [], usage };
+        return { text: JSON.stringify({ lingeringQuestion: options.lingering ?? '영혜는 왜 침묵했을까?',
+          summary: '사용자는 영혜가 안쓰럽다고 했다.' }), sources: [], usage };
       }
       prompts.push({ kind: 'chat', text: prompt });
       n++;
       const opposite = options.opposite && prompt.includes('이번 차례는 반대편 차례야');
       return { text: JSON.stringify({
-        reply: opposite ? `나는 반대로 생각해 봤어. 다르게 보면 어땠을까 ${n}?` : `그 마음이 남았구나. 그 장면은 어땠어 ${n}?`,
+        reply: opposite ? `나는 반대로 생각해 봤어. 다르게 보면 어떨까 ${n}?` : `${REPLIES[n % REPLIES.length]} ${n}?`,
         quote: '', choices: ['슬펐어', '기뻤어'], perspective: opposite ? 'opposite' : 'normal', questionType: 'emotion',
       }), sources: [], usage };
     },
@@ -195,6 +200,23 @@ describe('대화 세션', () => {
     const next = await startSession(UID, { sessionId: 'review_2', bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
     expect(next.messages[0].content).toContain('영혜는 왜 침묵했을까?');
     expect((await readDoc(`users/${UID}/bookNotes/${BOOK}`))?.lingeringQuestion).toBeUndefined();
+  });
+
+  it('다 읽은 책을 daily로 열면 다 읽은 책에 맞는 첫 인사로 연다', async () => {
+    await resetFirestore();
+    await seed({ completed: true });
+    const first = await startSession(UID, { sessionId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    expect(first.messages[0].greeting).toContain('다 읽은 책이지');
+    expect(first.messages[0].greeting).not.toContain('오늘 읽은 만큼만');
+    expect(first.messages[0].content).toBe('다시 떠올려 보니 어떤 장면이 남아 있어?');
+  });
+
+  it('존댓말 여운 질문은 버리고, 마무리 프롬프트에 반말 규칙이 있다', async () => {
+    const { ai, prompts } = fakeAi({ lingering: '영혜는 왜 침묵했을까요?' });
+    await startSession(UID, { sessionId: REVIEW, bookId: BOOK, tone: 'basic' }, { now: () => Date.now() });
+    await say(ai, '영혜가 안쓰러웠어');
+    expect((await endSession(UID, REVIEW, deps(ai))).lingeringQuestion).toBe('');
+    expect(prompts.find((p) => p.kind === 'end')!.text).toContain('존댓말은 쓰지 마');
   });
 
   it('새 이야기의 첫 질문은 "오늘 읽은 부분 어땠어?"다(여운 질문이 없을 때)', async () => {

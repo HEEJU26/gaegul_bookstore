@@ -6,10 +6,10 @@ import { splitMemory } from '../../src/chat/memory_book';
 import { catchphraseRule, replySchema, systemPrompt } from '../../src/chat/prompts/chat';
 import { allowConnection, allowedQuestionTypes, planTurn } from '../../src/chat/turn_policy';
 import { ChatMessage, CONNECTION_DENY, CONTINUE_REQUEST, isDenial, isMaterial, OPENING_CHOICES, parseReply, QUESTION_REQUEST,
-  ReplyFormatError, shouldSuggestStory } from '../../src/chat/turn_rules';
+  ReplyFormatError, repeatsPhrase, shouldSuggestStory } from '../../src/chat/turn_rules';
 
 // 작성: 2026-11-30 19:06 · 박건준
-// 수정: 2026-11-30 22:08 · 박건준
+// 수정: 2026-12-01 18:55 · 박건준
 // 목적: 대화 규칙(앱 conversation_flow_test에서 옮긴 것)과 진행 규칙·책 맥락·
 //       메모리북·지난 기록 연결 규칙을 확인한다.
 
@@ -63,6 +63,16 @@ describe('대화 메시지 규칙(앱에서 옮김)', () => {
     for (const raw of ['[]', 'not json', '{"reply":""}', reply({ choices: ['a\nb', 'c'] })]) {
       expect(() => parseReply(raw, [user('좋았어')], opts)).toThrow(ReplyFormatError);
     }
+  });
+
+  it('바로 앞 두 답의 구절(8자 이상)을 또 쓰면 다시 요청하고, 사용자 말 안의 구절은 괜찮다', () => {
+    const messages = [bot('영혜가 고기를 다 내다 버리던 몽환적이고 충격적인 그 장면이 떠오르네. 어땠어?'),
+      user('가족이라는 이름의 폭력 같았어'), bot('그 말이 묵직하네. 누가 가장 마음에 걸렸어?'), user('아버지가 너무했어')];
+    expect(() => parseReply(reply({ text: '몽환적이고 충격적인 그 장면이 또 생각나네. 아버지는 왜 그랬을까?' }), messages, opts))
+      .toThrow('되풀이');
+    expect(() => parseReply(reply({ text: '가족이라는 이름의 폭력이라는 말이 남네. 아버지는 왜 그랬을까?' }), messages, opts))
+      .not.toThrow();
+    expect(repeatsPhrase('전혀 다른 말이야', ['영혜가 고기를 다 내다 버리던'], [])).toBe(false);
   });
 
   it('질문이 여럿이거나 되풀이되거나 너무 긴 답은 다시 요청한다', () => {

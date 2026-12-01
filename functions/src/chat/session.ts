@@ -283,7 +283,7 @@ async function readCarryOver(uid: string, bookId: string, previousId: string): P
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 14:27 · 박건준
+ * 수정: 2026-12-01 18:52 · 박건준
  * 함수: startSession
  * 목적: 대화 세션을 시작한다.
  *       1. 이미 있는 세션이면 그 메시지를 그대로 돌려준다(다시 불러도 안전)
@@ -293,7 +293,8 @@ async function readCarryOver(uid: string, bookId: string, previousId: string): P
  *          `carryOver`로 담고 첫 인사를 "지난번에 ~까지 이야기했지"로 잇는다.
  *          아니면 같은 책의 지난 여운 질문(`bookNotes/{bookId}
  *          .lingeringQuestion`)이 있으면 첫 질문으로 쓰고 지운다. 없으면
- *          "오늘 읽은 부분 어땠어?"(마무리 대화는 다 읽은 인사로 연다)
+ *          "오늘 읽은 부분 어땠어?"(마무리 대화는 다 읽은 인사로 열고, 다 읽은
+ *          책을 daily로 열면 다 읽은 책에 맞는 인사로 연다)
  *       5. 세션 문서(책 제목·저자·날짜·하루 카드 id·책 카드 키)와 첫 메시지를
  *          한 배치로 만든다
  *       6. dossier가 없거나 실패했으면 다시 만들기를 요청한다(기다리지 않음)
@@ -340,8 +341,11 @@ export async function startSession(uid: string,
       ? carryOver.lastUserWords
         ? `왔구나! 지난번에 "${carryOver.lastUserWords}"까지 이야기했지. 🐸`
         : `왔구나! 「${book.title}」 지난번 이야기에 이어서 해 보자. 🐸`
-      : `왔구나! 「${book.title}」, 오늘 읽은 만큼만 이야기해 보자. 🐸`,
-    content: lingering ? `지난번에 남겨 둔 질문이 있어. ${lingering}` : '오늘 읽은 부분 어땠어?',
+      : book.completed
+        ? `왔구나! 「${book.title}」 다 읽은 책이지. 다시 떠오른 생각을 들려줘. 🐸`
+        : `왔구나! 「${book.title}」, 오늘 읽은 만큼만 이야기해 보자. 🐸`,
+    content: lingering ? `지난번에 남겨 둔 질문이 있어. ${lingering}`
+      : book.completed ? '다시 떠올려 보니 어떤 장면이 남아 있어?' : '오늘 읽은 부분 어땠어?',
     choices: OPENING_CHOICES, bookDocumentId: input.bookId,
   };
   const now = Timestamp.fromMillis(deps.now());
@@ -437,6 +441,7 @@ export function withCarryOver(carry: CarryOver | undefined, summary: string): st
 
 /**
  * 작성: 2026-11-30 20:37 · 박건준
+ * 수정: 2026-12-01 18:52 · 박건준
  * 변수: FORMAT_HINTS
  * 목적: 답 형식 오류 이유(`ReplyFormatError`)를 다시 요청할 때 모델에게 알려
  *       줄 말로 바꾼다. 없는 이유는 그대로 쓴다.
@@ -454,6 +459,7 @@ const FORMAT_HINTS: Record<string, string> = {
   '내부 말': '규칙·자료 이름 같은 내부 말을 썼어',
   '민감한 장면': '사용자가 말하지 않은 자해·자살·성폭력 장면을 꺼냈어. 답과 선택지에서 그런 장면은 빼',
   '연결 근거': '연결 근거가 틀렸어. 지난 기록의 said에서 그대로 따온 말과 그 책 제목을 넣거나, 연결하지 말고 다른 유형으로 물어',
+  '되풀이': '바로 앞 답에 쓴 구절을 또 썼어. 같은 장면도 다른 말로 바꿔 말해',
 };
 
 /**
@@ -710,7 +716,7 @@ export async function endSession(uid: string, sessionId: string, deps: ChatDeps)
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 02:20 · 박건준
+ * 수정: 2026-12-01 18:52 · 박건준
  * 함수: finishSession
  * 목적: 세션을 마치는 본체(여운 질문·최종 요약 저장). `endSession`이 부른다.
  * 인자: uid — 사용자 id
@@ -733,7 +739,7 @@ async function finishSession(uid: string, sessionId: string, deps: ChatDeps): Pr
   }
   const recent = messages.filter((m) => m.order > (session.summarizedUpTo ?? -1));
   const prompt = `독서 대화를 마무리한다. 다음 두 가지를 JSON으로 만들어.
-- lingeringQuestion: 다음에 같은 책으로 이야기할 때 꺼낼 여운 질문 하나. 사용자가 말한 생각에서 이어지는 질문, 80자 이하, 물음표 하나.
+- lingeringQuestion: 다음에 같은 책으로 이야기할 때 꺼낼 여운 질문 하나. 사용자가 말한 생각에서 이어지는 질문, 80자 이하, 물음표 하나. 개굴이 말투의 편한 반말로 써(예: "~일까?", "~했어?"). "~요", "~니까" 같은 존댓말은 쓰지 마.
   사용자의 생활·감정을 캐묻지 말고 책과 생각에 대해서만 묻는다.
 - summary: 사용자가 실제로 한 말(생각·느낌·장면)만 600자 이하로 정리. 개굴이 말이나 고르지 않은 선택지는 사용자 생각으로 쓰지 않는다.
 
@@ -748,6 +754,8 @@ ${transcript(recent)}`;
     const result = await deps.ai.json(deps.models.chat, prompt, END_SCHEMA);
     const parsed = JSON.parse(result.text) as { lingeringQuestion?: unknown; summary?: unknown };
     if (typeof parsed.lingeringQuestion === 'string') lingeringQuestion = parsed.lingeringQuestion.trim().slice(0, 120);
+    // 존댓말 여운 질문은 개굴이 말투가 아니라 버린다(11단계, 존댓말 사례)
+    if (/(요|니까|세요|십시오)\s*[?？]?\s*$/u.test(lingeringQuestion)) lingeringQuestion = '';
     if (typeof parsed.summary === 'string' && parsed.summary.trim()) summary = parsed.summary.trim().slice(0, 800);
   } catch (error) {
     // 마무리 생성이 실패해도 세션은 마친다(앱 흐름을 막지 않는다)
