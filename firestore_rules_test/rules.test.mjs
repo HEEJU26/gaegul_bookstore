@@ -1,10 +1,12 @@
 // 작성: 2026-11-29 16:40 · 박건준
+// 수정: 2026-12-01 15:21 · 박건준
 // 목적: firestore.rules를 에뮬레이터에서 확인한다.
 //       - 본인 문서 읽기·쓰기 허용
 //       - 남의 문서 거부, 로그인하지 않으면 거부
 //       - bookDossiers는 로그인 사용자 읽기만 허용, 쓰기 거부
 //       - bookDossiers/{isbn}/private(스포일러)는 앱 읽기·쓰기 거부
 //       - users/{uid}/sessions(대화)는 본인 읽기·삭제만, 만들기·고치기 거부
+//       - 추천 이력은 반응만 고치기, "이 책 말고"는 ISBN 문서·정해진 필드
 //       - 정하지 않은 경로 거부
 //       - 서버 전용 경로(system, rateLimits, requests)는 로그인해도 거부
 // 실행: 저장소 루트에서
@@ -174,4 +176,34 @@ test('dossier 다시 만들기 요청은 앱이 읽고 쓰지 못한다', async 
   const db = env.authenticatedContext('alice').firestore();
   await assertFails(setDoc(doc(db, 'dossierRequests/9788936433598'), { uid: 'alice' }));
   await assertFails(getDoc(doc(db, 'dossierRequests/9788936433598')));
+});
+
+test('추천 이력은 서버만 만들고, 본인은 반응(reactions)만 고친다', async () => {
+  const path = 'users/alice/recommendations/rec_1';
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), path), { mode: 'taste', status: 'done', reactions: {},
+      results: [{ bookKey: '9788936456788', title: '아몬드', author: '손원평', reason: '이유', source: 'ai' }] });
+  });
+  const alice = env.authenticatedContext('alice').firestore();
+  await assertSucceeds(getDoc(doc(alice, path)));
+  await assertFails(setDoc(doc(alice, 'users/alice/recommendations/rec_2'), { mode: 'taste', results: [] }));
+  await assertSucceeds(updateDoc(doc(alice, path), { reactions: { '9788936456788': 'saved' } }));
+  await assertFails(updateDoc(doc(alice, path), { results: [] }));
+  await assertFails(updateDoc(doc(alice, path), { status: 'pending' }));
+  const bob = env.authenticatedContext('bob').firestore();
+  await assertFails(getDoc(doc(bob, path)));
+  await assertSucceeds(deleteDoc(doc(alice, path)));
+});
+
+test('"이 책 말고"는 본인이 ISBN 문서로 만들고 지우며, 정해진 필드만 쓴다', async () => {
+  const alice = env.authenticatedContext('alice').firestore();
+  const ok = doc(alice, 'users/alice/recommendationBlocks/9788936456788');
+  await assertSucceeds(setDoc(ok, { title: '아몬드', author: '손원평', createdAt: new Date() }));
+  await assertSucceeds(getDoc(ok));
+  await assertFails(updateDoc(ok, { title: '바꾼 제목' }));
+  await assertFails(setDoc(doc(alice, 'users/alice/recommendationBlocks/not-isbn'), { title: '아몬드', author: '' }));
+  await assertFails(setDoc(doc(alice, 'users/alice/recommendationBlocks/9788936433598'), { title: '채식주의자', author: '한강', note: 'x' }));
+  const bob = env.authenticatedContext('bob').firestore();
+  await assertFails(setDoc(doc(bob, 'users/alice/recommendationBlocks/9788932473901'), { title: '파친코', author: '이민진' }));
+  await assertSucceeds(deleteDoc(ok));
 });

@@ -103,7 +103,8 @@ void main() {
     expect(cards.card('u1', '9788936433598').path, 'users/u1/bookCards/9788936433598');
     expect(bookKeyOf('b1', '9788936433598'), '9788936433598');
     expect(bookKeyOf('b1', 'kakao:123'), 'book:b1');
-    expect(FirestorePaths.userCollections, containsAll([FirestorePaths.dailyEntries, FirestorePaths.bookCards]));
+    expect(FirestorePaths.userCollections, containsAll([FirestorePaths.dailyEntries, FirestorePaths.bookCards,
+      FirestorePaths.recommendations, FirestorePaths.recommendationBlocks])); // 탈퇴 때 지운다
     expect(FirestorePaths.userCollections, isNot(contains('reviews')));
   });
 

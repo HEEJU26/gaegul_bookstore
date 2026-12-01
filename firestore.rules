@@ -6,6 +6,9 @@ rules_version = '2';
 //   읽기·지우기와 편집 필드 고치기만 한다(하루 카드: highlights·style·body·oneLine,
 //   책 카드: highlights·style·sectionVisibility). 책 카드 이전 판(versions)은 읽기만
 // - users/{uid}/sessions(대화 세션·메시지)는 본인 읽기·삭제만, 쓰기는 서버만
+// - users/{uid}/recommendations(추천 이력)는 서버가 쓰고, 본인은 읽기·지우기와
+//   반응(reactions: saved·alreadyRead·notThis)만 고친다. recommendationBlocks
+//   ("이 책 말고")는 본인이 읽고 만들고 지운다(제목·저자·만든 시각만)
 // - users/{uid}/memoryChunks·memoryBlocks(개인 기억)는 서버 전용. 회원탈퇴 때는
 //   사용자 문서가 지워지면 서버(purgeMemory)가 지운다
 // - bookDossiers는 로그인 사용자 읽기만 허용한다(쓰기는 서버만). 그 아래
@@ -69,6 +72,26 @@ service cloud.firestore {
       match /sessions/{document=**} {
         allow read, delete: if isOwner(uid);
         allow create, update: if false;
+      }
+
+      // 추천 이력: 서버(recommend)가 쓰고, 본인은 반응만 고친다
+      match /recommendations/{recId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if false;
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.reactions is map && request.resource.data.reactions.size() <= 30;
+      }
+      // "이 책 말고": 본인이 만들고 지운다. 다음 추천에서 서버가 뺀다(문서 id = ISBN)
+      match /recommendationBlocks/{bookKey} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && bookKey.matches('^[0-9]{13}$')
+          && request.resource.data.keys().hasOnly(['title', 'author', 'createdAt'])
+          && request.resource.data.title is string && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 300
+          && request.resource.data.author is string && request.resource.data.author.size() <= 300;
+        allow update: if false;
       }
 
       // 개인 기억(청크·막힌 연결): 서버 전용. 본인도 읽기·쓰기·삭제 모두 거부

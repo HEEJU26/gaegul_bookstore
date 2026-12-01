@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// 작성: 2026-11-29 16:20 · 박건준
-/// 수정: 2026-12-01 02:11 · 박건준
+/// 수정: 2026-12-01 15:21 · 박건준
 /// 클래스: FirestorePaths
 /// 목적: 앱이 쓰는 Firestore 경로를 한곳에서 정한다. 화면·서비스 코드는
 ///       `collection(...)`을 직접 쓰지 않고 이 클래스나 저장소 클래스
@@ -18,6 +18,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 ///       - `users/{uid}/sessions/{sessionId}`: 대화 세션(서버가 쓰고 앱은
 ///         읽기·탈퇴 때 삭제만). 아래에 `messages`
 ///       - `users/{uid}/savedQuotes`: 지금은 쓰는 화면이 없다. 탈퇴 때 지운다
+///       - `users/{uid}/recommendations/{id}`: 추천 이력(서버가 쓰고 앱은
+///         반응 `reactions`만 고친다)
+///       - `users/{uid}/recommendationBlocks/{ISBN}`: "이 책 말고"(앱이 쓴다)
 ///       - `bookDossiers/{bookId}`: 책 배경 자료(서버가 쓰고 앱은 읽기만)
 /// 근거: 기획 — 최종기획서 5장 Firestore 구조, 04단계 경로 이전 표
 ///       (`readingUsers`·`readingProfiles` → `users`)
@@ -47,6 +50,12 @@ abstract final class FirestorePaths {
   static const ids = '_ids'; // 자동 id를 만들 때만 쓰는 이름(읽거나 쓰지 않는다)
   static const bookDossiers = 'bookDossiers'; // 책 배경 자료(서버 전용 쓰기)
 
+  /// 작성: 2026-12-01 15:15 · 박건준
+  /// 변수: recommendations, recommendationBlocks
+  /// 목적: 모음 이름(추천 이력·"이 책 말고").
+  static const recommendations = 'recommendations'; // 추천 이력
+  static const recommendationBlocks = 'recommendationBlocks'; // 다음 추천에서 뺄 책
+
   /// 작성: 2026-11-30 22:40 · 박건준
   /// 수정: 2026-12-01 02:11 · 박건준
   /// 변수: memoryChunks, memoryBlocks, serverDeletedCollections
@@ -61,7 +70,7 @@ abstract final class FirestorePaths {
   static const serverDeletedCollections = [memoryChunks, memoryBlocks, versions];
 
   /// 작성: 2026-11-29 16:20 · 박건준
-  /// 수정: 2026-12-01 02:11 · 박건준
+  /// 수정: 2026-12-01 15:21 · 박건준
   /// 변수: userCollections, childCollections
   /// 목적: 탈퇴 때 지우는 하위 모음 목록.
   ///       `userCollections`는 `users/{uid}` 아래 모음이고,
@@ -69,7 +78,8 @@ abstract final class FirestorePaths {
   ///       (책 노트의 예측·대화 연결, 세션의 메시지). 새 하위 모음을 만들면
   ///       여기에도 넣는다. 책 카드의 이전 판은 앱이 지울 수 없어 서버가
   ///       지운다(`serverDeletedCollections`).
-  static const userCollections = [books, dailyEntries, bookCards, bookNotes, sessions, savedQuotes];
+  static const userCollections = [books, dailyEntries, bookCards, bookNotes, sessions, savedQuotes,
+    recommendations, recommendationBlocks];
   static const childCollections = { // 모음 이름 → 문서 아래 모음
     bookNotes: [predictions, sessions],
     sessions: [messages],
