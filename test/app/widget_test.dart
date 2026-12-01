@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gaegulbook/app/app_bottom_bar.dart';
 import 'package:gaegulbook/app/app_tab.dart';
+import 'package:gaegulbook/core/widgets/app_artwork.dart';
 import 'package:gaegulbook/features/calendar/calendar_page.dart';
 import 'package:gaegulbook/main.dart';
 
@@ -14,7 +15,7 @@ import 'package:gaegulbook/main.dart';
 void main() {
   // 앱 전체(`BookApp`)는 Firebase 로그인 상태를 읽어야 해서 테스트에서 띄울 수
   // 없으므로, 하단 탭과 각 화면을 따로 확인한다.
-  testWidgets('하단 탭은 홈·달력·기록 보관소·마이페이지 4개이고 누르면 그 탭으로 바뀐다', (tester) async {
+  testWidgets('하단 탭은 홈·독서일지·기록 보관소·마이페이지 4개이고 누르면 그 탭으로 바뀐다', (tester) async {
     var selected = AppTab.home;
     await tester.pumpWidget(MaterialApp(home: StatefulBuilder(
       builder: (context, setState) => Scaffold(
@@ -26,7 +27,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(AppTab.values.map((tab) => tab.label),
-      ['홈', '달력', '기록 보관소', '마이페이지']);
+      ['홈', '독서일지', '기록 보관소', '마이페이지']);
     for (final tab in AppTab.values) {
       expect(find.text(tab.label), findsOneWidget);
     }
@@ -41,14 +42,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('달력 탭은 로그인 전이면 빈 달력과 기록이 쌓일 자리를 알린다', (tester) async {
+  testWidgets('하단 탭 네 아이콘 칸은 같은 크기(28×28)이고 독서일지는 새 달력 그림을 쓴다', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: const SizedBox.expand(),
+      bottomNavigationBar: AppBottomBar(selected: AppTab.home, onSelected: (_) {}))));
+    await tester.pumpAndSettle();
+    final sizes = [for (final tab in AppTab.values) tester.getSize(find.descendant(
+      of: find.byKey(ValueKey('main-tab-${tab.name}')), matching: find.byType(OptionalArtwork)))];
+    expect(sizes.toSet(), {const Size(28, 28)});
+    expect(AppTab.calendar.artwork, 'assets/images/nav_calendar.png');
+    expect(AppTab.values.every((tab) => tab.artwork != null), isTrue);
+  });
+
+  testWidgets('독서일지 탭은 로그인 전이면 빈 달력과 기록이 쌓일 자리를 알린다', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: CalendarPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('달력'), findsOneWidget);
+    expect(find.text('독서일지'), findsOneWidget);
     expect(find.text('아직 쌓인 기록이 없어'), findsOneWidget);
     expect(find.text('오늘 읽은 책을 개굴이와 이야기하면 여기에 기록이 쌓여.'), findsOneWidget);
     expect(tester.takeException(), isNull);

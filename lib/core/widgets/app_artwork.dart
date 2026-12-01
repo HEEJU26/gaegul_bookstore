@@ -12,9 +12,12 @@ class AppArtwork {
   AppArtwork._();
 
   /// 작성: 기존 개발팀
-  /// 변수: home, records, myPage
-  /// 목적: 하단 탭 기본 아이콘 그림.
+  /// 수정: 2026-12-02 01:14 · 박건준
+  /// 변수: home, calendar, records, myPage
+  /// 목적: 하단 탭 기본 아이콘 그림. 네 그림 모두 192×192 정사각형이고 둘레
+  ///       여백이 비슷하다(12c에서 대표가 다시 맞춤).
   static const home = 'assets/images/nav_home.png';
+  static const calendar = 'assets/images/nav_calendar.png'; // 독서일지 탭
   static const records = 'assets/images/nav_records.png'; // 기록 보관소 탭
   static const myPage = 'assets/images/nav_my.png'; // 마이페이지 탭
   /// 작성: 기존 개발팀

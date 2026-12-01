@@ -22,10 +22,11 @@ class AppBottomBar extends StatelessWidget {
   final ValueChanged<AppTab> onSelected;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:05 · 박건준
+  /// 수정: 2026-12-02 01:14 · 박건준
   /// 함수: build
-  /// 목적: `AppTab` 목록의 탭을 같은 너비로 그린다. 그림 파일이 없으면 기본
-  ///       아이콘이나 직접 그린 개굴이 얼굴(`_FrogIcon`)로 대신한다.
+  /// 목적: `AppTab` 목록의 탭을 같은 너비로 그린다. 아이콘 칸은 모두 28×28이다.
+  ///       그림 파일이 없으면 같은 크기의 기본 아이콘이나 직접 그린 개굴이
+  ///       얼굴(`_FrogIcon`)로 대신한다.
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(color: AppColors.background,
@@ -36,9 +37,10 @@ class AppBottomBar extends StatelessWidget {
         children: AppTab.values.map((tab) {
           final selected = tab == this.selected;
           final color = selected ? const Color(0xFF778653) : const Color(0xFF9B896D);
+          // 그림을 못 읽을 때만 쓰는 기본 아이콘. 그림 칸(28)과 같은 크기다
           final fallback = tab.icon == null
-            ? CustomPaint(size: const Size(36, 36), painter: _FrogIcon(color))
-            : Icon(tab.icon, color: color, size: 36);
+            ? CustomPaint(size: const Size(28, 28), painter: _FrogIcon(color))
+            : Icon(tab.icon, color: color, size: 28);
           // 화면 읽기 프로그램에는 탭 이름과 선택 여부를 알린다
           return Expanded(child: Semantics(
             label: tab.label, button: true, selected: selected,

@@ -184,6 +184,7 @@ class _CalendarPageState extends State<CalendarPage> {
   );
 
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-02 01:14 · 박건준
   /// 함수: _body
   /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
   /// 인자: days — 날짜별 칸 값
@@ -192,7 +193,7 @@ class _CalendarPageState extends State<CalendarPage> {
     padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
     children: [
       Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text('달력', style: AppText.title.copyWith(color: AppColors.ink))),
+          child: Text('독서일지', style: AppText.title.copyWith(color: AppColors.ink))),
       const SizedBox(height: 10),
       // 달 이동
       Row(children: [
