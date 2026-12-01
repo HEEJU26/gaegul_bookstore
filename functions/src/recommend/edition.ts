@@ -43,6 +43,15 @@ const EDITION_SUFFIX = new RegExp(
   + '|개정\\s*증보판|개정판|증보판|양장본|문고판|보급판|일반판)\\s*$', 'iu');
 
 /**
+ * 작성: 2026-12-01 19:08 · 박건준
+ * 변수: MEDIA_EDITION
+ * 목적: 오디오북·전자책 판본 정규식(종이책 추천에서 뺀다).
+ * 근거: 11단계 실제 확인 — 카카오가 "82년생 김지영(e오디오북)"을 돌려줘
+ *       추천 판본으로 골랐다
+ */
+const MEDIA_EDITION = /e?오디오\s*북|전자\s*책|e\s*북|(?<![A-Za-z])(?:e-?book|audio\s*book)(?![A-Za-z])/iu;
+
+/**
  * 작성: 2026-12-01 15:15 · 박건준
  * 함수: textKey
  * 목적: 비교용 열쇠(소문자, 공백·문장부호 제거). 앱 `readingKey`와 같다.
@@ -63,11 +72,13 @@ export const splitAuthors = (value: string): string[] =>
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:08 · 박건준
  * 함수: isSpecialEdition
- * 목적: 추천에서 뺄 특별판·묶음 상품인지 제목으로 판단한다.
+ * 목적: 추천에서 뺄 특별판·묶음 상품·오디오북·전자책인지 제목으로 판단한다.
  * 인자: title — 제목
  */
-export const isSpecialEdition = (title: string): boolean => SPECIAL_EDITION.test(title) || BUNDLE_EDITION.test(title);
+export const isSpecialEdition = (title: string): boolean =>
+  SPECIAL_EDITION.test(title) || BUNDLE_EDITION.test(title) || MEDIA_EDITION.test(title);
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준

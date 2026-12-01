@@ -34,6 +34,7 @@ const CATALOG: KakaoBook[] = [
   kb('파친코', '이민진', '9788932473901'),
   kb('달러구트 꿈 백화점', '이미예', '9791165341909'),
   kb('데미안', '헤르만 헤세', '9788937460449'),
+  kb('모비 딕', '허먼 멜빌', '9788900000024'),
 ];
 
 /** 가짜 카카오 검색(제목은 앞부분 일치, ISBN, 인물은 저자 포함) */
@@ -116,6 +117,16 @@ describe('책 추천', () => {
     expect(out.books.map((b) => b.title)).toEqual(['파친코', '달러구트 꿈 백화점']);
   });
 
+  it('비슷한 장르 탭은 기준 책 작가의 책을 빼고(같은 작가 탭이 맡는다), 레시피는 빼지 않는다', async () => {
+    const { ai } = fakeAi([[['소년이 온다', '한강'], ['아몬드', '손원평'], ['파친코', '이민진'], ['불편한 편의점', '김호연']]]);
+    const out = await recommend(UID, rid(), taste('similar'), deps(ai));
+    expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코', '불편한 편의점']);
+    const recipe = fakeAi([[['소년이 온다', '한강'], ['아몬드', '손원평'], ['파친코', '이민진']]]);
+    const out2 = await recommend(UID, rid(), { mode: 'recipe', excludeKeys: [], chips: { recentBookIds: ['b_veg'], kinds: ['소설'],
+      moods: [], reasons: ['마음 치유'], length: '보통' } }, deps(recipe.ai));
+    expect(out2.books.map((b) => b.title)).toContain('소년이 온다');
+  });
+
   it('거른 뒤 3권 미만이면 앞 결과를 제외에 넣어 AI를 한 번 더 부른다', async () => {
     const { ai, prompts, calls } = fakeAi([[['아몬드', '손원평'], ['없는 책', '없는 작가']],
       [['파친코', '이민진'], ['불편한 편의점', '김호연']]]);
@@ -125,21 +136,22 @@ describe('책 추천', () => {
     expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코', '불편한 편의점']);
   });
 
-  it('dossier 벡터 검색으로 거르기를 통과한 비슷한 책을 최대 2권 붙인다(ready·high·medium·임계값)', async () => {
+  it('dossier 벡터 검색으로 거르기를 통과한 비슷한 책을 최대 2권 붙인다(ready·high·medium·임계값·기준 작가 제외)', async () => {
     const db = getFirestore();
     const dossier = (isbn: string, title: string, author: string, tilt: number, extra: Record<string, unknown> = {}) =>
       db.doc(`bookDossiers/${isbn}`).set({ status: 'ready', confidence: 'high', title, authors: [author], intro: `${title} 소개`,
         themes: ['상처'], moods: ['서늘함'], embedding: FieldValue.vector(vec(tilt)), ...extra });
     await dossier(BASE_ISBN, '채식주의자', '한강', 0);
-    await dossier('9788936434120', '소년이 온다', '한강', 0.05);
-    await dossier('9788954682152', '작별하지 않는다', '한강', 0.1);
-    await dossier('9788932473901', '파친코', '이민진', 0.15);
+    await dossier('9788936434120', '소년이 온다', '한강', 0.01); // 기준 책 작가라 비슷한 장르 탭에서 뺀다
+    await dossier('9788932473901', '파친코', '이민진', 0.05);
+    await dossier('9788937460449', '데미안', '헤르만 헤세', 0.1);
+    await dossier('9788900000024', '모비 딕', '허먼 멜빌', 0.15);
     await dossier('9791165341909', '달러구트 꿈 백화점', '이미예', 0.02, { confidence: 'low' });
-    await dossier('9788937460449', '데미안', '헤르만 헤세', 5); // 유사도 낮음
+    await dossier('9788900000031', '먼 책', '먼 작가', 5); // 유사도 낮음
     const { ai } = fakeAi([[['아몬드', '손원평'], ['82년생 김지영', '조남주'], ['불편한 편의점', '김호연']]]);
     const out = await recommend(UID, rid(), taste('similar'), deps(ai));
     const knn = out.books.filter((b) => b.source === 'knn');
-    expect(knn.map((b) => b.title)).toEqual(['소년이 온다', '작별하지 않는다']);
+    expect(knn.map((b) => b.title)).toEqual(['파친코', '데미안']);
     expect(knn[0].reason).toContain('비슷한 주제의 책이야');
     expect(out.books.length).toBe(5);
   });

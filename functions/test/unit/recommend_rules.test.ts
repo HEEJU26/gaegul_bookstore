@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { isSpecialEdition, sameWork, splitAuthors, workTitleKey } from '../../src/recommend/edition';
 import { parseSuggestions, recommendPrompt } from '../../src/recommend/prompts/recommend';
-import { isbnOf } from '../../src/recommend/service';
+import { isbnOf, verifySuggestion } from '../../src/recommend/service';
 
 // 작성: 2026-12-01 15:15 · 박건준
 // 목적: 추천 판본 규칙(앱에서 옮긴 것), AI 출력 읽기, 프롬프트 자료를 확인한다.
 
 describe('판본 규칙', () => {
   it('특별판·묶음은 추천하지 않는다(보통 판본·부제는 그대로)', () => {
-    for (const t of ['흰 (리커버 특별판)', '데미안 한정판', '해리 포터 세트 (전7권)', '큰글자책 채식주의자', 'Special Edition 소설']) {
+    for (const t of ['흰 (리커버 특별판)', '데미안 한정판', '해리 포터 세트 (전7권)', '큰글자책 채식주의자', 'Special Edition 소설',
+      '82년생 김지영(e오디오북)', '아몬드 (전자책)', 'Demian eBook']) {
       expect(isSpecialEdition(t)).toBe(true);
     }
     for (const t of ['채식주의자', '세트장에서 생긴 일', '데미안: 에밀 싱클레어의 젊은 시절']) expect(isSpecialEdition(t)).toBe(false);
@@ -22,6 +23,19 @@ describe('판본 규칙', () => {
     expect(sameWork({ title: '1권', author: '' }, { title: '2권', author: '' })).toBe(false);
     expect(splitAuthors('한강, 외국 작가; 한강')).toEqual(['한강', '외국 작가']);
     expect(isbnOf('8936433598 9788936433598')).toBe('9788936433598');
+  });
+});
+
+describe('카카오 검증', () => {
+  it('저자가 맞는 판본 중 제목이 정확히 같은 판본을 먼저 고르고, 저자가 다르면 버린다', async () => {
+    const doc = (title: string, author: string, isbn: string) => ({ title, authors: [author], publisher: '', isbn: `x ${isbn}`,
+      thumbnail: 'https://t', contents: '', url: '' });
+    const search = async () => ({ meta: { is_end: true, total_count: 3 }, documents: [
+      doc('82년생 김지영(오늘의 젊은 작가 13)(양장본 HardCover)', '조남주', '9788937473135'),
+      doc('82년생 김지영', '조남주', '9788937473401'), doc('82년생 김지영 (리커버 특별판)', '조남주', '9788937473142')] });
+    const deps = { ai: {} as never, model: '', search, now: () => 0 };
+    expect((await verifySuggestion({ title: '82년생 김지영', author: '조남주', reason: '' }, deps))?.title).toBe('82년생 김지영');
+    expect(await verifySuggestion({ title: '82년생 김지영', author: '다른 사람', reason: '' }, deps)).toBeNull();
   });
 });
 

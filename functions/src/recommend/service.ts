@@ -162,11 +162,13 @@ function toBook(doc: KakaoBook, reason: string, source: RecommendedBook['source'
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:04 · 박건준
  * 함수: verifySuggestion
  * 목적: AI가 제안한 책이 실제로 있는지 카카오 제목 검색으로 확인하고 판본을
  *       고른다. 제목 열쇠가 같거나(부제가 붙은 것 포함) 저자가 겹치고,
  *       ISBN-13이 있으며 특별판·묶음이 아닌 판본 중 표지가 있는 것을 먼저
- *       고른다. 카카오에는 제목만 보낸다.
+ *       고른다(제목이 정확히 같은 판본, 짧은 제목 순). 카카오에는 제목만
+ *       보낸다.
  * 인자: s — 제안
  *       deps — 카카오 검색·조정값
  * 반환: 고른 카카오 책. 못 찾거나 실패하면 null(버린다)
@@ -186,7 +188,9 @@ export async function verifySuggestion(s: Suggestion, deps: RecommendDeps): Prom
       const authorOk = authors.some((a) => wantAuthors.some((w) => a === w || a.includes(w) || w.includes(a)));
       return titleOk && authorOk && !!isbnOf(d.isbn) && !isSpecialEdition(d.title);
     });
-    return matches.find((d) => d.thumbnail) ?? matches[0] ?? null;
+    // 제목이 정확히 같은 판본 → 표지가 있는 판본 → 짧은 제목 순으로 고른다
+    const rank = (d: KakaoBook) => (workTitleKey(d.title) === want ? 0 : 2) + (d.thumbnail ? 0 : 1);
+    return [...matches].sort((a, b) => rank(a) - rank(b) || a.title.length - b.title.length)[0] ?? null;
   } catch {
     return null;
   }
@@ -196,24 +200,29 @@ export async function verifySuggestion(s: Suggestion, deps: RecommendDeps): Prom
  * 작성: 2026-12-01 15:15 · 박건준
  * 클래스: Exclusions
  * 목적: 거를 책 모음(책장 책·"이 책 말고"·이번 화면에서 본 책·기준 책)과
- *       AI에 넘길 제외 목록.
+ *       AI에 넘길 제외 목록. authors는 비슷한 장르 탭에서 뺄 기준 책 작가
+ *       (같은 작가 책은 같은 작가 탭이 맡는다).
  */
 interface Exclusions {
   refs: WorkRef[];
   keys: Set<string>;
   forAi: { title: string; author: string }[];
+  authors?: Set<string>;
 }
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:01 · 박건준
  * 함수: excluded
- * 목적: 책이 걸러야 할 책인지 본다(키, 같은 작품, 특별판·묶음).
+ * 목적: 책이 걸러야 할 책인지 본다(키, 같은 작품, 특별판·묶음, 비슷한
+ *       장르 탭의 기준 책 작가).
  * 인자: book — 후보
  *       ex — 거를 책 모음
  *       chosen — 이미 고른 책
  */
 function excluded(book: RecommendedBook, ex: Exclusions, chosen: RecommendedBook[]): boolean {
   const ref = { isbn: book.isbn, title: book.title, author: book.author };
+  if (ex.authors?.size && splitAuthors(book.author).some((a) => ex.authors!.has(textKey(a)))) return true;
   return ex.keys.has(book.bookKey) || isSpecialEdition(book.title) || ex.refs.some((r) => sameWork(r, ref)) ||
     chosen.some((c) => sameWork({ isbn: c.isbn, title: c.title, author: c.author }, ref));
 }
@@ -431,6 +440,7 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-01 19:01 · 박건준
  * 함수: recommend
  * 목적: 추천을 만든다.
  *       1. 이력 문서를 요청 id로 잡는다(끝난 요청이면 다시 찾아 돌려준다)
@@ -475,6 +485,9 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
       forAi: [],
     };
     ex.forAi = ex.refs.filter((r) => r.title).slice(0, 40).map((r) => ({ title: r.title, author: r.author }));
+    if (input.mode === 'taste' && input.tab === 'similar' && base) {
+      ex.authors = new Set(splitAuthors(base.author).map(textKey).filter(Boolean));
+    }
     let books: RecommendedBook[] = [];
     let tokens = 0, aiCalls = 0, suggested = 0, verified = 0;
     let note: string | null = null;
