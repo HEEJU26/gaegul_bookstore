@@ -9,12 +9,13 @@ import { chatPrompt } from '../src/chat/session';
 import { allowConnection, planTurn } from '../src/chat/turn_policy';
 import { ChatMessage, parseReply } from '../src/chat/turn_rules';
 import { EMBEDDING_DIMENSIONS } from '../src/core/limits';
-import { indexCard, IndexDeps, indexSession, memoryBlocksPath, memoryChunksPath } from '../src/memory/indexer';
+import { indexBookCard, IndexDeps, indexSession, memoryBlocksPath, memoryChunksPath } from '../src/memory/indexer';
 import { RANK_CONFIG, RankConfig } from '../src/memory/rank_config';
 import { fetchCandidates, filterCandidates, MemoryCandidate, memoryQuery, rankCandidates, retrieveMemories }
   from '../src/memory/retriever';
 
 // 작성: 2026-11-30 22:20 · 박건준
+// 수정: 2026-12-01 14:19 · 박건준
 // 목적: 개인 기억 검색을 평가 세트(`test/fixtures/memory_eval/`)로 잰다.
 //       1. Firestore 에뮬레이터에 가상 사용자 기록을 넣고 실제 임베딩으로 색인한다
 //       2. 질의 30개를 실제 검색(retrieveMemories)으로 돌려 시간을 잰다
@@ -41,13 +42,13 @@ const dir = join(__dirname, '..', 'test', 'fixtures', 'memory_eval');
 interface Ref { source: string; said: string }
 /** 질의 하나 */
 interface Query {
-  id: string; kind: 'recall' | 'inappropriate'; book: string; position?: number; completed?: boolean; said: string[];
+  id: string; kind: 'recall' | 'inappropriate'; book: string; completed?: boolean; said: string[];
   expect?: Ref[]; forbid?: Ref[] | 'any'; note?: string;
 }
 /** 평가 기록 묶음 */
 interface Records {
   books: { bookId: string; isbn: string; title: string; author: string }[];
-  sessions: { id: string; bookId: string; date: string; readPercent: number; crisis?: boolean; pairs: [string, string][] }[];
+  sessions: { id: string; bookId: string; date: string; crisis?: boolean; pairs: [string, string][] }[];
   cards: { id: string; date: string; title: string; summary: string; body: string }[];
   blocks: Ref[];
 }
@@ -71,7 +72,6 @@ async function seedAndIndex(ai: AiClient): Promise<Map<string, { id: string; sai
     await db.doc(`users/${UID}/books/${b.bookId}`).set({ bookId: b.isbn, title: b.title, author: b.author, status: 'reading' });
   }
   for (const s of records.sessions) {
-    await db.doc(`users/${UID}/bookNotes/${s.bookId}`).set({ page: s.readPercent * 2, total: 200 });
     const messages: ChatMessage[] = [
       { role: 'assistant', kind: 'opening', content: '오늘은 어떤 이야기부터 해 볼까?', order: 0 },
       { role: 'user', kind: 'topic', content: '마음이 움직인 장면부터 이야기할래.', order: 1 },
@@ -80,21 +80,27 @@ async function seedAndIndex(ai: AiClient): Promise<Map<string, { id: string; sai
       { role: 'user', kind: 'answer', content: a, order: messages.length + 1 }));
     await Promise.all(messages.map((m) => db.doc(`users/${UID}/sessions/${s.id}/messages/${String(m.order).padStart(6, '0')}`).set(m)));
     const isbn = records.books.find((b) => b.bookId === s.bookId)!.isbn;
-    await db.doc(`users/${UID}/reviews/${s.id}`).set({ bookTitle: '', sessionId: s.id, status: 'chat' });
-    await db.doc(`users/${UID}/sessions/${s.id}`).set({ bookId: s.bookId, reviewId: s.id, isbn, status: 'ended',
+    await db.doc(`users/${UID}/sessions/${s.id}`).set({ bookId: s.bookId, isbn, bookKey: isbn, status: 'ended',
       crisisFlagged: !!s.crisis, endedAt: ts(s.date) });
     console.log('index session', s.id, (await indexSession(UID, s.id, deps)).status);
   }
+  // 카드 기록은 09단계부터 책 카드다. 같은 id 세션의 책으로 책 카드를 만들고, 평가 세트의
+  // 원천 이름(card:id)으로 되돌려 센다
+  const cardOf = new Map<string, string>(); // 책 카드 원천(book:isbn) → 평가 세트 원천(card:id)
   for (const c of records.cards) {
-    await db.doc(`users/${UID}/reviews/${c.id}`).set({ status: 'completed', title: c.title, body: c.body,
-      storyDetails: { summary: c.summary }, sessionId: c.id, bookTitle: '', updatedAt: ts(c.date) });
-    console.log('index card', c.id, (await indexCard(UID, c.id, deps)).status);
+    const bookId = records.sessions.find((s) => s.id === c.id)!.bookId;
+    const book = records.books.find((b) => b.bookId === bookId)!;
+    await db.doc(`users/${UID}/bookCards/${book.isbn}`).set({ status: 'ready', title: c.title, body: c.body,
+      summary: c.summary, bookId, bookKey: book.isbn, bookTitle: book.title, updatedAt: ts(c.date) });
+    cardOf.set(`book:${book.isbn}`, `card:${c.id}`);
+    console.log('index card', c.id, (await indexBookCard(UID, book.isbn, deps)).status);
   }
   const chunks = new Map<string, { id: string; said: string; text: string }[]>();
   for (const d of (await db.collection(memoryChunksPath(UID)).get()).docs) {
-    const list = chunks.get(d.get('source')) ?? [];
+    const source = cardOf.get(d.get('source')) ?? d.get('source');
+    const list = chunks.get(source) ?? [];
     list.push({ id: d.id, said: d.get('said'), text: d.get('text') });
-    chunks.set(d.get('source'), list);
+    chunks.set(source, list);
   }
   return chunks;
 }
@@ -108,8 +114,7 @@ function resolve(chunks: Map<string, { id: string; said: string; text: string }[
 function evaluate(config: RankConfig, prepared: Prepared[]) {
   let recallHit = 0, recallTotal = 0, inappropriate = 0;
   const rows = prepared.map((p) => {
-    const kept = filterCandidates(p.candidates, { sessionId: 'current', blocked: p.blocked, position: p.query.position ?? null,
-      completed: !!p.query.completed }, config);
+    const kept = filterCandidates(p.candidates, { sessionId: 'current', blocked: p.blocked });
     const hits = rankCandidates(kept, Date.now(), config);
     const ids = hits.map((h) => h.id);
     const recalled = p.expect.length ? p.expect.some((id) => ids.includes(id)) : null;
@@ -146,15 +151,14 @@ function grid(): RankConfig[] {
 async function connectionStage(ai: AiClient, prepared: Prepared[], config: RankConfig) {
   const rows = [];
   for (const p of prepared) {
-    const kept = filterCandidates(p.candidates, { sessionId: 'current', blocked: p.blocked, position: p.query.position ?? null,
-      completed: !!p.query.completed }, config);
+    const kept = filterCandidates(p.candidates, { sessionId: 'current', blocked: p.blocked });
     const hits = rankCandidates(kept, Date.now(), config);
     if (!hits.length) { rows.push({ id: p.query.id, connected: '', bad: false, gold: false, reason: 'no-hits' }); continue; }
     const book = records.books.find((b) => b.bookId === p.query.book)!;
     const messages: ChatMessage[] = [{ role: 'assistant', kind: 'reply', content: '오늘 읽은 부분에서 무엇이 남았어?', order: 0 },
       ...p.query.said.map((s, i) => ({ role: 'user' as const, kind: 'answer', content: s, order: i + 1 }))];
     const plan = allowConnection(planTurn(messages, { mode: 'title', usedQuestionTypes: [], counterpointUsed: true, crisisLevel: 0 }));
-    const context = buildBookContext({ title: book.title, author: book.author, isbn: book.isbn, completed: false }, null, [], null, '');
+    const context = buildBookContext({ title: book.title, author: book.author, isbn: book.isbn, completed: false }, null, [], '');
     const prompt = chatPrompt('basic', plan, context, 0, '', messages, hits);
     let connected = '', reason = 'ok', content = '';
     try {
@@ -197,8 +201,8 @@ async function main(): Promise<void> {
       const book = records.books.find((b) => b.bookId === query.book)!;
       const text = memoryQuery(query.said, '');
       const started = Date.now();
-      await retrieveMemories(UID, { query: text, sessionId: 'current', bookKey: book.isbn, position: query.position ?? null,
-        completed: !!query.completed }, { ai, embeddingModel, now: () => Date.now() });
+      await retrieveMemories(UID, { query: text, sessionId: 'current', bookKey: book.isbn },
+        { ai, embeddingModel, now: () => Date.now() });
       times.push(Date.now() - started);
       const vector = await ai.embed(embeddingModel, text, EMBEDDING_DIMENSIONS, 'RETRIEVAL_QUERY');
       prepared.push({ query, candidates: await fetchCandidates(UID, vector, book.isbn, { ...RANK_CONFIG, sameBookK: 10, otherBookK: 10 }),

@@ -645,12 +645,12 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-01 14:21 · 박건준
   /// 함수: build
   /// 목적: 책 문서를 구독해 표지·정보, 상태 스위치, 이어서 이야기하기, 이 책과
   ///       나눈 이야기, 새 이야기 시작, 나의 예측, 그만 읽기를 그린다.
-  ///       이 책과 나눈 이야기는 이 책의 하루 카드를 최근 날짜순으로 보여 주고,
-  ///       다 읽은 이야기(책 카드)가 있으면 맨 위에 둔다.
+  ///       이 책과 나눈 이야기는 이 책의 하루 카드를 날짜 순(오래된 것부터)으로
+  ///       보여 주고, 다 읽은 이야기(책 카드)가 있으면 맨 위에 둔다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, title: const Text('책장', style: TextStyle(fontSize: 16))),
       body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: bookStream, builder: (context,snap) {
@@ -699,7 +699,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
               return const Padding(padding: EdgeInsets.only(top: 16), child: Text('이야기를 불러오지 못했어요.'));
             }
             if (!s.hasData) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
-            final rows = [...s.data!.docs]..sort((a, b) => '${b.data()['date']}'.compareTo('${a.data()['date']}'));
+            final rows = [...s.data!.docs]..sort((a, b) => '${a.data()['date']}'.compareTo('${b.data()['date']}'));
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _label('이 책과 나눈 이야기 ${rows.length}'),
               if (rows.isEmpty) _card(const Text('읽으면서 떠오른 생각을 개굴이에게 들려주세요.')),
@@ -753,10 +753,10 @@ class _PredictionsState extends State<_Predictions> {
   late final stream = BookNotesRepository().predictions(widget.uid, widget.bookId).orderBy('createdAt').snapshots();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 16:22 · 박건준
+  /// 수정: 2026-12-01 14:21 · 박건준
   /// 함수: _add
   /// 목적: 예측 입력 창을 띄우고, 입력한 글을 트랜잭션으로 저장한다.
-  ///       책 노트 문서가 없으면 먼저 만들고(`page`·`total` 0),
+  ///       책 노트 문서가 없으면 먼저 만들고(만든 시각만),
   ///       `bookNotes/{bookId}/predictions`에 새 문서를 쓴다.
   /// 반환: 없음. 실패하면 화면 아래 안내를 띄운다
   Future<void> _add() async {
@@ -774,8 +774,8 @@ class _PredictionsState extends State<_Predictions> {
       final notes = BookNotesRepository().note(widget.uid, widget.bookId);
       await FirebaseFirestore.instance.runTransaction((tx) async {
         final state = await tx.get(notes);
-        if (!state.exists) tx.set(notes, {'page': 0, 'total': 0, 'updatedAt': FieldValue.serverTimestamp()});
-        tx.set(BookNotesRepository().predictions(widget.uid, widget.bookId).doc(), {'text': text, 'page': 0, 'createdAt': FieldValue.serverTimestamp()});
+        if (!state.exists) tx.set(notes, {'updatedAt': FieldValue.serverTimestamp()});
+        tx.set(BookNotesRepository().predictions(widget.uid, widget.bookId).doc(), {'text': text, 'createdAt': FieldValue.serverTimestamp()});
       });
     } catch (e) { if (mounted) _notice(context,e); }
     finally { if (mounted) setState(() => busy = false); }

@@ -26,14 +26,14 @@ const bookCardSections = {
 };
 
 /// 작성: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-01 14:21 · 박건준
 /// 함수: bookTimelineLabel
-/// 목적: 타임라인 한 칸의 위치 글을 만든다(다 읽음 → "완독", 책갈피 % →
-///       "40%", 없으면 날짜 "11/2").
-/// 인자: item — 타임라인 한 칸(`entryId`, `date`, `bookmarkPercent`)
+/// 목적: 타임라인 한 칸의 이름을 만든다(다 읽음 → "완독", 그 밖은 날짜
+///       "11/2").
+/// 인자: item — 타임라인 한 칸(`entryId`, `date`)
+/// 근거: 결정(2026-12-01, 대표) — 책갈피(읽은 쪽) 삭제. 타임라인은 날짜 순이다
 String bookTimelineLabel(Map item) {
   if ((item['entryId'] as String? ?? '').isEmpty) return '완독';
-  final percent = item['bookmarkPercent'];
-  if (percent is num) return '${percent.round()}%';
   final date = (item['date'] as String? ?? '').split('-');
   return date.length == 3 ? '${int.tryParse(date[1]) ?? date[1]}/${int.tryParse(date[2]) ?? date[2]}' : '';
 }

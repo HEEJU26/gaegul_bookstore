@@ -2,10 +2,11 @@ import { BookMode } from './turn_policy';
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-12-01 14:13 · 박건준
  * 클래스: ShelfBookInfo
  * 목적: 대화에 쓰는 서재 책 값. 카카오에서 온 값 중 AI에 넣는 것은 제목·저자
  *       뿐이다. `bookId`(ISBN)·`completed`는 dossier를 찾고 스포일러 범위를
- *       정하는 데만 쓴다.
+ *       정하는 데만 쓴다(`completed`: 다 읽음 상태이거나 완독일이 있음).
  * 근거: 결정(2026-11-30, 대표) — 카카오 값 중 제목·저자만 AI에 넣는다
  */
 export interface ShelfBookInfo {
@@ -17,8 +18,10 @@ export interface ShelfBookInfo {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-12-01 14:13 · 박건준
  * 클래스: DossierView
- * 목적: 대화에 쓰는 dossier 값(서버가 읽은 `bookDossiers/{isbn}`).
+ * 목적: 대화에 쓰는 dossier 값(서버가 읽은 `bookDossiers/{isbn}`). 총
+ *       쪽수(`totalPages`)는 책갈피를 뺀 뒤로 대화에 쓰지 않는다.
  */
 export interface DossierView {
   status: string;
@@ -28,20 +31,18 @@ export interface DossierView {
   themes: string[];
   moods: string[];
   plotSegments: { order: number; approxStartPercent: number; title: string; summary: string }[];
-  totalPages: number | null;
 }
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
+ * 수정: 2026-12-01 14:13 · 박건준
  * 클래스: BookContext
  * 목적: 이번 차례 프롬프트에 넣을 책 맥락.
  *       - mode: high·medium·title(제목 기반 모드)
- *       - position: 읽은 위치 %(모르면 null)
  *       - data: 프롬프트에 넣을 JSON 값
  */
 export interface BookContext {
   mode: BookMode;
-  position: number | null;
   data: Record<string, unknown>;
 }
 
@@ -65,24 +66,6 @@ export function bookMode(dossier: DossierView | null): BookMode {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 함수: readingPosition
- * 목적: 책갈피로 읽은 위치 %를 계산한다. 총 쪽수는 책 노트의 `total`, 없으면
- *       dossier `totalPages`를 쓴다. 쪽이나 총 쪽수 중 하나라도 없으면 모른다.
- * 인자: page — 책갈피 쪽(책 노트 `page`)
- *       total — 책 노트 총 쪽수
- *       dossierPages — dossier 총 쪽수
- * 반환: 0~100 사이 위치 또는 null
- * 식: 위치 = 쪽 ÷ 총 쪽수 × 100(100을 넘으면 100)
- */
-export function readingPosition(page: unknown, total: unknown, dossierPages: number | null): number | null {
-  const p = Number(page);
-  const t = Number(total) > 0 ? Number(total) : dossierPages ?? 0;
-  if (!Number.isFinite(p) || p <= 0 || !Number.isFinite(t) || t <= 0) return null;
-  return Math.min(100, Math.round((p / t) * 1000) / 10);
-}
-
-/**
- * 작성: 2026-11-30 19:06 · 박건준
  * 함수: loreFor
  * 목적: 로어북. 최근 사용자 말에 이름이 나온 인물 항목만 고른다.
  * 인자: characters — dossier 인물 목록
@@ -98,74 +81,42 @@ export function loreFor(characters: DossierView['characters'], recentUserText: s
 }
 
 /**
- * 작성: 2026-11-30 20:37 · 박건준
- * 함수: asksLaterPart
- * 목적: 사용자가 이번 말에서 책 내용을 직접 묻는지, 묻는 것이 결말인지 본다.
- *       뒷부분 자료(`askOnlySegments`)는 결말이 아닌 내용을 직접 물은 차례에만
- *       준다.
- * 인자: text — 사용자 말
- *       asked — 질문으로 판단했는지(`lastUserAsked`)
- * 반환: 뒷부분 자료를 줄 차례면 true
- * 근거: 기획 — 최종기획서 4-4 "책갈피 뒤 이야기: 사용자가 직접 물으면 허용",
- *       07단계 결정 "결말은 다 읽기 전에는 주지 않는다". 07단계 실제 확인에서
- *       뒷부분 자료를 늘 주면 묻지 않은 차례에도 뒷장면을 꺼냈다
- */
-export function asksLaterPart(text: string, asked: boolean): boolean {
-  const request = asked || /(알려|말해|정리해|설명해)\s*(줘|줄래|주라)/u.test(text);
-  return request && !/(결말|마지막|끝에|끝나|끝은|엔딩|결국)/u.test(text);
-}
-
-/**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-11-30 20:41 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: buildBookContext
  * 목적: 이번 차례 책 맥락을 만든다.
  *       - 제목 기반 모드: 제목·저자만. 책 내용 지식 없이 사용자가 말한 장면·인물
  *         안에서만 대화
- *       - 책을 다 읽음: 줄거리 구간 전부 + 결말(spoilers)
- *       - 위치를 앎: 위치보다 앞 구간은 `readSegments`, 뒤 구간은
- *         `askOnlySegments`(사용자가 결말이 아닌 뒷내용을 직접 물은 차례에만,
- *         `askedLater`). 결말은 주지 않는다.
- *         마지막 구간은 결말에 가까워서, 읽은 위치가 그 앞이면 askOnly에도
- *         넣지 않는다. 책 전체 요약(`summary`)은 뒷부분이 들어 있어서 주지
- *         않는다
- *       - 위치를 모름: 구간 없이 요약·주제·분위기만(요약의 뒷부분은 먼저
- *         꺼내지 않도록 프롬프트가 막는다)
+ *       - 다 읽기 전: 주제·분위기와 로어북 인물만. 줄거리 구간·결말·책 전체
+ *         요약은 주지 않는다
+ *       - 다 읽은 뒤: 요약·줄거리 구간 전부·결말(spoilers)까지 준다
  *       - 인물은 로어북으로 이름이 나온 인물만
  * 인자: book — 서재 책(제목·저자·완독 여부)
  *       dossier — dossier. 없으면 null
  *       spoilers — 결말 목록(다 읽었을 때만 서버가 읽어 넘긴다)
- *       note — 책 노트(`page`, `total`)
  *       recentUserText — 최근 사용자 말
- *       askedLater — 이번 차례에 뒷부분 자료를 줄지(`asksLaterPart`)
  * 반환: 책 맥락
- * 근거: 기획 — 최종기획서 4-4 규칙 "책갈피 뒤 이야기는 개굴이가 먼저 꺼내지
- *       않음, 완독 후 제한 없음", 07단계 결정 표. 마지막 구간을 빼는 것은 07단계
- *       실제 확인에서 "결말 알려 줘"에 마지막 구간 요약으로 결말을 말해서 정한
- *       것이다(결말은 다 읽기 전에는 주지 않는다는 결정을 지키려고)
+ * 근거: 결정(2026-12-01, 대표) — 책갈피(읽은 쪽) 삭제. 줄거리 구간 위치는
+ *       대략값이라 쪽수로 스포일러를 정확히 막지 못해, 다 읽기 전에는 줄거리
+ *       구간·결말·전체 요약을 쓰지 않는다. 최종기획서 4-4 "완독 후 제한 없음"
  */
 export function buildBookContext(book: ShelfBookInfo, dossier: DossierView | null, spoilers: string[],
-    note: { page?: unknown; total?: unknown } | null, recentUserText: string, askedLater = false): BookContext {
+    recentUserText: string): BookContext {
   const mode = bookMode(dossier);
   const base: Record<string, unknown> = { title: book.title, author: book.author, mode };
-  if (mode === 'title' || !dossier) return { mode, position: null, data: base };
-  const position = book.completed ? 100 : readingPosition(note?.page, note?.total, dossier.totalPages);
+  if (mode === 'title' || !dossier) return { mode, data: base };
   const data: Record<string, unknown> = {
     ...base,
     confidence: dossier.confidence,
+    readState: book.completed ? 'completed' : 'reading',
     themes: dossier.themes,
     moods: dossier.moods,
     characters: loreFor(dossier.characters, recentUserText),
-    readingPosition: book.completed ? 'completed' : position === null ? 'unknown' : `${position}%`,
   };
-  if (book.completed || position === null) data.summary = dossier.summary;
   if (book.completed) {
+    data.summary = dossier.summary;
     data.readSegments = dossier.plotSegments;
     data.ending = spoilers;
-  } else if (position !== null) {
-    data.readSegments = dossier.plotSegments.filter((s) => s.approxStartPercent < position);
-    const later = dossier.plotSegments.filter((s) => s.approxStartPercent >= position);
-    if (askedLater) data.askOnlySegments = later.slice(0, Math.max(0, later.length - 1)); // 마지막 구간은 결말 쪽
   }
-  return { mode, position, data };
+  return { mode, data };
 }

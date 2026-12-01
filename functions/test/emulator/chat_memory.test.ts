@@ -65,12 +65,11 @@ async function seed(review = 'review_1') {
   const db = getFirestore();
   await db.doc(`users/${UID}`).set({ nickname: '테스트' });
   await db.doc(`users/${UID}/books/${BOOK}`).set({ bookId: ISBN, title: '채식주의자', author: '한강', status: 'reading' });
-  await db.doc(`users/${UID}/bookNotes/${BOOK}`).set({ page: 80, total: 200 });
   await db.doc(`bookDossiers/${ISBN}`).set({ status: 'ready', confidence: 'high', summary: '요약', themes: [], moods: [],
     characters: [], plotSegments: [] });
   await db.doc(`users/${UID}/memoryChunks/session_old_0`).set({ sourceType: 'session', sourceId: 'old', source: 'session:old',
     bookKey: '9788932917245', bookTitle: '어린 왕자', date: '2026-11-01', text: `나: ${SAID}`, said: SAID, before: '', after: '',
-    readPercent: 100, embedding: FieldValue.vector(E0) });
+    embedding: FieldValue.vector(E0) });
 }
 
 /** 감상 세 개를 말해 연결 차례까지 간다(3번째 턴, 감상 3개) */

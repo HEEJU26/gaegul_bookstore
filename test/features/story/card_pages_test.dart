@@ -109,14 +109,14 @@ void main() {
   testWidgets('책 카드는 타임라인·처음의 나·지금의 나를 보여 주고, 숨긴 섹션은 보기에서 빠진다', (tester) async {
     final data = <String, dynamic>{'title': '영혜와 함께한 생각', 'bookTitle': '채식주의자', 'author': '한강', 'body': '종합 글',
       'materialCount': 3, 'version': 2,
-      'timeline': [{'entryId': '20261102_b1', 'date': '2026-11-02', 'bookmarkPercent': 40, 'line': '답답했다'},
-        {'entryId': '', 'date': '2026-11-20', 'bookmarkPercent': 100, 'line': '이해했다'}],
+      'timeline': [{'entryId': '20261102_b1', 'date': '2026-11-02', 'line': '답답했다'},
+        {'entryId': '', 'date': '2026-11-20', 'line': '이해했다'}],
       'firstSelf': {'text': '답답했어'}, 'nowSelf': {'text': '이해했어'},
       'sections': {'scene': '고기를 거부하는 장면', 'comment': '끝까지 함께해서 좋았어'}};
     String? toggled;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: BookCardView(data: data,
         visibility: const {'scene': false}, onToggle: (key) => toggled = key)))));
-    expect(find.text('40%'), findsOneWidget);
+    expect(find.text('11/2'), findsOneWidget); // 타임라인은 날짜로 표시한다(책갈피 삭제)
     expect(find.text('완독'), findsOneWidget);
     expect(find.text('“답답했어”'), findsOneWidget);
     expect(find.text('인상 깊은 장면'), findsOneWidget); // 편집 중에는 숨긴 섹션도 흐리게 보인다

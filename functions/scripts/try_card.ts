@@ -5,6 +5,7 @@ import { AiClient, vertexClient } from '../src/ai/gemini';
 import { buildBook, buildDaily, CardDeps } from '../src/cards/build';
 
 // 작성: 2026-12-01 02:40 · 박건준
+// 수정: 2026-12-01 14:19 · 박건준
 // 목적: 이야기 카드 만들기(buildDaily·buildBook)를 실제 모델로 돌려 카드와 근거
 //       원문을 나란히 남긴다. 07·08의 가상 대화(테스트 문장)를 쓴다.
 //       - Firestore는 에뮬레이터만 쓴다(FIRESTORE_EMULATOR_HOST가 없으면 멈춘다).
@@ -108,9 +109,7 @@ async function main(): Promise<void> {
     for (const b of [VEG, DEMIAN]) {
       await db.doc(`users/${UID}/books/${b.bookId}`).set({ bookId: b.isbn, title: b.title, author: b.author, status: 'completed' });
     }
-    await db.doc(`users/${UID}/bookNotes/${VEG.bookId}`).set({ page: 80, total: 200 });
-    await db.doc(`users/${UID}/bookNotes/${DEMIAN.bookId}`).set({ page: 150, total: 300 });
-    const dailyKeys = ['oneLine', 'body', 'comment', 'quotes', 'materialCount', 'revision', 'bookmark', 'sessionIds', 'buildError'];
+    const dailyKeys = ['oneLine', 'body', 'comment', 'quotes', 'materialCount', 'revision', 'sessionIds', 'buildError'];
     const said = (ids: string[]) => SESSIONS.filter((s) => ids.includes(s.id)).flatMap((s) => s.turns.map(([, a]) => a));
     // 하루 카드 1: 채식주의자, 첫 대화 → 같은 날 두 번째 대화로 갱신
     await seedSession(SESSIONS[0]);

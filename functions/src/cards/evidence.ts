@@ -16,12 +16,12 @@ import { isIndexableAnswer, questionPart } from '../memory/chunker';
 
 /**
  * 작성: 2026-12-01 02:00 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 클래스: Material
  * 목적: 카드 근거가 되는 사용자 말 하나.
  *       - id: 프롬프트에서 가리키는 번호(m1, m2 …, 시간 순)
  *       - question: 바로 앞 개굴이 질문(맥락용, 사용자 생각 아님)
  *       - said: 사용자가 한 말 원문
- *       - bookmarkPercent: 그 하루 카드의 책갈피 %(책 카드 타임라인용)
  */
 export interface Material {
   id: string;
@@ -32,7 +32,6 @@ export interface Material {
   mode: string;
   question: string;
   said: string;
-  bookmarkPercent?: number | null;
 }
 
 /**
@@ -54,16 +53,15 @@ export interface Evidence {
 
 /**
  * 작성: 2026-12-01 02:00 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: collectEvidence
  * 목적: 세션 문서들에서 근거를 모은다. 세션은 날짜·만든 순서로 정렬하고,
  *       메시지는 순서대로 읽는다.
  * 인자: uid — 사용자 id
  *       sessions — 세션 문서
- *       bookmarks — 하루 카드 id → 책갈피 %(책 카드에서만)
  * 반환: 근거
  */
-export async function collectEvidence(uid: string, sessions: QueryDocumentSnapshot[],
-    bookmarks: Record<string, number | null> = {}): Promise<Evidence> {
+export async function collectEvidence(uid: string, sessions: QueryDocumentSnapshot[]): Promise<Evidence> {
   const db = getFirestore();
   const usable = sessions.filter((s) => s.get('crisisFlagged') !== true)
     .sort((a, b) => String(a.get('date') ?? '').localeCompare(String(b.get('date') ?? '')) ||
@@ -88,7 +86,7 @@ export async function collectEvidence(uid: string, sessions: QueryDocumentSnapsh
       const entryId = typeof session.get('entryId') === 'string' ? session.get('entryId') as string : null;
       materials.push({ id: `m${materials.length + 1}`, sessionId: session.id, order: m.order,
         date: String(session.get('date') ?? ''), entryId, mode: String(session.get('mode') ?? 'daily'),
-        question, said: m.content.trim(), bookmarkPercent: entryId ? bookmarks[entryId] ?? null : null });
+        question, said: m.content.trim() });
     }
     sources[session.id] = count;
   }

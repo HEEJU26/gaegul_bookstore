@@ -38,13 +38,13 @@ function fakeAi(delayMs = 0): AiClient {
 async function chunk(id: string, vector: number[], extra: Record<string, unknown> = {}, uid = UID) {
   await getFirestore().doc(`users/${uid}/memoryChunks/${id}`).set({ sourceType: 'session', sourceId: `old_${id}`,
     bookKey: BOOK, bookTitle: '채식주의자', date: DAY, text: `원문 ${id}`, said: `말 ${id}`, before: '', after: '',
-    readPercent: 30, embedding: FieldValue.vector(vector), ...extra });
+    embedding: FieldValue.vector(vector), ...extra });
 }
 
 const config: RankConfig = { ...RANK_CONFIG, weights: { similarity: 1, recency: 0, sameBook: 0.05 }, mmrLambda: 0.5 };
-const input = { query: '영혜가 답답했어', sessionId: SESSION, bookKey: BOOK, position: 40, completed: false };
-const run = (options: { delayMs?: number; timeoutMs?: number; config?: RankConfig; completed?: boolean } = {}) =>
-  retrieveMemories(UID, { ...input, completed: options.completed ?? false }, { ai: fakeAi(options.delayMs), embeddingModel: 'm',
+const input = { query: '영혜가 답답했어', sessionId: SESSION, bookKey: BOOK };
+const run = (options: { delayMs?: number; timeoutMs?: number; config?: RankConfig } = {}) =>
+  retrieveMemories(UID, input, { ai: fakeAi(options.delayMs), embeddingModel: 'm',
     now: () => Date.now(), timeoutMs: options.timeoutMs ?? 5_000, config: options.config ?? config });
 
 describe('개인 기억 검색', () => {
@@ -58,12 +58,11 @@ describe('개인 기억 검색', () => {
     await chunk('o2', vec([[4, 3]]), { bookKey: '9788937460449' });                              // 0.316
     await chunk('now', vec(), { sourceId: SESSION });          // 지금 세션
     await chunk('blocked_1', vec([[6, 0.05]]));                // 막힌 연결
-    await chunk('spoiler', vec([[5, 0.1]]), { readPercent: 90 }); // 지금(40%)보다 뒤에서 남긴 기록
     await getFirestore().doc(`users/${UID}/memoryBlocks/blocked_1`).set({ sessionId: 'old' });
     await chunk('stranger', vec(), {}, 'someone-else');        // 다른 사용자(같은 벡터)
   });
 
-  it('지금 세션·막힌 연결·책갈피 뒤 기록·다른 사용자 기록을 거르고, MMR로 거의 같은 청크를 뺀다', async () => {
+  it('지금 세션·막힌 연결·다른 사용자 기록을 거르고, MMR로 거의 같은 청크를 뺀다', async () => {
     const result = await run();
     expect(result.reason).toBe('ok');
     expect(result.hits.map((h) => h.id)).toEqual(['s1', 'o1', 'o3']);
@@ -71,9 +70,10 @@ describe('개인 기억 검색', () => {
     expect(result.hits.every((h) => !('vector' in h))).toBe(true);
   });
 
-  it('다 읽은 책이면 책갈피 뒤 기록도 쓴다', async () => {
-    const ids = (await run({ completed: true, config: { ...config, topK: 5 } })).hits.map((h) => h.id);
-    expect(ids).toContain('spoiler');
+  it('같은 책 기록은 읽은 위치로 거르지 않는다(본인이 이미 한 말)', async () => {
+    await chunk('later', vec([[5, 0.1]]), { readPercent: 90 }); // 예전 청크에 남은 위치 값은 무시한다
+    const ids = (await run({ config: { ...config, topK: 5 } })).hits.map((h) => h.id);
+    expect(ids).toContain('later');
     expect(ids).not.toContain('now');
     expect(ids).not.toContain('blocked_1');
   });

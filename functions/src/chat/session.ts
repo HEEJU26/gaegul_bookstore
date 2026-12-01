@@ -8,13 +8,13 @@ import { DOSSIER_RETRY_AFTER_MS } from '../core/limits';
 import { kstDateKey } from '../core/paths';
 import { memoryBlocksPath } from '../memory/indexer';
 import { MemoryHit, memoryQuery, retrieveMemories, RetrieveResult } from '../memory/retriever';
-import { asksLaterPart, BookContext, buildBookContext, DossierView, ShelfBookInfo } from './book_context';
+import { BookContext, buildBookContext, DossierView, ShelfBookInfo } from './book_context';
 import { assessCrisis } from './crisis';
 import { CRISIS_FOLLOWUP, CRISIS_NOTICES, CrisisContact } from './crisis_messages';
 import { RECENT_TURNS, rollSummary, splitMemory, transcript } from './memory_book';
 import { catchphraseRule, replySchema, systemPrompt } from './prompts/chat';
 import { allowConnection, planTurn, TurnPlan } from './turn_policy';
-import { ChatMessage, Choice, CONTINUE_REQUEST, isDenial, isMaterial, lastUserAsked, materialCounts, OPENING_CHOICES,
+import { ChatMessage, Choice, CONTINUE_REQUEST, isDenial, isMaterial, materialCounts, OPENING_CHOICES,
   parseReply, ReplyFormatError, userKindOf } from './turn_rules';
 
 /**
@@ -153,6 +153,7 @@ export async function loadMessages(uid: string, sessionId: string, afterOrder = 
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
+ * 수정: 2026-12-01 14:13 · 박건준
  * 함수: readShelfBook
  * 목적: 서재 책 문서에서 대화에 쓰는 값만 읽는다. 카카오 값 중 제목·저자만
  *       꺼내고, 표지·출판사·소개는 읽지 않는다.
@@ -166,7 +167,7 @@ export async function readShelfBook(uid: string, bookId: string): Promise<ShelfB
   const text = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 500) : '');
   const isbn = snap.get('bookId');
   return { title: text(snap.get('title')), author: text(snap.get('author')),
-    isbn: isIsbn13(isbn) ? isbn : null, completed: snap.get('status') === 'completed' };
+    isbn: isIsbn13(isbn) ? isbn : null, completed: snap.get('status') === 'completed' || !!snap.get('completedAt') };
 }
 
 /**
@@ -335,7 +336,7 @@ const FORMAT_HINTS: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-01 02:02 · 박건준
+ * 수정: 2026-12-01 14:13 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -343,7 +344,7 @@ const FORMAT_HINTS: Record<string, string> = {
  *          오르면 다시 안내, 아니면 짧은 문장만 보낸다
  *       3. 2단계 이상이면 대화를 멈추고 안내 메시지를 저장한다(세션당 1회,
  *          단계 상승 때 재안내). `crisisFlagged` 표시
- *       4. 책 맥락(dossier·책갈피·로어북) → 메모리북(필요하면 요약) → 계획 →
+ *       4. 책 맥락(dossier·완독 여부·로어북) → 메모리북(필요하면 요약) → 계획 →
  *          (연결 차례면) 개인 기억 검색 → 생성 → 검증(형식이 틀리면 한 번 다시)
  *       5. 사용자 말·개굴이 답·세션 갱신(미리보기 포함)을 한 배치로 쓴다.
  *          바로 앞 연결 질문을 부정했으면 그 기억을 `memoryBlocks`에 막는다
@@ -426,11 +427,9 @@ export async function chatTurn(uid: string,
       spoilers = Array.isArray(s.get('spoilers')) ? s.get('spoilers') as string[] : [];
     }
   }
-  const note = (await db.doc(`users/${uid}/bookNotes/${session.bookId}`).get()).data() ?? null;
   const all = [...messages, userMessage];
   const recentUserText = all.filter((m) => m.role === 'user').slice(-3).map((m) => m.content).join(' ');
-  const context = buildBookContext(book, dossier, spoilers, note, recentUserText,
-    asksLaterPart(text, lastUserAsked(all)));
+  const context = buildBookContext(book, dossier, spoilers, recentUserText);
 
   // 메모리북(최근 10턴 원문 + 그 앞은 롤링 요약)
   let summary = session.summary ?? '';
@@ -453,7 +452,6 @@ export async function chatTurn(uid: string,
     memory = await retrieveMemories(uid, {
       query: memoryQuery(all.filter(isMaterial).map((m) => m.content), summary),
       sessionId: input.sessionId, entryId: session.entryId ?? null, bookKey: session.bookKey ?? bookKeyOf(book.isbn, session.bookId),
-      position: context.position, completed: book.completed,
     }, { ai: deps.ai, embeddingModel: deps.models.embedding, now: deps.now });
     if (memory.hits.length > 0) plan = allowConnection(plan);
   }

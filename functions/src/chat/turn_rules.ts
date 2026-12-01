@@ -390,6 +390,7 @@ export interface MemoryRef {
 
 /**
  * 작성: 2026-11-30 20:37 · 박건준
+ * 수정: 2026-12-01 14:13 · 박건준
  * 변수: INTERNAL_WORDS, SENSITIVE_SCENES
  * 목적: 답 검사용 패턴.
  *       - INTERNAL_WORDS: 프롬프트의 자료·규칙 이름이 답에 새어 나온 것
@@ -398,7 +399,7 @@ export interface MemoryRef {
  * 근거: 미확인 — 07단계 실제 확인에서 "반대편 규칙에 따라", 묻지 않은 자해
  *       장면 선택지가 나왔다. 프롬프트 규칙만으로는 막히지 않아 코드로 막는다
  */
-const INTERNAL_WORDS = /(readSegments|askOnly|readingPosition|summary|ending|규칙에 따라|반대편 규칙|책 자료)/iu;
+const INTERNAL_WORDS = /(readSegments|readState|summary|ending|규칙에 따라|반대편 규칙|책 자료)/iu;
 const SENSITIVE_SCENES = /(자해|자살|손목을?\s*(긋|그었|그은|그어)|목을?\s*매|투신|성폭행|성폭력|강간)/u;
 
 /**

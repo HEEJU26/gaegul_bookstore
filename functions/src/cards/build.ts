@@ -3,7 +3,6 @@ import { DocumentReference, FieldValue, getFirestore, QueryDocumentSnapshot, Tim
 import { logger } from 'firebase-functions/v2';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { AiClient } from '../ai/gemini';
-import { readingPosition } from '../chat/book_context';
 import { collectEvidence, Evidence, Material } from './evidence';
 import { bookPrompt, bookSchema, dailyPrompt, DAILY_SCHEMA } from './prompts/card';
 import { BookContent, CardFormatError, DailyContent, validateBook, validateDaily } from './validate';
@@ -194,6 +193,7 @@ async function bookInfo(uid: string, bookId: string, session: QueryDocumentSnaps
 
 /**
  * 작성: 2026-12-01 02:12 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: buildDaily
  * 목적: 하루 카드를 만들거나 갱신한다.
  *       1. 그날 그 책 세션들(`entryId`가 같은 세션)의 실제 감상을 모은다. 없으면
@@ -203,7 +203,7 @@ async function bookInfo(uid: string, bookId: string, session: QueryDocumentSnaps
  *       4. 글로 엮기(AI) → 확인하기(검증, 한 번 다시)
  *       5. 저장: 사용자가 한 줄·본문을 고쳤으면 새 내용은 `pendingUpdate`에만
  *          두고, 아니면 내용과 `generated`(고침 판단용)를 쓰고 `revision`을
- *          올린다. 책갈피(그때의 쪽·총 쪽수·%)를 담는다
+ *          올린다
  *       apply가 true면 AI 없이 `pendingUpdate`를 본문에 반영한다.
  * 인자: uid — 사용자 id
  *       entryId — 하루 카드 id
@@ -250,9 +250,6 @@ export async function buildDaily(uid: string, entryId: string, deps: CardDeps,
     const { content, tokens } = await generate<DailyContent>(deps, dailyPrompt(book, date, evidence.materials), DAILY_SCHEMA,
       (raw) => validateDaily(raw, evidence.materials, evidence.forbidden), () => stage(ref, 'check'));
     await stage(ref, 'save');
-    const note = bookId ? (await db.doc(`users/${uid}/bookNotes/${bookId}`).get()).data() : undefined;
-    const percent = readingPosition(note?.page, note?.total, null);
-    const bookmark = percent === null ? null : { page: Number(note?.page), total: Number(note?.total), percent };
     const current = await ref.get();
     const generated = current.get('generated') as { oneLine?: string; body?: string } | undefined;
     const edited = current.get('previousStatus') === 'ready' && !!generated &&
@@ -265,7 +262,7 @@ export async function buildDaily(uid: string, entryId: string, deps: CardDeps,
         previousStatus: FieldValue.delete(), updatedAt: stamp });
     } else {
       const revision = Number(current.get('revision') ?? 0) + 1;
-      await ref.update({ ...values, generated: { oneLine: content.oneLine, body: content.body }, bookmark,
+      await ref.update({ ...values, generated: { oneLine: content.oneLine, body: content.body },
         frogIndex: frogIndexOf(`${entryId}/${revision}`), highlights: [], pendingUpdate: FieldValue.delete(),
         revision, status: 'ready', buildStage: 'done', previousStatus: FieldValue.delete(), updatedAt: stamp });
     }
@@ -315,14 +312,15 @@ function orderForBook(materials: Material[]): Material[] {
 
 /**
  * 작성: 2026-12-01 02:12 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: buildBook
  * 목적: 책 카드(다 읽은 이야기)를 만들거나 다시 쓴다.
  *       1. 그 책의 모든 세션(`bookKey`가 같은 세션)과 하루 카드를 읽는다
  *       2. 실제 감상이 3개보다 적으면 만들지 않는다("조금 더 이야기해 줘")
  *       3. 만드는 중 표시 → 글로 엮기 → 확인하기(검증, 한 번 다시)
  *       4. 저장: 이전 판이 있으면 `versions`에 남기고 `version`을 올린다.
- *          타임라인은 하루 카드의 한 줄을 책갈피 %(없으면 날짜) 순으로 놓고,
- *          마무리 대화가 있으면 끝에 "다 읽음"(지금의 나)을 둔다
+ *          타임라인은 하루 카드의 한 줄을 날짜 순으로 놓고, 마무리 대화가
+ *          있으면 끝에 "다 읽음"(지금의 나)을 둔다
  *       edit가 있으면 AI 없이 사용자가 고친 제목·요약·본문으로 새 판을 만든다.
  * 인자: uid — 사용자 id
  *       bookKey — 책 카드 키
@@ -345,8 +343,7 @@ export async function buildBook(uid: string, bookKey: string, deps: CardDeps,
   const sessions = (await db.collection(`users/${uid}/sessions`).where('bookKey', '==', bookKey).get()).docs;
   const entries = (await db.collection(`users/${uid}/dailyEntries`).where('bookKey', '==', bookKey).get()).docs
     .filter((e) => e.get('status') === 'ready');
-  const bookmarks = Object.fromEntries(entries.map((e) => [e.id, (e.get('bookmark') as { percent?: number } | null)?.percent ?? null]));
-  const evidence: Evidence = await collectEvidence(uid, sessions, bookmarks);
+  const evidence: Evidence = await collectEvidence(uid, sessions);
   const materials = orderForBook(evidence.materials);
   if (materials.length < BOOK_MIN_MATERIALS) {
     throw new HttpsError('failed-precondition', '조금 더 이야기해 줘. 생각이 세 개 이상 모이면 다 읽은 이야기를 만들 수 있어.');
@@ -365,12 +362,11 @@ export async function buildBook(uid: string, bookKey: string, deps: CardDeps,
       (raw) => validateBook(raw, materials, evidence.forbidden), () => stage(ref, 'check'));
     await stage(ref, 'save');
     const timeline = entries
-      .map((e) => ({ entryId: e.id, date: String(e.get('date') ?? ''), bookmarkPercent: bookmarks[e.id] ?? null,
-        line: String(e.get('oneLine') ?? '') }))
+      .map((e) => ({ entryId: e.id, date: String(e.get('date') ?? ''), line: String(e.get('oneLine') ?? '') }))
       .filter((t) => t.line)
-      .sort((a, b) => (a.bookmarkPercent ?? 101) - (b.bookmarkPercent ?? 101) || a.date.localeCompare(b.date));
+      .sort((a, b) => a.date.localeCompare(b.date));
     if (materials.some((m) => m.mode === 'completion')) {
-      timeline.push({ entryId: '', date: content.nowSelf.date, bookmarkPercent: 100, line: content.nowSelf.text });
+      timeline.push({ entryId: '', date: content.nowSelf.date, line: content.nowSelf.text });
     }
     const version = await snapshotVersion(ref, deps.now());
     const stamp = Timestamp.fromMillis(deps.now());

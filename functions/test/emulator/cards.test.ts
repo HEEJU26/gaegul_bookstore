@@ -11,9 +11,9 @@ import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-12-01 02:50 · 박건준
 // 목적: 이야기 카드 만들기(하루 카드 생성·같은 날 갱신·고친 본문 보호, 책 카드
-//       3개 미만 거절·기본/확장 섹션·판 보관, 인용 불일치·반대편 말 거절, 같은
-//       requestId, 세션 종료 때 자동 생성)를 확인한다. AI는 프롬프트의 사용자
-//       말로 답을 만드는 가짜다.
+//       3개 미만 거절·기본/확장 섹션·판 보관·날짜 순 타임라인, 인용 불일치·
+//       반대편 말 거절, 같은 requestId, 세션 종료 때 자동 생성)를 확인한다.
+//       AI는 프롬프트의 사용자 말로 답을 만드는 가짜다.
 
 const UID = 'user-cards';
 const BOOK = 'book_1';
@@ -82,16 +82,16 @@ describe('이야기 카드', () => {
     const db = getFirestore();
     await db.doc(`users/${UID}`).set({ nickname: '테스트' });
     await db.doc(`users/${UID}/books/${BOOK}`).set({ bookId: ISBN, title: '채식주의자', author: '한강', status: 'reading' });
-    await db.doc(`users/${UID}/bookNotes/${BOOK}`).set({ page: 80, total: 200 });
   });
 
-  it('하루 카드를 만들고, 같은 날 다시 대화하면 감상을 합쳐 갱신한다(책갈피·근거 위치 포함)', async () => {
+  it('하루 카드를 만들고, 같은 날 다시 대화하면 감상을 합쳐 갱신한다(근거 위치 포함, 책갈피 없음)', async () => {
     await session('s1', ['영혜가 고기를 거부하는 장면이 답답했어']);
     const { ai } = fakeAi();
     expect(await buildDaily(UID, ENTRY, deps(ai))).toMatchObject({ status: 'ready' });
     const first = await readDoc(`users/${UID}/dailyEntries/${ENTRY}`);
     expect(first).toMatchObject({ status: 'ready', buildStage: 'done', revision: 1, materialCount: 1, bookKey: ISBN,
-      date: '2026-11-02', bookmark: { page: 80, total: 200, percent: 40 }, sessionIds: ['s1'], bookTitle: '채식주의자' });
+      date: '2026-11-02', sessionIds: ['s1'], bookTitle: '채식주의자' });
+    expect(first?.bookmark).toBeUndefined();
     expect(first?.quotes).toEqual([{ text: '영혜가 고기를 거부하는 장면이 답답했어', sessionId: 's1', order: 2 }]);
     await session('s2', ['가족들이 너무 강압적이라 화가 났어']);
     await buildDaily(UID, ENTRY, deps(ai));
@@ -152,8 +152,8 @@ describe('이야기 카드', () => {
       firstSelf: { text: '영혜가 고기를 거부하는 장면이 답답했어' }, nowSelf: { text: '결국 영혜가 자기를 지키려 한 거라고 생각해' } });
     expect(Object.keys(card?.sections)).toEqual(['scene', 'comment']);
     expect(card?.timeline).toEqual([
-      { entryId: ENTRY, date: '2026-11-02', bookmarkPercent: 40, line: '영혜의 마음을 따라가 본 하루' },
-      { entryId: '', date: '2026-11-20', bookmarkPercent: 100, line: '결국 영혜가 자기를 지키려 한 거라고 생각해' }]);
+      { entryId: ENTRY, date: '2026-11-02', line: '영혜의 마음을 따라가 본 하루' },
+      { entryId: '', date: '2026-11-20', line: '결국 영혜가 자기를 지키려 한 거라고 생각해' }]);
     await buildBook(UID, ISBN, deps(ai));
     expect((await readDoc(`users/${UID}/bookCards/${ISBN}`))?.version).toBe(2);
     expect(await readDoc(`users/${UID}/bookCards/${ISBN}/versions/1`)).toMatchObject({ version: 1, title: '영혜와 함께한 생각' });
@@ -161,6 +161,18 @@ describe('이야기 카드', () => {
     await buildBook(UID, ISBN, deps(ai), { edit: { title: '내가 고친 제목', summary: '요약', body: '본문' } });
     expect(await readDoc(`users/${UID}/bookCards/${ISBN}`)).toMatchObject({ version: 3, title: '내가 고친 제목', source: 'user' });
     expect(await readDoc(`users/${UID}/bookCards/${ISBN}/versions/2`)).toBeDefined();
+  });
+
+  it('책 카드 타임라인은 하루 카드를 날짜 순으로 놓는다(만든 순서와 무관)', async () => {
+    const { ai } = fakeAi();
+    await session('late', ['나중 날에 남긴 생각이야'], { date: '2026-11-09' });
+    await buildDaily(UID, `20261109_${BOOK}`, deps(ai));
+    await session('early', ['먼저 날에 남긴 생각이야'], { date: '2026-11-03' });
+    await buildDaily(UID, `20261103_${BOOK}`, deps(ai));
+    await session('done', ['다 읽고 나니 생각이 정리됐어'], { date: '2026-11-20', mode: 'completion' });
+    await buildBook(UID, ISBN, deps(ai));
+    const card = await readDoc(`users/${UID}/bookCards/${ISBN}`);
+    expect((card?.timeline as { date: string }[]).map((t) => t.date)).toEqual(['2026-11-03', '2026-11-09', '2026-11-20']);
   });
 
   it('감상 7개 이상이면 확장 섹션을 더한다', async () => {

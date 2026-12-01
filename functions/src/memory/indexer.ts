@@ -1,7 +1,6 @@
 import { FieldValue, getFirestore, Timestamp, WriteBatch } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { AiClient } from '../ai/gemini';
-import { readingPosition } from '../chat/book_context';
 import { ChatMessage } from '../chat/turn_rules';
 import { isKilled } from '../core/kill_switch';
 import { EMBEDDING_DIMENSIONS, MEMORY_EMBED_DAILY_PER_USER } from '../core/limits';
@@ -150,6 +149,7 @@ export async function deleteSourceChunks(uid: string, type: SourceType, sourceId
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 클래스: ChunkMeta
  * 목적: 원천 하나의 청크가 같이 갖는 값.
  */
@@ -158,11 +158,11 @@ interface ChunkMeta {
   isbn: string | null;
   bookTitle: string;
   date: string;
-  readPercent: number | null;
 }
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: writeChunks
  * 목적: 원천 하나의 청크를 맞춘다.
  *       1. 이 원천의 기존 청크를 읽는다
@@ -201,7 +201,7 @@ async function writeChunks(uid: string, type: SourceType, sourceId: string, draf
   let kept = 0;
   for (const row of rows) {
     const values = { sourceType: type, sourceId, source, bookId: meta.bookId, isbn: meta.isbn, bookKey,
-      bookTitle: meta.bookTitle, date: meta.date, readPercent: meta.readPercent,
+      bookTitle: meta.bookTitle, date: meta.date,
       text: row.draft.text, said: row.draft.said, before: row.draft.before, after: row.draft.after, hash: row.hash };
     const ref = col.doc(row.id);
     const vector = vectors.get(row.id);
@@ -224,27 +224,24 @@ async function writeChunks(uid: string, type: SourceType, sourceId: string, draf
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: bookMeta
- * 목적: 서재 책 제목과 책갈피 위치(%)를 읽는다. 책을 지웠으면 이야기 문서의
- *       제목을 쓴다.
+ * 목적: 서재 책 제목을 읽는다. 책을 지웠으면 세션에 남은 제목을 쓴다.
  * 인자: uid — 사용자 id
  *       bookId — 서재 책 문서 id
  *       fallbackTitle — 책이 없을 때 쓸 제목
- * 반환: 제목과 읽은 위치(모르면 null)
+ * 반환: 제목
  */
-async function bookMeta(uid: string, bookId: string, fallbackTitle: string): Promise<{ title: string; readPercent: number | null }> {
-  if (!bookId) return { title: fallbackTitle, readPercent: null };
-  const db = getFirestore();
-  const [book, note] = await Promise.all([db.doc(`users/${uid}/books/${bookId}`).get(),
-    db.doc(`users/${uid}/bookNotes/${bookId}`).get()]);
+async function bookMeta(uid: string, bookId: string, fallbackTitle: string): Promise<{ title: string }> {
+  if (!bookId) return { title: fallbackTitle };
+  const book = await getFirestore().doc(`users/${uid}/books/${bookId}`).get();
   const title = typeof book.get('title') === 'string' && book.get('title').trim() ? (book.get('title') as string).trim() : fallbackTitle;
-  const done = book.get('status') === 'completed';
-  return { title: title.slice(0, 200), readPercent: done ? 100 : readingPosition(note.get('page'), note.get('total'), null) };
+  return { title: title.slice(0, 200) };
 }
 
 /**
  * 작성: 2026-11-30 21:26 · 박건준
- * 수정: 2026-12-01 02:04 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: indexSession
  * 목적: 대화 세션 하나를 색인한다. 세션이 없으면 청크를 지우고, 위기 세션이면
  *       청크를 지우고 건너뛰며, 마친 세션(`ended`)만 색인한다.
@@ -270,8 +267,7 @@ export async function indexSession(uid: string, sessionId: string, deps: IndexDe
   const book = await bookMeta(uid, bookId, String(snap.get('bookTitle') ?? ''));
   const isbn = typeof snap.get('isbn') === 'string' ? snap.get('isbn') as string : null;
   return writeChunks(uid, 'session', sessionId, sessionChunks(messages),
-    { bookId, isbn, bookTitle: book.title, date: kstDate(snap.get('endedAt') ?? snap.get('updatedAt'), deps.now()),
-      readPercent: book.readPercent }, deps);
+    { bookId, isbn, bookTitle: book.title, date: kstDate(snap.get('endedAt') ?? snap.get('updatedAt'), deps.now()) }, deps);
 }
 
 /**
@@ -284,6 +280,7 @@ const isbnOf = (bookKey: string): string | null => (/^\d{13}$/u.test(bookKey) ? 
 
 /**
  * 작성: 2026-12-01 02:28 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: indexDaily
  * 목적: 하루 카드 하나를 색인한다(청크 1개: 한 줄 + 본문). 카드가 지워졌으면
  *       청크를 지우고, ready가 아니면 건너뛴다. 하루 카드는 위기 세션을 빼고
@@ -304,14 +301,13 @@ export async function indexDaily(uid: string, entryId: string, deps: IndexDeps):
   const whole = [text(snap.get('oneLine')), text(snap.get('body'))].filter(Boolean).join('\n');
   const drafts: ChunkDraft[] = whole ? [{ text: clip(whole, MEMORY_TEXT_MAX), said: clip(whole, MEMORY_SAID_MAX), before: '', after: '' }] : [];
   const bookKey = text(snap.get('bookKey'));
-  const bookmark = snap.get('bookmark') as { percent?: unknown } | null | undefined;
   return writeChunks(uid, 'daily', entryId, drafts, { bookId: text(snap.get('bookId')), isbn: isbnOf(bookKey),
-    bookTitle: text(snap.get('bookTitle')), date: text(snap.get('date')) || kstDate(snap.get('updatedAt'), deps.now()),
-    readPercent: typeof bookmark?.percent === 'number' ? bookmark.percent : null }, deps);
+    bookTitle: text(snap.get('bookTitle')), date: text(snap.get('date')) || kstDate(snap.get('updatedAt'), deps.now()) }, deps);
 }
 
 /**
  * 작성: 2026-12-01 02:28 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: indexBookCard
  * 목적: 책 카드 하나를 색인한다(요약 1 + 본문 문단). 카드가 지워졌으면 청크와
  *       이전 판(`versions`)을 지우고, ready가 아니면 건너뛴다.
@@ -335,7 +331,7 @@ export async function indexBookCard(uid: string, bookKey: string, deps: IndexDep
   const text = (v: unknown) => (typeof v === 'string' ? v : '');
   const drafts = cardChunks({ title: text(snap.get('title')), body: text(snap.get('body')), summary: text(snap.get('summary')) });
   return writeChunks(uid, 'book', bookKey, drafts, { bookId: text(snap.get('bookId')), isbn: isbnOf(bookKey),
-    bookTitle: text(snap.get('bookTitle')), date: kstDate(snap.get('updatedAt'), deps.now()), readPercent: 100 }, deps);
+    bookTitle: text(snap.get('bookTitle')), date: kstDate(snap.get('updatedAt'), deps.now()) }, deps);
 }
 
 /**

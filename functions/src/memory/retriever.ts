@@ -22,6 +22,7 @@ import { RANK_CONFIG, RankConfig } from './rank_config';
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 클래스: MemoryCandidate
  * 목적: 벡터 검색으로 가져온 후보 청크 하나.
  */
@@ -36,7 +37,6 @@ export interface MemoryCandidate {
   said: string;
   before: string;
   after: string;
-  readPercent: number | null;
   similarity: number;
   sameBook: boolean;
   vector: number[];
@@ -51,23 +51,19 @@ export type MemoryHit = Omit<MemoryCandidate, 'vector'> & { score: number };
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
- * 수정: 2026-12-01 02:04 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 클래스: RetrieveInput
  * 목적: 검색 입력.
  *       - query: 질의문(`memoryQuery`로 만든다)
  *       - sessionId: 지금 세션(거른다)
  *       - entryId: 지금 세션의 하루 카드(거른다. 마무리 대화는 null)
  *       - bookKey: 지금 책 키(ISBN, 없으면 `book:{bookId}`)
- *       - position: 지금 읽은 위치(%), 모르면 null
- *       - completed: 지금 책을 다 읽었는지
  */
 export interface RetrieveInput {
   query: string;
   sessionId: string;
   entryId?: string | null;
   bookKey: string;
-  position: number | null;
-  completed: boolean;
 }
 
 /**
@@ -123,6 +119,7 @@ export function cosine(a: number[], b: number[]): number {
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: fetchCandidates
  * 목적: 같은 책·다른 책 후보를 벡터 검색으로 함께 가져온다. 다른 책은 책
  *       구분 없이 `otherFetch`개를 가져와 같은 책을 빼고 `otherBookK`개를
@@ -148,8 +145,7 @@ export async function fetchCandidates(uid: string, vector: number[], bookKey: st
     const embedding = d.get('embedding') as { toArray?: () => number[] } | undefined;
     return { id: d.id, sourceType: text('sourceType'), sourceId: text('sourceId'), bookKey: text('bookKey'),
       bookTitle: text('bookTitle'), date: text('date'), text: text('text'), said: text('said'), before: text('before'),
-      after: text('after'), readPercent: typeof d.get('readPercent') === 'number' ? d.get('readPercent') as number : null,
-      similarity: 1 - Number(d.get('distance') ?? 1), sameBook: text('bookKey') === bookKey,
+      after: text('after'), similarity: 1 - Number(d.get('distance') ?? 1), sameBook: text('bookKey') === bookKey,
       vector: embedding?.toArray?.() ?? [] };
   };
   const others = any.docs.map(toCandidate).filter((c) => !c.sameBook).slice(0, config.otherBookK);
@@ -158,28 +154,21 @@ export async function fetchCandidates(uid: string, vector: number[], bookKey: st
 
 /**
  * 작성: 2026-11-30 21:42 · 박건준
- * 수정: 2026-12-01 02:04 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: filterCandidates
  * 목적: 쓰면 안 되는 후보를 거른다.
  *       - 지금 세션 청크와 지금 하루 카드 청크(sourceId가 세션 id·하루 카드 id)
  *       - 막힌 연결(`memoryBlocks`의 청크 id)
- *       - 같은 책을 다 읽지 않았을 때, 지금 위치보다 `spoilerMarginPercent`
- *         넘게 뒤에서 남긴 기록(남길 때의 읽은 위치로 본다. 위치를 모르면
- *         거르지 않는다)
+ *       같은 책의 기록은 위치로 거르지 않는다(본인이 이미 한 말이다).
  * 인자: candidates — 후보
- *       context — 세션 id·막힌 id·위치·완독 여부
- *       config — 조정값
+ *       context — 세션 id·하루 카드 id·막힌 id
  * 반환: 남은 후보
+ * 근거: 결정(2026-12-01, 대표) — 책갈피 삭제. "책갈피 뒤 기록 거르기"를 지운다
  */
 export function filterCandidates(candidates: MemoryCandidate[], context: { sessionId: string; entryId?: string | null;
-    blocked: Set<string>; position: number | null; completed: boolean }, config: RankConfig = RANK_CONFIG): MemoryCandidate[] {
-  return candidates.filter((c) => {
-    if (c.sourceId === context.sessionId || (!!context.entryId && c.sourceId === context.entryId) ||
-        context.blocked.has(c.id)) return false;
-    if (c.sameBook && !context.completed && context.position !== null && c.readPercent !== null &&
-        c.readPercent > context.position + config.spoilerMarginPercent) return false;
-    return true;
-  });
+    blocked: Set<string> }): MemoryCandidate[] {
+  return candidates.filter((c) => !(c.sourceId === context.sessionId || (!!context.entryId && c.sourceId === context.entryId) ||
+    context.blocked.has(c.id)));
 }
 
 /**
@@ -246,8 +235,7 @@ export async function retrieveMemories(uid: string, input: RetrieveInput, deps: 
     ]);
     const blocked = new Set(blockedSnap.docs.map((d) => d.id));
     const candidates = await fetchCandidates(uid, vector, input.bookKey, config);
-    const kept = filterCandidates(candidates, { sessionId: input.sessionId, entryId: input.entryId, blocked, position: input.position,
-      completed: input.completed }, config);
+    const kept = filterCandidates(candidates, { sessionId: input.sessionId, entryId: input.entryId, blocked });
     const hits = rankCandidates(kept, deps.now(), config);
     return { hits, candidates: candidates.length, ms: deps.now() - started, reason: hits.length ? 'ok' : 'empty' };
   })();

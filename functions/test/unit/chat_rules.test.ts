@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { asksLaterPart, buildBookContext, bookMode, DossierView, loreFor, readingPosition } from '../../src/chat/book_context';
+import { buildBookContext, bookMode, DossierView, loreFor } from '../../src/chat/book_context';
 import { splitMemory } from '../../src/chat/memory_book';
 import { catchphraseRule, replySchema, systemPrompt } from '../../src/chat/prompts/chat';
 import { allowConnection, allowedQuestionTypes, planTurn } from '../../src/chat/turn_policy';
@@ -158,7 +158,7 @@ describe('진행 규칙', () => {
 
 describe('책 맥락과 책갈피', () => {
   const dossier: DossierView = {
-    status: 'ready', confidence: 'high', summary: '소개', themes: ['우정'], moods: ['따뜻함'], totalPages: 200,
+    status: 'ready', confidence: 'high', summary: '소개', themes: ['우정'], moods: ['따뜻함'],
     characters: [{ name: '영혜', role: '주인공', description: '고기를 먹지 않는다' }, { name: '인혜', role: '언니', description: '가게를 한다' }],
     plotSegments: [0, 20, 40, 60, 80].map((p, i) => ({ order: i + 1, approxStartPercent: p, title: `구간${i + 1}`, summary: `요약${i + 1}` })),
   };
@@ -171,49 +171,37 @@ describe('책 맥락과 책갈피', () => {
     expect(bookMode(null)).toBe('title');
   });
 
-  it('읽은 위치보다 앞 구간만 readSegments로, 뒤 구간은 askOnly로 나누고 마지막 구간·전체 요약·결말은 주지 않는다', () => {
-    const ctx = buildBookContext(book, dossier, ['결말'], { page: 90, total: 200 }, '', true);
-    expect(ctx.position).toBe(45);
-    expect((ctx.data.readSegments as unknown[]).length).toBe(3);
-    expect((ctx.data.askOnlySegments as unknown[]).length).toBe(1); // 마지막 구간은 결말 쪽이라 뺀다
-    expect(ctx.data.summary).toBeUndefined(); // 책 전체 요약은 뒷부분이 있어서 주지 않는다
+  it('다 읽기 전에는 줄거리 구간·책 전체 요약·결말을 주지 않고 주제·분위기만 준다', () => {
+    const ctx = buildBookContext(book, dossier, ['결말'], '');
+    expect(ctx.data.readState).toBe('reading');
+    expect(ctx.data.readSegments).toBeUndefined();
+    expect(ctx.data.summary).toBeUndefined();
     expect(ctx.data.ending).toBeUndefined();
-    // 뒷부분을 묻지 않은 차례에는 askOnly도 주지 않는다
-    expect(buildBookContext(book, dossier, [], { page: 90, total: 200 }, '').data.askOnlySegments).toBeUndefined();
+    expect(ctx.data).toMatchObject({ themes: ['우정'], moods: ['따뜻함'] });
   });
 
-  it('뒷부분 자료는 결말이 아닌 뒷내용을 직접 물은 차례에만 준다', () => {
-    expect(asksLaterPart('그 뒤에 영혜는 어떻게 돼? 알려 줘', false)).toBe(true);
-    expect(asksLaterPart('형부는 왜 그랬어', true)).toBe(true);
-    expect(asksLaterPart('결말에서 영혜는 결국 어떻게 돼? 알려 줘', true)).toBe(false);
-    expect(asksLaterPart('마지막 장면 정리해 줘', false)).toBe(false);
-    expect(asksLaterPart('영혜가 안쓰러웠어', false)).toBe(false);
-  });
-
-  it('위치를 모르면 구간 없이 요약만 주고, 다 읽었으면 구간 전부와 결말을 준다', () => {
-    const unknown = buildBookContext(book, dossier, [], { page: 0, total: 0 }, '');
-    expect(unknown.data.readSegments).toBeUndefined();
-    expect(unknown.data.readingPosition).toBe('unknown');
-    expect(unknown.data.summary).toBe('소개');
-    const done = buildBookContext({ ...book, completed: true }, dossier, ['결말'], null, '');
+  it('다 읽은 뒤에는 요약·구간 전부·결말을 준다', () => {
+    const done = buildBookContext({ ...book, completed: true }, dossier, ['결말'], '');
+    expect(done.data.readState).toBe('completed');
+    expect(done.data.summary).toBe('소개');
     expect((done.data.readSegments as unknown[]).length).toBe(5);
     expect(done.data.ending).toEqual(['결말']);
   });
 
-  it('총 쪽수는 책 노트 값, 없으면 dossier 값을 쓴다', () => {
-    expect(readingPosition(50, 0, 200)).toBe(25);
-    expect(readingPosition(50, 100, 200)).toBe(50);
-    expect(readingPosition(50, 0, null)).toBeNull();
+  it('다 읽기 전 프롬프트는 결말·뒷부분 질문을 다 읽은 뒤로 미루라고 지시한다', () => {
+    const rules = systemPrompt('basic', planTurn([user('결말 알려 줘')], session), buildBookContext(book, dossier, [], ''), 0);
+    expect(rules).toContain('다 읽고 나서 같이 이야기하자');
+    expect(rules).not.toContain('askOnly');
   });
 
   it('로어북은 사용자 말에 이름이 나온 인물만 넣는다', () => {
     expect(loreFor(dossier.characters, '영혜가 안쓰러웠어').map((c) => c.name)).toEqual(['영혜']);
-    const ctx = buildBookContext(book, dossier, [], { page: 90, total: 200 }, '영혜가 안쓰러웠어');
+    const ctx = buildBookContext(book, dossier, [], '영혜가 안쓰러웠어');
     expect((ctx.data.characters as { name: string }[]).map((c) => c.name)).toEqual(['영혜']);
   });
 
   it('제목 기반 모드에서는 제목·저자만 넣는다', () => {
-    const ctx = buildBookContext(book, { ...dossier, status: 'unknown' }, [], null, '');
+    const ctx = buildBookContext(book, { ...dossier, status: 'unknown' }, [], '');
     expect(ctx.data).toEqual({ title: '책', author: '저자', mode: 'title' });
     expect(systemPrompt('basic', planTurn([user('좋았어')], { ...session, mode: 'title' }), ctx, 0)).toContain('제목 기반 모드');
   });

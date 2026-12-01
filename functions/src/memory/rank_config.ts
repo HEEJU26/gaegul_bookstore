@@ -8,6 +8,7 @@
 
 /**
  * 작성: 2026-11-30 21:41 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 클래스: RankConfig
  * 목적: 검색·리랭킹 설정 모양.
  *       - sameBookK·otherBookK: 같은 책·다른 책 후보 수(각 10)
@@ -19,8 +20,6 @@
  *       - mmrLambda: MMR에서 점수 비중(1이면 중복을 보지 않는다)
  *       - minSimilarity·minSimilarityOther: 같은 책·다른 책 청크가 넘어야 하는
  *         코사인 유사도
- *       - spoilerMarginPercent: 같은 책을 다 읽지 않았을 때, 지금 위치보다 이만큼
- *         넘게 뒤에서 남긴 기록은 거른다
  */
 export interface RankConfig {
   sameBookK: number;
@@ -32,12 +31,11 @@ export interface RankConfig {
   mmrLambda: number;
   minSimilarity: number;
   minSimilarityOther: number;
-  spoilerMarginPercent: number;
 }
 
 /**
  * 작성: 2026-11-30 21:41 · 박건준
- * 수정: 2026-11-30 22:35 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 변수: RANK_CONFIG
  * 목적: 지금 쓰는 조정값.
  * 근거: 평가 세트(질의 30개, gemini-embedding-001 1536차원) 결과로 정했다.
@@ -59,5 +57,4 @@ export const RANK_CONFIG: RankConfig = {
   mmrLambda: 0.7,
   minSimilarity: 0.725,
   minSimilarityOther: 0.725,
-  spoilerMarginPercent: 5,
 };

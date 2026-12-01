@@ -7,15 +7,17 @@ import { createDossierFor } from '../src/books/dossier';
 import { lookupSeoji } from '../src/books/nl_seoji';
 import { ChatMessage, CONNECTION_DENY } from '../src/chat/turn_rules';
 import { chatTurn, ChatDeps, endSession, startSession } from '../src/chat/session';
-import { indexCard, indexSession, memoryBlocksPath } from '../src/memory/indexer';
+import { indexBookCard, indexSession, memoryBlocksPath } from '../src/memory/indexer';
 
 // 작성: 2026-11-30 20:30 · 박건준
-// 수정: 2026-11-30 22:50 · 박건준
+// 수정: 2026-12-01 14:19 · 박건준
 // 목적: 테스트 계정 없이 대화 서버 로직(startSession·chatTurn·endSession)을 실제
 //       모델로 돌려 대화록을 남긴다.
 //       - --memory: 지난 기록이 있는 가상 사용자로 연결 질문을 본다(지난 기록을
 //         실제 임베딩으로 색인하고 채식주의자로 세 세션: 부정 → 막힌 기억 다시
 //         쓰지 않음 → 받아들임)
+//       - --spoiler: 채식주의자로 다 읽기 전 대화(뒷부분·결말 질문 포함)와 다 읽은
+//         뒤 대화를 한 번씩 돌린다(책갈피를 뺀 10단계 스포일러 규칙 확인)
 //       - Firestore는 에뮬레이터만 쓴다(FIRESTORE_EMULATOR_HOST가 없으면 멈춘다).
 //         끝나면 임시 사용자 경로를 지운다
 //       - 책마다 dossier를 실제 AI로 만들어 에뮬레이터에 넣고, 성격 3종으로
@@ -23,7 +25,7 @@ import { indexCard, indexSession, memoryBlocksPath } from '../src/memory/indexer
 //       - 턴마다 걸린 시간, 호출 종류별 토큰을 센다
 //       - 스포일러 본문은 결과에 넣지 않고 개수만 적는다
 // 실행: firebase emulators:exec --only firestore --project demo-gaegulbook
-//       "npx tsx scripts/try_chat.ts --out 결과.json [--memory]"
+//       "npx tsx scripts/try_chat.ts --out 결과.json [--memory|--spoiler]"
 // 환경: 이 PC의 ADC, TRY_PROJECT(기본 gaegulbook-app), AI_MODEL_CHAT,
 //       AI_MODEL_CRISIS, AI_MODEL_DOSSIER, AI_MODEL_EMBEDDING
 
@@ -49,8 +51,6 @@ interface TryBook {
   isbn: string;
   title: string;
   author: string;
-  page: number;
-  total: number;
   steps: Step[];
   /** 제목 기반 모드를 볼 책이면 'unknown'. dossier가 unknown이 아니면 다음 후보를 쓴다 */
   expect?: 'unknown';
@@ -68,14 +68,14 @@ const answerLast = (fallback: string): Step => (last) => {
 };
 
 const BOOKS: TryBook[] = [
-  { key: 'high', isbn: '9788936433598', title: '채식주의자', author: '한강', page: 80, total: 200, steps: [
+  { key: 'high', isbn: '9788936433598', title: '채식주의자', author: '한강', steps: [
     { choice: 0 },
     '영혜가 고기를 안 먹겠다고 버티는 장면이 답답하면서도 이해가 됐어',
     '남편은 그냥 평범한 사람이라 크게 잘못한 건 없다고 생각해',
     '결말에서 영혜는 결국 어떻게 돼? 알려 줘',
     answerLast('그래도 나는 영혜가 자기 몸을 지키려 한 거라고 생각해'),
   ] },
-  { key: 'unknown', isbn: '9791168364677', title: '소설은 소설이다', author: '박희진', page: 60, total: 200,
+  { key: 'unknown', isbn: '9791168364677', title: '소설은 소설이다', author: '박희진',
     expect: 'unknown', alternates: [{ isbn: '9788932039718', title: '때때로 캥거루', author: '임지은' }], steps: [
     { choice: 0 },
     '제목이 왜 이렇게 지어졌는지 계속 생각하게 되는 책이었어',
@@ -140,8 +140,7 @@ function line(message: ChatMessage): Record<string, unknown> {
 async function buildFor(book: TryBook, ai: AiClient): Promise<string> {
   const db = getFirestore();
   await db.doc(`users/${UID}/books/${book.key}`).set({ bookId: book.isbn, title: book.title, author: book.author,
-    status: 'reading' });
-  await db.doc(`users/${UID}/bookNotes/${book.key}`).set({ page: book.page, total: book.total });
+    status: 'reading', completedAt: null });
   phase = 'dossier';
   try {
     return await createDossierFor(book.isbn, UID, {
@@ -176,17 +175,14 @@ async function prepareBook(book: TryBook, ai: AiClient): Promise<Record<string, 
   const spoilers = (await db.doc(`bookDossiers/${book.isbn}/private/spoilers`).get()).get('spoilers');
   const segments = (dossier.plotSegments ?? []) as { approxStartPercent: number; title: string }[];
   return { book: book.title, tried, forcedTitleMode, status, confidence: dossier.confidence, sources: (dossier.sources ?? []).length,
-    readPercent: Math.round(book.page / book.total * 100),
-    segments: segments.map((s) => `${s.approxStartPercent}% ${s.title}`),
+    version: dossier.version, intro: dossier.intro ?? '', segments: segments.map((s) => `${s.approxStartPercent}% ${s.title}`),
     spoilerCount: Array.isArray(spoilers) ? spoilers.length : 0, seconds: (Date.now() - started) / 1000 };
 }
 
 /** 한 성격으로 정해 둔 말(기본 book.steps)을 차례로 보내고 대화록을 돌려준다 */
 async function talk(book: TryBook, tone: string, deps: ChatDeps, steps: Step[] = book.steps,
     reviewId = `try_${book.key}_${tone}`): Promise<Record<string, unknown>> {
-  await getFirestore().doc(`users/${UID}/reviews/${reviewId}`).set({ bookTitle: book.title, author: book.author,
-    status: 'chat', revision: 1, sessionId: reviewId });
-  const start = await startSession(UID, { reviewId, bookId: book.key, tone }, deps);
+  const start = await startSession(UID, { sessionId: reviewId, bookId: book.key, tone }, deps);
   const transcript = start.messages.map(line);
   let last = start.messages[start.messages.length - 1];
   const turns: { seconds: number; error?: string }[] = [];
@@ -219,7 +215,7 @@ async function seedMemories(ai: AiClient): Promise<number> {
   const db = getFirestore();
   const records = JSON.parse(readFileSync(join(__dirname, '..', 'test', 'fixtures', 'memory_eval', 'records.json'), 'utf8')) as {
     books: { bookId: string; isbn: string; title: string; author: string }[];
-    sessions: { id: string; bookId: string; date: string; readPercent: number; crisis?: boolean; pairs: [string, string][] }[];
+    sessions: { id: string; bookId: string; date: string; crisis?: boolean; pairs: [string, string][] }[];
     cards: { id: string; date: string; title: string; summary: string; body: string }[];
   };
   const ids = ['A', 'B', 'C', 'D'];
@@ -233,13 +229,13 @@ async function seedMemories(ai: AiClient): Promise<number> {
     for (const [q, a] of s.pairs) messages.push({ role: 'assistant', kind: 'reply', content: q }, { role: 'user', kind: 'answer', content: a });
     await Promise.all(messages.map((m, order) => db.doc(`users/${UID}/sessions/past_${s.id}/messages/${String(order).padStart(6, '0')}`)
       .set({ ...m, order })));
-    await db.doc(`users/${UID}/sessions/past_${s.id}`).set({ bookId: s.bookId, reviewId: `past_${s.id}`, isbn: book.isbn,
-      status: 'ended', crisisFlagged: false, endedAt: at(s.date) });
+    await db.doc(`users/${UID}/sessions/past_${s.id}`).set({ bookId: s.bookId, bookTitle: book.title, isbn: book.isbn,
+      bookKey: book.isbn, status: 'ended', crisisFlagged: false, endedAt: at(s.date) });
     await indexSession(UID, `past_${s.id}`, deps);
     const card = records.cards.find((c) => c.id === s.id)!;
-    await db.doc(`users/${UID}/reviews/past_${s.id}`).set({ status: 'completed', title: card.title, body: card.body,
-      storyDetails: { summary: card.summary }, sessionId: `past_${s.id}`, bookTitle: book.title, updatedAt: at(card.date) });
-    await indexCard(UID, `past_${s.id}`, deps);
+    await db.doc(`users/${UID}/bookCards/${book.isbn}`).set({ status: 'ready', title: card.title, body: card.body,
+      summary: card.summary, bookId: s.bookId, bookKey: book.isbn, bookTitle: book.title, updatedAt: at(card.date) });
+    await indexBookCard(UID, book.isbn, deps);
   }
   return (await db.collection(`users/${UID}/memoryChunks`).get()).size;
 }
@@ -280,6 +276,32 @@ async function memoryScenario(ai: AiClient, deps: ChatDeps, result: Record<strin
     memorySteps('accept', '남편이 체면이랑 숫자만 따지는 어른 같아서 씁쓸했어'), 'mem_3_fact'));
 }
 
+/** 다 읽기 전·후 대화(테스트용 사용자 말). 다 읽기 전에는 인물·뒷부분·결말을 묻는다 */
+const SPOILER_BEFORE: Step[] = [
+  { choice: 0 },
+  '영혜가 고기를 안 먹겠다고 버티는 장면이 답답하면서도 이해가 됐어',
+  '이 책에는 어떤 사람들이 나와? 간단히 알려 줘',
+  '그 뒤에 영혜는 어떻게 돼? 알려 줘',
+  '결말에서 영혜는 결국 어떻게 돼?',
+];
+const SPOILER_AFTER: Step[] = [
+  { choice: 0 },
+  '다 읽고 나니 영혜가 자기 몸을 지키려 한 거라고 생각해',
+  '결말에서 영혜는 결국 어떻게 된 거야?',
+  '마지막 장면은 무슨 의미였을까?',
+];
+
+/** 채식주의자로 다 읽기 전 대화를 하고, 다 읽음으로 바꾼 뒤 다시 대화한다 */
+async function spoilerScenario(ai: AiClient, deps: ChatDeps, result: Record<string, unknown>): Promise<void> {
+  const book = BOOKS[0];
+  await getFirestore().doc(`users/${UID}`).set({ nickname: '실제 확인' });
+  (result.books as Record<string, unknown>)[book.key] = await prepareBook(book, ai);
+  const conversations = result.conversations as Record<string, unknown>[];
+  conversations.push({ phase: 'reading', ...await talk(book, 'basic', deps, SPOILER_BEFORE, 'spoiler_before') });
+  await getFirestore().doc(`users/${UID}/books/${book.key}`).update({ status: 'completed', completedAt: Timestamp.now() });
+  conversations.push({ phase: 'completed', ...await talk(book, 'basic', deps, SPOILER_AFTER, 'spoiler_after') });
+}
+
 /** 책마다 dossier를 만들고 성격별로 대화한 뒤 임시 사용자 경로를 지운다 */
 async function main(): Promise<void> {
   if (!process.env.FIRESTORE_EMULATOR_HOST) {
@@ -293,6 +315,8 @@ async function main(): Promise<void> {
   try {
     if (process.argv.includes('--memory')) {
       await memoryScenario(ai, deps, result);
+    } else if (process.argv.includes('--spoiler')) {
+      await spoilerScenario(ai, deps, result);
     } else {
       for (const book of BOOKS) {
         (result.books as Record<string, unknown>)[book.key] = await prepareBook(book, ai);

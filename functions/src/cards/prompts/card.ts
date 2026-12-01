@@ -28,14 +28,15 @@ const CARD_RULES = `너는 사용자의 독서 감상을 정리하는 편집자�
 
 /**
  * 작성: 2026-12-01 02:08 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: materialJson
  * 목적: 사용자 말 목록을 프롬프트용 JSON으로 만든다.
  * 인자: materials — 사용자 말
- *       withPlace — 날짜·책갈피를 넣으면 true(책 카드)
+ *       withPlace — 날짜·마무리 대화 표시를 넣으면 true(책 카드)
  */
 function materialJson(materials: Material[], withPlace: boolean): string {
   return JSON.stringify(materials.map((m) => ({ id: m.id, ...(withPlace ? { date: m.date,
-    bookmarkPercent: m.bookmarkPercent ?? null, completion: m.mode === 'completion' } : {}),
+    completion: m.mode === 'completion' } : {}),
   question: m.question, said: m.said })));
 }
 
@@ -79,18 +80,19 @@ export const DAILY_SCHEMA = {
 
 /**
  * 작성: 2026-12-01 02:08 · 박건준
+ * 수정: 2026-12-01 14:14 · 박건준
  * 함수: bookPrompt
  * 목적: 책 카드(다 읽은 이야기) 프롬프트를 만든다. 감상 7개 이상이면 확장
  *       섹션(인물에 대한 생각, 나라면, 달라진 생각)을 함께 쓴다.
  * 인자: book — 책 제목·저자
- *       materials — 그 책의 모든 사용자 말(읽은 순서)
+ *       materials — 그 책의 모든 사용자 말(날짜 순서)
  * 반환: 프롬프트
  */
 export function bookPrompt(book: { title: string; author: string }, materials: Material[]): string {
   const extended = materials.length >= 7;
   return `${CARD_RULES}
 
-이 책을 다 읽은 사용자의 책 카드("다 읽은 이야기")를 JSON으로 써. [사용자 말]은 읽은 순서(책갈피 %, 없으면 날짜)이고 completion=true는 다 읽은 뒤 나눈 말이야.
+이 책을 다 읽은 사용자의 책 카드("다 읽은 이야기")를 JSON으로 써. [사용자 말]은 날짜 순서이고 completion=true는 다 읽은 뒤 나눈 말이야.
 - title: 이 책과 함께한 생각을 담은 제목(최대 60자).
 - summary: 사용자 생각의 핵심 요약 1~2문장(최대 300자).
 - body: 처음부터 끝까지 생각이 어떻게 이어졌는지 쓴 종합 글(2~4문단, 최대 2,000자).
