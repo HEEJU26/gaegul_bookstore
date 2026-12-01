@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'features/auth/signup_preferences.dart';
 import 'features/auth/signup_flow.dart';
+import 'features/auth/signup_store.dart';
 import 'firebase_options.dart';
 import 'features/auth/social_auth.dart';
 import 'app/app_shell.dart';
@@ -229,12 +229,14 @@ class _AuthPageState extends State<AuthPage> {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 15:07 · 박건준
+/// 수정: 2026-12-01 19:58 · 박건준
 /// 클래스: SignupGate
 /// 목적: 로그인한 사용자가 가입 절차를 마쳤는지 확인해 다음 화면을 고른다.
-///       - 마쳤으면 앱 본 화면(`AppShell`)
-///       - 남았으면 가입 절차(`SignupFlow`)
+///       - 필수 동의(지금 버전)·닉네임·가입 완료 시각이 모두 있으면 앱 본
+///         화면(`AppShell`)
+///       - 아니면 가입 절차(`SignupFlow`, 저장한 단계부터 이어서)
 ///       - 확인 중이거나 실패하면 대기·다시 시도 화면
+/// 근거: 기획 — 12단계 결정 "가입 상태 확인(`SignupGate`)"
 class SignupGate extends StatefulWidget {
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-27 21:33 · 박건준
@@ -249,13 +251,12 @@ class SignupGate extends StatefulWidget {
   @override State<SignupGate> createState() => _SignupGateState();
 }
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-01 19:58 · 박건준
 /// 클래스: _SignupGateState
-/// 목적: 가입 대기 정보를 읽어 화면 분기에 쓸 상태를 관리한다.
+/// 목적: 가입 정보를 읽어 화면 분기에 쓸 상태를 관리한다.
 class _SignupGateState extends State<SignupGate> {
-  /// 아직 끝내지 않은 가입 정보. null이면 가입 절차가 남지 않았거나 확인 전이다
-  SignupPreferences? _pending;
-  /// 가입 절차를 모두 마쳤으면 true
-  bool _complete = false;
+  /// 읽은 가입 정보. 확인 전이면 null
+  SignupState? _state;
   /// 가입 정보 확인 실패 문구. 확인 중이거나 성공하면 null
   String? _error;
   /// 가입 정보를 읽는 중이면 true
@@ -265,35 +266,37 @@ class _SignupGateState extends State<SignupGate> {
   /// 목적: 화면이 처음 만들어질 때 가입 정보를 읽기 시작한다.
   @override void initState() { super.initState(); _load(); }
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-01 19:58 · 박건준
   /// 함수: _load
-  /// 목적: 가입 대기 정보를 읽어 `_pending`, `_complete`를 채운다. 읽는 사이
-  ///       로그인 계정이 바뀌었으면 결과를 버린다.
+  /// 목적: 가입 정보를 읽어 `_state`를 채운다. 읽는 사이 로그인 계정이
+  ///       바뀌었으면 결과를 버린다.
   /// 반환: 없음. 실패하면 `_error`에 안내 문구를 채운다
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      // → 로직 이동: SignupPreferenceStore.pending()
-      final pending = await SignupPreferenceStore.pending(widget.uid);
+      // → 로직 이동: SignupStore.load()
+      final state = await SignupStore().load(widget.uid);
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
-      setState(() { _pending = pending; _complete = pending == null; });
+      setState(() => _state = state);
     } catch (e) { if (mounted) setState(() => _error = signupError(e)); }
     finally { if (mounted) setState(() => _loading = false); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
+  /// 수정: 2026-12-01 19:58 · 박건준
   /// 함수: build
   /// 목적: 가입 상태에 따라 본 화면, 가입 절차, 대기·다시 시도 화면 중 하나를
   ///       보여 준다.
   @override Widget build(BuildContext context) {
-    if (_complete) {
+    final state = _state;
+    if (state != null && state.isComplete) {
       // → 로직 이동: AppShell()
       return AppShell(key: ValueKey(widget.uid),
       onLogin: () async { _openHome(context); },
       onLogout: SocialAuth.signOut);
     }
-    if (_pending != null) {
+    if (state != null) {
       // → 로직 이동: SignupFlow()
-      return SignupFlow(uid: widget.uid, initial: _pending!,
+      return SignupFlow(uid: widget.uid, initial: state,
       onDone: () => _openHome(context));
     }
     // 확인 중이면 진행 표시, 실패하면 다시 시도·로그인 화면 버튼

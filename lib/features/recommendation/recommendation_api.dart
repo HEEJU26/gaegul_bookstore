@@ -44,21 +44,25 @@ class RecommendedBook {
 }
 
 /// 작성: 2026-12-01 15:30 · 박건준
+/// 수정: 2026-12-01 19:55 · 박건준
 /// 클래스: RecommendationResult
-/// 목적: 서버 추천 결과(이력 id, 책, 안내).
+/// 목적: 서버 추천 결과(이력 id, 책, 안내, 가입 추천의 성향 문장).
 class RecommendationResult {
   /// 작성: 2026-12-01 15:30 · 박건준
+  /// 수정: 2026-12-01 19:55 · 박건준
   /// 함수: RecommendationResult
   /// 목적: 결과 값을 만든다.
   /// 인자: id — 추천 이력 id(반응을 남길 때 쓴다)
   ///       books — 추천 책
   ///       note — 결과가 적을 때 안내. 없으면 null
-  const RecommendationResult({required this.id, required this.books, this.note});
+  ///       summary — 가입 추천의 성향 문장. 없으면 null
+  const RecommendationResult({required this.id, required this.books, this.note, this.summary});
   final String id;
   final List<RecommendedBook> books;
-  final String? note;
+  final String? note, summary;
 
   /// 작성: 2026-12-01 15:30 · 박건준
+  /// 수정: 2026-12-01 19:55 · 박건준
   /// 함수: RecommendationResult.fromJson
   /// 목적: 서버 응답을 읽는다.
   /// 인자: data — 응답
@@ -66,7 +70,9 @@ class RecommendationResult {
     id: data['id'] is String ? data['id'] as String : '',
     books: (data['books'] as List? ?? const []).whereType<Map>()
         .map((m) => RecommendedBook.fromJson(Map<String, dynamic>.from(m))).where((b) => b.bookKey.isNotEmpty).toList(),
-    note: data['note'] is String ? data['note'] as String : null);
+    note: data['note'] is String ? data['note'] as String : null,
+    summary: data['summary'] is String && (data['summary'] as String).trim().isNotEmpty
+        ? (data['summary'] as String).trim() : null);
 }
 
 /// 작성: 2026-12-01 15:30 · 박건준
@@ -76,11 +82,13 @@ class RecommendationResult {
 typedef RecommendCall = Future<Map<String, dynamic>> Function(Map<String, dynamic> data, String requestId);
 
 /// 작성: 2026-12-01 15:30 · 박건준
+/// 수정: 2026-12-01 19:55 · 박건준
 /// 클래스: RecommendationApi
 /// 목적: 서버 추천(`recommend`) 호출. 앱은 AI를 직접 부르지 않는다.
 ///       - taste: 기준 책(서재 문서 id 또는 검색으로 고른 책의 제목·저자·
 ///         ISBN)과 탭(sameAuthor·similar)
 ///       - recipe: 레시피 칩
+///       - signup: 가입 때 고른 감정·관심 분야(성향 문장 + 3권)
 ///       - excludeKeys: "다른 책 추천받기" 때 이번 화면에서 본 책 키
 /// 근거: 기획 — 11단계 결정 "앱 AI 직접 호출 0"
 class RecommendationApi {
@@ -130,6 +138,18 @@ class RecommendationApi {
       List<String> excludeKeys = const [], required String requestId}) async =>
     RecommendationResult.fromJson(await _call({'mode': 'recipe', 'excludeKeys': excludeKeys, 'chips': {
       'recentBookIds': recentBookIds, 'kinds': kinds, 'moods': moods, 'reasons': reasons, 'length': length}}, requestId));
+
+  /// 작성: 2026-12-01 19:55 · 박건준
+  /// 함수: signup
+  /// 목적: 가입 취향 결과(성향 문장)와 첫 추천 3권을 받는다. 성별·연령대는
+  ///       보내지 않는다.
+  /// 인자: emotions — 요즘 감정
+  ///       interests — 관심 분야
+  ///       requestId — 요청 id
+  Future<RecommendationResult> signup({required List<String> emotions, required List<String> interests,
+      required String requestId}) async =>
+    RecommendationResult.fromJson(await _call({'mode': 'signup', 'excludeKeys': const <String>[],
+      'signup': {'emotions': emotions, 'interests': interests}}, requestId));
 }
 
 /// 작성: 2026-12-01 15:30 · 박건준

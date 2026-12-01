@@ -21,8 +21,8 @@ abstract final class AppEvents {
 
   /// 작성: 2026-11-29 16:17 · 박건준
   /// 함수: signUpCompleted
-  /// 목적: 가입 절차(닉네임·취향)를 마쳤을 때 기록한다.
-  /// 인자: method — 로그인 방식. 지금은 `google`뿐이다
+  /// 목적: 가입 절차(약관·닉네임·취향·첫 책)를 마쳤을 때 기록한다.
+  /// 인자: method — 로그인 방식(google·kakao)
   static void signUpCompleted({String method = 'google'}) =>
       _log(signUp, {'method': method});
 

@@ -1,7 +1,7 @@
 // 작성: 2026-11-29 16:40 · 박건준
-// 수정: 2026-12-01 15:21 · 박건준
+// 수정: 2026-12-01 19:58 · 박건준
 // 목적: firestore.rules를 에뮬레이터에서 확인한다.
-//       - 본인 문서 읽기·쓰기 허용
+//       - 본인 문서 읽기·쓰기 허용, 가입 정보 형식(동의·취향·성별·연령대)
 //       - 남의 문서 거부, 로그인하지 않으면 거부
 //       - bookDossiers는 로그인 사용자 읽기만 허용, 쓰기 거부
 //       - bookDossiers/{isbn}/private(스포일러)는 앱 읽기·쓰기 거부
@@ -18,7 +18,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 let env;
 
@@ -45,6 +45,28 @@ test('본인은 users/{uid}와 그 아래 문서를 읽고 쓴다', async () => 
   await assertSucceeds(setDoc(doc(db, 'users/alice/bookNotes/b1/sessions/r1'), { reviewId: 'r1' }));
   // 이야기 문서(reviews)는 09단계에서 없앴다
   await assertFails(setDoc(doc(db, 'users/alice/reviews/r1'), { title: '옛 이야기' }));
+});
+
+test('가입 정보는 정해진 형식만 저장한다(필수 동의 버전·시각, 성별·연령대 선택지, 취향 개수)', async () => {
+  const db = env.authenticatedContext('alice').firestore();
+  const ref = doc(db, 'users/alice');
+  const agree = { version: '2026-12-01', agreedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(ref, { consents: { terms: agree, privacy: agree, age14: agree }, signupStep: 3 }, { merge: true }));
+  await assertSucceeds(setDoc(ref, { consents: { research: { agreed: false, version: '2026-12-01', at: serverTimestamp() } } },
+    { merge: true }));
+  await assertSucceeds(setDoc(ref, { nickname: '개굴친구', taste: { emotions: ['외로워요'], interests: ['소설', '시'] } },
+    { merge: true }));
+  await assertSucceeds(setDoc(ref, { profile: { gender: '여성', ageBand: '20대' } }, { merge: true }));
+  await assertSucceeds(setDoc(ref, { profile: { gender: null, ageBand: null } }, { merge: true })); // 건너뛰기
+  await assertSucceeds(setDoc(ref, { avatarBase64: 'abc' }, { merge: true })); // 프로필 사진은 그대로
+  await assertFails(setDoc(ref, { profile: { gender: '기타' } }, { merge: true }));
+  await assertFails(setDoc(ref, { profile: { ageBand: '9세' } }, { merge: true }));
+  await assertFails(setDoc(ref, { profile: { gender: '여성', birthYear: 2000 } }, { merge: true }));
+  await assertFails(setDoc(ref, { consents: { terms: { version: '2026-12-01', agreedAt: '어제' } } }, { merge: true }));
+  await assertFails(setDoc(ref, { consents: { marketing: agree } }, { merge: true }));
+  await assertFails(setDoc(ref, { taste: { emotions: Array(10).fill('행복해요') } }, { merge: true }));
+  await assertFails(setDoc(ref, { nickname: '가'.repeat(13) }, { merge: true }));
+  await assertFails(setDoc(ref, { signupStep: 10 }, { merge: true }));
 });
 
 test('남의 users 문서는 읽지도 쓰지도 못한다', async () => {

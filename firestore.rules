@@ -1,7 +1,9 @@
 rules_version = '2';
 
 // 개굴책방 Firestore 보안 규칙
-// - users/{uid}와 그 아래 books·bookNotes·savedQuotes는 본인만 읽고 쓴다
+// - users/{uid}와 그 아래 books·bookNotes·savedQuotes는 본인만 읽고 쓴다.
+//   users/{uid} 문서는 가입 정보 형식(consents·taste·profile·nickname·signupStep)을
+//   검사한다. 성별·연령대는 정해진 선택지나 null만 받는다
 // - users/{uid}/dailyEntries(하루 카드)·bookCards(책 카드)는 서버가 만들고, 본인은
 //   읽기·지우기와 편집 필드 고치기만 한다(하루 카드: highlights·style·body·oneLine,
 //   책 카드: highlights·style·sectionVisibility). 책 카드 이전 판(versions)은 읽기만
@@ -23,8 +25,44 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // 가입 정보 형식(12단계). 선택지는 lib/features/auth/signup_taste.dart와 같다
+    function validAgreement(a) {
+      return a is map && a.keys().hasOnly(['version', 'agreedAt'])
+        && a.version is string && a.version.size() <= 20 && a.agreedAt is timestamp;
+    }
+    function validConsents(c) {
+      return c is map && c.keys().hasOnly(['terms', 'privacy', 'age14', 'research'])
+        && (!('terms' in c) || validAgreement(c.terms))
+        && (!('privacy' in c) || validAgreement(c.privacy))
+        && (!('age14' in c) || validAgreement(c.age14))
+        && (!('research' in c) || (c.research is map
+          && c.research.keys().hasOnly(['agreed', 'version', 'at'])
+          && c.research.agreed is bool && c.research.version is string
+          && c.research.version.size() <= 20 && c.research.at is timestamp));
+    }
+    function validTaste(t) {
+      return t is map && t.keys().hasOnly(['emotions', 'interests', 'summary'])
+        && (!('emotions' in t) || (t.emotions is list && t.emotions.size() <= 9))
+        && (!('interests' in t) || (t.interests is list && t.interests.size() <= 12))
+        && (!('summary' in t) || (t.summary is string && t.summary.size() <= 200));
+    }
+    function validProfile(p) {
+      return p is map && p.keys().hasOnly(['gender', 'ageBand'])
+        && (!('gender' in p) || p.gender == null || p.gender in ['남성', '여성', '선택 안 함'])
+        && (!('ageBand' in p) || p.ageBand == null
+          || p.ageBand in ['10대', '20대', '30대', '40대', '50대', '60대 이상', '선택 안 함']);
+    }
+    function validUser(d) {
+      return (!('nickname' in d) || (d.nickname is string && d.nickname.size() <= 12))
+        && (!('consents' in d) || validConsents(d.consents))
+        && (!('taste' in d) || validTaste(d.taste))
+        && (!('profile' in d) || validProfile(d.profile))
+        && (!('signupStep' in d) || (d.signupStep is int && d.signupStep >= 1 && d.signupStep <= 9));
+    }
+
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validUser(request.resource.data);
 
       // 앱이 직접 쓰는 하위 모음: 본인만 읽고 쓴다
       match /books/{document=**} {

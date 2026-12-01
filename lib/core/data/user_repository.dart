@@ -4,9 +4,9 @@ import 'firestore_paths.dart';
 /// 작성: 2026-11-29 16:20 · 박건준
 /// 클래스: UserRepository
 /// 목적: 사용자 문서(`users/{uid}`)를 읽고 쓴다. 이 문서에는 가입 정보
-///       (`nickname`·`topics`·`genres`·`completed`·`createdAt`·`updatedAt`,
-///       `SignupPreferenceStore`가 쓴다)와 프로필 사진(`avatarBase64`·
-///       `avatarUpdatedAt`)이 함께 있다.
+///       (`consents`·`nickname`·`taste`·`profile`·`signupStep`·
+///       `signupCompletedAt`·`createdAt`·`updatedAt`, `SignupStore`가
+///       쓴다)와 프로필 사진(`avatarBase64`·`avatarUpdatedAt`)이 함께 있다.
 /// 근거: 기획 — 04단계 경로 이전 표 "`readingProfiles/{uid}` → `users/{uid}`의
 ///       필드". 두 문서의 필드 이름은 겹치지 않아 묶음 없이 그대로 합쳤다
 class UserRepository {
