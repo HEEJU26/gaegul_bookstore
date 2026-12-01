@@ -35,8 +35,9 @@ lib/
   features/
     auth/               Google·카카오 로그인(social_auth), 가입 9단계(signup_flow, 저장 signup_store,
                         선택지·규칙 문장 signup_taste), 회원탈퇴(account_deletion: 서버 deleteAccount 호출)
-    home/               홈(reading_hub: 홈·기록 보관소 탭과 책 상세), "오늘은 어떤 이야기를 할까?"
-                        시트·대기 화면(story_start_sheet), 추천 카드, 첫 책 안내
+    home/               홈(reading_hub: 홈·기록 보관소 탭 구독과 책 상세, home_dashboard: 홈 화면·지금
+                        읽는 책 카드), "오늘은 어떤 이야기를 할까?" 시트·대기 화면(story_start_sheet),
+                        도서 추천 카드·시트(home_recommendation_cards), 첫 책 안내
     library/            책 검색·등록(library_flow), 카카오 책 API, 책장 저장소
     conversation/       대화 화면(reading_pages의 ConversationWorkspace, conversation_chat, 이전 대화·
                         날짜 구분선 previous_conversation), 앱에 남은 메시지 판단(conversation_turn),
@@ -44,11 +45,13 @@ lib/
     story/              이야기 카드: 하루 카드(daily_card_page, daily_entry_repository), 책 카드
                         (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
                         (story_drafting_scene), 카드 그림·편집·하이라이트·이미지 내보내기
-    archive/            기록 보관소 대시보드·이야기 읽기
+    archive/            기록 보관소 대시보드(바깥 스크롤 하나, 표지·책등 보기)·이야기 읽기, 최근 읽은 책
+                        기준(archive_records: archiveSortRecentRead, 홈 내 책장과 같이 쓴다)
     recommendation/     취향 저격(book_recommendation_page: 화면·추천 이유 시트, recommendation_api: 서버
                         recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기)
     recipe/             AI 도서 레시피(recipe_page: 칩 선택 → 만드는 중 단계 → 결과)
-    calendar/           달력 탭(calendar_page: 월 보기·표지·완독일, 날짜별 하루 카드 넘겨 보기)
+    calendar/           독서일지 탭(calendar_page: 달력 월 보기·표지·완독일, 날짜별 하루 카드 넘겨 보기.
+                        코드 이름은 calendar)
     profile/            마이페이지·프로필 수정·친밀도
 test/                   lib/와 같은 구조
 tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
@@ -95,6 +98,7 @@ assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는�
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
 - Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`, `RecommendationRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다. 회원탈퇴는 서버 `deleteAccount`만 한다(앱은 `users/{uid}` 문서·세션·추천 이력을 지우지 못한다).
 - `lib/` 안에서는 상대 경로 import를 쓴다.
+- 화면 높이(키보드)에 따라 감싸는 위젯을 바꾸지 않는다(`maxHeight >= minimum ? content : SingleChildScrollView(...)` 꼴 금지). 바뀌면 입력칸이 새로 만들어져 키보드가 닫힌다(12c). 스크롤은 바깥 하나로 두고 높이에 따라 내용만 줄인다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
 ## 실행·검사 명령
@@ -216,9 +220,9 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - 완독 흐름: 책 상세 '다 읽었어'(또는 시작 시트의 '다 읽었어') → 완독 화면(함께한 날·나의 이야기 수·처음의 나와 지금의 나) → '다 읽은 이야기 나누기'(`startSession` completion) → 책 카드. 하루 카드가 없으면 바로 마무리 대화로 간다
 - 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_card.ts --out <결과.json>"`(ADC 필요, Firestore는 에뮬레이터만)
 
-### 달력 탭
+### 독서일지 탭(달력)
 
-`lib/features/calendar/calendar_page.dart`. 피그마에 없어 디자인 기초(`core/design`) 값으로 만들었다(디자인·에셋 교체 TODO).
+`lib/features/calendar/calendar_page.dart`. 12c에서 탭 이름을 "독서일지"로 바꿨다(코드 이름 `AppTab.calendar`는 그대로). 피그마에 없어 디자인 기초(`core/design`) 값으로 만들었다(디자인·에셋 교체 TODO).
 
 - 데이터: 그 달 하루 카드(`DailyEntryRepository.forMonth`: `status == ready` + `date` 범위. 복합 인덱스 `dailyEntries(status, date)`)와 서재 책(표지 `cover`, 완독일 `completedAt`을 한국 날짜로)
 - 월 보기(일요일 시작): 기록한 날 첫 표지와 "+N", 완독일 깃발, 오늘 표시, 이전·다음 달. 날짜를 누르면 그날 하루 카드를 좌우로 넘겨 본다(여러 장이면 페이지 점) → 카드를 누르면 나의 이야기(`DailyCardPage`)
