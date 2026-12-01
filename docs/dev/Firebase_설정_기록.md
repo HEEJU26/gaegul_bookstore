@@ -28,7 +28,10 @@
 | 무료 체험 | Google Cloud 크레딧 약 ₩402,977, 90일 |
 | 카카오 앱 | Kakao Developers 앱 ID `1669547`, 이름 "개굴책방", 회사 westone, 카테고리 도서/참고자료 |
 | 카카오 네이티브 앱 키 | Android 패키지·iOS 번들 ID `kr.westone.gaegulbook` 등록 |
-| 카카오 로그인 | 사용 ON, OpenID Connect OFF(12단계에서 방식 결정) |
+| 카카오 로그인 | 사용 ON, OpenID Connect OFF. 12단계 방식: 앱 SDK 로그인 → 서버 `kakaoSignIn`이 토큰 확인 → Firebase 커스텀 토큰(uid `kakao:{회원번호}`) |
+| 카카오 동의항목 | 받지 않는다(닉네임·성별·연령대는 가입 화면에서 직접) |
+| 카카오 연결 끊기 알림(웹훅) | `https://asia-northeast3-gaegulbook-app.cloudfunctions.net/kakaoUnlinkWebhook` (12단계 배포. Kakao Developers 등록은 사람 할 일) |
+| 카카오 어드민 키 | Secret Manager `KAKAO_ADMIN_KEY`(12단계, 값은 적지 않는다) |
 
 - 키 값은 이 문서에 적지 않는다. Kakao Developers → 앱 → 플랫폼 키에서 확인한다. REST API 키는 05단계에서 서버 Secret Manager에만 넣는다(앱에 넣지 않음).
 - 기존 학생팀 카카오 키는 이제 쓰지 않는다. git 기록에 남은 옛 키는 학생팀 앱에서 폐기 요청.
@@ -41,7 +44,8 @@
 ## 4. 04단계 이후(앱 쪽)에서 이어서 할 일
 
 - 카카오 **키 해시**(디버그·릴리스) 등록 — PC의 keystore에서 뽑아 Kakao Developers 네이티브 앱 키에 추가.
-- 카카오 로그인 동의항목·연결 해제 웹훅 설정 — 12단계(웹훅 URL은 Functions 배포 후).
+- 카카오 로그인 동의항목·연결 해제 웹훅 설정 — 12단계 보고서 5장(웹훅 URL은 위 표).
+- 커스텀 토큰 서명 권한: 함수 서비스 계정 `27909293589-compute@developer.gserviceaccount.com`에 자기 자신에 대한 `roles/iam.serviceAccountTokenCreator` — 12단계 보고서 5장.
 - AI Logic "인증된 사용자 모드" 적용 검토 — 로그인 전에 AI를 부르는 화면이 없을 때 켠다.
 - Gemini 유료 등급이 필요해지면 Google AI Studio에서 결제 설정 확인.
 

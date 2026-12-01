@@ -33,7 +33,8 @@ lib/
                         (app_shapes), 테마(app_theme), 이야기 카드 보기 설정·배경 색(story_card_style)
     widgets/            공용 위젯(app_artwork, book_cover)
   features/
-    auth/               구글 로그인, 가입 절차·취향 저장, 가입 때 책 추천, 회원탈퇴
+    auth/               Google·카카오 로그인(social_auth), 가입 9단계(signup_flow, 저장 signup_store,
+                        선택지·규칙 문장 signup_taste), 회원탈퇴(account_deletion: 서버 deleteAccount 호출)
     home/               홈(reading_hub: 홈·기록 보관소 탭과 책 상세), "오늘은 어떤 이야기를 할까?"
                         시트·대기 화면(story_start_sheet), 추천 카드, 첫 책 안내
     library/            책 검색·등록(library_flow), 카카오 책 API, 책장 저장소
@@ -58,6 +59,8 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
   src/core/             공통 안전장치: guarded_call(모든 callable을 감싼다), limits(제한값), params,
                         kill_switch, rate_limit, dedupe, usage, paths(서버 전용 경로), errors
   src/kakao/            카카오 책 검색 프록시(kakaoSearch)
+  src/auth/             계정(callables: kakaoSignIn·deleteAccount·kakaoUnlinkWebhook, account: 계정 삭제
+                        purgeAccount, kakao_api: 카카오 토큰 확인·사용자 정보·연결 끊기)
   src/books/            책 정보 dossier(createDossier 트리거, 대화가 부르는 requestDossier 트리거,
                         국립중앙도서관 서지정보 nl_seoji, prompts/)
   src/chat/             대화(callables: startSession·chatTurn·endSession, session: 한 턴 처리,
@@ -90,7 +93,7 @@ assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는�
 - 패키지 이름은 `gaegulbook`이다. 테스트에서는 `package:gaegulbook/features/...`로 import한다.
 - 앱은 AI를 직접 부르지 않는다(11단계부터 `firebase_ai` 의존성 없음). 대화·카드·추천·레시피 AI는 모두 서버 함수가 부른다.
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
-- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`, `RecommendationRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다(회원탈퇴 때 사용자 문서가 지워지면 서버 `purgeMemory`가 지운다).
+- Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`, `RecommendationRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다. 회원탈퇴는 서버 `deleteAccount`만 한다(앱은 `users/{uid}` 문서·세션·추천 이력을 지우지 못한다).
 - `lib/` 안에서는 상대 경로 import를 쓴다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
@@ -103,7 +106,7 @@ flutter analyze
 flutter test
 ```
 
-`config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다.
+`config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
 ## Firebase
 
@@ -111,13 +114,13 @@ flutter test
 |---|---|
 | 프로젝트 | `gaegulbook-app` (westone 계정, 서울 asia-northeast3) |
 | 앱 | Android·iOS `kr.westone.gaegulbook`, 앱 이름 "개굴책방" |
-| 연결 | Auth(Google), Firestore, App Check, Remote Config, Crashlytics, Analytics(AI Logic은 11단계부터 앱에서 쓰지 않는다) |
+| 연결 | Auth(Google, 카카오는 서버 커스텀 토큰), Firestore, App Check, Remote Config, Crashlytics, Analytics(AI Logic은 11단계부터 앱에서 쓰지 않는다) |
 
 - `firebase` 명령은 westone 계정(`westone251113@gmail.com`)으로 쓴다. 이 저장소에는 `firebase login:use westone251113@gmail.com`으로 기본 계정을 정해 두었고, `flutterfire`는 `--account=westone251113@gmail.com`을 붙인다.
 - `firebase` 명령에는 `--account westone251113@gmail.com`도 붙인다. 디렉터리 기본 계정만으로는 Secret Manager 같은 일부 명령이 다른 계정으로 불려 403이 난 적이 있다.
 - 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app --account westone251113@gmail.com`
 - 서버 함수 배포: `firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com`(predeploy가 빌드와 단위 테스트를 돈다)
-- 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
+- 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `KAKAO_ADMIN_KEY`(카카오 어드민 키. 연결 끊기·연결 해제 웹훅 확인), `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
 - 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델), `AI_MODEL_CHAT`(대화 모델), `AI_MODEL_CRISIS`(위기 판정 모델), `AI_MODEL_CARD`(이야기 카드 모델), `AI_MODEL_RECOMMEND`(추천·레시피 모델). 바꾸면 함수를 다시 배포한다
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
@@ -148,7 +151,7 @@ flutter test
   - 오늘 기록 이어서 하기(`todayResume`): 오늘 같은 책 daily 세션 중 가장 최근 것을 다시 연다(`status: active`, `resumedAt`). 다음 `endSession`이 하루 카드를 갱신한다. 오늘 대화가 없으면 새 세션
   - 다 읽었어: 앱이 책을 다 읽음으로 바꾸고 완독 화면으로 간다(서버 호출 없음)
 - 대화 화면: `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
-- 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고, 앱은 읽기와 회원탈퇴 때 지우기만 한다(규칙)
+- 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고 지운다. 앱은 읽기만 한다(규칙)
 - `chatTurn`은 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값)
 - 대화 길이 제한은 없다. 이야기 만들기 제안은 실제 감상 5개부터(`RECOMMENDED_TURNS`)
 - 스포일러(10단계, 책갈피 삭제 뒤): 다 읽기 전(책 문서 `status`가 completed가 아니고 `completedAt`도 없음)에는 줄거리 구간·결말·책 전체 요약을 주지 않고 `intro`·주제·분위기·로어북 인물만 준다. 결말·뒷내용을 물으면 "다 읽고 나서 같이 이야기하자"로 답하고, 선택지에도 뒷내용을 넣지 않는다. 다 읽은 뒤와 마무리 대화(completion)는 요약·구간 전부·결말까지 준다
@@ -162,14 +165,15 @@ flutter test
 
 서버 callable `recommend`(`functions/src/recommend/`)만 추천을 만든다. 앱은 `recommendation_api.dart`(`RecommendationApi`)로 부른다.
 
-- 입력: `mode`(taste·recipe. signup은 12단계 자리), taste는 `baseBookId`(서재 책 문서 id) 또는 `base`(검색으로 고른 책의 제목·저자·ISBN)와 `tab`(sameAuthor·similar), recipe는 `chips`(recentBookIds·kinds·moods·reasons·length), 공통 `excludeKeys`("다른 책 추천받기" 때 이번 화면에서 본 책 키)
+- 입력: `mode`(taste·recipe·signup), taste는 `baseBookId`(서재 책 문서 id) 또는 `base`(검색으로 고른 책의 제목·저자·ISBN)와 `tab`(sameAuthor·similar), recipe는 `chips`(recentBookIds·kinds·moods·reasons·length), signup은 `signup`(emotions·interests), 공통 `excludeKeys`("다른 책 추천받기" 때 이번 화면에서 본 책 키)
+- 가입 추천(signup): 가입 때 고른 요즘 감정·관심 분야로 성향 문장(`summary`)과 3권. 흐름은 비슷한 장르와 같고(AI 5~8권 → 카카오 검증 → 거르기 → 모자라면 한 번 더) dossier 보완은 없다. 성향 문장이 "당신은 '…마음'을 가지고 있어요" 꼴이 아니면 규칙 문장(`ruleSummary`, 앱 `signup_taste.dart`와 같은 규칙)을 쓴다. 성별·연령대는 읽지 않는다
 - 같은 작가 탭: AI 없이 카카오 저자 검색(인물). 저자가 정확히 같은 책만, 판본·거를 책 제외, 최대 8권
-- 비슷한 장르 탭·레시피: AI 5~8권 제안(입력: 기준 책 제목·저자 + dossier `intro`·주제·분위기, 가입 취향, 칩, 제외 목록) → 카카오 제목 검색으로 병렬 검증(제목·저자 일치, ISBN-13, 판본은 제목 정확히 같은 것 → 표지 → 짧은 제목, 특별판·묶음·오디오북·전자책 제외. 못 찾으면 버린다) → 거르기(책장·"이 책 말고"·이번 화면에서 본 책·같은 작품 판본, 비슷한 장르 탭은 기준 책 작가도) → 3권 미만이면 앞 제안을 제외에 넣어 한 번 더 → dossier 벡터 검색 보완(기준 책·레시피 첫 최근 책의 dossier 임베딩, ready·high·medium, 유사도 임계값 이상, 최대 2권, 이유는 AI가 그 dossier 값으로 쓴다)
-- 이력 `users/{uid}/recommendations/{requestId}`: `mode`, `input`(기준 책 id·탭·칩), `base`(제목·저자), `results[{bookKey, title, author, reason, source(ai·knn·author), seenBefore}]`, `reactions`, `note`, `status`, `createdAt`. 서버가 쓰고 카카오 응답은 저장하지 않는다. 최근 30일 이력에 있던 책은 `seenBefore`("전에 추천했던 책")
+- 비슷한 장르 탭·레시피: AI 5~8권 제안(입력: 기준 책 제목·저자 + dossier `intro`·주제·분위기, 가입 취향 `taste.emotions`·`interests`, 칩, 제외 목록) → 카카오 제목 검색으로 병렬 검증(제목·저자 일치, ISBN-13, 판본은 제목 정확히 같은 것 → 표지 → 짧은 제목, 특별판·묶음·오디오북·전자책 제외. 못 찾으면 버린다) → 거르기(책장·"이 책 말고"·이번 화면에서 본 책·같은 작품 판본, 비슷한 장르 탭은 기준 책 작가도) → 3권 미만이면 앞 제안을 제외에 넣어 한 번 더 → dossier 벡터 검색 보완(기준 책·레시피 첫 최근 책의 dossier 임베딩, ready·high·medium, 유사도 임계값 이상, 최대 2권, 이유는 AI가 그 dossier 값으로 쓴다)
+- 이력 `users/{uid}/recommendations/{requestId}`: `mode`, `input`(기준 책 id·탭·칩), `base`(제목·저자), `results[{bookKey, title, author, reason, source(ai·knn·author), seenBefore}]`, `reactions`, `note`, `summary`(가입 추천), `status`, `createdAt`. 서버가 쓰고 카카오 응답은 저장하지 않는다. 최근 30일 이력에 있던 책은 `seenBefore`("전에 추천했던 책")
 - 중복 요청: `guardedCall`의 결과 보관(`requests`) 대신 이력 문서로 처리한다(같은 requestId면 AI 없이 이력의 ISBN으로 카카오 표시 값만 다시 찾는다. 결과에 카카오 값이 있어 `requests`에 저장하지 않으려고)
 - 반응: 앱이 이력의 `reactions.{bookKey}`(saved·alreadyRead·notThis)만 고친다(규칙). "이 책 말고"는 `users/{uid}/recommendationBlocks/{ISBN}`(제목·저자·만든 시각)에도 남겨 다음 추천에서 뺀다. 시트 버튼: 서재에 담기(등록) / 이미 읽었어요("다 읽은 책으로 등록할까?" → 등록 + 다 읽음) / 이 책 말고
 - 조정값: `functions/src/recommend/config.ts`(AI 권수, 재요청 기준 3권, 카카오 시간 제한 8초, dossier 보완 최대 2권·유사도 0.8, 재노출 30일, 같은 작가 3쪽·8권). 바꾸면 `scripts/try_recommend.ts`로 다시 확인한다
-- 실제 확인: `functions` 폴더에서 카카오 키를 환경 변수로만 넣고(`KAKAO_REST_API_KEY="$(firebase functions:secrets:access KAKAO_REST_API_KEY --project gaegulbook-app --account westone251113@gmail.com)"`, 출력하지 않는다) `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_recommend.ts --out <결과.json>"`(ADC 필요, dossier 7권을 실제로 만든다)
+- 실제 확인: `functions` 폴더에서 카카오 키를 환경 변수로만 넣고(`KAKAO_REST_API_KEY="$(firebase functions:secrets:access KAKAO_REST_API_KEY --project gaegulbook-app --account westone251113@gmail.com)"`, 출력하지 않는다) `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_recommend.ts --out <결과.json>"`(ADC 필요, dossier 7권을 실제로 만든다). 가입 추천만 보려면 `--signup`(감정·관심 분야 3조합, dossier 없음)
 - 로그에는 제목·칩 원문 없이 개수·단계·시간·토큰만 남긴다
 
 ### 이야기 카드(하루 카드·책 카드)
@@ -195,7 +199,7 @@ flutter test
 - 삭제 관계(서버 트리거)
   - 하루 카드를 지우면 그 카드의 세션·메시지·기억 청크를 지운다(`indexMemoryDaily`). 앱 확인 문구에 "이날 개굴이와 나눈 대화도 함께 지워져"가 있다
   - 책 카드를 지우면 이전 판(`versions`)과 청크를 지운다(`indexMemoryBookCard`). 하루 카드는 남는다
-  - 책장에서 책을 빼도 카드·대화는 남는다. 회원탈퇴는 앱이 사용자 모음을 지우고 서버 `purgeMemory`가 기억과 책 카드 이전 판을 지운다
+  - 책장에서 책을 빼도 카드·대화는 남는다. 회원탈퇴는 서버 `deleteAccount`가 사용자 아래 전부를 지운다(아래 "계정")
 - 완독 흐름: 책 상세 '다 읽었어'(또는 시작 시트의 '다 읽었어') → 완독 화면(함께한 날·나의 이야기 수·처음의 나와 지금의 나) → '다 읽은 이야기 나누기'(`startSession` completion) → 책 카드. 하루 카드가 없으면 바로 마무리 대화로 간다
 - 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_card.ts --out <결과.json>"`(ADC 필요, Firestore는 에뮬레이터만)
 
@@ -223,7 +227,19 @@ flutter test
   - 본인 기록만 쓴다. 검색은 늘 `users/{uid}/memoryChunks` 안에서만 하고 `collectionGroup`을 쓰지 않는다(단위 테스트로 막는다)
   - 위기 세션은 색인하지 않는다
   - 로그에 청크 원문·질의문을 남기지 않는다(개수·점수·시간만)
-  - 앱은 기억 데이터를 읽지도 쓰지도 못한다(규칙). 회원탈퇴는 서버 `purgeMemory`가 지운다
+  - 앱은 기억 데이터를 읽지도 쓰지도 못한다(규칙). 회원탈퇴는 서버(`deleteAccount`, 사용자 문서가 지워지면 `purgeMemory`도)가 지운다
+
+### 계정(로그인·가입·탈퇴)
+
+로그인은 Google·카카오 두 가지다(Apple은 만들지 않았다. iOS 출시 전 심사 지침 4.8 대응을 다시 정한다).
+
+- 카카오 로그인: 앱 `kakao_flutter_sdk_user`(카카오톡이 있으면 카카오톡, 없거나 실패하면 카카오계정) → 서버 `kakaoSignIn`(로그인 전 함수라 `guardedCall` 대신 App Check 설정·IP별 1분 10회·토큰 형식 검사) → 카카오 `/v1/user/access_token_info`로 앱 id 1669547 확인 → `/v2/user/me` 회원번호 → Firebase 사용자 `kakao:{회원번호}`가 없으면 만들고 커스텀 토큰 → 앱 `signInWithCustomToken`. 카카오 동의항목은 받지 않는다. 커스텀 토큰은 함수 서비스 계정에 `roles/iam.serviceAccountTokenCreator`가 있어야 만든다
+- 가입 9단계(`users/{uid}`, 단계마다 저장, `signupStep`으로 이어서): 1 시작 → 2 약관(필수 3개 `consents.terms/privacy/age14 = {version, agreedAt}`) → 3 연구 보관(선택, 기본 꺼짐, `consents.research = {agreed, version, at}`) → 4 닉네임(2~12자) → 5 요즘 감정(`taste.emotions`) → 6 관심 분야(`taste.interests`, 각 최대 3개) → 7 성별·연령대(선택·건너뛰기, `profile.gender`·`ageBand`, 건너뛰면 null) → 8 취향 결과(`recommend(signup)`, `taste.summary`, 실패하면 규칙 문장과 "나중에 홈에서 추천받기") → 9 첫 책 꽂기(`signupCompletedAt`)
+- `SignupGate`: 필수 동의(지금 버전)·닉네임·`signupCompletedAt`이 모두 있어야 앱으로 간다. 약관 버전은 `signup_store.dart`의 `consentVersions`. 바꾸면 가입을 마친 사용자도 약관 화면만 다시 본다. 정책 문서 URL은 14단계(지금은 앱 안 임시 안내)
+- 성별·연령대는 통계·추천 참고용이다. 대화·카드·추천 AI 입력에 넣지 않는다(서버 테스트로 확인)
+- 규칙: `users/{uid}` 문서는 가입 정보 형식(동의 모양, 취향 개수, 성별·연령대 선택지)을 검사하고, 앱은 지우지 못한다
+- 회원탈퇴 `deleteAccount`(callable): 로그인 5분 이내(`auth_time`)가 아니면 `failed-precondition` → 앱이 로그인 방식별로 다시 확인(Google 재인증, 카카오는 같은 uid로 다시 로그인)하고 한 번 더 부른다 → `users/{uid}` 전체(`recursiveDelete`)·`rateLimits/{uid}`·`requests/{uid}_*` → 카카오 사용자면 어드민 키로 연결 끊기(실패해도 진행) → Auth 사용자 삭제. 공용 `bookDossiers`는 남긴다. 연구 보관 데이터(14)가 생기면 `functions/src/auth/account.ts`의 `purgeAccount`에서 함께 처리한다
+- 카카오 연결 해제 웹훅 `kakaoUnlinkWebhook`(HTTPS, `https://asia-northeast3-gaegulbook-app.cloudfunctions.net/kakaoUnlinkWebhook`): `Authorization: KakaoAK {어드민 키}`가 맞고 `app_id`가 1669547이면 `kakao:{user_id}` 계정을 같은 방법으로 지운다(연결 끊기는 부르지 않는다). 틀리면 401
 
 ### 위기 대응
 

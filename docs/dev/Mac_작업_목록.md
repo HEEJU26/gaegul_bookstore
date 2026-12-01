@@ -20,9 +20,9 @@
 | 5 | 04 보고서 6-2 | iOS 디버그 실행 → Xcode 콘솔의 App Check 디버그 토큰을 Firebase 콘솔에 등록 | [ ] |
 | 6 | 04 보고서 6-2 | Firebase App Check에 iOS App Attest·DeviceCheck 등록(Apple 팀 ID 필요) | [ ] |
 | 7 | 09 보고서 6-1 | 이야기 카드 "이미지로 저장" → 사진 권한 창 문구(`Info.plist`의 `NSPhotoLibraryAddUsageDescription`·`NSPhotoLibraryUsageDescription`, 넣어 둠) 확인, 사진첩 "개굴책방" 앨범에 저장되는지 확인 | [ ] |
+| 8 | 12 보고서 5-3 | 카카오 로그인 iOS 확인: `ios/Flutter/Kakao.xcconfig`(저장소 밖, gitignore)에 `KAKAO_NATIVE_APP_KEY=<네이티브 앱 키>` 작성 → `Info.plist`의 URL 스킴 `kakao$(KAKAO_NATIVE_APP_KEY)`와 `LSApplicationQueriesSchemes`(kakaokompassauth·kakaolink·kakaoplus, 넣어 둠) 확인 → 기기에서 카카오톡·카카오계정 로그인, 탈퇴 재확인(카카오 다시 로그인) | [ ] |
 
 ## 나중 단계에서 추가될 예정
 
-- 12: Apple 로그인(Sign in with Apple capability, Firebase Apple 제공업체 설정)
-- 12: 카카오 로그인 iOS 설정(URL 스킴 `kakao{네이티브 앱 키}`, `LSApplicationQueriesSchemes`)
+- iOS 출시 전 Apple 로그인 필요 여부 결정(App Store 심사 지침 4.8: 제3자 로그인을 쓰면 개인정보 보호형 로그인 선택지가 필요할 수 있다. 12단계에서는 만들지 않았다)
 - 15: 배포 인증서·프로비저닝 프로필, App Store Connect 앱 등록, TestFlight 업로드
