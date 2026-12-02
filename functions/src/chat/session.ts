@@ -473,7 +473,7 @@ const FORMAT_HINTS: Record<string, string> = {
 
 /**
  * 작성: 2026-11-30 19:16 · 박건준
- * 수정: 2026-12-02 08:37 · 박건준
+ * 수정: 2026-12-02 08:57 · 박건준
  * 함수: chatTurn
  * 목적: 대화 한 턴을 처리한다.
  *       1. 세션·메시지를 읽고 입력을 검사한다(선택지는 마지막 개굴이 답의 것)
@@ -617,7 +617,7 @@ export async function chatTurn(uid: string,
       `kind/reply/quote/choices/perspective/questionType${plan.connectionAllowed ? '/memoryId/memoryQuote' : ''} JSON.`, schema);
     tokens += retry.usage.totalTokens;
     try {
-      parsed = parseReply(retry.text, all, options);
+      parsed = parseReply(retry.text, all, { ...options, lenient: true });
     } catch (again) {
       if (again instanceof ReplyFormatError) {
         logger.warn('대화 답 형식 오류 두 번', { reason: again.message });

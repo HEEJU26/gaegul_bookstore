@@ -545,14 +545,15 @@ function distance(a: string, b: string): number {
 
 /**
  * 작성: 2026-11-30 19:06 · 박건준
- * 수정: 2026-12-02 08:37 · 박건준
+ * 수정: 2026-12-02 08:57 · 박건준
  * 함수: parseReply
  * 목적: AI 답(JSON)을 검사해 저장할 개굴이 답으로 만든다. 기존 앱의
  *       `parseConversationReply` 규칙을 옮겼다.
  *       - 답 종류(12d): explain(설명)은 2,500자 이하·물음표 두 개 이하·문단
  *         유지, talk(감상)는 1~5문장·600자 이하·물음표 하나 이하(입버릇은
  *         세지 않는다). 설명을 원했는데(`wantExplain`) 300자 미만 talk면
- *         다시 요청한다
+ *         다시 요청한다. 다시 요청한 답(`lenient`)은 talk 7문장·물음표 둘까지
+ *         받는다(평가에서 두 번 다 5문장을 넘겨 턴이 실패한 일이 있었다)
  *         마크다운 없음, 직전 두 답의 질문 반복 없음, 직전 두 답의 구절(8자
  *         이상) 되풀이 없음, 사용자 말 그대로 되풀이 없음, 내부 말(자료·규칙
  *         이름) 없음
@@ -578,7 +579,7 @@ function distance(a: string, b: string): number {
  */
 export function parseReply(raw: string, messages: ChatMessage[],
     options: { allowCounterpoint: boolean; suggestStory: boolean; allowedTypes: string[]; memories?: MemoryRef[];
-      wantExplain?: boolean }): ParsedReply {
+      wantExplain?: boolean; lenient?: boolean }): ParsedReply {
   if (raw.length > 30000) throw new ReplyFormatError('너무 김');
   let decoded: unknown;
   try {
@@ -604,7 +605,9 @@ export function parseReply(raw: string, messages: ChatMessage[],
   const body = Object.values(CATCHPHRASES).flat().reduce((acc, phrase) => acc.split(phrase).join(' '), text);
   const sentences = (body.match(/[^.!?。？！\n]+[.!?。？！]*/gu) ?? []).filter((s) => /[가-힣a-zA-Z0-9]/u.test(s)).length;
   if (sentences < 1) throw new ReplyFormatError('문장 수');
-  if (kind === 'talk' && (questions > 1 || sentences > 5)) throw new ReplyFormatError('문장 수');
+  // 다시 요청한 답(lenient)은 감상 답이 조금 길어도(7문장·물음표 둘) 받는다
+  const talkMax = options.lenient ? { questions: 2, sentences: 7 } : { questions: 1, sentences: 5 };
+  if (kind === 'talk' && (questions > talkMax.questions || sentences > talkMax.sentences)) throw new ReplyFormatError('문장 수');
   if (kind === 'explain' && questions > 2) throw new ReplyFormatError('문장 수');
   // 사용자가 설명을 원했는데 짧은 감상 답으로 넘기면 다시 요청한다
   if (options.wantExplain && kind === 'talk' && [...text].length < REPLY_LIMITS.shortExplain) {

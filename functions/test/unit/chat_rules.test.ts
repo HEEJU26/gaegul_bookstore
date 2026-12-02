@@ -313,6 +313,10 @@ describe('설명 차례와 깊이 있는 답(12d)', () => {
     expect(() => parseReply(reply({ kind: 'explain', text: long(2501) }), [user('자세히 설명해 줘')], opts)).toThrow('reply');
     expect(() => parseReply(reply({ kind: 'explain', text: '왜일까? 정말 왜일까? 너는 왜라고 봐?' }), [user('왜야?')], opts))
       .toThrow('문장 수');
+    // 다시 요청한 답은 감상 답 7문장·물음표 둘까지 받는다
+    const six = '하나야. 둘이야. 셋이야. 넷이야. 다섯이야. 그렇지 않아? 너는 어땠어?';
+    expect(() => parseReply(reply({ text: six }), [user('좋았어')], opts)).toThrow('문장 수');
+    expect(() => parseReply(reply({ text: six }), [user('좋았어')], { ...opts, lenient: true })).not.toThrow();
   });
 
   it('설명을 원했는데 300자 미만 감상 답(talk)이면 다시 요청하고, 감상 답은 600자까지 받는다', () => {
