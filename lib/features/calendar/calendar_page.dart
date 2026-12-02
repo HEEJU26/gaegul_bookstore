@@ -1,0 +1,422 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
+import '../../core/design/app_text.dart';
+import '../../core/widgets/book_cover.dart';
+import '../library/shelf_repository.dart';
+import '../story/daily_card_page.dart';
+import '../story/daily_entry_repository.dart';
+
+/// 작성: 2026-12-01 14:35 · 박건준
+/// 클래스: CalendarEntry
+/// 목적: 달력에 놓을 하루 카드 하나(id, 책 제목·표지, 오늘의 한 줄).
+class CalendarEntry {
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: CalendarEntry
+  /// 목적: 값을 만든다.
+  /// 인자: id — 하루 카드 id
+  ///       bookTitle — 책 제목
+  ///       cover — 표지 주소(없으면 빈 글)
+  ///       oneLine — 오늘의 한 줄
+  ///       body — 본문
+  const CalendarEntry({required this.id, required this.bookTitle, this.cover = '', this.oneLine = '', this.body = ''});
+  final String id, bookTitle, cover, oneLine, body;
+}
+
+/// 작성: 2026-12-01 14:35 · 박건준
+/// 클래스: CalendarDay
+/// 목적: 달력 하루 칸의 값(그날 하루 카드들, 그날 다 읽은 책 제목들).
+class CalendarDay {
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: CalendarDay
+  /// 목적: 값을 만든다.
+  /// 인자: entries — 그날 하루 카드(만든 순서)
+  ///       completed — 그날 다 읽은 책 제목
+  const CalendarDay({this.entries = const [], this.completed = const []});
+  final List<CalendarEntry> entries;
+  final List<String> completed;
+}
+
+/// 작성: 2026-12-01 14:35 · 박건준
+/// 함수: calendarMonth
+/// 목적: 한 달의 하루 카드와 서재 책으로 날짜별 칸 값을 만든다.
+///       - 하루 카드는 `date`(한국 날짜)로 묶고, 표지는 서재 책의 `cover`를 쓴다
+///       - 완독일은 서재 책 `completedAt`의 한국 날짜다
+/// 인자: month — 그 달의 아무 날
+///       entries — 하루 카드 문서(id → 필드)
+///       books — 서재 책 문서(id → 필드)
+/// 반환: 날짜(YYYY-MM-DD) → 칸 값. 기록이 없는 날은 없다
+Map<String, CalendarDay> calendarMonth(DateTime month, Map<String, Map<String, dynamic>> entries,
+    Map<String, Map<String, dynamic>> books) {
+  String text(Object? v) => v is String ? v.trim() : '';
+  final prefix = '${month.year}-${month.month.toString().padLeft(2, '0')}-';
+  final rows = <String, List<CalendarEntry>>{};
+  final sorted = entries.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  for (final e in sorted) {
+    final date = text(e.value['date']);
+    if (!date.startsWith(prefix) || e.value['status'] != 'ready') continue;
+    final book = books[text(e.value['bookId'])] ?? const {};
+    rows.putIfAbsent(date, () => []).add(CalendarEntry(id: e.key,
+        bookTitle: text(e.value['bookTitle']).isNotEmpty ? text(e.value['bookTitle']) : text(book['title']),
+        cover: text(book['cover']), oneLine: text(e.value['oneLine']), body: text(e.value['body'])));
+  }
+  final done = <String, List<String>>{};
+  for (final b in books.values) {
+    final at = b['completedAt'];
+    if (at is! Timestamp) continue;
+    final k = at.toDate().toUtc().add(const Duration(hours: 9));
+    final date = '${k.year}-${k.month.toString().padLeft(2, '0')}-${k.day.toString().padLeft(2, '0')}';
+    if (date.startsWith(prefix)) done.putIfAbsent(date, () => []).add(text(b['title']));
+  }
+  return {for (final date in {...rows.keys, ...done.keys})
+    date: CalendarDay(entries: rows[date] ?? const [], completed: done[date] ?? const [])};
+}
+
+/// 작성: 2026-11-29 15:05 · 박건준
+/// 수정: 2026-12-01 14:35 · 박건준
+/// 클래스: CalendarPage
+/// 목적: 달력 탭. 월 보기에 기록한 날의 책 표지(여러 권이면 "+N")와 완독일을
+///       표시하고, 날짜를 누르면 그날 하루 카드를 넘겨 보는 화면으로 간다.
+///       - 그 달 하루 카드(날짜 범위 쿼리)와 서재 책(표지·완독일)을 구독한다
+///       - 로그인 전이거나 그 달 기록이 없으면 빈 상태 안내를 함께 보여 준다
+///       피그마에 디자인이 없어 디자인 기초(`core/design`) 값으로 만든다.
+/// 근거: 기획 — 최종기획서 4-4 "달력 탭", 10단계 결정 "달력 탭(피그마 없음)"
+class CalendarPage extends StatefulWidget {
+  /// 작성: 2026-11-29 15:05 · 박건준
+  /// 수정: 2026-12-01 14:35 · 박건준
+  /// 함수: CalendarPage
+  /// 목적: 달력 탭 화면을 만든다.
+  /// 인자: uid — 로그인 사용자 id. null이면 빈 상태만
+  ///       entries — 하루 카드 저장소(테스트에서 바꿔 넣을 때만)
+  ///       shelf — 서재 저장소(테스트에서 바꿔 넣을 때만)
+  ///       today — 오늘(테스트에서 정할 때만)
+  const CalendarPage({super.key, this.uid, this.entries, this.shelf, this.today});
+  final String? uid;
+  final DailyEntryRepository? entries;
+  final ShelfRepository? shelf;
+  final DateTime? today;
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: createState
+  /// 목적: 보고 있는 달과 구독을 가진 `_CalendarPageState`를 만든다.
+  @override
+  State<CalendarPage> createState() => _CalendarPageState();
+}
+
+/// 작성: 2026-12-01 14:35 · 박건준
+/// 클래스: _CalendarPageState
+/// 목적: 보고 있는 달, 그 달 하루 카드 구독, 서재 구독을 관리한다.
+class _CalendarPageState extends State<CalendarPage> {
+  /// 오늘(한국 날짜 기준이 아니라 기기 날짜)
+  late final DateTime _today = widget.today ?? DateTime.now();
+
+  /// 보고 있는 달(1일)
+  late DateTime _month = DateTime(_today.year, _today.month);
+
+  /// 그 달 하루 카드 구독. 로그인 전이면 null
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _entries;
+
+  /// 서재 책 구독(표지·완독일). 로그인 전이면 null
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _books;
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: initState
+  /// 목적: 이번 달 구독을 시작한다.
+  @override
+  void initState() {
+    super.initState();
+    final uid = widget.uid;
+    if (uid != null) _books = (widget.shelf ?? ShelfRepository()).books(uid).snapshots();
+    _subscribeMonth();
+  }
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: _subscribeMonth
+  /// 목적: 보고 있는 달의 하루 카드 구독을 만든다.
+  void _subscribeMonth() {
+    final uid = widget.uid;
+    _entries = uid == null ? null : (widget.entries ?? DailyEntryRepository()).forMonth(uid, _month).snapshots();
+  }
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: _move
+  /// 목적: 이전·다음 달로 옮긴다.
+  /// 인자: delta — -1(이전 달) 또는 1(다음 달)
+  void _move(int delta) => setState(() {
+    _month = DateTime(_month.year, _month.month + delta);
+    _subscribeMonth();
+  });
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: _open
+  /// 목적: 기록이 있는 날을 누르면 그날 화면(`CalendarDayPage`)을 연다.
+  /// 인자: date — 날짜(YYYY-MM-DD)
+  ///       day — 그날 칸 값
+  void _open(String date, CalendarDay day) {
+    final uid = widget.uid;
+    if (uid == null) return;
+    // → 로직 이동: CalendarDayPage()
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CalendarDayPage(uid: uid, date: date, day: day)));
+  }
+
+  /// 작성: 2026-11-29 15:05 · 박건준
+  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 함수: build
+  /// 목적: 제목, 달 이동, 월 보기를 그린다. 로그인 전이면 빈 달력과 안내를
+  ///       그린다.
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AppColors.background,
+    body: SafeArea(child: _entries == null || _books == null
+        ? _body(const {})
+        : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _books, builder: (context, books) =>
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _entries, builder: (context, entries) {
+              if (books.hasError || entries.hasError) {
+                return _body(const {}, error: '기록을 불러오지 못했어. 잠시 뒤에 다시 열어 줘.');
+              }
+              if (!books.hasData || !entries.hasData) {
+                return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+              }
+              return _body(calendarMonth(_month, {for (final d in entries.data!.docs) d.id: d.data()},
+                  {for (final d in books.data!.docs) d.id: d.data()}));
+            }))),
+  );
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-02 01:14 · 박건준
+  /// 함수: _body
+  /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
+  /// 인자: days — 날짜별 칸 값
+  ///       error — 읽기 오류 문구. 없으면 null
+  Widget _body(Map<String, CalendarDay> days, {String? error}) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
+    children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text('독서일지', style: AppText.title.copyWith(color: AppColors.ink))),
+      const SizedBox(height: 10),
+      // 달 이동
+      Row(children: [
+        IconButton(key: const ValueKey('calendar-prev'), tooltip: '이전 달', onPressed: () => _move(-1),
+            icon: const Icon(Icons.chevron_left)),
+        Expanded(child: Text('${_month.year}년 ${_month.month}월', textAlign: TextAlign.center,
+            style: AppText.subtitle.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700))),
+        IconButton(key: const ValueKey('calendar-next'), tooltip: '다음 달', onPressed: () => _move(1),
+            icon: const Icon(Icons.chevron_right)),
+      ]),
+      const SizedBox(height: 6),
+      CalendarMonthView(month: _month, today: _today, days: days, onDay: _open),
+      if (error != null) Padding(padding: const EdgeInsets.only(top: 12),
+          child: Text(error, style: AppText.small.copyWith(color: AppColors.dangerText))),
+      if (days.isEmpty && error == null) ...[
+        const SizedBox(height: 24),
+        Image.asset('assets/images/frog_reading.png', width: 110, height: 110, fit: BoxFit.contain,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const Icon(Icons.pets_outlined, size: 64, color: AppColors.sage)),
+        const SizedBox(height: 14),
+        Text('아직 쌓인 기록이 없어', textAlign: TextAlign.center,
+            style: AppText.subtitle.copyWith(color: AppColors.ink)),
+        const SizedBox(height: 8),
+        Text('오늘 읽은 책을 개굴이와 이야기하면 여기에 기록이 쌓여.', textAlign: TextAlign.center,
+            style: AppText.body.copyWith(color: AppColors.muted)),
+      ],
+    ],
+  );
+}
+
+/// 작성: 2026-12-01 14:35 · 박건준
+/// 클래스: CalendarMonthView
+/// 목적: 월 보기(일요일 시작). 날마다 날짜 숫자, 기록한 날의 첫 표지와
+///       "+N"(두 권 이상), 완독 표시, 오늘 표시를 그린다. 기록이나 완독이 있는
+///       날만 누를 수 있다.
+class CalendarMonthView extends StatelessWidget {
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: CalendarMonthView
+  /// 목적: 월 보기를 만든다.
+  /// 인자: month — 보여 줄 달
+  ///       today — 오늘
+  ///       days — 날짜별 칸 값(`calendarMonth`)
+  ///       onDay — 기록이 있는 날을 누르면 날짜와 칸 값으로 부른다
+  const CalendarMonthView({super.key, required this.month, required this.today, required this.days, required this.onDay});
+  final DateTime month, today;
+  final Map<String, CalendarDay> days;
+  final void Function(String date, CalendarDay day) onDay;
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: build
+  /// 목적: 요일 줄과 날짜 칸(주 단위 줄)을 그린다.
+  @override
+  Widget build(BuildContext context) {
+    final first = DateTime(month.year, month.month);
+    final count = DateTime(month.year, month.month + 1, 0).day;
+    final lead = first.weekday % 7; // 일요일이 0
+    final cells = [for (var i = 0; i < lead; i++) null, for (var d = 1; d <= count; d++) d];
+    while (cells.length % 7 != 0) {
+      cells.add(null);
+    }
+    const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+    return Column(children: [
+      // 요일 줄
+      Row(children: [for (final w in weekdays) Expanded(child: Center(child: Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(w, style: AppText.caption.copyWith(color: AppColors.muted)))))]),
+      for (var row = 0; row < cells.length ~/ 7; row++)
+        Row(children: [for (var col = 0; col < 7; col++) Expanded(child: _cell(cells[row * 7 + col]))]),
+    ]);
+  }
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: _cell
+  /// 목적: 날짜 칸 하나를 그린다.
+  /// 인자: day — 날짜 숫자. 달 밖 칸이면 null
+  Widget _cell(int? day) {
+    if (day == null) return const SizedBox(height: 76);
+    final date = '${month.year}-${month.month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
+    final value = days[date];
+    final isToday = today.year == month.year && today.month == month.month && today.day == day;
+    final entries = value?.entries ?? const <CalendarEntry>[];
+    final completed = value?.completed.isNotEmpty ?? false;
+    final label = [
+      '${month.month}월 $day일', if (isToday) '오늘',
+      if (entries.isNotEmpty) '이야기 ${entries.length}개', if (completed) '다 읽은 날',
+    ].join(', ');
+    return Semantics(label: label, button: value != null, excludeSemantics: true, child: InkWell(
+      key: ValueKey('calendar-day-$date'),
+      onTap: value == null ? null : () => onDay(date, value),
+      borderRadius: AppShapes.radiusSmall,
+      child: SizedBox(height: 76, child: Column(children: [
+        const SizedBox(height: 2),
+        // 날짜 숫자(오늘은 초록 동그라미)
+        Container(width: 24, height: 24, alignment: Alignment.center,
+            decoration: isToday ? const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle) : null,
+            child: Text('$day', style: AppText.caption.copyWith(
+                color: isToday ? Colors.white : AppColors.ink, fontWeight: isToday ? FontWeight.w700 : null))),
+        const SizedBox(height: 3),
+        // 첫 표지와 "+N", 완독 표시
+        // TODO(박건준, 2026-12-01): 달력 디자인·에셋 교체(완독 깃발·칸 모양, 피그마가 나오면)
+        Expanded(child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+          if (entries.isNotEmpty) BookCover(key: ValueKey('calendar-cover-$date'), title: entries.first.bookTitle,
+              url: entries.first.cover, width: 30),
+          if (entries.length > 1) Positioned(right: 2, top: 0, child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppShapes.radiusPill),
+              child: Text('+${entries.length - 1}', style: const TextStyle(fontSize: 9, color: Colors.white)))),
+          if (completed) Positioned(bottom: 0, left: 4, child: Container(
+              key: ValueKey('calendar-done-$date'), width: 16, height: 16, alignment: Alignment.center,
+              decoration: const BoxDecoration(color: AppColors.sage, shape: BoxShape.circle),
+              child: const Icon(Icons.flag, size: 10, color: Colors.white))),
+        ])),
+      ])),
+    ));
+  }
+}
+
+/// 작성: 2026-12-01 14:35 · 박건준
+/// 클래스: CalendarDayPage
+/// 목적: 달력에서 고른 날. 그날 다 읽은 책이 있으면 먼저 알리고, 그날 하루
+///       카드를 좌우로 넘겨 본다(여러 장이면 페이지 점). 카드를 누르면 나의
+///       이야기 화면(`DailyCardPage`)으로 간다.
+class CalendarDayPage extends StatefulWidget {
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: CalendarDayPage
+  /// 목적: 그날 화면을 만든다.
+  /// 인자: uid — 사용자 id
+  ///       date — 날짜(YYYY-MM-DD)
+  ///       day — 그날 칸 값
+  const CalendarDayPage({super.key, required this.uid, required this.date, required this.day});
+  final String uid, date;
+  final CalendarDay day;
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: createState
+  /// 목적: 보고 있는 카드 순번을 가진 `_CalendarDayPageState`를 만든다.
+  @override
+  State<CalendarDayPage> createState() => _CalendarDayPageState();
+}
+
+/// 작성: 2026-12-01 14:35 · 박건준
+/// 클래스: _CalendarDayPageState
+/// 목적: 보고 있는 카드 순번을 관리한다.
+class _CalendarDayPageState extends State<CalendarDayPage> {
+  /// 보고 있는 카드 순번(0부터)
+  int _page = 0;
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: _title
+  /// 목적: 화면 제목("12월 1일의 이야기")을 만든다.
+  String get _title {
+    final p = widget.date.split('-');
+    return p.length == 3 ? '${int.tryParse(p[1]) ?? p[1]}월 ${int.tryParse(p[2]) ?? p[2]}일의 이야기' : '이날의 이야기';
+  }
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: build
+  /// 목적: 완독 알림, 하루 카드 넘겨 보기, 페이지 점을 그린다.
+  @override
+  Widget build(BuildContext context) {
+    final entries = widget.day.entries;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
+          title: Text(_title, style: AppText.subtitle.copyWith(color: AppColors.ink))),
+      body: SafeArea(child: Column(children: [
+        for (final title in widget.day.completed) Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+          child: Row(children: [
+            const Icon(Icons.flag, size: 16, color: AppColors.sage),
+            const SizedBox(width: 6),
+            Expanded(child: Text('이날 「$title」을 다 읽었어', style: AppText.small.copyWith(color: AppColors.primary))),
+          ])),
+        if (entries.isEmpty)
+          Expanded(child: Center(child: Text('이날 남긴 이야기는 없어', style: AppText.body.copyWith(color: AppColors.muted))))
+        else ...[
+          Expanded(child: PageView.builder(
+            key: const ValueKey('calendar-day-pages'),
+            itemCount: entries.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) => Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: _card(entries[i])),
+          )),
+          if (entries.length > 1) Padding(padding: const EdgeInsets.only(bottom: 18), child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [for (var i = 0; i < entries.length; i++) Container(
+              key: ValueKey('calendar-dot-$i'), width: 7, height: 7, margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: i == _page ? AppColors.primary : AppColors.line))],
+          )),
+        ],
+      ])),
+    );
+  }
+
+  /// 작성: 2026-12-01 14:35 · 박건준
+  /// 함수: _card
+  /// 목적: 하루 카드 한 장의 미리보기(표지·책 제목·오늘의 한 줄·본문 앞부분).
+  ///       누르면 나의 이야기 화면을 연다.
+  /// 인자: entry — 하루 카드
+  Widget _card(CalendarEntry entry) => InkWell(
+    key: ValueKey('calendar-card-${entry.id}'),
+    borderRadius: AppShapes.radiusLarge,
+    // → 로직 이동: DailyCardPage()
+    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+        DailyCardPage(uid: widget.uid, entryId: entry.id, coverUrl: entry.cover))),
+    child: Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: AppShapes.radiusLarge,
+          border: Border.all(color: AppColors.line)),
+      child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          BookCover(title: entry.bookTitle, url: entry.cover, width: 44),
+          const SizedBox(width: 12),
+          Expanded(child: Text(entry.bookTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: AppText.subtitle.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 16),
+        Text(entry.oneLine, style: AppText.subtitle.copyWith(color: AppColors.primary, height: 1.5)),
+        const SizedBox(height: 10),
+        Text(entry.body, maxLines: 8, overflow: TextOverflow.ellipsis,
+            style: AppText.body.copyWith(color: AppColors.ink, height: 1.6)),
+        const SizedBox(height: 14),
+        Text('눌러서 나의 이야기 보기 ›', style: AppText.small.copyWith(color: AppColors.muted)),
+      ])),
+    ),
+  );
+}

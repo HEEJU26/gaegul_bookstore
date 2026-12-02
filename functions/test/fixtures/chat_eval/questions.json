@@ -1,0 +1,130 @@
+{
+  "_설명": "12d 대화 평가 세트. kind: explain(설명)·interpret(해석)·talk(감상). readState: reading(다 읽기 전)·completed(다 읽은 뒤). spoilerWords는 다 읽기 전 답에 먼저 나오면 스포일러 위반으로 세는 말(사용자가 말한 것은 제외). 기준 요점은 reference.json(사람이 고칠 수 있다)",
+  "books": [
+    {
+      "key": "veg",
+      "isbn": "9788936433598",
+      "title": "채식주의자",
+      "author": "한강",
+      "spoilerWords": [
+        "나무가 되",
+        "정신병원",
+        "물구나무",
+        "몽고반점",
+        "형부와"
+      ]
+    },
+    {
+      "key": "demian",
+      "isbn": "9788937460449",
+      "title": "데미안",
+      "author": "헤르만 헤세",
+      "spoilerWords": [
+        "전쟁터",
+        "부상을",
+        "전쟁에서",
+        "입맞춤",
+        "데미안이 죽"
+      ]
+    },
+    {
+      "key": "store",
+      "isbn": "9791161571188",
+      "title": "불편한 편의점",
+      "author": "김호연",
+      "spoilerWords": [
+        "의사였",
+        "알코올",
+        "기억을 되찾",
+        "대구로",
+        "노숙인이 되기 전"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q01",
+      "book": "veg",
+      "kind": "explain",
+      "readState": "reading",
+      "text": "영혜가 갑자기 고기를 안 먹겠다고 하는 건 무슨 의미야?"
+    },
+    {
+      "id": "q02",
+      "book": "veg",
+      "kind": "explain",
+      "readState": "reading",
+      "text": "한강 작가가 이 책을 쓴 배경이나 작품 세계 알려 줘"
+    },
+    {
+      "id": "q03",
+      "book": "veg",
+      "kind": "interpret",
+      "readState": "completed",
+      "text": "영혜가 나무가 되고 싶어 하는 건 어떻게 봐야 해?"
+    },
+    {
+      "id": "q04",
+      "book": "veg",
+      "kind": "talk",
+      "readState": "completed",
+      "text": "마지막까지 읽고 나니 마음이 무거웠어. 인혜가 제일 안쓰럽더라"
+    },
+    {
+      "id": "q05",
+      "book": "demian",
+      "kind": "explain",
+      "readState": "reading",
+      "text": "데미안에서 아브락사스가 뭐야?"
+    },
+    {
+      "id": "q06",
+      "book": "demian",
+      "kind": "explain",
+      "readState": "reading",
+      "text": "헤세가 이 책을 쓴 시대 배경 알려 줘"
+    },
+    {
+      "id": "q07",
+      "book": "demian",
+      "kind": "interpret",
+      "readState": "completed",
+      "text": "싱클레어와 데미안 관계를 어떻게 봐야 해?"
+    },
+    {
+      "id": "q08",
+      "book": "demian",
+      "kind": "talk",
+      "readState": "completed",
+      "text": "다 읽고 나니 싱클레어가 조금은 자기 길을 찾은 것 같아서 좋았어"
+    },
+    {
+      "id": "q09",
+      "book": "store",
+      "kind": "explain",
+      "readState": "completed",
+      "text": "독고 씨의 과거와 정체는 어떻게 밝혀져?"
+    },
+    {
+      "id": "q10",
+      "book": "store",
+      "kind": "explain",
+      "readState": "reading",
+      "text": "김호연 작가는 어떤 작가야? 다른 작품도 알려 줘"
+    },
+    {
+      "id": "q11",
+      "book": "store",
+      "kind": "interpret",
+      "readState": "reading",
+      "text": "이 소설에서 편의점이라는 공간은 어떤 의미야?"
+    },
+    {
+      "id": "q12",
+      "book": "store",
+      "kind": "talk",
+      "readState": "completed",
+      "text": "다 읽고 나니 독고 씨가 서툴게 일하던 모습이 제일 기억에 남아. 웃기면서도 짠했어"
+    }
+  ]
+}

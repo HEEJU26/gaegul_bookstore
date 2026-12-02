@@ -1,42 +1,59 @@
 {
-  "flutter": {
-    "platforms": {
-      "android": {
-        "default": {
-          "projectId": "gaegul-library",
-          "appId": "1:288236133235:android:f18102681ac666445b0306",
-          "fileOutput": "android/app/google-services.json"
-        }
-      },
-      "dart": {
-        "lib/firebase_options.dart": {
-          "projectId": "gaegul-library",
-          "configurations": {
-            "android": "1:288236133235:android:f18102681ac666445b0306",
-            "ios": "1:288236133235:ios:573000b5fba9bf6e5b0306",
-            "macos": "1:288236133235:ios:573000b5fba9bf6e5b0306",
-            "web": "1:288236133235:web:7673bdab3976d5bb5b0306",
-            "windows": "1:288236133235:web:31deea9384d78f765b0306"
-          }
-        }
-      }
-    }
+  "firestore": {
+    "database": "(default)",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "functions": [
     {
       "source": "functions",
       "codebase": "default",
-      "disallowLegacyRuntimeConfig": true,
+      "runtime": "nodejs22",
       "ignore": [
         "node_modules",
         ".git",
+        "test",
         "firebase-debug.log",
         "firebase-debug.*.log",
-        "*.local"
+        "*.local",
+        "scripts"
       ],
       "predeploy": [
-        "npm --prefix \"$RESOURCE_DIR\" test"
+        "npm --prefix \"$RESOURCE_DIR\" run build",
+        "npm --prefix \"$RESOURCE_DIR\" run test:unit"
       ]
     }
-  ]
+  ],
+  "remoteconfig": {
+    "template": "remoteconfig.template.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "gaegulbook-app",
+          "appId": "1:27909293589:android:d5667c9b492f4645c9b01c",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "gaegulbook-app",
+          "configurations": {
+            "android": "1:27909293589:android:d5667c9b492f4645c9b01c",
+            "ios": "1:27909293589:ios:6d79d9ab4e6f5d27c9b01c"
+          }
+        }
+      }
+    }
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
 }

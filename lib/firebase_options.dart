@@ -17,22 +17,15 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      return web;
+      throw UnsupportedError(
+        'DefaultFirebaseOptions have not been configured for web.',
+      );
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
         return ios;
-      case TargetPlatform.macOS:
-        return macos;
-      case TargetPlatform.windows:
-        return windows;
-      case TargetPlatform.linux:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for linux - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
       default:
         throw UnsupportedError(
           'DefaultFirebaseOptions are not supported for this platform.',
@@ -40,51 +33,21 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBlZGcXrgbSz9RYdquDBeO7JMY7W_bOA64',
-    appId: '1:288236133235:web:7673bdab3976d5bb5b0306',
-    messagingSenderId: '288236133235',
-    projectId: 'gaegul-library',
-    authDomain: 'gaegul-library.firebaseapp.com',
-    storageBucket: 'gaegul-library.firebasestorage.app',
-    measurementId: 'G-78VFJ9RSFP',
-  );
-
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBOrt7KU-a0il2xD_8tfUbwVOZctZ2m3cw',
-    appId: '1:288236133235:android:f18102681ac666445b0306',
-    messagingSenderId: '288236133235',
-    projectId: 'gaegul-library',
-    storageBucket: 'gaegul-library.firebasestorage.app',
+    apiKey: 'AIzaSyA_ISg49TZgj1s2EPyYFPR-vwq9AHoRqHo',
+    appId: '1:27909293589:android:d5667c9b492f4645c9b01c',
+    messagingSenderId: '27909293589',
+    projectId: 'gaegulbook-app',
+    storageBucket: 'gaegulbook-app.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyD874smCVKVLqG0MQJ1CQsWmj0STF2FIow',
-    appId: '1:288236133235:ios:573000b5fba9bf6e5b0306',
-    messagingSenderId: '288236133235',
-    projectId: 'gaegul-library',
-    storageBucket: 'gaegul-library.firebasestorage.app',
-    iosClientId: '288236133235-p698cqjujtinbni2f4ub39kdulk5tns0.apps.googleusercontent.com',
-    iosBundleId: 'com.example.frogbookstore',
-  );
-
-  static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyD874smCVKVLqG0MQJ1CQsWmj0STF2FIow',
-    appId: '1:288236133235:ios:573000b5fba9bf6e5b0306',
-    messagingSenderId: '288236133235',
-    projectId: 'gaegul-library',
-    storageBucket: 'gaegul-library.firebasestorage.app',
-    iosClientId: '288236133235-p698cqjujtinbni2f4ub39kdulk5tns0.apps.googleusercontent.com',
-    iosBundleId: 'com.example.frogbookstore',
-  );
-
-  static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyBlZGcXrgbSz9RYdquDBeO7JMY7W_bOA64',
-    appId: '1:288236133235:web:31deea9384d78f765b0306',
-    messagingSenderId: '288236133235',
-    projectId: 'gaegul-library',
-    authDomain: 'gaegul-library.firebaseapp.com',
-    storageBucket: 'gaegul-library.firebasestorage.app',
-    measurementId: 'G-XJ8N00F6E8',
+    apiKey: 'AIzaSyC-vOVVom33XSGj-m7JUybvkfxHRX9UVBg',
+    appId: '1:27909293589:ios:6d79d9ab4e6f5d27c9b01c',
+    messagingSenderId: '27909293589',
+    projectId: 'gaegulbook-app',
+    storageBucket: 'gaegulbook-app.firebasestorage.app',
+    androidClientId: '27909293589-rv827s4s41blt99a2il3kc2kl1glam37.apps.googleusercontent.com',
+    iosClientId: '27909293589-68ideqpnijvilr0pra9mh2vv4kpejsgo.apps.googleusercontent.com',
+    iosBundleId: 'kr.westone.gaegulbook',
   );
 }

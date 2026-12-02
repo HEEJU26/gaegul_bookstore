@@ -1,7 +1,7 @@
-name: gaegul_bookshop
-description: 개굴 책방
+name: gaegulbook
+description: 개굴책방
 publish_to: none
-version: 1.0.0+1
+version: 0.1.0+3
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
@@ -17,13 +17,16 @@ dependencies:
   kakao_flutter_sdk_user: ^2.0.1
   cloud_functions: ^6.5.0
   cloud_firestore: ^6.10.0
-  http: ^1.6.0
   kakao_flutter_sdk_auth: ^2.0.1
-  firebase_ai: ^4.0.0
   firebase_app_check: ^0.4.8
   crypto: ^3.0.7
   image_picker: ^1.2.4
   gal: 2.3.3
+  firebase_remote_config: ^6.7.1
+  firebase_crashlytics: ^5.4.1
+  firebase_analytics: ^12.6.1
+  uuid: ^4.6.0
+  url_launcher: ^6.3.3
 
 flutter:
   uses-material-design: true
@@ -31,11 +34,7 @@ flutter:
     - assets/images/
 
 dev_dependencies:
+  fake_cloud_firestore: ^4.4.0
+  flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
-
-fonts:
-  - family: Gaegu
-    fonts:
-      - asset: assets/fonts/Gaegu-Bold.ttf
-        weight: 700

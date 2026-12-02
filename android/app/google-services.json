@@ -1,34 +1,49 @@
 {
   "project_info": {
-    "project_number": "288236133235",
-    "project_id": "gaegul-library",
-    "storage_bucket": "gaegul-library.firebasestorage.app"
+    "project_number": "27909293589",
+    "project_id": "gaegulbook-app",
+    "storage_bucket": "gaegulbook-app.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:288236133235:android:f18102681ac666445b0306",
+        "mobilesdk_app_id": "1:27909293589:android:d5667c9b492f4645c9b01c",
         "android_client_info": {
-          "package_name": "com.example.frogbookstore"
+          "package_name": "kr.westone.gaegulbook"
         }
       },
       "oauth_client": [
         {
-          "client_id": "288236133235-1k58asq0cqasme0p8o0pelqr10l6i3or.apps.googleusercontent.com",
+          "client_id": "27909293589-rv827s4s41blt99a2il3kc2kl1glam37.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "kr.westone.gaegulbook",
+            "certificate_hash": "8a337b0b3b69d1befa62a9b02eb61f06622236c8"
+          }
+        },
+        {
+          "client_id": "27909293589-qg2ch6c7ah4rnj65ct2dnvn78ebjpaf1.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyBOrt7KU-a0il2xD_8tfUbwVOZctZ2m3cw"
+          "current_key": "AIzaSyA_ISg49TZgj1s2EPyYFPR-vwq9AHoRqHo"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "288236133235-1k58asq0cqasme0p8o0pelqr10l6i3or.apps.googleusercontent.com",
+              "client_id": "27909293589-qg2ch6c7ah4rnj65ct2dnvn78ebjpaf1.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "27909293589-68ideqpnijvilr0pra9mh2vv4kpejsgo.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "kr.westone.gaegulbook"
+              }
             }
           ]
         }

@@ -55,9 +55,22 @@ android/app/release/
 ios/Pods/
 ios/.symlinks/
 ios/Flutter/Generated.xcconfig
+ios/Flutter/Kakao.xcconfig
 ios/Flutter/flutter_export_environment.sh
 **/xcuserdata/
 
 ### 비밀 파일 ###
 .env
 *adminsdk*.json
+### 백업 파일 ###
+*~
+
+### Firebase CLI ###
+firebase-debug*.log
+
+### Node ###
+node_modules/
+firestore-debug.log
+ui-debug.log
+# functions/.env는 비밀값이 아닌 배포 매개변수(DAILY_CALL_LIMIT 등)만 둔다
+!functions/.env
