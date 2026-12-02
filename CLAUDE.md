@@ -45,7 +45,7 @@ lib/
     story/              이야기 카드: 하루 카드(daily_card_page, daily_entry_repository), 책 카드
                         (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
                         (story_drafting_scene), 카드 그림·편집·하이라이트·이미지 내보내기
-    archive/            기록 보관소 대시보드(바깥 스크롤 하나, 표지·책등 보기)·이야기 읽기, 최근 읽은 책
+    archive/            기록 보관소 대시보드(바깥 스크롤 하나, 나무 책장 + 표지)·이야기 읽기, 최근 읽은 책
                         기준(archive_records: archiveSortRecentRead, 홈 내 책장과 같이 쓴다)
     recommendation/     취향 저격(book_recommendation_page: 화면·추천 이유 시트, recommendation_api: 서버
                         recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기)
@@ -78,7 +78,8 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
                         rank_config: 조정값)
   src/ai/               서버 AI(gemini: @google/genai Vertex AI, 위치 global)
   scripts/              실제 확인 스크립트(try_dossier.ts, try_chat.ts, try_card.ts, try_recommend.ts,
-                        eval_crisis.ts, eval_memory.ts. 배포에 넣지 않는다)
+                        eval_crisis.ts, eval_memory.ts, eval_chat.ts: 대화 품질, eval_recognition.ts: 책
+                        알아보기, regen_dossiers.ts: 운영 dossier 다시 만들기. 배포에 넣지 않는다)
   src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
   test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
   test/fixtures/crisis/ 위기 판정 테스트 세트(정탐 30, 오탐 30, 1단계 예시)
@@ -136,6 +137,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - 서버 함수 배포: `firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com`(predeploy가 빌드와 단위 테스트를 돈다)
 - 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `KAKAO_ADMIN_KEY`(카카오 어드민 키. 연결 끊기·연결 해제 웹훅 확인), `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
 - 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델), `AI_MODEL_CHAT`(대화 모델), `AI_MODEL_CRISIS`(위기 판정 모델), `AI_MODEL_CARD`(이야기 카드 모델), `AI_MODEL_RECOMMEND`(추천·레시피 모델). 바꾸면 함수를 다시 배포한다
+- 모델(12d, 2026-12-02): 대화 `gemini-3.8-flash@medium`, dossier `gemini-3.8-flash@high`, 카드·추천 `gemini-3.8-flash`(생각 낮음 기본), 위기 `gemini-3.5-flash-lite`, 임베딩 `gemini-embedding-001`. 값 꼴은 `모델@생각수준`(low·medium·high, `functions/src/ai/gemini.ts`의 `parseModelSpec`). 3.8부터는 온도 값을 넣지 않는다. Gemini 4 계열은 쓰지 않는다(비용)
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 - 운영 점검: `functions` 폴더에서 `npx tsx scripts/smoke_prod.ts`. 운영 함수를 테스트 사용자 `smoke-{날짜시각}`로 한 바퀴 부르고(kakaoSearch → requestDossier → startSession → chatTurn 2 → endSession → buildCard → recommend taste·signup → deleteAccount) 성공·시간·AI 재시도 표를 낸다. 끝나면 사용자·데이터가 지워졌는지 확인한다. ADC가 westone 계정이어야 하고, westone 계정에 compute 서비스 계정의 "서비스 계정 토큰 생성자" 권한이 있어야 한다(커스텀 토큰 서명). `kakaoSignIn`은 기기에서 확인한다
@@ -146,11 +148,13 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 사용자가 책을 등록하면(`users/{uid}/books/{bookId}` 생성) 서버 `createDossier`가 그 책의 공용 정보를 `bookDossiers/{isbn}`에 한 번만 만든다(`functions/src/books/dossier.ts`).
 
 - 키는 ISBN-13(등록 문서의 `bookId` 필드). ISBN이 없는 책(`kakao:`, `manual:`)은 만들지 않는다
-- AI 입력은 ISBN과 국립중앙도서관 서지정보뿐이다. 카카오 검색 결과(제목·저자·소개)는 AI에 넣지 않는다
-- 문서: `status`, `isbn`, `title`, `authors`, `publisher`, `source`(nl·ai), `totalPages`(국립중앙도서관 `PAGE`, 없으면 null. 책갈피를 뺀 10단계부터 대화·카드에서 쓰지 않는다), `summary`, `intro`(스포일러 없는 소개, v3부터), `characters`, `themes`, `moods`, `plotSegments`(`order`, `approxStartPercent`, `title`, `summary`), `confidence`(high·medium·low), `sources`, `embedding`(1536차원, 벡터 인덱스), `model`, `embeddingModel`, `version`, `createdAt`, `updatedAt`
+- v4(12d): 내용은 모델 지식으로 만든다. AI 입력은 ISBN, 국립중앙도서관 서지정보, 서재 제목·저자(카카오 값 중 AI에 넣어도 되는 제목·저자)뿐이다. 소개·표지·출판사는 넣지 않는다
+- 알아보기 먼저: 모델에게 이 책을 아는지(known·partial·unknown, 저자·원제·첫 출간 연도·주인공)를 묻고 서버가 카카오 판본 값(번역자·출간일, `kakaoEdition`. AI에 넣지 않고 서버 검사에만 쓴다)과 맞춰 본다(`checkRecognition`). unknown이면 Google 검색 한 번 뒤 다시 묻고(partial까지만), 그래도 모르면 `limited`. 내용 검증(`validateDossier`): 따옴표 인용 15자 이상·판본보다 늦은 연도·주인공 이름 누락이면 한 번 다시. 확인 세트 `functions/test/fixtures/dossier_recognition.json`(유명 10·덜 알려진 5), 평가 `npx tsx scripts/eval_recognition.ts`(functions 폴더, ADC·카카오 키 환경 변수)
+- 문서: `status`, `isbn`, `title`, `authors`, `publisher`, `source`(nl·ai), `totalPages`(국립중앙도서관 `PAGE`, 없으면 null. 책갈피를 뺀 10단계부터 대화·카드에서 쓰지 않는다), `summary`, `intro`(스포일러 없는 소개, v3부터), `characters`, `themes`, `moods`, `plotSegments`(`order`, `approxStartPercent`, `title`, `summary`), v4의 `authorContext`·`historicalContext`·`keyConcepts`(`term`, `explanation`)·`interpretations`·`readingGuide`, `recognition`·`recognitionModel`·`recognitionReasons`, `confidence`(high·medium·low), `sources`, `embedding`(1536차원, 벡터 인덱스), `model`, `embeddingModel`, `version`, `createdAt`, `updatedAt`
 - 스포일러는 `bookDossiers/{isbn}/private/spoilers`에만 둔다. 앱은 규칙으로 읽지 못하고 서버만 읽는다
-- `intro`: 뒤표지 소개 수준 2~3문장(앞부분 설정·분위기까지). 스포일러 문장이나 마지막 구간 요약과 많이 겹치면 빈 글로 저장한다(`introOverlapsEnding`). 구체 사건 없는 출판사 소개식 암시(예: "파국으로 치닫게 된다")는 허용한다(2026-12-01 결정). `version` 3. 예전 판(v1·v2)은 일부러 다시 만들지 않는다(대화는 intro 없이 인물·주제·분위기만)
-- 상태: `pending`(만드는 중) · `ready`(완성) · `unknown`(책을 모름, 확신도 low. 내용·임베딩을 비운다) · `failed`(AI·검증 실패) · `deferred`(kill switch나 사용자 하루 30권 한도로 미룸)
+- `intro`: 뒤표지 소개 수준 2~3문장(앞부분 설정·분위기까지). 스포일러 문장이나 마지막 구간 요약과 많이 겹치면 빈 글로 저장한다(`introOverlapsEnding`). 구체 사건 없는 출판사 소개식 암시(예: "파국으로 치닫게 된다")는 허용한다(2026-12-01 결정)
+- `version` 4(12d). 4 미만 문서는 다음 등록이나 대화 시작 때 다시 만든다. 운영 문서 전체를 한 번에 다시 만들 때는 `functions` 폴더에서 `npx tsx scripts/regen_dossiers.ts --all`(먼저 `--dry`, ADC·카카오 키 환경 변수)
+- 상태: `pending`(만드는 중) · `ready`(완성, partial은 확신도 low) · `limited`(v4 모르는 책. 내용·임베딩을 비우고 대화는 아는 척하지 않는다) · `unknown`(v3까지의 모름) · `failed`(AI·검증 실패) · `deferred`(kill switch나 사용자 하루 30권 한도로 미룸)
 - 대화를 시작했는데 dossier가 없거나 다시 만들 때가 지났으면 서버가 `dossierRequests/{isbn}`을 만들고, `requestDossier` 트리거가 같은 방법으로 만든다(이미 등록된 책용)
 - 다시 만들기: `bookDossiers/{isbn}` 문서(와 `private/spoilers`)를 콘솔에서 지우면 그 책이 다음에 등록될 때 새로 만든다. `failed`·`deferred`는 1시간, `pending`은 10분이 지나면 다음 등록 때 저절로 다시 만든다
 - 실제 확인: `npx --prefix functions tsx functions/scripts/try_dossier.ts <ISBN> ...`(이 PC의 ADC 필요: `gcloud auth application-default login` 후 `gcloud auth application-default set-quota-project gaegulbook-app`. 동의 화면에서 Google Cloud 권한 체크박스를 체크해야 한다). Firestore에는 쓰지 않는다
@@ -170,6 +174,10 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고 지운다. 앱은 읽기만 한다(규칙)
 - `chatTurn`은 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값)
 - 대화 길이 제한은 없다. 이야기 만들기 제안은 실제 감상 5개부터(`RECOMMENDED_TURNS`)
+- 답 종류(12d, `kind`): 설명(explain, 묻거나 "자세히"일 때. 보통 600~1,500자, 서버 상한 2,500자, 문단·"• " 목록 유지, 물음표 둘까지) · 감상(talk, 2~5문장·600자·질문 하나). 설명을 원했는데 300자 미만 감상 답이면 다시 요청(`wantsExplanation`), 다시 요청한 답은 감상 7문장·물음표 둘까지 받는다. 값은 `turn_rules.ts`의 `REPLY_LIMITS`
+- 지식 범위: [책 자료] + 모델 일반 지식(작가·시대·널리 알려진 해석). 책 문장 따옴표 인용 금지. `limited` 책은 첫 인사에서 자세히 모른다고 말한다
+- 시간 제한: AI 호출 90초, `chatTurn` 함수 150초(앱 160초), `endSession` 120초(앱 130초)
+- 품질 평가: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/eval_chat.ts --model gemini-3.8-flash@low --out <결과.json>"`(평가 세트 `test/fixtures/chat_eval/`: 책 3권 × 질문 4, 기준 답 `reference.json`, 책 자료 `dossiers.json`). `--plain`은 개굴이 프롬프트 없는 같은 모델 답, `--regrade <결과.json>`은 다시 채점
 - 스포일러(10단계, 책갈피 삭제 뒤): 다 읽기 전(책 문서 `status`가 completed가 아니고 `completedAt`도 없음)에는 줄거리 구간·결말·책 전체 요약을 주지 않고 `intro`·주제·분위기·로어북 인물만 준다. 결말·뒷내용을 물으면 "다 읽고 나서 같이 이야기하자"로 답하고, 선택지에도 뒷내용을 넣지 않는다. 다 읽은 뒤와 마무리 대화(completion)는 요약·구간 전부·결말까지 준다
 - 책갈피(읽은 쪽) 기능은 2026-12-01에 뺐다(줄거리 구간 위치 %가 대략값이라 쪽으로 스포일러를 정확히 막지 못함). 쪽·총 쪽수·위치 % 처리는 앱·서버에 없다. `bookNotes`는 여운 질문·예측 기록에만 쓴다. "책갈피로 저장" 문구와 나뭇잎 책갈피 에셋은 디자인 모티프라 그대로 둔다
 - 고치는 곳: 프롬프트 `functions/src/chat/prompts/chat.ts`, 진행 계획 `turn_policy.ts`, 답 검사 `turn_rules.ts`(입버릇 `CATCHPHRASES`도 여기), 책 맥락 `book_context.ts`
