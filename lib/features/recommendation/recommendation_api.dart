@@ -100,13 +100,17 @@ class RecommendationApi {
   final RecommendCall _call;
 
   /// 작성: 2026-12-01 15:30 · 박건준
+  /// 수정: 2026-12-09 00:40 · 박건준
   /// 함수: _server
-  /// 목적: 실제 서버 `recommend`를 부른다(시간 제한 90초).
+  /// 목적: 실제 서버 `recommend`를 부른다(시간 제한 130초).
   /// 인자: data — 요청 값
   ///       requestId — 요청 id(같은 id면 서버가 AI 없이 같은 결과를 돌려준다)
+  /// 근거: 기획 — 서버 함수 제한 120초 + 10초(`chatTurn` 150·앱 160과 같은 방식).
+  ///       12e 실제 확인에서 가입 추천 4권이 AI 두 번으로 92초 걸린 경우가 있어
+  ///       90초에서 늘렸다
   static Future<Map<String, dynamic>> _server(Map<String, dynamic> data, String requestId) =>
       // → 외부 API: 서버 recommend
-      ServerApi.call('recommend', data, requestId: requestId, timeout: const Duration(seconds: 90));
+      ServerApi.call('recommend', data, requestId: requestId, timeout: const Duration(seconds: 130));
 
   /// 작성: 2026-12-01 15:30 · 박건준
   /// 함수: taste
