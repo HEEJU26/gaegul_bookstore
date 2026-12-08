@@ -19,7 +19,9 @@ class WoodShelf extends StatelessWidget {
   final Widget child;
   final double frogWidth;
 
-  /// 바깥 틀·안쪽 판·선반 띠 색(12c 이전 책장 그림과 같다)
+  /// 작성: 2026-12-08 23:45 · 박건준
+  /// 변수: frame, frameEdge, inner, innerEdge, rail
+  /// 목적: 바깥 틀·안쪽 판·선반 띠 색(12c 이전 책장 그림과 같다).
   static const frame = Color(0xFFD6C2A0), frameEdge = Color(0xFF847357),
     inner = Color(0xFFB7A17C), innerEdge = Color(0xFF917C58), rail = Color(0xFFE3D1AF);
 
