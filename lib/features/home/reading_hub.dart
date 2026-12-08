@@ -10,7 +10,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/widgets/book_cover.dart';
 import '../conversation/reading_pages.dart';
 import '../library/shelf_repository.dart';
-import '../profile/profile_photo.dart';
 import 'first_book_home.dart';
 import 'story_start_sheet.dart';
 import '../recipe/recipe_page.dart';
@@ -22,6 +21,7 @@ import '../story/completion_page.dart';
 import '../story/daily_card_page.dart';
 import '../story/daily_entry_repository.dart';
 import '../../core/data/book_notes_repository.dart';
+import '../../core/data/session_repository.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: HubDoc
@@ -95,16 +95,17 @@ void _conversation(BuildContext c, String uid, String sessionId, String cover, {
     MaterialPageRoute<void>(builder: (_) => ConversationWorkspace(uid: uid, sessionId: sessionId, initialCoverUrl: cover, bookId: bookId, previousConversationAt: previousConversationAt)));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-02 01:17 · 박건준
+/// 수정: 2026-12-08 23:58 · 박건준
 /// 클래스: ReadingHub
 /// 목적: 홈 탭과 기록 보관소 탭 화면. 같은 서재·이야기 구독으로 홈의 지금
 ///       읽는 책·내 책장과 보관소의 개수·책장을 함께 그린다.
-///       - 홈: `HomeDashboard`(인사말, 지금 읽는 책, 내 책장 표지 3권, 도서 추천
-///         버튼과 시트)
+///       - 홈: `HomeDashboard`(로고·인사말, 지금 읽는 책과 이야기 수, 내 책장
+///         표지 3권, 도서 추천 버튼과 시트)
 ///       - 서재가 비면 첫 책 안내(`FirstBookHome`)
 ///       - 보관소: `ArchiveDashboard`
 class ReadingHub extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: ReadingHub
   /// 목적: 홈·보관소 화면을 만든다.
   /// 인자: uid — 로그인 사용자 id. null이면 로그인 안내
@@ -113,15 +114,14 @@ class ReadingHub extends StatefulWidget {
   ///       onRegister — 책 등록 화면을 연다
   ///       onBook — 서재 책을 누르면 그 문서 id로 부른다
   ///       onArchive — 기록 보관소 탭으로 바꾼다
-  ///       onProfile — 마이페이지 탭으로 바꾼다
   ///       onFirstRegister — 첫 책 등록 화면을 연다. null이면 `onRegister`
   ///       initialArchiveStories — 보관소를 이야기 탭으로 열면 true
   const ReadingHub({super.key, required this.uid, required this.archive,
     required this.onLogin, required this.onRegister, required this.onBook,
-    required this.onArchive, required this.onProfile, this.onFirstRegister, this.initialArchiveStories = false});
+    required this.onArchive, this.onFirstRegister, this.initialArchiveStories = false});
   final String? uid;
   final bool archive, initialArchiveStories;
-  final VoidCallback onLogin, onRegister, onArchive, onProfile;
+  final VoidCallback onLogin, onRegister, onArchive;
   final VoidCallback? onFirstRegister;
   final ValueChanged<String> onBook;
 
@@ -138,6 +138,40 @@ class ReadingHub extends StatefulWidget {
 class _ReadingHubState extends State<ReadingHub> {
   /// `users/{uid}`의 `books`, `dailyEntries`(하루 카드) 실시간 구독. 로그아웃이면 null
   Stream<QuerySnapshot<Map<String, dynamic>>>? booksStream, reviewsStream;
+
+  /// 지금 읽는 책의 이야기 수 읽기와 그 열쇠(책 id·하루 카드 수·마지막 카드 시각).
+  /// 열쇠가 같으면 다시 읽지 않는다
+  Future<int>? _stories;
+  String? _storiesKey;
+
+  /// 작성: 2026-12-08 23:58 · 박건준
+  /// 함수: _storyCount
+  /// 목적: 지금 읽는 책의 이야기 수(`SessionRepository.storyCount`)를 읽는다.
+  ///       서재·하루 카드 구독이 바뀔 때마다 다시 읽지 않도록, 책이 바뀌거나 그
+  ///       책 하루 카드가 새로 생기거나 고쳐졌을 때만 다시 읽는다.
+  /// 인자: bookId — 지금 읽는 책 문서 id
+  ///       reviews — 하루 카드(최근순)
+  /// 반환: 이야기 수 읽기
+  Future<int> _storyCount(String bookId, List<HubDoc> reviews) {
+    final mine = reviews.where((r) => r.data()['bookId'] == bookId).toList();
+    final key = '$bookId|${mine.length}|${mine.isEmpty ? 0 : _time(mine.first.data())}';
+    if (key != _storiesKey || _stories == null) {
+      _storiesKey = key;
+      _stories = SessionRepository().storyCount(widget.uid!, bookId);
+    }
+    return _stories!;
+  }
+
+  /// 작성: 2026-12-08 23:58 · 박건준
+  /// 함수: _openRecommendations
+  /// 목적: 도서 추천 시트(취향 저격·오늘의 메뉴)를 연다. 홈 버튼과 책 없는 홈의
+  ///       "추천해드릴게요" 링크가 같이 쓴다.
+  void _openRecommendations() => showHomeRecommendationSheet(context,
+    // → 로직 이동: BookRecommendationPage()(서버 추천)
+    onTaste: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+        BookRecommendationPage(uid: widget.uid!))),
+    // → 로직 이동: openRecipe()
+    onRecipe: () => openRecipe(context, uid: widget.uid!));
 
   /// 작성: 기존 개발팀
   /// 함수: initState
@@ -200,44 +234,36 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:16 · 박건준
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 `HomeDashboard`
-  ///       (인사말·지금 읽는 책·내 책장 표지 3권·도서 추천 버튼). 지금 읽는
-  ///       책은 읽는 중인 책 중 가장 최근, 없으면 가장 최근 책이다.
+  ///       (로고·인사말·지금 읽는 책·내 책장 표지 3권·도서 추천 버튼). 지금
+  ///       읽는 책은 읽는 중인 책 중 가장 최근, 없으면 가장 최근 책이다.
   /// 인자: books — 서재 책(최근순)
   ///       reviews — 하루 카드(최근순)
   Widget _home(List<HubDoc> books, List<HubDoc> reviews) {
+    final name = FirebaseAuth.instance.currentUser?.displayName ?? '';
     if (books.isEmpty) {
       // → 로직 이동: FirstBookHome()
-      return FirstBookHome(
-      name: FirebaseAuth.instance.currentUser?.displayName ?? '', today: DateTime.now(),
-      onRegister: widget.onFirstRegister ?? widget.onRegister,
-      // → 로직 이동: openRecipe()
-      onRecommend: () => openRecipe(context, uid: widget.uid!),
-    );
+      return FirstBookHome(name: name,
+        onRegister: widget.onFirstRegister ?? widget.onRegister,
+        // → 로직 이동: showHomeRecommendationSheet()
+        onRecommend: _openRecommendations);
     }
     final reading = books.where((b) => b.data()['status'] == 'reading').toList();
     final current = reading.isEmpty ? books.first : reading.first;
-    // → 로직 이동: HomeDashboard()
-    return HomeDashboard(
-      name: FirebaseAuth.instance.currentUser?.displayName ?? '', today: DateTime.now(),
-      current: current, books: books,
-      talks: archiveLastTalks(reviews.map((r) => ArchiveDocument(r.id, r.data()))),
-      avatar: ProfilePhoto(uid: widget.uid, size: 30, fallback: _frog(30)),
-      // → 로직 이동: AppShell._select()
-      onProfile: widget.onProfile,
-      // → 로직 이동: showStoryLauncher()
-      onTalk: () => showStoryLauncher(context, uid: widget.uid!, bookId: current.id, data: current.data()),
-      onRegister: widget.onRegister, onBook: widget.onBook, onArchive: widget.onArchive,
-      // → 로직 이동: showHomeRecommendationSheet()
-      onRecommend: () => showHomeRecommendationSheet(context,
-        // → 로직 이동: BookRecommendationPage()(서버 추천)
-        onTaste: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-            BookRecommendationPage(uid: widget.uid!))),
-        // → 로직 이동: openRecipe()
-        onRecipe: () => openRecipe(context, uid: widget.uid!)),
-    );
+    // → 로직 이동: SessionRepository.storyCount()
+    return FutureBuilder<int>(future: _storyCount(current.id, reviews), builder: (context, stories) =>
+      // → 로직 이동: HomeDashboard()
+      HomeDashboard(
+        name: name, current: current, books: books, stories: stories.data,
+        talks: archiveLastTalks(reviews.map((r) => ArchiveDocument(r.id, r.data()))),
+        // → 로직 이동: showStoryLauncher()
+        onTalk: () => showStoryLauncher(context, uid: widget.uid!, bookId: current.id, data: current.data()),
+        onRegister: widget.onRegister, onBook: widget.onBook, onArchive: widget.onArchive,
+        // → 로직 이동: showHomeRecommendationSheet()
+        onRecommend: _openRecommendations,
+      ));
   }
 
   /// 작성: 기존 개발팀

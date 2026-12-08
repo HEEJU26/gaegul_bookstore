@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'archive_book_style.dart';
 import 'archive_records.dart';
 import 'archive_story_reader.dart';
+import 'wood_shelf.dart';
 import '../story/book_card_repository.dart';
 import '../story/daily_entry_repository.dart';
 import '../../core/design/app_colors.dart';
@@ -317,35 +318,19 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 2026-12-02 01:19 · 박건준
-  /// 수정: 2026-12-02 08:49 · 박건준
+  /// 수정: 2026-12-08 23:45 · 박건준
   /// 함수: _woodShelf
-  /// 목적: 나무 책장(묶음마다 선반 한 칸). 12c 이전 책장 그림(바깥 틀·칸·선반
-  ///       띠·`frog_peek`)과 같고 높이는 내용만큼이다(바깥 스크롤이 움직인다).
+  /// 목적: 나무 책장(묶음마다 선반 한 칸). 틀은 홈 빈 책장과 같이 쓰는
+  ///       `WoodShelf`이고 높이는 내용만큼이다(바깥 스크롤이 움직인다).
   /// 인자: groups — 묶음 이름과 책
   Widget _woodShelf(List<(String, List<_Doc>)> groups) => Align(alignment: Alignment.topCenter, child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 440),
-    child: Stack(children: [
-      Positioned(top: 0, left: 0, right: 0, child: Align(alignment: Alignment.topCenter,
-        child: Image.asset('assets/images/frog_peek.png', width: 96, height: 55,
-          fit: BoxFit.contain, excludeFromSemantics: true))),
-      Padding(padding: const EdgeInsets.only(top: 46), child: Container(
-        padding: const EdgeInsets.fromLTRB(11, 15, 11, 13),
-        decoration: BoxDecoration(color: const Color(0xFFD6C2A0),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(40), bottom: Radius.circular(12)),
-          border: Border.all(color: const Color(0xFF847357), width: 2),
-          boxShadow: const [BoxShadow(color: AppColors.shadow, blurRadius: 7, offset: Offset(0, 4))]),
-        child: Container(clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: const Color(0xFFB7A17C),
-            border: Border.all(color: const Color(0xFF917C58), width: 1),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24), bottom: Radius.circular(4))),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final (label, list) in groups) _shelfRow(label, list),
-          ])),
-      )),
-    ])));
+    child: WoodShelf(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final (label, list) in groups) _shelfRow(label, list),
+    ]))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 08:49 · 박건준
+  /// 수정: 2026-12-08 23:45 · 박건준
   /// 함수: _shelfRow
   /// 목적: 선반 한 칸(이름표와 표지). 책을 책등 대신 표지로 세우고, 한 줄에 다
   ///       들어가지 않으면 같은 칸 안에서 다음 줄로 넘긴다("+N" 없이 모두
@@ -364,7 +349,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     final width = math.min(64.0, (inner - gap * (perRow - 1)) / perRow);
     final rows = [for (var i = 0; i < books.length; i += perRow) books.sublist(i, math.min(i + perRow, books.length))];
     return Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE3D1AF), width: 7))),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: WoodShelf.rail, width: 7))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(color: AppColors.background, borderRadius: AppShapes.radiusSmall),
@@ -376,7 +361,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
           margin: EdgeInsets.only(bottom: r == rows.length - 1 ? 0 : 10),
           // 마지막 줄은 칸 아래 선반 띠에, 나머지 줄은 얇은 띠에 올린다
           decoration: r == rows.length - 1 ? null
-            : const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE3D1AF), width: 4))),
+            : const BoxDecoration(border: Border(bottom: BorderSide(color: WoodShelf.rail, width: 4))),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (var k = 0; k < rows[r].length; k++) ...[
               if (k > 0) const SizedBox(width: gap),

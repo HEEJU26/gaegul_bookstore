@@ -1,164 +1,155 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
+import '../archive/wood_shelf.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-27 21:25 · 박건준
+/// 수정: 2026-12-08 23:55 · 박건준
 /// 클래스: FirstBookHome
-/// 목적: 서재에 책이 하나도 없을 때의 홈. 빈 책장 그림과 첫 책 꽂기 버튼,
-///       책 골라 주기 링크를 보여 준다. 로그인한 사용자의 서재 구독이 빈
-///       결과를 받은 뒤에만 보인다. 책 등록은 기존 화면 흐름을 그대로 쓴다.
+/// 목적: 서재에 책이 하나도 없을 때의 홈. 위에서 아래로 '개굴책방' 로고와
+///       "○○님, 첫 책을 등록해 주세요!", 빈 나무 책장(첫 칸에 점선 책 자리),
+///       초록 카드 "첫 칸에 꽂을 책은 뭔가요?" + [+ 책 등록하기], 도서 추천
+///       링크. 로그인한 사용자의 서재 구독이 빈 결과를 받은 뒤에만 보인다.
+///       가입의 첫 책 단계를 12e에서 빼고 이 화면이 대신한다.
+///       기준 화면(360×740)에서는 스크롤 없이 다 보이고, 높이가 모자라면 책장만
+///       작아진 뒤 바깥 스크롤 하나로 움직인다(트리 모양은 같다).
+/// 근거: 기획 — 피그마 수정안 D3·4장 "홈(책 없음)"(캡처 09 오른쪽)
 class FirstBookHome extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:25 · 박건준
+  /// 수정: 2026-12-08 23:55 · 박건준
   /// 함수: FirstBookHome
   /// 목적: 첫 책 안내 화면을 만든다.
   /// 인자: name — 닉네임. 비면 "독서 친구"
-  ///       today — 오늘 날짜(인사말에 쓴다)
-  ///       onRegister — 첫 책 꽂기를 누르면 부른다
-  ///       onRecommend — "골라 줄게"를 누르면 부른다
-  const FirstBookHome({super.key, required this.name, required this.today,
-    required this.onRegister, required this.onRecommend});
+  ///       onRegister — [+ 책 등록하기]를 누르면 부른다
+  ///       onRecommend — "추천해드릴게요"를 누르면 부른다(도서 추천 시트)
+  const FirstBookHome({super.key, required this.name, required this.onRegister,
+    required this.onRecommend});
 
   final String name;
-  final DateTime today;
   final VoidCallback onRegister, onRecommend;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-08 23:55 · 박건준
   /// 함수: build
-  /// 목적: 날짜·인사말, 빈 책장 그림, 첫 책 꽂기 카드, 책 골라 주기 링크를
-  ///       그린다. 가로 폭은 400까지만 쓴다.
+  /// 목적: 로고·인사말, 빈 책장, 첫 책 카드, 추천 링크를 그린다. 가로 폭은
+  ///       400까지만 쓴다.
+  /// 식: 책장 칸 높이 = clamp((화면 높이 − 나머지 약 435) ÷ 3 − 18, 34, 62)
   @override
   Widget build(BuildContext context) {
-    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
     final nickname = name.trim().isEmpty ? '독서 친구' : name.trim();
     return ColoredBox(color: AppColors.background, child: LayoutBuilder(
       builder: (context, bounds) {
-        final contentWidth = math.min(bounds.maxWidth, 440.0);
-        final shelfWidth = math.min(230.0, (contentWidth - 40) * .68);
+        final row = ((bounds.maxHeight - 435) / 3 - 18).clamp(34.0, 62.0);
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+          key: const ValueKey('first-book-scroll'),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
           child: Center(child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${today.month}월 ${today.day}일 ${weekdays[today.weekday - 1]}요일 · 개굴책방',
-                style: const TextStyle(fontSize: 11, height: 1.4, color: AppColors.ink)),
-              const SizedBox(height: 5),
-              Text('$nickname님, 반가워!\n첫 책을 꽂아 볼까?',
-                style: const TextStyle(fontSize: 24, height: 1.35,
-                  fontWeight: FontWeight.w500, color: AppColors.ink)),
-              const SizedBox(height: 20),
-              // 빈 책장 그림과 그 위로 고개를 내민 개굴이
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('개굴책방', style: TextStyle(fontSize: 20, height: 1.4,
+                fontWeight: FontWeight.w600, color: AppColors.primary)),
+              const SizedBox(height: 14),
+              Text('$nickname님,\n첫 책을 등록해 주세요!',
+                style: const TextStyle(fontSize: 17, height: 1.45,
+                  fontWeight: FontWeight.w500, color: AppColors.black)),
+              const SizedBox(height: 10),
+              // 빈 나무 책장(기록 보관소와 같은 틀)
               Center(child: Semantics(label: '첫 책을 기다리는 빈 책장', image: true,
                 child: ExcludeSemantics(child: SizedBox(
-                  width: shelfWidth, height: shelfWidth * 1.2,
-                  child: Stack(fit: StackFit.expand, children: [
-                    Align(alignment: Alignment.topCenter, child: Image.asset(
-                      'assets/images/frog_peek.png', width: shelfWidth * .46,
-                      height: shelfWidth * .28, fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink())),
-                    const CustomPaint(painter: _EmptyShelfPainter()),
-                  ]),
-                )))),
-              const SizedBox(height: 4),
-              // 첫 책 꽂기 카드
-              Container(width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-                decoration: BoxDecoration(color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: const [BoxShadow(color: Color(0x22566B3F),
-                    blurRadius: 20, offset: Offset(0, 10))]),
+                  width: math.min(200.0, row * 3.3 + 20),
+                  child: WoodShelf(frogWidth: row * 1.45, child: Column(mainAxisSize: MainAxisSize.min,
+                    children: [for (var i = 0; i < 3; i++) _compartment(row, first: i == 0, last: i == 2)])))))),
+              const SizedBox(height: 14),
+              // 첫 책 카드
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppShapes.r20,
+                  boxShadow: const [BoxShadow(color: Color(0x22566B3F), blurRadius: 16, offset: Offset(0, 8))]),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('첫 칸에 꽂을 책은 뭐야?',
-                    style: TextStyle(fontSize: 18, height: 1.3,
-                      fontWeight: FontWeight.w800, color: Color(0xFFFCFAEF))),
+                  const Text('첫 칸에 꽂을 책은 뭔가요?',
+                    style: TextStyle(fontSize: 18, height: 1.3, fontWeight: FontWeight.w700, color: Colors.white)),
                   const SizedBox(height: 6),
-                  const Text('읽다 만 책이어도 괜찮아. 읽은 데까지만 이야기할게.',
-                    style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFFF4F1D9))),
+                  const Text('읽다 만 책이어도 괜찮아요!\n읽은 데까지만 이야기해요.',
+                    style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xE6FFFFFF))),
                   const SizedBox(height: 14),
-                  SizedBox(width: double.infinity, child: FilledButton.icon(
-                    onPressed: onRegister,
+                  SizedBox(width: double.infinity, child: FilledButton(
+                    key: const ValueKey('first-book-register'), onPressed: onRegister,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFAF7E5), foregroundColor: AppColors.primary,
-                      disabledBackgroundColor: const Color(0xFFE0E1CD),
-                      minimumSize: const Size(0, 48), elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      backgroundColor: Colors.white, foregroundColor: AppColors.black,
+                      minimumSize: const Size(0, 44), elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       shape: const StadiumBorder()),
-                    icon: const Icon(Icons.add, size: 19),
-                    label: const Text('첫 책 꽂기', textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    child: const Text('+ 책 등록하기', textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   )),
                 ]),
               ),
-              const SizedBox(height: 12),
-              // 아래 링크: 책 골라 주기
+              const SizedBox(height: 6),
+              // 아래 링크: 도서 추천 시트
               Center(child: TextButton(
-                onPressed: onRecommend,
-                style: TextButton.styleFrom(foregroundColor: AppColors.primary,
-                  minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 4)),
-                child: const Text('읽을 책이 없어? 골라 줄게 ›', textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600)))),
+                key: const ValueKey('first-book-recommend'), onPressed: onRecommend,
+                style: TextButton.styleFrom(foregroundColor: AppColors.charcoal,
+                  minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                child: const Text('읽고 있는 책이 없나요? 추천해드릴게요 ›', textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, height: 1.5)))),
             ]),
           )),
         );
       },
     ));
   }
+
+  /// 작성: 2026-12-08 23:55 · 박건준
+  /// 함수: _compartment
+  /// 목적: 빈 책장 한 칸. 아래에 선반 띠를 깔고, 첫 칸에는 점선 책 자리와 +
+  ///       표시를 그린다.
+  /// 인자: height — 칸 안쪽 높이
+  ///       first — 첫 칸이면 true
+  ///       last — 마지막 칸이면 true(선반 띠 없음)
+  Widget _compartment(double height, {required bool first, required bool last}) => Container(
+    width: double.infinity, height: height + 12 + (last ? 0 : 7),
+    padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+    decoration: last ? null
+      : const BoxDecoration(border: Border(bottom: BorderSide(color: WoodShelf.rail, width: 7))),
+    alignment: Alignment.bottomLeft,
+    child: first ? CustomPaint(size: Size(height * .45, height * .95), painter: const _GhostBookPainter()) : null,
+  );
 }
 
 /// 작성: 기존 개발팀
-/// 클래스: _EmptyShelfPainter
-/// 목적: 빈 책장 그림을 해상도와 상관없이 직접 그린다. 환영 화면 시안의
-///       책장 모양을 따른다.
-class _EmptyShelfPainter extends CustomPainter {
+/// 수정: 2026-12-08 23:55 · 박건준
+/// 클래스: _GhostBookPainter
+/// 목적: 첫 칸에 꽂을 책 자리(점선 테두리와 + 표시)를 크기와 상관없이 그린다.
+///       12e 전에는 빈 책장 전체를 직접 그렸고, 지금은 이 자리만 남았다.
+class _GhostBookPainter extends CustomPainter {
   /// 작성: 기존 개발팀
-  /// 함수: _EmptyShelfPainter
-  /// 목적: 책장 그리개를 만든다.
-  const _EmptyShelfPainter();
+  /// 함수: _GhostBookPainter
+  /// 목적: 그리개를 만든다.
+  const _GhostBookPainter();
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-08 23:55 · 박건준
   /// 함수: paint
-  /// 목적: 220×264 기준 좌표로 책장 틀, 안쪽, 선반 두 줄, 첫 칸의 점선 책과
-  ///       + 표시를 그리고 실제 크기에 맞게 늘린다.
+  /// 목적: 크림색 점선 둥근 사각형과 가운데 + 표시를 그린다.
   /// 인자: canvas — 그릴 곳
   ///       size — 실제 크기
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 220, size.height / 264);
-    final edge = Paint()..color = const Color(0xFF816D50)
-      ..style = PaintingStyle.stroke..strokeWidth = 2.4;
-    final outline = Path()
-      ..moveTo(22, 260)..lineTo(22, 88)
-      ..quadraticBezierTo(22, 50, 58, 50)
-      ..lineTo(162, 50)..quadraticBezierTo(198, 50, 198, 88)
-      ..lineTo(198, 260)..close();
-    canvas.drawPath(outline, Paint()..color = const Color(0xFFDCCBA6));
-    canvas.drawPath(outline, edge);
-    final inside = RRect.fromRectAndRadius(
-      const Rect.fromLTRB(35, 72, 185, 255), const Radius.circular(6));
-    canvas.drawRRect(inside, Paint()..color = const Color(0xFFBDA47C));
-    canvas.drawRRect(inside, edge..strokeWidth = 1.8);
-    for (final y in [130.0, 191.0]) {
-      final rail = Rect.fromLTWH(35, y, 150, 6);
-      canvas.drawRect(rail, Paint()..color = const Color(0xFFDCCBA6));
-      canvas.drawRect(rail, edge..strokeWidth = 1.4);
-    }
-    // 첫 칸에 꽂을 책 자리: 점선 테두리와 + 표시
     final ghost = Paint()..color = const Color(0xFFFBF8E9)
-      ..style = PaintingStyle.stroke..strokeWidth = 1.8
+      ..style = PaintingStyle.stroke..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
-    final ghostPath = Path()..addRRect(RRect.fromRectAndRadius(
-      const Rect.fromLTWH(45, 84, 19, 44), const Radius.circular(2)));
-    for (final metric in ghostPath.computeMetrics()) {
-      for (var offset = 0.0; offset < metric.length; offset += 7) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius(
+      Offset.zero & size, const Radius.circular(2)));
+    for (final metric in path.computeMetrics()) {
+      for (var offset = 0.0; offset < metric.length; offset += 6) {
         canvas.drawPath(metric.extractPath(offset, math.min(offset + 3, metric.length)), ghost);
       }
     }
-    canvas.drawLine(const Offset(48, 106), const Offset(61, 106), ghost);
-    canvas.drawLine(const Offset(54.5, 99.5), const Offset(54.5, 112.5), ghost);
-    canvas.restore();
+    final c = size.center(Offset.zero);
+    final arm = size.width * .32;
+    canvas.drawLine(c - Offset(arm, 0), c + Offset(arm, 0), ghost);
+    canvas.drawLine(c - Offset(0, arm), c + Offset(0, arm), ghost);
   }
 
   /// 작성: 기존 개발팀
@@ -167,5 +158,5 @@ class _EmptyShelfPainter extends CustomPainter {
   /// 인자: oldDelegate — 이전 그리개
   /// 반환: 항상 false
   @override
-  bool shouldRepaint(covariant _EmptyShelfPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _GhostBookPainter oldDelegate) => false;
 }

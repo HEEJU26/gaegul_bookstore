@@ -119,7 +119,7 @@ class _AppShellState extends State<AppShell> {
   final _rebuild = ValueNotifier<int>(0);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 14:37 · 박건준
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: _root
   /// 목적: 선택된 탭의 첫 화면을 만든다.
   ///       - 홈·기록 보관소: `ReadingHub`(보관소는 `archive: true`)
@@ -145,7 +145,6 @@ class _AppShellState extends State<AppShell> {
     return ReadingHub(key: ValueKey('hub-$_uid-${_tab.name}-$_archiveEntry'), uid: _uid,
       archive: _tab == AppTab.records, initialArchiveStories: _archiveStories,
       onLogin: () { widget.onLogin(); }, onArchive: () => _select(AppTab.records),
-      onProfile: () => _select(AppTab.myPage),
       onFirstRegister: () {
         final uid = _uid;
         if (uid == null) { widget.onLogin(); return; }
