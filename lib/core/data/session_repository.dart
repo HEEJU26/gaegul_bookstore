@@ -44,6 +44,24 @@ class SessionRepository {
   Query<Map<String, dynamic>> forBook(String uid, String bookId) =>
       FirestorePaths.userCollection(uid, FirestorePaths.sessions, _db).where('bookId', isEqualTo: bookId);
 
+  /// 작성: 2026-12-08 23:36 · 박건준
+  /// 함수: storyCount
+  /// 목적: 한 책의 "이야기 수"를 센다. 그 책 daily 세션의 서로 다른 날짜
+  ///       (`date`) 수다. 하루 카드가 날짜 × 책 1장이라 같은 날 여러 번 대화해도
+  ///       1이고, 마무리 대화(completion)는 세지 않는다.
+  /// 인자: uid — 사용자 id
+  ///       bookId — 서재 책 문서 id
+  /// 반환: 이야기 수(대화가 없으면 0)
+  /// 근거: 기획 — 피그마 수정안 홈 "읽는 중 · 이야기 N". `bookId` 같음 하나로
+  ///       읽고 앱에서 거른다(새 복합 인덱스를 만들지 않으려고)
+  Future<int> storyCount(String uid, String bookId) async {
+    final rows = await forBook(uid, bookId).get();
+    return {
+      for (final row in rows.docs)
+        if (row.data()['mode'] == 'daily' && row.data()['date'] is String) row.data()['date'] as String,
+    }.length;
+  }
+
   /// 작성: 2026-11-30 19:21 · 박건준
   /// 수정: 2026-12-01 02:24 · 박건준
   /// 함수: read

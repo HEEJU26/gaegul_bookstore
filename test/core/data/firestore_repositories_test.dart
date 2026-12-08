@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegulbook/core/data/book_notes_repository.dart';
 import 'package:gaegulbook/core/data/firestore_paths.dart';
+import 'package:gaegulbook/core/data/session_repository.dart';
 import 'package:gaegulbook/core/data/user_repository.dart';
 import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/library/shelf_repository.dart';
@@ -50,7 +51,7 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-11-29 16:20 · 박건준
-/// 수정: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-08 23:37 · 박건준
 /// 함수: main
 /// 목적: Firestore 경로와 저장소가 `users/{uid}` 아래를 쓰는지 확인한다.
 void main() {
@@ -112,5 +113,18 @@ void main() {
     expect(data['nickname'], '개굴');
     expect(data['completed'], isTrue);
     expect(data['avatarBase64'], 'AAAA');
+  });
+
+  test('이야기 수는 그 책 daily 세션의 서로 다른 날짜 수다(같은 날 2번은 1, 마무리·다른 책은 빼고)', () async {
+    final sessions = db.collection('users').doc('u1').collection('sessions');
+    await sessions.doc('s1').set({'bookId': 'b1', 'mode': 'daily', 'date': '2026-12-01'});
+    await sessions.doc('s2').set({'bookId': 'b1', 'mode': 'daily', 'date': '2026-12-01'});
+    await sessions.doc('s3').set({'bookId': 'b1', 'mode': 'daily', 'date': '2026-12-03'});
+    await sessions.doc('s4').set({'bookId': 'b1', 'mode': 'completion', 'date': '2026-12-05'});
+    await sessions.doc('s5').set({'bookId': 'b2', 'mode': 'daily', 'date': '2026-12-04'});
+    final repo = SessionRepository(firestore: db);
+    expect(await repo.storyCount('u1', 'b1'), 2);
+    expect(await repo.storyCount('u1', 'b2'), 1);
+    expect(await repo.storyCount('u1', 'none'), 0);
   });
 }
