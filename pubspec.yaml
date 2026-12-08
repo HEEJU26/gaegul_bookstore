@@ -32,6 +32,28 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    # 글꼴 라이선스(OFL). main.dart가 앱 라이선스 화면에 등록한다
+    - assets/fonts/pretendard/OFL.txt
+    - assets/fonts/gaegu/OFL.txt
+  # 본문 Pretendard v1.3.9(orioncactus/pretendard 릴리스), 스플래시 로고 Gaegu
+  # (google/fonts ofl/gaegu). 둘 다 SIL OFL 1.1
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/pretendard/Pretendard-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/pretendard/Pretendard-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/pretendard/Pretendard-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/pretendard/Pretendard-Bold.ttf
+          weight: 700
+    - family: Gaegu
+      fonts:
+        - asset: assets/fonts/gaegu/Gaegu-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/gaegu/Gaegu-Bold.ttf
+          weight: 700
 
 dev_dependencies:
   fake_cloud_firestore: ^4.4.0
