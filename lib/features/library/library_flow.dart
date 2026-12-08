@@ -37,7 +37,7 @@ Widget _cover(String url, {double width = 74}) => SizedBox(width: width, height:
       errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: AppColors.sage)));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 00:15 · 박건준
+/// 수정: 2026-12-08 23:50 · 박건준
 /// 클래스: ShelfSearchPage
 /// 목적: 책 등록 화면. 카카오로 책을 검색해 한 권을 고르고 등록 확인 화면으로
 ///       넘긴다. 최근 검색어는 기기에만 저장한다. 12e에서 "직접 등록하기"
@@ -236,7 +236,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 00:15 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다(글씨는 검정 12). 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   /// 반환: 검색 전 빈칸, 결과 없음 안내, 또는 결과 목록
@@ -277,7 +277,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 00:15 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: build
   /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 출처, 등록하기 버튼을
   ///       그린다.

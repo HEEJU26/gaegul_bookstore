@@ -13,7 +13,7 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-09 00:20 · 박건준
+/// 수정: 2026-12-08 23:50 · 박건준
 /// 함수: main
 /// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 연구 보관 동의 기본
 ///       꺼짐, 닉네임 다음 환영, 성별·연령대 건너뛰기, 중간에 닫은 뒤 이어서,

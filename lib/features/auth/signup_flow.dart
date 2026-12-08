@@ -22,7 +22,7 @@ String signupError(Object error) => error is StateError ? error.message.toString
   : '가입 정보를 저장하거나 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-09 00:10 · 박건준
+/// 수정: 2026-12-08 23:50 · 박건준
 /// 클래스: SignupDeps
 /// 목적: 가입 절차가 쓰는 저장·서버·화면 이동(테스트에서 가짜로 바꾼다).
 ///       - store: 가입 정보 저장소
@@ -31,7 +31,7 @@ String signupError(Object error) => error is StateError ? error.message.toString
 ///       - openBook: 추천 책을 누르면 추천 이유 시트(서재에 담기 등)를 연다
 class SignupDeps {
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: SignupDeps
   /// 목적: 의존성을 묶는다.
   const SignupDeps({required this.store, required this.recommend, required this.onComplete,
@@ -43,7 +43,7 @@ class SignupDeps {
       RecommendedBook item) openBook;
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: SignupDeps.live
   /// 목적: 실제 Firebase·서버·화면을 쓰는 의존성.
   factory SignupDeps.live() => SignupDeps(
@@ -65,7 +65,7 @@ class SignupDeps {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 00:10 · 박건준
+/// 수정: 2026-12-08 23:50 · 박건준
 /// 클래스: SignupFlow
 /// 목적: 가입 절차 화면(8단계). 단계마다 그 값과 다음 시작 단계를 저장해
 ///       중간에 닫아도 이어서 한다.
@@ -98,7 +98,7 @@ class SignupFlow extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 00:10 · 박건준
+/// 수정: 2026-12-08 23:50 · 박건준
 /// 클래스: _SignupFlowState
 /// 목적: 단계, 입력·선택 값, 추천 결과, 저장 중 여부를 관리한다.
 class _SignupFlowState extends State<SignupFlow> {
@@ -144,7 +144,7 @@ class _SignupFlowState extends State<SignupFlow> {
   String? _error;
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: initState
   /// 목적: 결과 단계에서 다시 시작하면 추천을 부른다.
   @override
@@ -159,7 +159,7 @@ class _SignupFlowState extends State<SignupFlow> {
   @override void dispose() { _name.dispose(); super.dispose(); }
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _enter
   /// 목적: 단계에 들어갈 때 할 일(결과: 추천 부르기).
   /// 인자: step — 들어갈 단계
@@ -200,7 +200,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _next
   /// 목적: 지금 단계 값을 저장하고 다음 단계로 간다.
   ///       - 약관: 필수 3개를 모두 체크해야 한다. 약관만 다시 받는 중이면
@@ -299,7 +299,7 @@ class _SignupFlowState extends State<SignupFlow> {
     }
   }
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _openBook
   /// 목적: 추천 책을 누르면 추천 이유 시트를 연다(서재에 담기·이미
   ///       읽었어요·이 책 말고).
@@ -311,7 +311,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _back
   /// 목적: 앞 단계로 돌아간다. 약관 화면과 약관만 다시 받는 중에는 막는다.
   void _back() {
@@ -329,7 +329,7 @@ class _SignupFlowState extends State<SignupFlow> {
     errorBuilder: (_, _, _) => Icon(Icons.auto_stories_outlined, size: height * .7, color: AppColors.sage));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _title
   /// 목적: 단계 제목 글(검정, semibold 21).
   /// 인자: text — 제목
@@ -338,7 +338,7 @@ class _SignupFlowState extends State<SignupFlow> {
     style: const TextStyle(fontSize: 21, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.black));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _note
   /// 목적: 단계 설명 글(회색 12).
   /// 인자: text — 설명
@@ -348,7 +348,7 @@ class _SignupFlowState extends State<SignupFlow> {
     padding: const EdgeInsets.only(top: 10),
     child: Text(text, textAlign: align, style: TextStyle(fontSize: 12, height: 1.6, color: color)));
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _check
   /// 목적: 동그라미 체크 표시. 켜지면 주색 원 안에 흰 체크, 꺼지면 회색
   ///       테두리 원 안에 회색 체크.
@@ -360,7 +360,7 @@ class _SignupFlowState extends State<SignupFlow> {
       border: Border.all(color: on ? AppColors.primary : AppColors.chipBorder, width: 1.4)),
     child: Icon(Icons.check_rounded, size: 15, color: on ? Colors.white : AppColors.chipBorder));
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _checkRow
   /// 목적: 동그라미 체크 한 줄(누르면 켜고 끈다).
   /// 인자: label — 문구
@@ -378,7 +378,7 @@ class _SignupFlowState extends State<SignupFlow> {
       ]))));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _chips
   /// 목적: 고르기 칩 묶음(반경 50, 테두리 `#A6A6A6`, 고르면 연초록 바탕에
   ///       주색 테두리). 이미 최대 개수를 골랐으면 안내만 띄운다.
@@ -410,7 +410,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ]);
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _consentRow
   /// 목적: 필수 동의 한 줄(동그라미 체크·문구·보기).
   /// 인자: key — 동의 항목(terms·privacy·age14)
@@ -426,7 +426,7 @@ class _SignupFlowState extends State<SignupFlow> {
       child: const Text('보기')));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _content
   /// 목적: 단계별 내용(피그마 수정안 3장 표와 캡처 02~08).
   List<Widget> _content() {
@@ -548,7 +548,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _gridChip
   /// 목적: 관심 분야 칸 하나(103×86, 반경 10, 누르면 고르기·풀기).
   /// 인자: label — 분야
@@ -570,7 +570,7 @@ class _SignupFlowState extends State<SignupFlow> {
           fontWeight: FontWeight.w400, color: AppColors.black)))))));
   }
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _summaryText
   /// 목적: 성향 문장을 그린다. 작은따옴표로 감싼 마음 부분('…마음')은 굵게.
   /// 인자: text — 성향 문장
@@ -585,7 +585,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ]));
   }
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _tags
   /// 목적: 대표책 카드 태그. 이번에 고른 관심 분야, 모자라면 요즘 감정에서
   ///       최대 3개를 쓴다(추천의 근거가 된 취향).
@@ -595,7 +595,7 @@ class _SignupFlowState extends State<SignupFlow> {
       .take(3).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _resultContent
   /// 목적: 취향 결과. 위 성향 카드(성향 문장 + 개굴이), 대표책 1권 카드(표지·
   ///       제목·저자·이유·태그), "○○님을 위한 추천 리스트" 선반(나머지 최대
@@ -653,7 +653,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ];
   }
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _leadBook
   /// 목적: "이런 책을 추천해 드려요" 대표책 카드. 누르면 추천 이유 시트.
   /// 인자: item — 대표책(추천 첫 권)
@@ -689,7 +689,7 @@ class _SignupFlowState extends State<SignupFlow> {
       ]),
     ]))));
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _shelf
   /// 목적: 흰 선반 위 책 표지(최대 3권)와 그 아래 제목. 책을 누르면 추천
   ///       이유 시트.
@@ -717,7 +717,7 @@ class _SignupFlowState extends State<SignupFlow> {
   ]);
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: _buttonLabel
   /// 목적: 아래 주 버튼 글.
   String get _buttonLabel {
@@ -725,7 +725,7 @@ class _SignupFlowState extends State<SignupFlow> {
     return _step == SignupStep.welcome ? '시작하기' : '다음';
   }
 
-  /// 작성: 2026-12-09 00:10 · 박건준
+  /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _progress
   /// 목적: 취향 분석 진행선(굵은 `#2F2F2F` 선 + "○○님의 취향 분석에 필요해요."
   ///       + 1/2·2/2).
@@ -745,7 +745,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ]));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 00:10 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: build
   /// 목적: 위 막대(뒤로·'개굴책방'·건너뛰기·닫기), 진행선, 단계 내용, 아래 주
   ///       버튼(반경 15, `#98AB78`)을 그린다. 뒤로 가기는 앞 단계로 돌아간다.

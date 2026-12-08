@@ -84,7 +84,7 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 00:30 · 박건준
+  /// 수정: 2026-12-08 23:50 · 박건준
   /// 함수: build
   /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
   @override Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
