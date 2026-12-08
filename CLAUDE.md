@@ -29,17 +29,19 @@ lib/
     config/             앱 전체 설정(remote_settings: Remote Config 연결. 11단계부터 AI 모델 키 없음)
     data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
                         book_notes_repository), 독서 기록 모델·구독(reading_history), 대화 세션
-                        읽기(session_repository)
+                        읽기·책별 이야기 수(session_repository: storyCount)
     server/             서버 함수 호출(server_api: 모든 서버 호출이 거친다)
-    design/             디자인 기초: 색(app_colors), 글자(app_text, 글꼴 이름 자리), 반경·주 버튼
-                        (app_shapes), 테마(app_theme), 이야기 카드 보기 설정·배경 색(story_card_style)
+    design/             디자인 기초: 색(app_colors), 글자(app_text: 본문 Pretendard·로고 Gaegu, 글꼴
+                        라이선스 경로), 반경·그림자·주 버튼(app_shapes), 테마(app_theme), 이야기 카드
+                        보기 설정·배경 색(story_card_style)
     widgets/            공용 위젯(app_artwork, book_cover)
   features/
-    auth/               Google·카카오 로그인(social_auth), 가입 9단계(signup_flow, 저장 signup_store,
-                        선택지·규칙 문장 signup_taste), 회원탈퇴(account_deletion: 서버 deleteAccount 호출)
+    auth/               Google·카카오 로그인(social_auth, 버튼·공식 카카오 심볼 login_brand), 가입
+                        8단계(signup_flow, 저장·옛 번호 변환 signup_store, 선택지·규칙 문장
+                        signup_taste), 회원탈퇴(account_deletion: 서버 deleteAccount 호출)
     home/               홈(reading_hub: 홈·기록 보관소 탭 구독과 책 상세, home_dashboard: 홈 화면·지금
                         읽는 책 카드), "오늘은 어떤 이야기를 할까?" 시트·대기 화면(story_start_sheet),
-                        도서 추천 카드·시트(home_recommendation_cards), 첫 책 안내
+                        도서 추천 카드·시트(home_recommendation_cards), 책 없는 홈(first_book_home)
     library/            책 검색·등록(library_flow), 카카오 책 API, 책장 저장소
     conversation/       대화 화면(reading_pages의 ConversationWorkspace, conversation_chat, 이전 대화·
                         날짜 구분선 previous_conversation), 앱에 남은 메시지 판단(conversation_turn),
@@ -47,7 +49,8 @@ lib/
     story/              이야기 카드: 하루 카드(daily_card_page, daily_entry_repository), 책 카드
                         (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
                         (story_drafting_scene), 카드 그림·편집·하이라이트·이미지 내보내기
-    archive/            기록 보관소 대시보드(바깥 스크롤 하나, 나무 책장 + 표지)·이야기 읽기, 최근 읽은 책
+    archive/            기록 보관소 대시보드(바깥 스크롤 하나, 나무 책장 + 표지. 책장 틀 wood_shelf는 책
+                        없는 홈과 같이 쓴다)·이야기 읽기, 최근 읽은 책
                         기준(archive_records: archiveSortRecentRead, 홈 내 책장과 같이 쓴다)
     recommendation/     취향 저격(book_recommendation_page: 화면·추천 이유 시트, recommendation_api: 서버
                         recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기)
@@ -93,7 +96,10 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
 firestore.rules         Firestore 보안 규칙. firestore.indexes.json(인덱스)과 함께 배포한다
 firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
 remoteconfig.template.json  Remote Config 기본값(11단계부터 파라미터 없음. 연결만 남김)
-assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다)
+assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다). 고해상도로 바꾼 그림의 예전 파일은
+                        `_lowres_backup/`(pubspec에 넣지 않는다)
+assets/fonts/           Pretendard(400·500·600·700)·Gaegu(400·700) TTF와 각 OFL.txt(main.dart가 앱
+                        라이선스 목록에 등록한다)
 ```
 
 - 패키지 이름은 `gaegulbook`이다. 테스트에서는 `package:gaegulbook/features/...`로 import한다.
@@ -175,6 +181,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - 대화 화면: `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
 - 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고 지운다. 앱은 읽기만 한다(규칙)
 - `chatTurn`은 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값)
+- 이야기 수(홈 칩 "읽는 중 · 이야기 N", 12f의 시작 시트·카드도 쓴다): 그 책 daily 세션의 서로 다른 `date` 수. 앱 `SessionRepository.storyCount`가 `bookId` 같음 하나로 읽고 거른다(새 인덱스 없음)
 - 대화 길이 제한은 없다. 이야기 만들기 제안은 실제 감상 5개부터(`RECOMMENDED_TURNS`)
 - 답 종류(12d, `kind`): 설명(explain, 묻거나 "자세히"일 때. 보통 600~1,500자, 서버 상한 2,500자, 문단·"• " 목록 유지, 물음표 둘까지) · 감상(talk, 2~5문장·600자·질문 하나). 설명을 원했는데 300자 미만 감상 답이면 다시 요청(`wantsExplanation`), 다시 요청한 답은 감상 7문장·물음표 둘까지 받는다. 값은 `turn_rules.ts`의 `REPLY_LIMITS`
 - 지식 범위: [책 자료] + 모델 일반 지식(작가·시대·널리 알려진 해석). 책 문장 따옴표 인용 금지. `limited` 책은 첫 인사에서 자세히 모른다고 말한다
@@ -192,7 +199,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 서버 callable `recommend`(`functions/src/recommend/`)만 추천을 만든다. 앱은 `recommendation_api.dart`(`RecommendationApi`)로 부른다.
 
 - 입력: `mode`(taste·recipe·signup), taste는 `baseBookId`(서재 책 문서 id) 또는 `base`(검색으로 고른 책의 제목·저자·ISBN)와 `tab`(sameAuthor·similar), recipe는 `chips`(recentBookIds·kinds·moods·reasons·length), signup은 `signup`(emotions·interests), 공통 `excludeKeys`("다른 책 추천받기" 때 이번 화면에서 본 책 키)
-- 가입 추천(signup): 가입 때 고른 요즘 감정·관심 분야로 성향 문장(`summary`)과 3권. 흐름은 비슷한 장르와 같고(AI 5~8권 → 카카오 검증 → 거르기 → 모자라면 한 번 더) dossier 보완은 없다. 성향 문장이 "당신은 '…마음'을 가지고 있어요" 꼴이 아니면 규칙 문장(`ruleSummary`, 앱 `signup_taste.dart`와 같은 규칙)을 쓴다. 성별·연령대는 읽지 않는다
+- 가입 추천(signup): 가입 때 고른 요즘 감정·관심 분야로 성향 문장(`summary`)과 4권(`config.ts`의 `signupBooks`, 화면은 대표 1권 + 선반 3권). 흐름은 비슷한 장르와 같고(AI 5~8권 → 카카오 검증 → 거르기 → 모자라면 한 번 더) dossier 보완은 없다. 성향 문장이 "당신은 '…마음'을 가지고 있어요" 꼴이 아니면 규칙 문장(`ruleSummary`, 앱 `signup_taste.dart`와 같은 규칙)을 쓴다. 성별·연령대는 읽지 않는다
 - 같은 작가 탭: AI 없이 카카오 저자 검색(인물). 저자가 정확히 같은 책만, 판본·거를 책 제외, 최대 8권
 - 비슷한 장르 탭·레시피: AI 5~8권 제안(입력: 기준 책 제목·저자 + dossier `intro`·주제·분위기, 가입 취향 `taste.emotions`·`interests`, 칩, 제외 목록) → 카카오 제목 검색으로 병렬 검증(제목·저자 일치, ISBN-13, 판본은 제목 정확히 같은 것 → 표지 → 짧은 제목, 특별판·묶음·오디오북·전자책 제외. 못 찾으면 버린다) → 거르기(책장·"이 책 말고"·이번 화면에서 본 책·같은 작품 판본, 비슷한 장르 탭은 기준 책 작가도) → 3권 미만이면 앞 제안을 제외에 넣어 한 번 더 → dossier 벡터 검색 보완(기준 책·레시피 첫 최근 책의 dossier 임베딩, ready·high·medium, 유사도 임계값 이상, 최대 2권, 이유는 AI가 그 dossier 값으로 쓴다)
 - 이력 `users/{uid}/recommendations/{requestId}`: `mode`, `input`(기준 책 id·탭·칩), `base`(제목·저자), `results[{bookKey, title, author, reason, source(ai·knn·author), seenBefore}]`, `reactions`, `note`, `summary`(가입 추천), `status`, `createdAt`. 서버가 쓰고 카카오 응답은 저장하지 않는다. 최근 30일 이력에 있던 책은 `seenBefore`("전에 추천했던 책")
@@ -200,6 +207,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - 반응: 앱이 이력의 `reactions.{bookKey}`(saved·alreadyRead·notThis)만 고친다(규칙). "이 책 말고"는 `users/{uid}/recommendationBlocks/{ISBN}`(제목·저자·만든 시각)에도 남겨 다음 추천에서 뺀다. 시트 버튼: 서재에 담기(등록) / 이미 읽었어요("다 읽은 책으로 등록할까?" → 등록 + 다 읽음) / 이 책 말고
 - 조정값: `functions/src/recommend/config.ts`(AI 권수, 재요청 기준 3권, 카카오 시간 제한 8초, dossier 보완 최대 2권·유사도 0.8, 재노출 30일, 같은 작가 3쪽·8권). 바꾸면 `scripts/try_recommend.ts`로 다시 확인한다
 - 실제 확인: `functions` 폴더에서 카카오 키를 환경 변수로만 넣고(`KAKAO_REST_API_KEY="$(firebase functions:secrets:access KAKAO_REST_API_KEY --project gaegulbook-app --account westone251113@gmail.com)"`, 출력하지 않는다) `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_recommend.ts --out <결과.json>"`(ADC 필요, dossier 7권을 실제로 만든다). 가입 추천만 보려면 `--signup`(감정·관심 분야 3조합, dossier 없음)
+- 시간 제한: `recommend` 함수 120초(앱 130초, 12e에서 90초→130초)
 - 말투(12b): 가입 결과(signup)의 성향 문장·이유는 존댓말, 취향 저격·레시피·보완 이유는 개굴이 반말(`toneRule`)
 - 로그에는 제목·칩 원문 없이 개수·단계·시간·토큰만 남긴다
 
@@ -261,7 +269,8 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 로그인은 Google·카카오 두 가지다(Apple은 만들지 않았다. iOS 출시 전 심사 지침 4.8 대응을 다시 정한다).
 
 - 카카오 로그인: 앱 `kakao_flutter_sdk_user`(카카오톡이 있으면 카카오톡, 없거나 실패하면 카카오계정) → 서버 `kakaoSignIn`(로그인 전 함수라 `guardedCall` 대신 App Check 설정·IP별 1분 10회(`rateLimits/ip_*`, 마지막 호출 1일 뒤 TTL로 지움)·토큰 형식 검사) → 카카오 `/v1/user/access_token_info`로 앱 id 1669547 확인 → `/v2/user/me` 회원번호 → Firebase 사용자 `kakao:{회원번호}`가 없으면 만들고 커스텀 토큰 → 앱 `signInWithCustomToken`. 카카오 동의항목은 받지 않는다. 커스텀 토큰은 함수 서비스 계정에 `roles/iam.serviceAccountTokenCreator`가 있어야 만든다
-- 가입 9단계(`users/{uid}`, 단계마다 저장, `signupStep`으로 이어서): 1 시작 → 2 약관(필수 3개 `consents.terms/privacy/age14 = {version, agreedAt}`) → 3 연구 보관(선택, 기본 꺼짐, `consents.research = {agreed, version, at}`) → 4 닉네임(2~12자) → 5 요즘 감정(`taste.emotions`) → 6 관심 분야(`taste.interests`, 각 최대 3개) → 7 성별·연령대(선택·건너뛰기, `profile.gender`·`ageBand`, 건너뛰면 null) → 8 취향 결과(`recommend(signup)`, `taste.summary`, 실패하면 규칙 문장과 "나중에 홈에서 추천받기") → 9 첫 책 꽂기(`signupCompletedAt`)
+- 가입 8단계(12e, `users/{uid}`, 단계마다 저장, `signupStep`으로 이어서): 1 약관(필수 3개 `consents.terms/privacy/age14 = {version, agreedAt}`) → 2 연구 보관(선택, 기본 꺼짐, `consents.research = {agreed, version, at}`) → 3 닉네임(2~12자) → 4 환영 → 5 요즘 감정(`taste.emotions`) → 6 관심 분야(`taste.interests`, 각 최대 3개) → 7 성별·연령대(선택·건너뛰기, `profile.gender`·`ageBand`, 건너뛰면 null) → 8 취향 결과(`recommend(signup)`, `taste.summary`, 실패하면 규칙 문장과 "나중에 홈에서 추천받기". [다음]·닫기 모두 `signupCompletedAt`) → 홈. 첫 책 꽂기 단계는 없고 홈 빈 책장이 대신한다
+- 단계 번호 형식: 새 번호를 쓴 문서에는 `signupStepVersion: 2`가 있다. 이 필드가 없는 옛 문서(1 시작 ~ 9 첫 책 꽂기)는 읽을 때 `migrateSignupStep`으로 바꾼다(옛 1·2 → 약관, 3 → 연구 보관, 4 → 닉네임, 5~8 그대로, 9 → 가입 완료로 쓰고 앱으로). 규칙은 `signupStep` 1~9를 받고, `signupStepVersion`이 있으면 2이고 단계는 8 이하여야 한다
 - `SignupGate`: 필수 동의(지금 버전)·닉네임·`signupCompletedAt`이 모두 있어야 앱으로 간다. 약관 버전은 `signup_store.dart`의 `consentVersions`. 바꾸면 가입을 마친 사용자도 약관 화면만 다시 본다. 정책 문서 URL은 14단계(지금은 앱 안 임시 안내)
 - 성별·연령대는 통계·추천 참고용이다. 대화·카드·추천 AI 입력에 넣지 않는다(서버 테스트로 확인)
 - 규칙: `users/{uid}` 문서는 가입 정보 형식(동의 모양, 취향 개수, 성별·연령대 선택지)을 검사하고, 앱은 지우지 못한다
