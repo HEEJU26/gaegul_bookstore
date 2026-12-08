@@ -156,7 +156,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 00:25 · 박건준
   /// 함수: _relationshipCard
   /// 목적: 친밀도 카드(프로필 사진, 단계 이름, 닉네임 수정 단추, 단계 막대,
   ///       다음 단계까지 남은 권수 안내)를 그린다.
@@ -185,7 +185,8 @@ class _MyPageState extends State<MyPage> {
             const Text('개굴이와 나는', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             const SizedBox(height: 6),
             Semantics(liveRegion: true, child: Text(label, key: const ValueKey('friendship-label'),
-              style: const TextStyle(fontSize: 24, height: 1.2, color: AppColors.primary))),
+              style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600,
+                color: AppColors.black))),
             const SizedBox(height: 3),
             // 닉네임을 누르면 내 정보 수정으로 간다
             Semantics(button: user != null, label: user == null ? name : '닉네임 수정',
@@ -220,7 +221,7 @@ class _MyPageState extends State<MyPage> {
                   const TextSpan(text: ' 더 읽으면 '),
                   TextSpan(text: level.nextLabel!, style: const TextStyle(fontWeight: FontWeight.w700)),
                   TextSpan(text: '${level.nextLabel == '절친' ? '이' : '가'} 돼! 개굴이가 너를 더 잘 알게 될 거야.')]),
-            style: const TextStyle(fontSize: 12, height: 1.55, color: AppColors.primary))),
+            style: const TextStyle(fontSize: 12, height: 1.55, color: AppColors.black))),
       ]));
   }
 

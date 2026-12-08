@@ -7,11 +7,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_photo.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
+import '../auth/signup_store.dart';
 import '../../core/data/user_repository.dart';
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-09 00:25 · 박건준
 /// 클래스: ProfileEditPage
-/// 목적: 내 정보 수정 화면. 앨범에서 고른 사진과 닉네임을 저장한다.
+/// 목적: 내 정보 수정 화면. 앨범에서 고른 사진과 닉네임(2~12자)을 저장한다.
 ///       저장하면 `true`를 돌려주며 닫힌다.
 class ProfileEditPage extends StatefulWidget {
   /// 작성: 기존 개발팀
@@ -204,40 +207,80 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:03 · 박건준
+  /// 수정: 2026-12-09 00:25 · 박건준
   /// 함수: build
-  /// 목적: 사진 미리보기, 사진 고르기 버튼, 닉네임 입력, 저장·취소 버튼을
-  ///       그린다. 처리 중에는 뒤로 가기를 막는다.
+  /// 목적: 사진 미리보기, 사진 고르기 버튼과 설명, 닉네임 입력(2~12자, 가입과
+  ///       같은 규칙), 아래쪽 저장하기·취소 버튼을 그린다. 처리 중에는 뒤로
+  ///       가기를 막는다. 버튼은 남는 높이 아래에 두고, 높이가 모자라면 화면
+  ///       전체가 바깥 스크롤 하나로 움직인다(트리 모양은 같다).
+  /// 근거: 기획 — 피그마 수정안 8장 "내 정보 수정"(캡처 12)
   @override
   Widget build(BuildContext context) => PopScope(canPop: !_busy,
     child: Scaffold(backgroundColor: AppColors.background,
-      appBar: AppBar(backgroundColor: AppColors.background, title: const Text('내 정보 수정'),
+      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        title: const Text('내 정보 수정', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
+          color: AppColors.black)),
         leading: IconButton(onPressed: _busy ? null : () => Navigator.pop(context),
-          icon: const Icon(Icons.chevron_left))),
-      body: SafeArea(child: Form(key: _form, child: ListView(
-        padding: const EdgeInsets.all(24), children: [
-          const SizedBox(height: 20),
-          // 고른 사진이 있으면 미리보기, 없으면 저장된 프로필 사진
-          Center(child: _preview != null
-            ? ClipOval(child: Image.memory(_preview!, width: 100, height: 100, fit: BoxFit.cover))
-            : ProfilePhoto(uid: widget.user.uid, size: 100,
-                fallback: Image.asset(widget.avatarAsset, fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: AppColors.sage)))),
-          Center(child: TextButton.icon(onPressed: _busy ? null : _pick,
-            icon: const Icon(Icons.photo_library_outlined), label: const Text('앨범에서 사진 선택'))),
-          const Text('사진의 가운데 부분이 동그랗게 표시돼요.\n저장을 눌러야 변경한 사진이 적용돼요.',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey)),
-          const SizedBox(height: 28),
-          // 닉네임(1~20자). 가입 때 규칙(2~12자)과 다르다
-          TextFormField(controller: _name, enabled: !_busy, maxLength: 20,
-            decoration: const InputDecoration(labelText: '닉네임', border: OutlineInputBorder()),
-            validator: (value) => value == null || value.trim().isEmpty ? '닉네임을 입력해 주세요.' : null),
-          const SizedBox(height: 16),
-          if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 16),
-            child: Text(_error!, style: const TextStyle(color: Colors.red))),
-          FilledButton(onPressed: _busy ? null : _save,
-            style: FilledButton.styleFrom(backgroundColor: AppColors.sage, minimumSize: const Size.fromHeight(48)),
-            child: Text(_busy ? '처리 중…' : '저장')),
-          TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('취소')),
-        ])))));
+          tooltip: '뒤로', icon: const Icon(Icons.chevron_left, color: AppColors.black))),
+      body: SafeArea(child: Form(key: _form, child: CustomScrollView(slivers: [
+        SliverFillRemaining(hasScrollBody: false, child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: 56),
+            // 고른 사진이 있으면 미리보기, 없으면 저장된 프로필 사진
+            Center(child: _preview != null
+              ? ClipOval(child: Image.memory(_preview!, width: 100, height: 100, fit: BoxFit.cover))
+              : ProfilePhoto(uid: widget.user.uid, size: 100,
+                  fallback: Image.asset(widget.avatarAsset, fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: AppColors.sage)))),
+            const SizedBox(height: 14),
+            Center(child: TextButton.icon(key: const ValueKey('profile-pick'), onPressed: _busy ? null : _pick,
+              style: TextButton.styleFrom(foregroundColor: AppColors.charcoal),
+              icon: const Icon(Icons.photo_library_outlined, size: 18),
+              label: const Text('앨범에서 사진 선택', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)))),
+            const Text('내 프로필에 표시될 사진이에요.', textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: AppColors.grayLight)),
+            const SizedBox(height: 34),
+            // 닉네임(2~12자, 가입 때와 같은 규칙 `nicknameError`)
+            TextFormField(key: const ValueKey('profile-name'), controller: _name, enabled: !_busy,
+              maxLength: 12, onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontSize: 14, color: AppColors.black),
+              decoration: InputDecoration(hintText: '변경할 닉네임을 입력해 주세요.', counterText: '',
+                hintStyle: const TextStyle(fontSize: 13, color: AppColors.graySoft),
+                filled: true, fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                suffixText: '${_name.text.characters.length}/12',
+                suffixStyle: const TextStyle(fontSize: 12, color: AppColors.gray),
+                enabledBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                  borderSide: BorderSide(color: AppColors.chipBorder)),
+                focusedBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                  borderSide: BorderSide(color: AppColors.primary)),
+                disabledBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                  borderSide: BorderSide(color: AppColors.buttonBorder)),
+                errorBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                  borderSide: BorderSide(color: AppColors.danger)),
+                focusedErrorBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                  borderSide: BorderSide(color: AppColors.danger))),
+              validator: (value) => nicknameError(value ?? '')),
+            const Padding(padding: EdgeInsets.fromLTRB(8, 8, 8, 0), child: Text('2자 이상, 12자 이내로 입력할 수 있어요.',
+              style: TextStyle(fontSize: 11, color: AppColors.gray))),
+            if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+              child: Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.dangerText))),
+            // 버튼은 남는 높이 아래로 내린다
+            const Spacer(),
+            const SizedBox(height: 24),
+            FilledButton(key: const ValueKey('profile-save'), onPressed: _busy ? null : _save,
+              style: FilledButton.styleFrom(backgroundColor: AppColors.softButton, foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(50), elevation: 0,
+                shape: const RoundedRectangleBorder(borderRadius: AppShapes.r15)),
+              child: Text(_busy ? '처리 중…' : '저장하기',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+            const SizedBox(height: 4),
+            TextButton(onPressed: _busy ? null : () => Navigator.pop(context),
+              style: TextButton.styleFrom(foregroundColor: AppColors.black, minimumSize: const Size.fromHeight(44)),
+              child: const Text('취소', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+          ]))),
+      ])))));
 }
