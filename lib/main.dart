@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'features/auth/signup_flow.dart';
 import 'features/auth/signup_store.dart';
 import 'firebase_options.dart';
+import 'features/auth/login_brand.dart';
 import 'features/auth/social_auth.dart';
 import 'app/app_shell.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'core/design/app_colors.dart';
+import 'core/design/app_text.dart';
 import 'core/design/app_theme.dart';
 import 'core/config/remote_settings.dart';
 import 'core/server/server_api.dart';
@@ -25,16 +28,19 @@ import 'core/server/server_api.dart';
 const appCheckDebug = bool.fromEnvironment('APP_CHECK_DEBUG');
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-02 00:18 · 박건준
+/// 수정: 2026-12-08 23:45 · 박건준
 /// 함수: main
 /// 목적: Firebase, 오류 보고(Crashlytics), App Check, 카카오 SDK를 준비한 뒤
-///       앱을 띄운다. Remote Config는 기다리지 않고 가져온다.
+///       앱을 띄운다. Remote Config는 기다리지 않고 가져온다. 글꼴
+///       라이선스(OFL)를 앱 라이선스 화면에 등록한다.
 /// 근거: 표준 — Firebase App Check 문서. 디버그 빌드(또는
 ///       `APP_CHECK_DEBUG`)는 debug provider, 출시 빌드는 Android Play
 ///       Integrity, iOS App Attest(지원하지 않는 기기는 DeviceCheck)로 기기를
 ///       확인한다
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // → 로직 이동: registerFontLicenses()
+  registerFontLicenses();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -54,6 +60,22 @@ void main() async {
   // → 로직 이동: RemoteSettings.load()
   unawaited(RemoteSettings.load());
   runApp(const BookApp());
+}
+
+/// 작성: 2026-12-08 23:45 · 박건준
+/// 함수: registerFontLicenses
+/// 목적: 앱에 넣은 글꼴(Pretendard·Gaegu)의 OFL 라이선스를 Flutter 라이선스
+///       목록(`showLicensePage`)에 더한다. 글은 화면을 열 때 읽는다.
+/// 반환: 없음
+/// 근거: 표준 — SIL Open Font License 1.1 2항, 글꼴을 함께 배포할 때 라이선스
+///       문서를 함께 둔다
+void registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final entry in AppText.licenseAssets.entries) {
+      final text = await rootBundle.loadString(entry.value); // OFL 원문
+      yield LicenseEntryWithLineBreaks([entry.key], text);
+    }
+  });
 }
 
 /// 작성: 2026-11-29 16:16 · 박건준
@@ -145,11 +167,13 @@ void _openHome(BuildContext context) {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 19:51 · 박건준
+/// 수정: 2026-12-08 23:45 · 박건준
 /// 클래스: AuthPage
-/// 목적: 로그인 화면. 카카오·구글로 시작하기 버튼 두 개와 가입 안내를 보여
-///       준다(Apple 로그인은 없다).
-/// 근거: 피그마 01 로그인 화면, 기획 — 12단계 결정 "로그인 방식은 Google·카카오"
+/// 목적: 로그인 화면. 3줄 제목, 카카오·구글로 시작하기 버튼 두 개(버튼 안
+///       각 회사 로고)와 가입 안내를 보여 준다(Apple 로그인은 없다). 개구리
+///       그림은 없다.
+/// 근거: 기획 — 피그마 수정안 3장 "간편 로그인"(캡처 01·02), 12단계 결정
+///       "로그인 방식은 Google·카카오"
 class AuthPage extends StatefulWidget {
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-27 21:33 · 박건준
@@ -162,17 +186,10 @@ class AuthPage extends StatefulWidget {
   @override State<AuthPage> createState() => _AuthPageState();
 }
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 19:51 · 박건준
+/// 수정: 2026-12-08 23:45 · 박건준
 /// 클래스: _AuthPageState
 /// 목적: 로그인 버튼의 진행 중 표시와 오류 문구를 관리한다.
 class _AuthPageState extends State<AuthPage> {
-  /// 작성: 2026-12-01 19:51 · 박건준
-  /// 변수: _kakaoYellow
-  /// 목적: 카카오 로그인 버튼 배경색.
-  /// 근거: 표준 — Kakao Developers 디자인 가이드 "카카오 로그인 버튼"(#FEE500,
-  ///       글자 검정 85%)
-  static const _kakaoYellow = Color(0xFFFEE500);
-
   /// 로그인 요청 중인 방식(kakao·google). null이면 대기 중이다
   String? _busy;
   /// 마지막 로그인 실패 문구. 다시 시도하면 null로 비운다
@@ -212,36 +229,40 @@ class _AuthPageState extends State<AuthPage> {
     } finally { if (mounted) setState(() => _busy = null); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 19:51 · 박건준
+  /// 수정: 2026-12-08 23:45 · 박건준
   /// 함수: build
-  /// 목적: 로그인 화면을 그린다. 화면이 작으면 세로로 스크롤된다.
+  /// 목적: 로그인 화면을 그린다. 위 '개굴책방', 제목, 아래쪽 버튼 두 개와 안내.
+  ///       화면이 작으면 세로로 스크롤된다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: const Text('개굴책방'), centerTitle: true, automaticallyImplyLeading: false),
+    appBar: AppBar(title: const Text('개굴책방', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
+        color: AppColors.primary)), centerTitle: true, automaticallyImplyLeading: false,
+      backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent),
     // 작은 화면에서도 버튼까지 내려갈 수 있게 스크롤로 감싼다
     body: SafeArea(child: LayoutBuilder(builder: (context, bounds) => SingleChildScrollView(
       child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
-        child: Padding(padding: const EdgeInsets.all(28), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: 36),
-          const Text('간편로그인 후\n이용이 가능합니다.', style: TextStyle(fontSize: 29, height: 1.5, color: AppColors.inkBrown)),
-          const SizedBox(height: 42),
-          // 책 읽는 개굴이 그림. 파일이 없으면 책 아이콘으로 대신한다
-          Image.asset('assets/images/frog_reading.png', height: 155, fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(Icons.auto_stories_outlined, size: 100, color: AppColors.sageLight)),
-          const SizedBox(height: 48),
-          FilledButton(onPressed: _busy != null ? null : () => _login('kakao'),
-            style: FilledButton.styleFrom(backgroundColor: _kakaoYellow, foregroundColor: Colors.black87,
-              disabledBackgroundColor: _kakaoYellow.withValues(alpha: 0.6), minimumSize: const Size.fromHeight(52)),
-            child: Text(_busy == 'kakao' ? '로그인 중…' : '카카오 계정으로 시작하기')),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: _busy != null ? null : () => _login('google'),
-            style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black87,
-              minimumSize: const Size.fromHeight(52)),
-            child: Text(_busy == 'google' ? '로그인 중…' : '구글 계정으로 시작하기')),
+        child: Padding(padding: const EdgeInsets.fromLTRB(28, 0, 28, 24), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 72),
+          const Text('간편로그인 후\n이용이\n가능합니다.', style: TextStyle(fontSize: 30, height: 1.4,
+            fontWeight: FontWeight.w500, color: AppColors.charcoal)),
+          // 제목과 버튼 사이를 남은 높이만큼 벌린다(작은 화면은 최소 48)
+          SizedBox(height: (bounds.maxHeight - 410).clamp(48.0, 420.0)),
+          SocialLoginButton(label: _busy == 'kakao' ? '로그인 중…' : '카카오 계정으로 시작하기',
+            background: kakaoYellow, logo: const KakaoSymbol(),
+            onPressed: _busy != null ? null : () => _login('kakao')),
+          const SizedBox(height: 10),
+          SocialLoginButton(label: _busy == 'google' ? '로그인 중…' : '구글 계정으로 시작하기',
+            background: Colors.white,
+            // 공식 "G" 로고(Google 로그인 브랜딩 자료 4배 그림에서 테두리만 잘라 냄)
+            logo: Image.asset('assets/images/login_google_g.png', width: 18, height: 18,
+              filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+            onPressed: _busy != null ? null : () => _login('google')),
           if (_error != null) Padding(padding: const EdgeInsets.only(top: 16),
-            child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
-          const SizedBox(height: 18),
-          const Text('처음 시작하면 약관 동의와 닉네임·책 취향 설정을 거쳐요.',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.inkBrown)),
+            child: Text(_error!, style: const TextStyle(color: AppColors.dangerText))),
+          const SizedBox(height: 16),
+          const Text('처음 시작하면 약관 동의와\n닉네임·책 취향 설정을 거쳐요.',
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 10, height: 1.5,
+              fontWeight: FontWeight.w400, color: AppColors.gray)),
         ])))))));
 }
 
@@ -376,13 +397,16 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-08 23:45 · 박건준
   /// 함수: build
-  /// 목적: 시작 그림 한 장을 화면 가운데에 맞춰 그린다.
+  /// 목적: 시작 화면을 그린다. 위에서부터 개구리 두 얼굴, '개굴책방'(Gaegu,
+  ///       주색), 소개 문구, 방 그림. 낮은 화면에서는 통째로 줄인다.
+  /// 근거: 기획 — 피그마 수정안 3장 "스플래시"(캡처 01). 예전에는 글씨까지
+  ///       들어 있는 279×537 그림(`splash_reference.png`)을 382×701로 늘려
+  ///       그려 폰에서 흐렸다(2026-12-08 대표 지적). 글씨는 글꼴로 그리고
+  ///       그림은 그림 픽셀에 가까운 크기로 그린다
   @override
   Widget build(BuildContext context) {
-    // 기준 그림에 로고·손글씨 제목·소개 문구가 모두 들어 있다.
-    // 그릴 때만 잘라 내고 원본 PNG는 바꾸지 않는다.
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -390,37 +414,31 @@ class _SplashScreenState extends State<SplashScreen> {
           child: Semantics(
             label: '개굴책방. 책이 있는, 더 특별한 하루.',
             image: true,
-            // 화면 크기와 상관없이 280×579 영역을 비율 그대로 맞춘다
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: SizedBox(
-                width: 280,
-                height: 579,
-                child: ClipRect(
-                  child: Stack(
-                    clipBehavior: Clip.hardEdge,
+            child: ExcludeSemantics(
+              // 화면이 낮으면 비율을 지킨 채 줄인다
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // 원본 그림(382×701)에서 가운데 280×579만 보이게 옮긴다
-                      Positioned(
-                        left: -49,
-                        top: -85,
-                        width: 382,
-                        height: 701,
-                        child: Image.asset(
-                          'assets/images/splash_reference.png',
-                          width: 382,
-                          height: 701,
-                          fit: BoxFit.fill,
-                          filterQuality: FilterQuality.high,
-                          excludeFromSemantics: true,
-                          errorBuilder: (context, error, stackTrace) {
-                            debugPrint('Splash artwork could not load: $error');
-                            return const Center(
-                              child: Text('시작 화면 이미지를 불러오지 못했어요.'),
-                            );
-                          },
-                        ),
-                      ),
+                      // 개구리 두 얼굴(146×65 그림을 64dp 폭으로)
+                      Image.asset('assets/images/splash_frog_logo.png', width: 64,
+                        filterQuality: FilterQuality.medium),
+                      const SizedBox(height: 6),
+                      const Text('개굴책방', style: TextStyle(fontFamily: AppText.logoFontFamily,
+                        fontSize: 54, height: 1.1, fontWeight: FontWeight.w700,
+                        color: AppColors.primary)),
+                      const SizedBox(height: 10),
+                      const Text('책이 있는, 더 특별한 하루', style: TextStyle(fontSize: 12,
+                        color: AppColors.grayDeep)),
+                      const SizedBox(height: 36),
+                      // 방 그림(413×365 그림을 190dp 폭으로). 3배 원본이 오면 바꾼다
+                      Image.asset('assets/images/splash_illustration.png', width: 190,
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox(width: 190, height: 168)),
                     ],
                   ),
                 ),

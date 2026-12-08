@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
 /// 작성: 2026-11-29 15:00 · 박건준
+/// 수정: 2026-12-08 23:22 · 박건준
 /// 클래스: AppShapes
 /// 목적: 모서리 반경, 그림자, 주 버튼 모양을 모은 곳.
 /// 근거: 피그마 확인값 — 주 버튼 높이 53, 반경 30, 그림자 y4·흐림5·검정 20%
-///       (`docs/design/피그마_디자인_분석.md` 2장). 반경은 기존 코드에서 많이
-///       쓰던 값(12·16·18·24·999)이다.
+///       (03단계 피그마 분석). 2026-12 수정안 반경 10·15·20·40·50과 그림자
+///       세 가지(`docs/design/피그마_수정안_2026-12.md` 2·3장). 그 밖의
+///       반경은 기존 코드에서 많이 쓰던 값(12·16·18·24·999)이다.
 abstract final class AppShapes {
   /// 작성: 2026-11-29 15:00 · 박건준
   /// 변수: radiusSmall, radiusMedium, radiusCard, radiusLarge, radiusPill
@@ -16,6 +18,40 @@ abstract final class AppShapes {
   static const radiusCard = BorderRadius.all(Radius.circular(18)); // 카드
   static const radiusLarge = BorderRadius.all(Radius.circular(24)); // 큰 카드·시트
   static const radiusPill = BorderRadius.all(Radius.circular(999)); // 알약 모양
+
+  /// 작성: 2026-12-08 23:22 · 박건준
+  /// 변수: r10, r15, r20, r40, r50
+  /// 목적: 2026-12 수정안 반경. 숫자가 피그마 값이다.
+  /// 근거: 기획 — 피그마 수정안 3·4·8장
+  static const r10 = BorderRadius.all(Radius.circular(10)); // 로그인 버튼·분야 칸
+  static const r15 = BorderRadius.all(Radius.circular(15)); // 가입·정보 수정 버튼
+  static const r20 = BorderRadius.all(Radius.circular(20)); // 읽는 중 카드
+  static const r40 = BorderRadius.all(Radius.circular(40)); // 닉네임 입력칸
+  static const r50 = BorderRadius.all(Radius.circular(50)); // 감정·성별 칩
+
+  /// 작성: 2026-12-08 23:22 · 박건준
+  /// 변수: softShadow
+  /// 목적: 돋보기 버튼·도서 추천 버튼 그림자(아래 2, 흐림 4, 검정 15%).
+  /// 근거: 기획 — 피그마 수정안 2장
+  static const softShadow = [
+    BoxShadow(color: Color(0x26000000), offset: Offset(0, 2), blurRadius: 4),
+  ];
+
+  /// 작성: 2026-12-08 23:22 · 박건준
+  /// 변수: bookShadow
+  /// 목적: 선반 위 책 그림자(오른쪽 3, 아래 2, 흐림 6, 검정 20%).
+  /// 근거: 기획 — 피그마 수정안 3장 "취향 결과"
+  static const bookShadow = [
+    BoxShadow(color: Color(0x33000000), offset: Offset(3, 2), blurRadius: 6),
+  ];
+
+  /// 작성: 2026-12-08 23:22 · 박건준
+  /// 변수: shelfShadow
+  /// 목적: 흰 선반 그림자(아래 7, 흐림 5, 검정 20%).
+  /// 근거: 기획 — 피그마 수정안 3장 "취향 결과"
+  static const shelfShadow = [
+    BoxShadow(color: Color(0x33000000), offset: Offset(0, 7), blurRadius: 5),
+  ];
 
   /// 작성: 2026-11-29 15:00 · 박건준
   /// 변수: buttonHeight, buttonRadius
