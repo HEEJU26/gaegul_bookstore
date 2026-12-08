@@ -69,6 +69,23 @@ test('가입 정보는 정해진 형식만 저장한다(필수 동의 버전·�
   await assertFails(setDoc(ref, { signupStep: 10 }, { merge: true }));
 });
 
+test('가입 단계 번호: 새 형식(signupStepVersion 2)은 1~8, 옛 번호(1~9)가 남은 문서도 막히지 않는다(12e)', async () => {
+  const db = env.authenticatedContext('alice').firestore();
+  const ref = doc(db, 'users/alice');
+  // 옛 형식 9(첫 책 꽂기)에 멈춘 문서
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users/alice'), { nickname: '옛사람', signupStep: 9 });
+  });
+  await assertSucceeds(setDoc(ref, { nickname: '옛사람2' }, { merge: true })); // 다른 필드는 그대로 고친다
+  // 앱이 읽을 때 가입 완료로 바꾼다(새 형식 8)
+  await assertSucceeds(setDoc(ref, { signupStep: 8, signupStepVersion: 2, signupCompletedAt: serverTimestamp() },
+    { merge: true }));
+  await assertSucceeds(setDoc(ref, { signupStep: 4, signupStepVersion: 2 }, { merge: true }));
+  await assertFails(setDoc(ref, { signupStep: 9, signupStepVersion: 2 }, { merge: true }));
+  await assertFails(setDoc(ref, { signupStep: 3, signupStepVersion: 3 }, { merge: true }));
+  await assertFails(setDoc(ref, { signupStep: 3, signupStepVersion: '2' }, { merge: true }));
+});
+
 test('남의 users 문서는 읽지도 쓰지도 못한다', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'users/bob/books/b1'), { title: '밥의 책' });

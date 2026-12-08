@@ -22,22 +22,60 @@ const consentVersions = {
 const requiredConsents = ['terms', 'privacy', 'age14'];
 
 /// 작성: 2026-12-01 19:54 · 박건준
+/// 수정: 2026-12-08 23:58 · 박건준
 /// 클래스: SignupStep
-/// 목적: 가입 단계 번호(1~9). 저장한 `signupStep`은 다시 열 때 시작할 단계다.
+/// 목적: 가입 단계 번호(1~8, 형식 2). 저장한 `signupStep`은 다시 열 때 시작할
+///       단계다. 환영은 닉네임 다음이고, 첫 책 꽂기 단계는 없다(가입은 취향
+///       결과에서 끝난다).
+/// 근거: 기획 — 피그마 수정안 D2(환영 화면을 닉네임 뒤로)·D3(첫 책 튜토리얼
+///       삭제)
 abstract final class SignupStep {
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 변수: welcome, terms, research, nickname, emotions, interests, profile,
-  ///       result, firstBook
+  /// 수정: 2026-12-08 23:58 · 박건준
+  /// 변수: terms, research, nickname, welcome, emotions, interests, profile,
+  ///       result
   /// 목적: 단계 번호.
-  static const welcome = 1; // 시작
-  static const terms = 2; // 약관 동의
-  static const research = 3; // 연구 보관 동의
-  static const nickname = 4; // 닉네임
+  static const terms = 1; // 약관 동의
+  static const research = 2; // 연구 보관 동의
+  static const nickname = 3; // 닉네임
+  static const welcome = 4; // 환영
   static const emotions = 5; // 요즘 감정
   static const interests = 6; // 관심 분야
   static const profile = 7; // 성별·연령대
-  static const result = 8; // 취향 결과·추천 3권
-  static const firstBook = 9; // 첫 책 꽂기
+  static const result = 8; // 취향 결과·추천 4권
+
+  /// 작성: 2026-12-08 23:58 · 박건준
+  /// 변수: format
+  /// 목적: 지금 단계 번호의 형식. 저장할 때 `signupStepVersion`에 함께 쓴다.
+  ///       이 필드가 없는 문서는 옛 번호(1 시작 ~ 9 첫 책 꽂기)다.
+  static const format = 2;
+}
+
+/// 작성: 2026-12-08 23:58 · 박건준
+/// 함수: migrateSignupStep
+/// 목적: 저장한 `signupStep`을 지금 단계 번호로 바꾼다. 형식 표시
+///       (`signupStepVersion`)가 2면 그대로 쓰고, 없으면 옛 번호로 보고
+///       아래 표대로 옮긴다.
+///       - 옛 1(시작)·2(약관) → 약관
+///       - 옛 3(연구 보관) → 연구 보관, 옛 4(닉네임) → 닉네임
+///       - 옛 5~8(감정·관심 분야·성별·결과) → 같은 화면(번호도 같다)
+///       - 옛 9(첫 책 꽂기) → 가입 완료(null)
+/// 인자: step — 저장한 단계 번호(없으면 0)
+///       format — 저장한 형식(없으면 null)
+/// 반환: 지금 단계 번호(0이면 저장한 단계 없음). 가입을 마친 것으로 볼
+///       단계면 null
+/// 근거: 기획 — 12e "옛 번호를 새 번호로 바꾸는 함수를 하나 두고 읽을 때
+///       쓴다"
+int? migrateSignupStep(int step, int? format) {
+  if (format == SignupStep.format) return step.clamp(0, SignupStep.result);
+  return switch (step) {
+    1 || 2 => SignupStep.terms,
+    3 => SignupStep.research,
+    4 => SignupStep.nickname,
+    >= 5 && <= 8 => step,
+    9 => null,
+    _ => 0,
+  };
 }
 
 /// 작성: 2026-12-01 19:54 · 박건준
@@ -55,13 +93,15 @@ String? nicknameError(String name) {
 }
 
 /// 작성: 2026-12-01 19:54 · 박건준
+/// 수정: 2026-12-08 23:58 · 박건준
 /// 클래스: SignupState
 /// 목적: `users/{uid}` 문서의 가입 정보.
 ///       - 동의(`consents`): 필수 3개는 버전·동의 시각, 연구 보관은 동의
 ///         여부·버전·시각
 ///       - 닉네임, 취향(`taste`: 감정·관심 분야·결과 문장), 성별·연령대
 ///         (`profile`)
-///       - 다시 열 때 시작할 단계(`signupStep`), 가입 완료 시각
+///       - 다시 열 때 시작할 단계(`signupStep`, 읽을 때 지금 번호로 바꾼다),
+///         가입 완료 시각
 /// 근거: 기획 — 12단계 결정 "가입 절차와 저장" 표
 class SignupState {
   /// 작성: 2026-12-01 19:54 · 박건준
@@ -69,7 +109,7 @@ class SignupState {
   /// 목적: 가입 정보 값을 만든다. 기본은 아무것도 하지 않은 새 사용자다.
   const SignupState({this.consentVersionsSaved = const {}, this.research, this.nickname = '',
     this.emotions = const [], this.interests = const [], this.summary = '', this.gender, this.ageBand,
-    this.savedStep = 0, this.completed = false, this.exists = false});
+    this.savedStep = 0, this.completed = false, this.exists = false, this.legacyFinished = false});
 
   /// 동의 항목별 저장한 버전(terms·privacy·age14·research)
   final Map<String, String> consentVersionsSaved;
@@ -86,15 +126,21 @@ class SignupState {
   /// `gender`·`ageBand`: 성별·연령대. 건너뛰었으면 null
   final String? gender, ageBand;
 
-  /// 저장한 다시 시작 단계(0이면 없음)
+  /// 저장한 다시 시작 단계(지금 번호, 0이면 없음)
   final int savedStep;
+
+  /// 옛 첫 책 꽂기 단계(옛 9)까지 왔는데 가입 완료 시각이 없으면 true.
+  /// `SignupStore.load`가 가입 완료를 써서 앱으로 보낸다
+  final bool legacyFinished;
 
   /// `completed`: `signupCompletedAt`이 있으면 true. `exists`: 문서가 있으면 true
   final bool completed, exists;
 
   /// 작성: 2026-12-01 19:54 · 박건준
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: SignupState.fromMap
-  /// 목적: `users/{uid}` 문서를 읽는다. 목록에 없는 선택지는 버린다.
+  /// 목적: `users/{uid}` 문서를 읽는다. 목록에 없는 선택지는 버리고, 옛
+  ///       단계 번호는 `migrateSignupStep`으로 바꾼다.
   /// 인자: data — 문서 필드
   factory SignupState.fromMap(Map<String, dynamic> data) {
     Map<String, dynamic> map(Object? v) => v is Map ? Map<String, dynamic>.from(v) : const {};
@@ -104,7 +150,11 @@ class SignupState {
     final consents = map(data['consents']);
     final taste = map(data['taste']);
     final profile = map(data['profile']);
-    final step = data['signupStep'];
+    final raw = data['signupStep'];
+    final format = data['signupStepVersion'];
+    // 지금 단계 번호. null이면 옛 9(첫 책 꽂기)
+    final step = migrateSignupStep(raw is int ? raw : 0, format is int ? format : null);
+    final completed = data['signupCompletedAt'] != null;
     return SignupState(
       consentVersionsSaved: {
         for (final key in consentVersions.keys)
@@ -117,9 +167,10 @@ class SignupState {
       summary: taste['summary'] is String ? taste['summary'] as String : '',
       gender: option(profile['gender'], signupGenders),
       ageBand: option(profile['ageBand'], signupAgeBands),
-      savedStep: step is int ? step : 0,
-      completed: data['signupCompletedAt'] != null,
-      exists: true);
+      savedStep: step ?? SignupStep.result,
+      completed: completed,
+      exists: true,
+      legacyFinished: step == null && !completed);
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
@@ -140,17 +191,18 @@ class SignupState {
   bool get reconsentOnly => completed && nicknameError(nickname) == null && !consentsCurrent;
 
   /// 작성: 2026-12-01 19:54 · 박건준
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: resumeStep
   /// 목적: 다시 열 때 시작할 단계. 앞 단계에서 꼭 필요한 값이 빠졌으면 그
   ///       단계로 돌아간다.
-  ///       - 처음이면 시작 화면, 필수 동의가 지금 버전이 아니면 약관
+  ///       - 처음이거나 필수 동의가 지금 버전이 아니면 약관
   ///       - 연구 보관을 고르지 않았으면 연구 보관, 닉네임이 없으면 닉네임
-  ///       - 나머지는 저장한 단계(5~9)
+  ///       - 나머지는 저장한 단계(환영~취향 결과)
   int get resumeStep {
-    if (!consentsCurrent) return savedStep <= SignupStep.welcome ? SignupStep.welcome : SignupStep.terms;
+    if (!consentsCurrent) return SignupStep.terms;
     if (research == null) return SignupStep.research;
     if (nicknameError(nickname) != null) return SignupStep.nickname;
-    return savedStep.clamp(SignupStep.emotions, SignupStep.firstBook);
+    return savedStep.clamp(SignupStep.welcome, SignupStep.result);
   }
 }
 
@@ -173,25 +225,35 @@ class SignupStore {
   DocumentReference<Map<String, dynamic>> _ref(String uid) => FirestorePaths.user(uid, _db);
 
   /// 작성: 2026-12-01 19:54 · 박건준
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: load
-  /// 목적: 가입 정보를 읽는다(캐시보다 서버를 먼저 본다).
+  /// 목적: 가입 정보를 읽는다(캐시보다 서버를 먼저 본다). 옛 첫 책 꽂기
+  ///       단계에 멈춘 사용자(`legacyFinished`)는 첫 책 단계가 없어졌으므로
+  ///       가입 완료를 쓰고 다시 읽는다.
   /// 인자: uid — 사용자 id
   /// 반환: 가입 정보. 문서가 없으면 빈 값
   Future<SignupState> load(String uid) async {
     final snap = await _ref(uid).get();
     final data = snap.data();
-    return data == null ? const SignupState() : SignupState.fromMap(data);
+    if (data == null) return const SignupState();
+    final state = SignupState.fromMap(data);
+    if (!state.legacyFinished) return state;
+    await complete(uid);
+    return SignupState.fromMap((await _ref(uid).get()).data() ?? data);
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: save
-  /// 목적: 한 단계 값을 합쳐 쓴다. 처음 쓰는 문서면 `createdAt`도 쓴다.
+  /// 목적: 한 단계 값을 합쳐 쓴다. 단계 번호 형식(`signupStepVersion`)을
+  ///       함께 쓰고, 처음 쓰는 문서면 `createdAt`도 쓴다.
   /// 인자: uid — 사용자 id
   ///       nextStep — 다음에 시작할 단계
   ///       fields — 쓸 값(중첩 맵은 합쳐진다)
   ///       first — 문서가 아직 없으면 true
   Future<void> save(String uid, int nextStep, Map<String, Object?> fields, {bool first = false}) =>
-      _ref(uid).set({...fields, 'signupStep': nextStep, 'updatedAt': FieldValue.serverTimestamp(),
+      _ref(uid).set({...fields, 'signupStep': nextStep, 'signupStepVersion': SignupStep.format,
+        'updatedAt': FieldValue.serverTimestamp(),
         if (first) 'createdAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
 
   /// 작성: 2026-12-01 19:54 · 박건준
@@ -216,9 +278,10 @@ class SignupStore {
   });
 
   /// 작성: 2026-12-01 19:54 · 박건준
+  /// 수정: 2026-12-08 23:58 · 박건준
   /// 함수: complete
-  /// 목적: 가입 완료 시각을 쓴다.
+  /// 목적: 가입 완료 시각을 쓴다(마지막 단계는 취향 결과).
   /// 인자: uid — 사용자 id
   Future<void> complete(String uid) =>
-      save(uid, SignupStep.firstBook, {'signupCompletedAt': FieldValue.serverTimestamp()});
+      save(uid, SignupStep.result, {'signupCompletedAt': FieldValue.serverTimestamp()});
 }

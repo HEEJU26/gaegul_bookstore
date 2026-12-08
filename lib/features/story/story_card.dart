@@ -5,6 +5,7 @@ import '../../core/design/story_card_style.dart';
 import 'story_details.dart';
 import 'story_highlight.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: storyHighlightColors
@@ -83,7 +84,7 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 00:30 · 박건준
   /// 함수: build
   /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
   @override Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
@@ -93,7 +94,9 @@ class StoryCard extends StatelessWidget {
     final comment = details?.comment ?? legacyStoryComment(storyId);
     final frog = details?.frogAsset ?? storyFrogAssets[legacyStoryFrogIndex(storyId)];
     final hasThought = style.showChangedThought && details?.hasChangedThought == true;
-    final bodyStyle = TextStyle(fontSize: 11 * scale, height: 1.5, color: AppColors.inkGreen);
+    // `DefaultTextStyle`이 테마 글자 모양을 바꿔 끼우므로 글꼴을 함께 적는다
+    final bodyStyle = TextStyle(fontFamily: AppText.fontFamily, fontSize: 11 * scale, height: 1.5,
+      color: AppColors.inkGreen);
     return Padding(padding: EdgeInsets.fromLTRB(10 * scale, 12 * scale, 10 * scale, 10 * scale),
       child: Stack(clipBehavior: Clip.none, children: [
         Container(key: const ValueKey('story-card-frame'), width: double.infinity,

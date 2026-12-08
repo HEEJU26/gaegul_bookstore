@@ -2,8 +2,8 @@ rules_version = '2';
 
 // 개굴책방 Firestore 보안 규칙
 // - users/{uid}와 그 아래 books·bookNotes·savedQuotes는 본인만 읽고 쓴다.
-//   users/{uid} 문서는 가입 정보 형식(consents·taste·profile·nickname·signupStep)을
-//   검사한다. 성별·연령대는 정해진 선택지나 null만 받는다
+//   users/{uid} 문서는 가입 정보 형식(consents·taste·profile·nickname·signupStep·
+//   signupStepVersion)을 검사한다. 성별·연령대는 정해진 선택지나 null만 받는다
 // - users/{uid}/dailyEntries(하루 카드)·bookCards(책 카드)는 서버가 만들고, 본인은
 //   읽기·지우기와 편집 필드 고치기만 한다(하루 카드: highlights·style·body·oneLine,
 //   책 카드: highlights·style·sectionVisibility). 책 카드 이전 판(versions)은 읽기만
@@ -58,7 +58,11 @@ service cloud.firestore {
         && (!('consents' in d) || validConsents(d.consents))
         && (!('taste' in d) || validTaste(d.taste))
         && (!('profile' in d) || validProfile(d.profile))
-        && (!('signupStep' in d) || (d.signupStep is int && d.signupStep >= 1 && d.signupStep <= 9));
+        // signupStep: 옛 형식(표시 없음)은 1~9, 새 형식(signupStepVersion 2, 12e)은 1~8.
+        // 옛 값이 남은 문서도 다른 필드를 고칠 수 있게 옛 범위를 그대로 받는다
+        && (!('signupStep' in d) || (d.signupStep is int && d.signupStep >= 1 && d.signupStep <= 9))
+        && (!('signupStepVersion' in d) || (d.signupStepVersion == 2
+          && (!('signupStep' in d) || d.signupStep <= 8)));
     }
 
     match /users/{uid} {

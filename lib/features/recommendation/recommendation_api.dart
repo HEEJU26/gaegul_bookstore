@@ -82,13 +82,13 @@ class RecommendationResult {
 typedef RecommendCall = Future<Map<String, dynamic>> Function(Map<String, dynamic> data, String requestId);
 
 /// 작성: 2026-12-01 15:30 · 박건준
-/// 수정: 2026-12-01 19:55 · 박건준
+/// 수정: 2026-12-09 00:35 · 박건준
 /// 클래스: RecommendationApi
 /// 목적: 서버 추천(`recommend`) 호출. 앱은 AI를 직접 부르지 않는다.
 ///       - taste: 기준 책(서재 문서 id 또는 검색으로 고른 책의 제목·저자·
 ///         ISBN)과 탭(sameAuthor·similar)
 ///       - recipe: 레시피 칩
-///       - signup: 가입 때 고른 감정·관심 분야(성향 문장 + 3권)
+///       - signup: 가입 때 고른 감정·관심 분야(성향 문장 + 4권)
 ///       - excludeKeys: "다른 책 추천받기" 때 이번 화면에서 본 책 키
 /// 근거: 기획 — 11단계 결정 "앱 AI 직접 호출 0"
 class RecommendationApi {
@@ -140,8 +140,9 @@ class RecommendationApi {
       'recentBookIds': recentBookIds, 'kinds': kinds, 'moods': moods, 'reasons': reasons, 'length': length}}, requestId));
 
   /// 작성: 2026-12-01 19:55 · 박건준
+  /// 수정: 2026-12-09 00:35 · 박건준
   /// 함수: signup
-  /// 목적: 가입 취향 결과(성향 문장)와 첫 추천 3권을 받는다. 성별·연령대는
+  /// 목적: 가입 취향 결과(성향 문장)와 첫 추천 4권을 받는다. 성별·연령대는
   ///       보내지 않는다.
   /// 인자: emotions — 요즘 감정
   ///       interests — 관심 분야
