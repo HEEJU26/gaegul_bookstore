@@ -12,7 +12,7 @@ import { recommend, RecommendDeps, RecommendInput, verifySuggestion } from '../s
 // 작성: 2026-12-01 19:05 · 박건준
 // 수정: 2026-12-02 00:11 · 박건준
 // 목적: 책 추천(recommend)을 실제 모델·실제 카카오로 돌려 결과 표를 남긴다.
-//       --signup이면 가입 추천(감정·관심 분야 3조합의 성향 문장·3권)만,
+//       --signup이면 가입 추천(감정·관심 분야 3조합의 성향 문장·4권)만,
 //       --taste면 채식주의자 dossier 하나로 비슷한 장르 1번만 돈다
 //       - Firestore는 에뮬레이터만 쓴다(FIRESTORE_EMULATOR_HOST가 없으면
 //         멈춘다). 끝나면 가상 사용자와 만든 dossier를 지운다

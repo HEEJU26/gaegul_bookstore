@@ -213,14 +213,14 @@ describe('책 추천', () => {
       .toMatchObject({ mode: 'signup', signup: { emotions: ['외로워요'], interests: ['시'] } });
   });
 
-  it('가입 추천은 고른 감정·관심 분야로 성향 문장과 3권을 만들고, 성별·연령대는 AI에 넣지 않는다', async () => {
+  it('가입 추천은 고른 감정·관심 분야로 성향 문장과 4권을 만들고, 성별·연령대는 AI에 넣지 않는다', async () => {
     const summary = "당신은 '누군가와 이야기를 나누고 싶은 마음'을 가지고 있어요.";
-    const { ai, prompts } = fakeAi([[['아몬드', '손원평'], ['파친코', '이민진'], ['불편한 편의점', '김호연'], ['데미안', '헤르만 헤세']]],
-      summary);
+    const { ai, prompts } = fakeAi([[['아몬드', '손원평'], ['파친코', '이민진'], ['불편한 편의점', '김호연'], ['데미안', '헤르만 헤세'],
+      ['82년생 김지영', '조남주']]], summary);
     const out = await recommend(UID, rid(), { mode: 'signup', excludeKeys: [],
       signup: { emotions: ['외로워요'], interests: ['소설', '에세이'] } }, deps(ai));
     expect(out.summary).toBe(summary);
-    expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코', '불편한 편의점']);
+    expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코', '불편한 편의점', '데미안']);
     expect(prompts[0]).toContain('"emotions":["외로워요"]');
     expect(prompts[0]).toContain('summary');
     for (const p of prompts) {
@@ -229,15 +229,16 @@ describe('책 추천', () => {
     }
     const history = await readDoc(`users/${UID}/recommendations/${out.id}`);
     expect(history).toMatchObject({ mode: 'signup', summary, input: { signup: { emotions: ['외로워요'] } } });
-    expect(history?.results).toHaveLength(3);
+    expect(history?.results).toHaveLength(4);
   });
 
-  it('가입 추천이 3권 미만이면 한 번 더 부르고, 성향 문장이 틀리면 규칙 문장을 쓴다', async () => {
-    const { ai, calls } = fakeAi([[['아몬드', '손원평'], ['없는 책 제목', '지어낸 작가']], [['파친코', '이민진']]], '어떤 책 좋아해?');
+  it('가입 추천이 4권 미만이면 한 번 더 부르고, 성향 문장이 틀리면 규칙 문장을 쓴다', async () => {
+    const { ai, calls } = fakeAi([[['아몬드', '손원평'], ['없는 책 제목', '지어낸 작가'], ['파친코', '이민진'],
+      ['불편한 편의점', '김호연']], [['데미안', '헤르만 헤세']]], '어떤 책 좋아해?');
     const out = await recommend(UID, rid(), { mode: 'signup', excludeKeys: [],
       signup: { emotions: ['조금 지쳤어요'], interests: ['에세이'] } }, deps(ai));
     expect(calls()).toBe(2);
-    expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코']);
+    expect(out.books.map((b) => b.title)).toEqual(['아몬드', '파친코', '불편한 편의점', '데미안']);
     expect(out.summary).toBe("당신은 '지쳤지만, 다시 힘내고 싶은 마음'을 가지고 있어요. 에세이 책에서 그 마음을 채워 봐요.");
   });
 });

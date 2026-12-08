@@ -40,11 +40,11 @@ export interface RecipeChips {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:44 · 박건준
+ * 수정: 2026-12-08 23:10 · 박건준
  * 클래스: RecommendInput
  * 목적: 검사를 마친 추천 입력.
  *       - mode: taste(취향 저격)·recipe(레시피)·signup(가입 추천: 요즘 감정·관심
- *         분야로 성향 문장과 첫 책 3권)
+ *         분야로 성향 문장과 첫 책 4권)
  *       - baseBookId: 기준 책(서재 책 문서 id). 서재에 없는 책(검색으로 고른
  *         책)이면 base(제목·저자·ISBN)
  *       - tab: sameAuthor(같은 작가)·similar(비슷한 장르)
@@ -113,14 +113,6 @@ export interface RecommendDeps {
   now: () => number;
   config?: RecommendConfig;
 }
-
-/**
- * 작성: 2026-12-01 19:44 · 박건준
- * 변수: SIGNUP_BOOKS
- * 목적: 가입 추천 권수.
- * 근거: 기획 — 최종기획서 6장 "취향 분석 결과 + 추천 3권"
- */
-const SIGNUP_BOOKS = 3;
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
@@ -458,14 +450,15 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-02 00:03 · 박건준
+ * 수정: 2026-12-08 23:10 · 박건준
  * 함수: recommend
  * 목적: 추천을 만든다.
  *       1. 이력 문서를 요청 id로 잡는다(끝난 요청이면 다시 찾아 돌려준다)
  *       2. 사용자 자료(서재·"이 책 말고"·최근 이력·취향)와 기준 책(서재 문서 →
  *          dossier 소개·주제·분위기)을 읽고 거를 책을 모은다
  *       3. 같은 작가 탭: 카카오 저자 검색만. 가입 추천: 고른 감정·관심 분야로
- *          성향 문장과 3권(dossier 보완 없음, 성향 문장이 틀리면 규칙 문장)
+ *          성향 문장과 `signupBooks`권(4권, 모자라면 한 번 더. dossier 보완
+ *          없음, 성향 문장이 틀리면 규칙 문장)
  *          그 밖: AI 제안 → 카카오 병렬 검증 → 거르기 → 3권 미만이면 앞 결과를
  *          제외에 더해 한 번 더 → dossier 보완(최대 2권)
  *       4. 최근 30일 안에 추천했던 책은 `seenBefore`
@@ -527,9 +520,9 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
         taste: signup ? { emotions: input.signup?.emotions ?? [], interests: input.signup?.interests ?? [] } : user.taste,
         exclude: ex.forAi,
       };
-      // 가입 추천도 넉넉히 받아(검증에서 떨어지는 책이 있다) 앞 3권만 쓴다
+      // 가입 추천도 넉넉히 받아(검증에서 떨어지는 책이 있다) 앞 `signupBooks`권만 쓴다
       const count = { min: config.aiMin, max: config.aiMax };
-      for (let round = 0; round < 2 && books.length < (signup ? SIGNUP_BOOKS : config.minResults); round++) {
+      for (let round = 0; round < 2 && books.length < (signup ? config.signupBooks : config.minResults); round++) {
         const result = await deps.ai.json(deps.model, recommendPrompt(context, count), signup ? SIGNUP_SCHEMA : RECOMMEND_SCHEMA);
         aiCalls++;
         tokens += result.usage.totalTokens;
@@ -559,7 +552,7 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
       if (!books.length) note = '지금은 딱 맞는 책을 찾지 못했어. 다른 책 추천받기를 눌러 볼래?';
       if (signup && !summary) summary = ruleSummary(input.signup?.emotions ?? [], input.signup?.interests ?? []);
     }
-    books = books.slice(0, signup ? SIGNUP_BOOKS : config.maxResults).map((b) => ({ ...b, seenBefore: user.seen.has(b.bookKey) }));
+    books = books.slice(0, signup ? config.signupBooks : config.maxResults).map((b) => ({ ...b, seenBefore: user.seen.has(b.bookKey) }));
     const stamp = Timestamp.fromMillis(deps.now());
     await ref.set({ mode: input.mode, status: 'done', startedAt: FieldValue.delete(),
       input: { ...(input.baseBookId ? { baseBookId: input.baseBookId } : {}), ...(input.tab ? { tab: input.tab } : {}),
