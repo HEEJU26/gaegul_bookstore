@@ -37,10 +37,13 @@ Widget _cover(String url, {double width = 74}) => SizedBox(width: width, height:
       errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: AppColors.sage)));
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-09 00:15 · 박건준
 /// 클래스: ShelfSearchPage
 /// 목적: 책 등록 화면. 카카오로 책을 검색해 한 권을 고르고 등록 확인 화면으로
-///       넘긴다. 검색에 없는 책은 직접 등록 화면으로 넘긴다. 최근 검색어는
-///       기기에만 저장한다.
+///       넘긴다. 최근 검색어는 기기에만 저장한다. 12e에서 "직접 등록하기"
+///       링크를 화면에서 뺐다(직접 등록 코드 `_manual`·`_ManualBookPage`는
+///       남겨 두었다).
+/// 근거: 기획 — 피그마 수정안 4장 "책 검색"(캡처 10)
 class ShelfSearchPage extends StatefulWidget {
   /// 작성: 기존 개발팀
   /// 함수: ShelfSearchPage
@@ -218,6 +221,8 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   /// 작성: 기존 개발팀
   /// 함수: _manual
   /// 목적: 직접 등록 화면을 열고, 입력한 책이 있으면 등록 확인으로 넘긴다.
+  ///       12e부터 화면에 들어가는 길이 없다(다시 열 곳을 정할 때까지 둔다).
+  // ignore: unused_element
   Future<void> _manual() async {
     // → 로직 이동: _ManualBookPage()
     final book = await Navigator.push<ShelfBook>(context,
@@ -231,9 +236,9 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-09 00:15 · 박건준
   /// 함수: _results
-  /// 목적: 검색 결과 목록을 그린다. 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
+  /// 목적: 검색 결과 목록을 그린다(글씨는 검정 12). 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   /// 반환: 검색 전 빈칸, 결과 없음 안내, 또는 결과 목록
   Widget _results() {
     if (!_searched) return _beforeSearch();
@@ -261,9 +266,10 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
             child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               _cover(book.cover, width: 46), const SizedBox(width: 16),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(book.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(book.title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
+                  color: AppColors.black)),
                 const SizedBox(height: 5),
-                Text(details, style: const TextStyle(fontSize: 11, color: AppColors.inkBrown)),
+                Text(details, style: const TextStyle(fontSize: 12, color: AppColors.black)),
               ])),
             ]))),
         ));
@@ -271,9 +277,10 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 00:15 · 박건준
   /// 함수: build
-  /// 목적: 검색창, 진행 표시·오류, 결과 목록, 직접 등록·등록하기 버튼을 그린다.
+  /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 출처, 등록하기 버튼을
+  ///       그린다.
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 16, color: AppColors.sage)),
@@ -282,7 +289,9 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
       // 검색창
       TextField(controller: _input, maxLength: 100, enabled: !_busy,
         onSubmitted: (_) => _search(), textInputAction: TextInputAction.search,
+        style: const TextStyle(fontSize: 12, color: AppColors.black),
         decoration: InputDecoration(hintText: '도서명 또는 저자를 입력해 주세요', counterText: '',
+          hintStyle: const TextStyle(fontSize: 11, color: AppColors.grayLight),
           filled: true, fillColor: const Color(0xFFF0EFEB),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           border: OutlineInputBorder(borderRadius: AppShapes.radiusLarge, borderSide: BorderSide.none),
@@ -294,11 +303,10 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
         child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
       if (_books.isNotEmpty) Align(alignment: Alignment.centerLeft,
         child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
-          '검색 결과 $_total권 · 등록할 책을 골라 주세요', style: const TextStyle(fontSize: 11, color: AppColors.inkBrown)))),
+          '검색 결과 $_total권', style: const TextStyle(fontSize: 11, color: AppColors.black)))),
       Expanded(child: _results()),
-      if (_searched) TextButton(onPressed: _busy ? null : _manual, child: const Text('찾는 책이 없나요? 직접 등록하기')),
       // 카카오 책 검색 출처 표시
-      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 10, color: AppColors.inkBrown)),
+      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 10, color: AppColors.grayLight)),
       const SizedBox(height: 8),
       if (_searched) SizedBox(width: double.infinity, child: FilledButton(
         onPressed: _selected == null || _busy ? null : () => _confirmBook(_selected!),
