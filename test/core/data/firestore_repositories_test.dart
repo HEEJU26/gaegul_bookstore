@@ -51,7 +51,7 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-11-29 16:20 · 박건준
-/// 수정: 2026-12-08 23:37 · 박건준
+/// 수정: 2026-12-09 12:02 · 박건준
 /// 함수: main
 /// 목적: Firestore 경로와 저장소가 `users/{uid}` 아래를 쓰는지 확인한다.
 void main() {
@@ -129,5 +129,18 @@ void main() {
     // 대화 화면의 "N번째 이야기": 그 세션 날짜까지만 센다
     expect(await repo.storyCount('u1', 'b1', upTo: '2026-12-01'), 1);
     expect(await repo.storyCount('u1', 'b1', upTo: '2026-12-03'), 2);
+  });
+
+  test('이야기 수 구독은 대화를 새로 시작하면(세션이 생기면) 바로 새 값을 보낸다', () async {
+    final sessions = db.collection('users').doc('u1').collection('sessions');
+    await sessions.doc('s1').set({'bookId': 'b1', 'mode': 'daily', 'date': '2026-12-01'});
+    final counts = <int>[];
+    final sub = SessionRepository(firestore: db).watchStoryCount('u1', 'b1').listen(counts.add);
+    await pumpEventQueue();
+    await sessions.doc('s2').set({'bookId': 'b1', 'mode': 'daily', 'date': '2026-12-02'});
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(counts.first, 1);
+    expect(counts.last, 2);
   });
 }

@@ -596,20 +596,21 @@ class _SignupFlowState extends State<SignupFlow> {
       .take(3).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-09 12:03 · 박건준
   /// 함수: _resultContent
   /// 목적: 취향 결과. 위 성향 카드(성향 문장 + 개굴이), 대표책 1권 카드(표지·
   ///       제목·저자·이유·태그), "○○님을 위한 추천 리스트" 선반(나머지 최대
   ///       3권). 4권 미만이면 있는 만큼, 0권이면 "나중에 홈에서 추천받기"
-  ///       안내. 추천을 부르는 중에는 취향 분석 중 화면(글씨 검정)을 보인다.
+  ///       안내. 추천을 부르는 중에는 취향 분석 중 화면(글씨 검정, "1분쯤
+  ///       걸려요" 안내)을 보인다.
   /// 인자: name — 닉네임
   /// 근거: 기획 — 피그마 수정안 D4, 3장 "취향 분석 중"·"취향 결과"(캡처 08)
   List<Widget> _resultContent(String name) {
     if (_loadingResult) {
       return [const SizedBox(height: 150), const Center(child: CircularProgressIndicator(color: AppColors.black,
           strokeWidth: 2.4)), const SizedBox(height: 28),
-        const Text('개굴이가 취향을 살펴보고 있어요…', textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: AppColors.black))];
+        const Text('개굴이가 취향을 살펴보고 있어요… 1분쯤 걸려요', key: ValueKey('signup-result-waiting'),
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.black))];
     }
     final books = _resultFailed ? const <RecommendedBook>[]
         : (_result?.books ?? const <RecommendedBook>[]).take(4).toList();

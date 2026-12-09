@@ -37,23 +37,25 @@ Widget _cover(String url, {double width = 74}) => SizedBox(width: width, height:
       errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: AppColors.sage)));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-08 23:50 · 박건준
+/// 수정: 2026-12-09 12:01 · 박건준
 /// 클래스: ShelfSearchPage
 /// 목적: 책 등록 화면. 카카오로 책을 검색해 한 권을 고르고 등록 확인 화면으로
-///       넘긴다. 최근 검색어는 기기에만 저장한다. 12e에서 "직접 등록하기"
-///       링크를 화면에서 뺐다(직접 등록 코드 `_manual`·`_ManualBookPage`는
-///       남겨 두었다).
+///       넘긴다. 최근 검색어는 기기에만 저장한다. "직접 등록하기" 링크는
+///       검색 결과가 없을 때만 안내 아래에 둔다(12f).
 /// 근거: 기획 — 피그마 수정안 4장 "책 검색"(캡처 10)
 class ShelfSearchPage extends StatefulWidget {
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-09 12:01 · 박건준
   /// 함수: ShelfSearchPage
   /// 목적: 책 등록 화면을 만든다.
   /// 인자: uid — 책을 등록할 사용자 id
   ///       returnHomeAfterRegister — 등록을 마치면 바로 홈 탭으로 돌아가면 true
   ///       (첫 책 등록)
-  const ShelfSearchPage({super.key, required this.uid, this.returnHomeAfterRegister = false});
+  ///       api — 카카오 책 검색 클라이언트(테스트에서 바꿔 넣을 때만)
+  const ShelfSearchPage({super.key, required this.uid, this.returnHomeAfterRegister = false, this.api});
   final String uid;
   final bool returnHomeAfterRegister;
+  final KakaoBookApi? api;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -70,7 +72,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   final _input = TextEditingController();
 
   /// 카카오 책 검색 클라이언트
-  final _api = KakaoBookApi();
+  late final _api = widget.api ?? KakaoBookApi();
 
   /// 같은 검색어·쪽 결과 캐시(최대 20개, 오래된 것부터 버린다)
   final Map<String, KakaoBookPage> _cache = {};
@@ -219,10 +221,10 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-09 12:01 · 박건준
   /// 함수: _manual
   /// 목적: 직접 등록 화면을 열고, 입력한 책이 있으면 등록 확인으로 넘긴다.
-  ///       12e부터 화면에 들어가는 길이 없다(다시 열 곳을 정할 때까지 둔다).
-  // ignore: unused_element
+  ///       검색 결과가 없을 때의 "직접 등록하기" 링크가 부른다.
   Future<void> _manual() async {
     // → 로직 이동: _ManualBookPage()
     final book = await Navigator.push<ShelfBook>(context,
@@ -236,15 +238,26 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-09 12:01 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다(글씨는 검정 12). 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
-  /// 반환: 검색 전 빈칸, 결과 없음 안내, 또는 결과 목록
+  ///       결과가 없으면 안내 아래에 "직접 등록하기" 링크를 둔다.
+  /// 반환: 검색 전 빈칸, 결과 없음 안내(+ 직접 등록 링크), 또는 결과 목록
   Widget _results() {
     if (!_searched) return _beforeSearch();
     if (_books.isEmpty) {
       if (_busy || _error != null) return const SizedBox.shrink();
-      return const Center(child: Text('검색 결과가 없어. 제목이나 저자 이름을 바꿔서 찾아봐.', textAlign: TextAlign.center));
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('검색 결과가 없어. 제목이나 저자 이름을 바꿔서 찾아봐.', textAlign: TextAlign.center),
+        const SizedBox(height: 10),
+        TextButton(key: const ValueKey('shelf-manual'), onPressed: _manual,
+          style: TextButton.styleFrom(foregroundColor: AppColors.grayLight),
+          child: const Text.rich(TextSpan(children: [
+            TextSpan(text: '찾는 책이 없나요? '),
+            TextSpan(text: '직접 등록하기', style: TextStyle(decoration: TextDecoration.underline,
+              color: AppColors.primary, fontWeight: FontWeight.w600)),
+          ]), style: TextStyle(fontSize: 12))),
+      ]));
     }
     return ListView.builder(
       itemCount: _books.length + (_isEnd ? 0 : 1),

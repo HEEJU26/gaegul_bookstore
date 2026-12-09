@@ -11,6 +11,24 @@ import '../../core/design/app_shapes.dart';
 import '../auth/signup_store.dart';
 import '../../core/data/user_repository.dart';
 
+/// 작성: 2026-12-09 12:03 · 박건준
+/// 함수: saveProfileName
+/// 목적: 닉네임을 가입 정보(`users/{uid}.nickname`)와 Firebase 사용자 표시
+///       이름에 함께 저장한다(12e 결정 3). 가입 정보를 먼저 바꾼다(규칙의
+///       형식 검사에 걸리면 표시 이름도 그대로 둔다). 둘 다 같으면 아무것도
+///       하지 않는다.
+/// 인자: user — 로그인 사용자
+///       name — 새 닉네임(앞뒤 공백을 뺀 값)
+///       stored — 지금 가입 정보의 닉네임. 모르면 null(늘 저장한다)
+///       repository — 사용자 저장소(테스트에서 바꿔 넣을 때만)
+/// 반환: 없음
+Future<void> saveProfileName(User user, String name, {String? stored, UserRepository? repository}) async {
+  final nickname = name.trim();
+  // → 로직 이동: UserRepository.saveNickname()
+  if (stored != nickname) await (repository ?? UserRepository()).saveNickname(user.uid, nickname);
+  if (user.displayName != nickname) await user.updateDisplayName(nickname);
+}
+
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-08 23:50 · 박건준
 /// 클래스: ProfileEditPage
@@ -167,13 +185,13 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-09 12:03 · 박건준
   /// 함수: _save
   /// 목적: 사진과 닉네임을 저장하고 화면을 닫는다.
   ///       - 사진: `users/{uid}`에 `avatarBase64`, `avatarUpdatedAt`을
   ///         합쳐 쓴다(merge)
-  ///       - 닉네임: Firebase 사용자 표시 이름만 바꾼다. 가입 정보
-  ///         (`users/{uid}`의 `nickname`)은 바꾸지 않는다
+  ///       - 닉네임: 가입 정보(`users/{uid}`의 `nickname`)와 Firebase 사용자
+  ///         표시 이름을 함께 바꾼다(`saveProfileName`, 12f)
   /// 반환: 없음. 성공하면 `true`로 화면을 닫고, 실패하면 무엇이 저장됐는지
   ///       문구로 알린다
   Future<void> _save() async {
@@ -189,8 +207,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         photoSaved = true;
       }
       if (!_owner) throw StateError('account-changed');
-      final name = _name.text.trim();
-      if (name != widget.user.displayName) await widget.user.updateDisplayName(name);
+      // → 로직 이동: saveProfileName()
+      await saveProfileName(widget.user, _name.text.trim());
       // → 로직 이동: MyPage._editName()
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

@@ -42,4 +42,16 @@ class UserRepository {
     'avatarBase64': base64Png,
     'avatarUpdatedAt': FieldValue.serverTimestamp(),
   }, SetOptions(merge: true));
+
+  /// 작성: 2026-12-09 12:03 · 박건준
+  /// 함수: saveNickname
+  /// 목적: 가입 정보의 닉네임(`nickname`)을 바꾼다. 다른 필드는 그대로 둔다.
+  ///       규칙이 닉네임 형식(글자, 12자 이하)을 다시 검사한다.
+  /// 인자: uid — 사용자 id
+  ///       nickname — 새 닉네임(앞뒤 공백을 뺀 값)
+  /// 반환: 없음
+  Future<void> saveNickname(String uid, String nickname) => user(uid).set({
+    'nickname': nickname.trim(),
+    'updatedAt': FieldValue.serverTimestamp(),
+  }, SetOptions(merge: true));
 }

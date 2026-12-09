@@ -138,25 +138,22 @@ class _ReadingHubState extends State<ReadingHub> {
   /// `users/{uid}`의 `books`, `dailyEntries`(하루 카드) 실시간 구독. 로그아웃이면 null
   Stream<QuerySnapshot<Map<String, dynamic>>>? booksStream, reviewsStream;
 
-  /// 지금 읽는 책의 이야기 수 읽기와 그 열쇠(책 id·하루 카드 수·마지막 카드 시각).
-  /// 열쇠가 같으면 다시 읽지 않는다
-  Future<int>? _stories;
-  String? _storiesKey;
+  /// 지금 읽는 책의 이야기 수 구독과 그 책 id. 책이 같으면 다시 만들지 않는다
+  Stream<int>? _stories;
+  String? _storiesBook;
 
   /// 작성: 2026-12-08 23:58 · 박건준
+  /// 수정: 2026-12-09 12:02 · 박건준
   /// 함수: _storyCount
-  /// 목적: 지금 읽는 책의 이야기 수(`SessionRepository.storyCount`)를 읽는다.
-  ///       서재·하루 카드 구독이 바뀔 때마다 다시 읽지 않도록, 책이 바뀌거나 그
-  ///       책 하루 카드가 새로 생기거나 고쳐졌을 때만 다시 읽는다.
+  /// 목적: 지금 읽는 책의 이야기 수를 세션 구독(`SessionRepository.
+  ///       watchStoryCount`)으로 받는다. 대화를 마치면 하루 카드가 없어도 바로
+  ///       바뀐다(12e 결정 2). 책이 바뀔 때만 구독을 새로 만든다.
   /// 인자: bookId — 지금 읽는 책 문서 id
-  ///       reviews — 하루 카드(최근순)
-  /// 반환: 이야기 수 읽기
-  Future<int> _storyCount(String bookId, List<HubDoc> reviews) {
-    final mine = reviews.where((r) => r.data()['bookId'] == bookId).toList();
-    final key = '$bookId|${mine.length}|${mine.isEmpty ? 0 : _time(mine.first.data())}';
-    if (key != _storiesKey || _stories == null) {
-      _storiesKey = key;
-      _stories = SessionRepository().storyCount(widget.uid!, bookId);
+  /// 반환: 이야기 수 흐름
+  Stream<int> _storyCount(String bookId) {
+    if (bookId != _storiesBook || _stories == null) {
+      _storiesBook = bookId;
+      _stories = SessionRepository().watchStoryCount(widget.uid!, bookId);
     }
     return _stories!;
   }
@@ -233,7 +230,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:58 · 박건준
+  /// 수정: 2026-12-09 12:02 · 박건준
   /// 함수: _home
   /// 목적: 홈 탭을 그린다. 서재가 비면 첫 책 안내, 아니면 `HomeDashboard`
   ///       (로고·인사말·지금 읽는 책·내 책장 표지 3권·도서 추천 버튼). 지금
@@ -251,8 +248,8 @@ class _ReadingHubState extends State<ReadingHub> {
     }
     final reading = books.where((b) => b.data()['status'] == 'reading').toList();
     final current = reading.isEmpty ? books.first : reading.first;
-    // → 로직 이동: SessionRepository.storyCount()
-    return FutureBuilder<int>(future: _storyCount(current.id, reviews), builder: (context, stories) =>
+    // → 로직 이동: SessionRepository.watchStoryCount()
+    return StreamBuilder<int>(stream: _storyCount(current.id), builder: (context, stories) =>
       // → 로직 이동: HomeDashboard()
       HomeDashboard(
         name: name, current: current, books: books, stories: stories.data,

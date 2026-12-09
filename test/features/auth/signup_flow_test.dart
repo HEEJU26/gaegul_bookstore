@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-08 23:50 · 박건준
+/// 수정: 2026-12-09 12:03 · 박건준
 /// 함수: main
 /// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 연구 보관 동의 기본
 ///       꺼짐, 닉네임 다음 환영, 성별·연령대 건너뛰기, 중간에 닫은 뒤 이어서,
@@ -179,6 +180,22 @@ void main() {
     await tester.tap(find.text('가 이유'));
     await tester.pumpAndSettle();
     expect(openedBooks, ['가']);
+  });
+
+  testWidgets('취향 결과를 기다리는 동안 "1분쯤 걸려요" 안내를 보인다', (tester) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final waiting = Completer<RecommendationResult>();
+    await tester.pumpWidget(MaterialApp(home: SignupFlow(uid: uid,
+        initial: SignupState.fromMap(agreedUser(SignupStep.result)),
+        deps: deps(recommend: () => waiting.future), onDone: () {})));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('개굴이가 취향을 살펴보고 있어요… 1분쯤 걸려요'), findsOneWidget);
+    waiting.complete(await books(['가'])());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('signup-result-waiting')), findsNothing);
   });
 
   testWidgets('추천 2권이면 대표책 1권과 선반 1권만 보인다', (tester) async {
