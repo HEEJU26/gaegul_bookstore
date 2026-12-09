@@ -6,6 +6,7 @@ import '../../core/data/user_repository.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/widgets/app_artwork.dart';
 import '../auth/signup_store.dart';
+import 'contact_mail.dart';
 
 /// 작성: 2026-12-09 19:14 · 박건준
 /// 함수: researchAgreed
@@ -32,13 +33,15 @@ Future<String> appVersionLabel() async {
 }
 
 /// 작성: 2026-12-09 19:14 · 박건준
+/// 수정: 2026-12-09 19:34 · 박건준
 /// 클래스: PolicyMenu
 /// 목적: 마이페이지 설정의 정책 메뉴. 개인정보처리방침·이용약관(웹 문서),
 ///       연구 보관 동의 켜고 끄기(로그인했을 때만), 오픈소스 라이선스(앱 이름·
-///       버전·westone), 자료 출처(웹 문서).
-/// 근거: 기획 — 14단계 지시 "마이페이지 설정"
+///       버전·westone), 자료 출처(웹 문서), 문의하기(메일, 13단계).
+/// 근거: 기획 — 14단계 지시 "마이페이지 설정", 13단계 "문의하기"
 class PolicyMenu extends StatefulWidget {
   /// 작성: 2026-12-09 19:14 · 박건준
+  /// 수정: 2026-12-09 19:34 · 박건준
   /// 함수: PolicyMenu
   /// 목적: 정책 메뉴를 만든다.
   /// 인자: uid — 로그인 사용자 id. null이면 연구 보관 줄을 숨긴다
@@ -46,10 +49,14 @@ class PolicyMenu extends StatefulWidget {
   ///       watchUser — 사용자 문서 구독(연구 보관 동의 상태)
   ///       saveResearch — 연구 보관 동의 저장
   ///       version — 앱 버전 문구 읽기
+  ///       sendMail — 메일 앱 열기(문의하기)
+  ///       device — 기기 모델·OS 읽기(문의하기)
   const PolicyMenu({super.key, required this.uid, this.openUrl = PolicyLinks.open, this.watchUser,
-    this.saveResearch, this.version = appVersionLabel});
+    this.saveResearch, this.version = appVersionLabel, this.sendMail = launchMail,
+    this.device = deviceSummary});
   final String? uid;
-  final UrlOpener openUrl;
+  final UrlOpener openUrl, sendMail;
+  final DeviceReader device;
   final Stream<Map<String, dynamic>?> Function(String uid)? watchUser;
   final Future<void> Function(String uid, bool agreed)? saveResearch;
   final Future<String> Function() version;
@@ -161,6 +168,7 @@ class _PolicyMenuState extends State<PolicyMenu> {
     onTap: onTap);
 
   /// 작성: 2026-12-09 19:14 · 박건준
+  /// 수정: 2026-12-09 19:34 · 박건준
   /// 함수: build
   /// 목적: 정책 메뉴 줄들을 그린다.
   @override
@@ -188,6 +196,10 @@ class _PolicyMenuState extends State<PolicyMenu> {
       _row('오픈소스 라이선스', Icons.article_outlined, _licenses, key: const ValueKey('policy-licenses')),
       divider,
       _row('자료 출처', Icons.menu_book_outlined, () => _open(PolicyLinks.licenses), key: const ValueKey('policy-sources')),
+      divider,
+      // → 로직 이동: openContactMail()
+      _row('문의하기', Icons.mail_outline, () => openContactMail(context, version: widget.version,
+        device: widget.device, send: widget.sendMail), key: const ValueKey('policy-contact')),
     ]);
   }
 }
