@@ -12,7 +12,8 @@
 | 단계별 프롬프트 | `docs/dev/NN_단계이름.md` |
 | 단계별 결과 보고서 | `docs/dev/reports/NN_결과.md` |
 | 디자인 기준(피그마 수정안) | `docs/design/피그마_수정안_2026-12.md`, 캡처 `docs/design/figma_2026-12/` |
-| 출시 준비(사람이 할 일) | `docs/dev/출시_준비_목록.md` |
+| 출시 준비(사람이 할 일) | `docs/dev/출시_준비_목록.md`, 출시 직전 순서 `docs/dev/출시_최종_점검표.md`(15) |
+| 스토어 등록 자료 | `docs/store/` |
 | 정책 사이트(개인정보처리방침·이용약관·계정 삭제) | `hosting/public/`, https://gaegulbook-app.web.app |
 
 예전 기획서(`개굴책방_기획서_rev2.md`)는 참고용이다. 기준은 최종 기획서다.
@@ -68,7 +69,7 @@ lib/
                         정책 메뉴(policy_menu: 개인정보처리방침·이용약관·연구 보관 동의·라이선스·자료 출처·
                         문의하기), 문의 메일(contact_mail: mailto·기기 정보)
 test/                   lib/와 같은 구조
-tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
+tool/                   주석 작업 검사 도구, 스토어 그림 그리기(store/. 앱에는 들어가지 않는다)
 config/                 실행 설정(dev.json은 gitignore 대상, dev.example.json이 예시)
 android/ ios/           플랫폼 프로젝트(패키지·번들 ID kr.westone.gaegulbook)
 functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
@@ -134,15 +135,24 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-테스트 빌드(폰에 직접 설치하는 릴리스 APK, 12b):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+5`):
 
 ```sh
+# Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
+flutter build appbundle --release --dart-define-from-file=config/dev.json
+# 폰에 직접 설치하는 테스트 APK(업로드 키 + App Check 디버그 제공자)
 flutter build apk --release --dart-define-from-file=config/dev.json --dart-define=APP_CHECK_DEBUG=true
 ```
 
-- `APP_CHECK_DEBUG`(기본 false): true면 출시 빌드에서도 App Check 디버그 제공자를 쓴다. 직접 설치한 APK는 Play 스토어 앱이 아니라 Play Integrity 토큰을 못 받기 때문이다. **출시 빌드(15)에서는 넣지 않는다(false)**
-- 서명은 이 PC 디버그 키다(Google 로그인 SHA-1·카카오 키 해시가 이 키로 등록돼 있다). 출시 키는 15에서 만든다. R8 규칙은 `android/app/proguard-rules.pro`
-- 결과는 바탕화면 `개굴책방_출시준비/개굴책방_{버전}_테스트.apk`로 복사한다. 기기 확인 목록은 `docs/dev/1차_기기테스트_목록.md`
+- 서명(`android/app/build.gradle.kts`): 릴리스는 `android/key.properties`(gitignore. `storeFile`·`storePassword`·`keyAlias`·`keyPassword`)의 **업로드 키**로 서명한다. 이 파일이 없으면 릴리스 빌드가 "출시 서명 키가 없다"로 멈춘다. 이 PC 디버그 키로 서명하려면 `-P testSigning=true`를 붙인다(예: `flutter build apk --release -P testSigning=true …`, 0.2.0+4까지의 테스트 APK와 같은 키)
+- 업로드 키: 바탕화면 `개굴책방_출시준비/keys/gaegulbook-upload.jks`(별칭 `upload`, RSA 4096, 2054-04까지)와 `key.properties` 사본. **커밋하지 않는다.** 비밀번호는 `key.properties`에만 있다. 잃으면 Play Console에서 업로드 키 재설정을 요청해야 한다
+- 업로드 키 SHA-1 `15:88:8D:…:4E:EC`·SHA-256은 Firebase Android 앱에 등록했다(디버그 키 값도 남겨 둔다). 카카오 키 해시(업로드 키) `FYiN1rhEyNPzM7cBOvEvTJnrTuw=`는 카카오 콘솔에 대표가 등록한다. Play 앱 서명 키 SHA·키 해시는 Play Console에 앱을 만든 뒤 더한다(`docs/dev/출시_최종_점검표.md`)
+- `APP_CHECK_DEBUG`(기본 false): true면 출시 빌드에서도 App Check 디버그 제공자를 쓴다. 직접 설치한 APK는 Play 스토어 앱이 아니라 Play Integrity 토큰을 못 받기 때문이다. **AAB에는 넣지 않는다(false)**
+- `compileSdk`·`targetSdk` 36(명시). Kotlin 플러그인은 Flutter Gradle Plugin이 적용한다(앱에서 `kotlin-android`를 직접 적용하지 않는다). R8 규칙은 `android/app/proguard-rules.pro`
+- gradle을 직접 돌릴 때는 JDK 21(`C:\Users\User\.jdks\jbr-21.0.11`)을 `JAVA_HOME`으로 쓴다(Android Studio jbr 25는 Gradle 8.14에서 실패)
+- AAB 빌드 끝에 "failed to strip debug symbols"가 나오는 것은 SDK cmdline-tools가 없어서다. AAB 안의 라이브러리는 줄어 있고 디버그 기호는 `BUNDLE-METADATA`에 들어 있다(15 보고서)
+- 결과는 바탕화면 `개굴책방_출시준비/`에 `개굴책방_{버전}.aab`, `개굴책방_{버전}_테스트.apk`로 복사한다. 기기 확인 목록은 `docs/dev/1차_기기테스트_목록.md`(Word 사본도 같은 폴더)
+- 스토어 자료: `docs/store/`(등록정보·데이터 보안·콘텐츠 등급·AI 정책 점검, 그래픽·스크린샷). 그림은 `flutter test tool/store/store_images_test.dart`로 다시 그린다(예시 데이터, 1080×1920)
 
 ## Firebase
 
