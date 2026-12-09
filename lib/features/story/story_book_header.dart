@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import '../../core/design/app_colors.dart';
+import '../../core/widgets/book_cover.dart';
+
+/// 작성: 2026-12-09 11:39 · 박건준
+/// 함수: storyOrdinal
+/// 목적: 이야기 순서를 한글 서수로 쓴다. 1~10은 "첫 번째"~"열 번째", 11부터는
+///       "11번째"다.
+/// 인자: n — 순서(1부터)
+/// 반환: 서수 문구. 0 이하면 "첫 번째"
+/// 근거: 기획 — 피그마 수정안 D8 "두 번째 이야기"
+String storyOrdinal(int n) {
+  const words = ['첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+  if (n <= 1) return '첫 번째';
+  return n <= 10 ? '${words[n - 1]} 번째' : '$n번째';
+}
+
+/// 작성: 2026-12-09 11:39 · 박건준
+/// 클래스: StoryChip
+/// 목적: "읽는 중 · 이야기 N", "두 번째 이야기" 같은 작은 알약 칩(연한 초록
+///       바탕, 책 아이콘).
+class StoryChip extends StatelessWidget {
+  /// 작성: 2026-12-09 11:39 · 박건준
+  /// 함수: StoryChip
+  /// 목적: 칩을 만든다.
+  /// 인자: text — 칩 문구
+  ///       icon — 앞 아이콘. 없으면 글만
+  const StoryChip(this.text, {super.key, this.icon = Icons.menu_book_outlined});
+  final String text;
+  final IconData? icon;
+
+  /// 작성: 2026-12-09 11:39 · 박건준
+  /// 함수: build
+  /// 목적: 아이콘과 문구를 알약 안에 그린다.
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(color: const Color(0xFFE9EDDF), borderRadius: BorderRadius.circular(20)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (icon != null) ...[Icon(icon, size: 12, color: AppColors.inkGreen), const SizedBox(width: 4)],
+      Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.inkGreen))),
+    ]),
+  );
+}
+
+/// 작성: 2026-12-09 11:39 · 박건준
+/// 클래스: StoryBookHeader
+/// 목적: 이야기 화면 위의 책 머리말. 사각형 카드 없이 표지 + 제목·저자 +
+///       칩을 둔다(대화 화면·이야기 카드·독서일지 카드).
+///       - chipOnTop false: 제목·저자 아래 칩(대화 화면, 캡처 17)
+///       - chipOnTop true: 칩 아래 제목·저자(이야기 카드·독서일지, 캡처 13·20)
+/// 근거: 기획 — 피그마 수정안 5·6장, D8
+class StoryBookHeader extends StatelessWidget {
+  /// 작성: 2026-12-09 11:39 · 박건준
+  /// 함수: StoryBookHeader
+  /// 목적: 머리말을 만든다.
+  /// 인자: title — 책 제목
+  ///       author — 저자
+  ///       coverUrl — 표지 주소
+  ///       chip — 칩 문구. 비면 칩을 그리지 않는다
+  ///       coverWidth — 표지 너비. 키보드가 올라오면 줄인다
+  ///       chipOnTop — 칩을 제목 위에 두면 true
+  const StoryBookHeader({super.key, required this.title, required this.author, required this.coverUrl,
+    this.chip = '', this.coverWidth = 70, this.chipOnTop = false});
+  final String title, author, coverUrl, chip;
+  final double coverWidth;
+  final bool chipOnTop;
+
+  /// 작성: 2026-12-09 11:39 · 박건준
+  /// 함수: build
+  /// 목적: 표지와 글(제목·저자·칩)을 가로로 그린다.
+  @override
+  Widget build(BuildContext context) {
+    final small = coverWidth < 50; // 줄인 머리말(키보드가 올라왔을 때)
+    final chipWidget = chip.isEmpty ? null : StoryChip(chip);
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      BookCover(title: title, url: coverUrl, width: coverWidth),
+      SizedBox(width: small ? 12 : 16),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        if (chipOnTop && chipWidget != null) ...[chipWidget, SizedBox(height: small ? 4 : 8)],
+        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: small ? 14 : 17, fontWeight: FontWeight.w700, color: AppColors.black)),
+        if (author.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(author, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.grayLight)),
+        ],
+        if (!chipOnTop && chipWidget != null) ...[SizedBox(height: small ? 4 : 8), chipWidget],
+      ])),
+    ]);
+  }
+}

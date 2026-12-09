@@ -126,5 +126,8 @@ void main() {
     expect(await repo.storyCount('u1', 'b1'), 2);
     expect(await repo.storyCount('u1', 'b2'), 1);
     expect(await repo.storyCount('u1', 'none'), 0);
+    // 대화 화면의 "N번째 이야기": 그 세션 날짜까지만 센다
+    expect(await repo.storyCount('u1', 'b1', upTo: '2026-12-01'), 1);
+    expect(await repo.storyCount('u1', 'b1', upTo: '2026-12-03'), 2);
   });
 }

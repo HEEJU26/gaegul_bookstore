@@ -45,20 +45,26 @@ class SessionRepository {
       FirestorePaths.userCollection(uid, FirestorePaths.sessions, _db).where('bookId', isEqualTo: bookId);
 
   /// 작성: 2026-12-08 23:36 · 박건준
+  /// 수정: 2026-12-09 11:39 · 박건준
   /// 함수: storyCount
   /// 목적: 한 책의 "이야기 수"를 센다. 그 책 daily 세션의 서로 다른 날짜
   ///       (`date`) 수다. 하루 카드가 날짜 × 책 1장이라 같은 날 여러 번 대화해도
   ///       1이고, 마무리 대화(completion)는 세지 않는다.
   /// 인자: uid — 사용자 id
   ///       bookId — 서재 책 문서 id
+  ///       upTo — 이 날짜(YYYY-MM-DD)까지만 센다. 없으면 전부. 대화 화면·
+  ///         하루 카드의 "N번째 이야기"에 쓴다
+  ///       source — 읽을 곳. 대화를 막 마친 뒤처럼 최신 값이 필요하면 서버
   /// 반환: 이야기 수(대화가 없으면 0)
-  /// 근거: 기획 — 피그마 수정안 홈 "읽는 중 · 이야기 N". `bookId` 같음 하나로
-  ///       읽고 앱에서 거른다(새 복합 인덱스를 만들지 않으려고)
-  Future<int> storyCount(String uid, String bookId) async {
-    final rows = await forBook(uid, bookId).get();
+  /// 근거: 기획 — 피그마 수정안 D8 "읽는 중 · 이야기 N", "두 번째 이야기".
+  ///       `bookId` 같음 하나로 읽고 앱에서 거른다(새 복합 인덱스를 만들지
+  ///       않으려고)
+  Future<int> storyCount(String uid, String bookId, {String? upTo, Source source = Source.serverAndCache}) async {
+    final rows = await forBook(uid, bookId).get(GetOptions(source: source));
     return {
       for (final row in rows.docs)
-        if (row.data()['mode'] == 'daily' && row.data()['date'] is String) row.data()['date'] as String,
+        if (row.data()['mode'] == 'daily' && row.data()['date'] is String
+            && (upTo == null || (row.data()['date'] as String).compareTo(upTo) <= 0)) row.data()['date'] as String,
     }.length;
   }
 

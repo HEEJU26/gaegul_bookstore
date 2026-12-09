@@ -17,9 +17,12 @@ class AppArtwork {
   /// 목적: 하단 탭 기본 아이콘 그림(피그마 수정안 선 아이콘, 4배 크기). 12e까지
   ///       쓰던 `nav_*.png`는 `_lowres_backup/`에 있다.
   static const home = 'assets/images/figma_2026-12/tab_home@4x.png';
-  static const calendar = 'assets/images/figma_2026-12/tab_calendar@4x.png'; // 독서일지 탭
-  static const records = 'assets/images/figma_2026-12/tab_records@4x.png'; // 기록 보관소 탭
-  static const myPage = 'assets/images/figma_2026-12/tab_my@4x.png'; // 마이페이지 탭
+  // 독서일지 탭
+  static const calendar = 'assets/images/figma_2026-12/tab_calendar@4x.png';
+  // 기록 보관소 탭
+  static const records = 'assets/images/figma_2026-12/tab_records@4x.png';
+  // 마이페이지 탭(배경 잡티를 지우고 여백을 자름)
+  static const myPage = 'assets/images/figma_2026-12/tab_my@4x.png';
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-09 11:35 · 박건준
   /// 변수: homeActive, myPageActive
@@ -52,14 +55,18 @@ class AppArtwork {
   ///       - profileFrog: 마이페이지·내 정보 수정 기본 프로필
   ///       - nicknameFrog: 닉네임 화면 개구리 두 얼굴
   static const chatFrog = 'assets/images/figma_2026-12/chat_frog@3x.png';
+  // 홈 카드
   static const homeCardFrog = 'assets/images/figma_2026-12/home_card_frog@4x.png';
+  // 마이페이지 프로필
   static const profileFrog = 'assets/images/figma_2026-12/profile_frog@4x.png';
+  // 닉네임 화면
   static const nicknameFrog = 'assets/images/figma_2026-12/nickname_frog_face@4x.png';
   /// 작성: 2026-12-09 11:35 · 박건준
   /// 변수: splashLogo, splashIllustration
   /// 목적: 시작 화면 개구리 두 얼굴(4배)과 방 그림(원본에서 배경을 비우고
   ///       3배 크기로 줄임).
   static const splashLogo = 'assets/images/figma_2026-12/splash_frog_logo@4x.png';
+  // 방 그림
   static const splashIllustration = 'assets/images/figma_2026-12/splash_illustration@3x.png';
 }
 

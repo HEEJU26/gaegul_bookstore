@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'conversation_chat.dart';
-import 'conversation_entry.dart';
 import 'conversation_turn.dart';
 import 'previous_conversation.dart';
 import '../../core/data/session_repository.dart';
@@ -20,14 +19,20 @@ import 'reply_reveal.dart';
 import 'frog_pose_controller.dart';
 import 'gaegul_tone.dart';
 import 'tone_picker_sheet.dart';
+import '../story/story_book_header.dart';
+import '../home/story_start_sheet.dart' show kstToday, storyDayLabel;
 import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-09 11:44 · 박건준
 /// 클래스: ConversationWorkspace
-/// 목적: 개굴이 대화 화면(09단계 전 이름 `ReviewWorkspace`). 대화 세션 하나를
-///       보여 준다.
-///       - 책 이야기 입구(`ConversationEntry`) → 개굴이 대화(`ConversationChat`)
+/// 목적: 개굴이 대화 화면(09단계 전 이름 `ReviewWorkspace`, 피그마 이야기
+///       3·7). 대화 세션 하나를 보여 준다.
+///       - 열면 바로 개굴이 대화(`ConversationChat`). 12f부터 책 이야기
+///         입구는 없고, 시작 시트 다음 책 화면(`StoryBookPage`)이 대신한다
+///       - 앱 바에 ⋮ 메뉴가 없다(D9). 개굴이 바꾸기는 위 띠, 이전 대화는
+///         머리말의 "이전 대화 처음부터 보기"
+///       - 머리말 칩은 이 세션 날짜까지 센 "N번째 이야기"(D8)
 ///       - "이야기 만들기"를 누르면 하루 카드 화면(`DailyCardPage`)으로,
 ///         마무리 대화(completion)면 다 읽은 이야기 화면(`BookCardPage`)으로
 ///         가서 서버가 카드를 만든다
@@ -35,20 +40,18 @@ import '../../core/design/app_colors.dart';
 ///       저장 뒤 서버의 세션을 다시 읽어 화면을 맞춘다.
 class ConversationWorkspace extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: ConversationWorkspace
   /// 목적: 대화 화면을 만든다.
   /// 인자: uid — 사용자 id
   ///       sessionId — 대화 세션 id
   ///       initialCoverUrl — 처음 보일 표지 주소
   ///       bookId — 서재 책 문서 id. 모르면 null(세션 값을 쓴다)
-  ///       previousConversationAt — 마지막으로 감상을 나눈 시각. 입구에 보인다
   const ConversationWorkspace({super.key, required this.uid, required this.sessionId, this.initialCoverUrl = '',
-    this.bookId, this.previousConversationAt});
+    this.bookId});
   final String uid, sessionId;
   final String initialCoverUrl;
   final String? bookId;
-  final DateTime? previousConversationAt;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -58,10 +61,9 @@ class ConversationWorkspace extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-09 11:44 · 박건준
 /// 클래스: _ConversationWorkspaceState
-/// 목적: 세션(메시지 포함), 입력 글, 보낼 요청, 입구·대화 단계, 성격을
-///       관리한다.
+/// 목적: 세션(메시지 포함), 입력 글, 보낼 요청, 성격, 이야기 순서를 관리한다.
 class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   /// 마지막 개굴이 답을 글자씩 보여 주는 제어기
   final _reveal = ReplyRevealController();
@@ -69,9 +71,11 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   /// 답마다 개굴이 그림을 고르는 고르개
   final _poses = FrogPoseController();
 
-  /// `_loadedOnce`: 한 번이라도 세션을 읽었다. `_enteredChat`: 입구에서 대화로
-  /// 들어왔다
-  bool _loadedOnce = false, _enteredChat = false;
+  /// 한 번이라도 세션을 읽었다
+  bool _loadedOnce = false;
+
+  /// 이 세션 날짜까지 센 이야기 수("N번째 이야기"). 읽기 전이면 null
+  int? _storyOrder;
 
   /// 대화 입력칸
   final _answer = TextEditingController();
@@ -94,14 +98,17 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   /// 지금 이야기하는 개굴이 성격
   GaegulTone _tone = GaegulTone.basic;
 
-  /// 이 화면에서 성격 고르기 창을 이미 띄웠으면 true
-  bool _tonePickerShown = false;
-
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: initState
-  /// 목적: 세션과 저장된 성격을 읽기 시작한다.
+  /// 목적: 세션과 저장된 성격을 읽기 시작하고, 처음 대화면 개굴이 고르기를
+  ///       띄운다.
   @override
-  void initState() { super.initState(); _load(); _loadTone(); }
+  void initState() {
+    super.initState();
+    _load(); _loadTone();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _maybePickTone(); });
+  }
 
   /// 작성: 기존 개발팀
   /// 함수: _loadTone
@@ -112,14 +119,29 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _maybePickTone
-  /// 목적: 처음 대화에 들어올 때 한 번만, 성격을 고른 적이 없으면 고르기 창을
-  ///       띄운다.
+  /// 목적: 성격을 고른 적이 없으면 개굴이 고르기 전체 화면을 띄운다. 책
+  ///       화면을 거치지 않고 연 대화(완독 뒤 마무리 대화, 책 상세에서 이어서
+  ///       하기)에서도 처음 한 번은 고르게 한다.
   Future<void> _maybePickTone() async {
-    if (_tonePickerShown) return;
-    _tonePickerShown = true;
-    if (await GaegulTone.hasChosen() || !mounted) return;
-    await _changeTone();
+    // → 로직 이동: pickToneIfFirst()
+    if (await pickToneIfFirst(context) && mounted) await _loadTone();
+  }
+
+  /// 작성: 2026-12-09 11:44 · 박건준
+  /// 함수: _loadStoryOrder
+  /// 목적: 이 세션 날짜까지 센 이야기 수를 읽는다(마무리 대화는 세지 않는다).
+  ///       실패하면 칩 없이 둔다.
+  Future<void> _loadStoryOrder(Map<String, dynamic> doc) async {
+    final bookId = widget.bookId ?? readingText(doc['bookId']);
+    final date = readingText(doc['date']);
+    if (_storyOrder != null || doc['mode'] != 'daily' || bookId.isEmpty || date.isEmpty) return;
+    try {
+      // → 로직 이동: SessionRepository.storyCount()
+      final count = await SessionRepository().storyCount(widget.uid, bookId, upTo: date);
+      if (mounted) setState(() => _storyOrder = count);
+    } catch (_) {/* 칩 없이 대화를 이어 간다 */}
   }
 
   /// 작성: 기존 개발팀
@@ -141,14 +163,13 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: dispose
-  /// 목적: 제어기와 입력칸을 정리한다. 대화에 들어왔던 화면이면 대화 세션을
-  ///       마친다(서버가 여운 질문을 저장하고 하루 카드를 만든다. 기다리지 않고
-  ///       실패해도 무시).
+  /// 목적: 제어기와 입력칸을 정리한다. 열린 대화 세션을 마친다(서버가 여운
+  ///       질문을 저장하고 하루 카드를 만든다. 기다리지 않고 실패해도 무시).
   @override
   void dispose() {
-    if (_enteredChat && _doc?['status'] == 'active') {
+    if (_doc?['status'] == 'active') {
       // → 로직 이동: ReadingApi.endSession()
       unawaited(ReadingApi.endSession(widget.sessionId));
     }
@@ -161,22 +182,22 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   bool get _completion => _doc?['mode'] == 'completion';
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _showReply
   /// 목적: 마지막 개굴이 답을 보여 주기 제어기에 넘긴다. 답 id는 세션·메시지
-  ///       수·입장 여부로 만든다.
+  ///       수로 만든다.
   /// 인자: doc — 세션(메시지 포함)
   ///       animate — 글자씩 보여 주면 true
   void _showReply(Map<String, dynamic> doc, {required bool animate}) {
     final messages = (doc['messages'] as List).cast<Map>();
     if (messages.isEmpty) return;
     final last = messages.lastWhere((m) => m['role'] == 'assistant', orElse: () => messages.last);
-    _reveal.show(id: [widget.sessionId, messages.length, _enteredChat].join('/'),
+    _reveal.show(id: [widget.sessionId, messages.length].join('/'),
         text: last['content'] as String? ?? '', animate: animate);
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _load
   /// 목적: 서버에서 세션과 메시지를 읽어 화면을 맞춘다
   ///       (`ReadingApi.loadConversation`).
@@ -190,9 +211,10 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
       if (loaded == null) throw StateError('missing');
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       if (!mounted) return;
-      _showReply(loaded, animate: _enteredChat && !_loadedOnce && (loaded['messages'] as List).length == 1);
+      _showReply(loaded, animate: !_loadedOnce && (loaded['messages'] as List).length == 1);
       _loadedOnce = true;
       setState(() => _doc = loaded);
+      unawaited(_loadStoryOrder(loaded));
     } catch (e) { if (mounted) setState(() => _error = ReadingApi.error(e)); }
     finally { if (mounted) setState(() => _busy = false); }
   }
@@ -315,30 +337,55 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _history
-  /// 목적: 이전 대화 전체를 아래 창으로 보여 준다(나·개굴이 순서대로).
+  /// 목적: 이 책으로 나눈 대화를 처음부터 아래 창으로 보여 준다("이전 대화
+  ///       처음부터 보기"). 지난 세션(위기로 잠긴 대화 제외)을 날짜 순으로
+  ///       읽고, 끝에 지금 대화를 둔다. 이어 온 대화가 아니어도 볼 수 있다.
   void _history() {
-    final messages = (_doc!['messages'] as List).cast<Map>();
-    showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true,
-        backgroundColor: AppColors.background, builder: (_) => SafeArea(child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .65,
-          child: ListView.builder(padding: const EdgeInsets.all(20), itemCount: messages.length,
-            itemBuilder: (_, i) => Padding(padding: const EdgeInsets.only(bottom: 18), child: Text(
-                '${messages[i]['role'] == 'user' ? '나' : '개굴이'}\n${messages[i]['content']}', style: const TextStyle(height: 1.6))),
-          ),
-        )));
+    final current = (_doc!['messages'] as List).map((m) => Map<String, dynamic>.from(m as Map)).toList();
+    final today = readingText(_doc!['date']);
+    final bookId = widget.bookId ?? readingText(_doc!['bookId']);
+    // → 로직 이동: showConversationHistory()
+    showConversationHistory(context, load: () async {
+      final repo = SessionRepository();
+      final days = <ConversationDay>[];
+      if (bookId.isNotEmpty && !bookId.contains('/')) {
+        // → 외부 API: Firestore(이 책의 대화 세션, 읽기만)
+        final rows = (await repo.forBook(widget.uid, bookId).get()).docs
+            .where((d) => d.id != widget.sessionId && d.data()['crisisFlagged'] != true).toList()
+          ..sort((a, b) {
+            final byDate = readingText(a.data()['date']).compareTo(readingText(b.data()['date']));
+            final at = a.data()['createdAt'], bt = b.data()['createdAt'];
+            return byDate != 0 ? byDate : at is Timestamp && bt is Timestamp ? at.compareTo(bt) : 0;
+          });
+        for (final row in rows) {
+          final read = await repo.read(widget.uid, row.id);
+          final date = readingText(row.data()['date']);
+          if (days.isNotEmpty && days.last.date == date) {
+            days.last.messages.addAll(read.messages);
+          } else {
+            days.add(ConversationDay(date, [...read.messages]));
+          }
+        }
+      }
+      if (days.isNotEmpty && days.last.date == today) {
+        days.last.messages.addAll(current);
+      } else {
+        days.add(ConversationDay(today, current));
+      }
+      return days;
+    });
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: build
-  /// 목적: 앱 바(뒤로, 제목, 기록 메뉴)와 입구 또는 대화 화면을 그린다. 뒤로
-  ///       가기는 `_leave`로 확인한다.
+  /// 목적: 앱 바(뒤로, 제목 "이야기")와 대화 화면을 그린다. ⋮ 메뉴는 없다
+  ///       (D9). 뒤로 가기는 `_leave`로 확인한다.
   @override
   Widget build(BuildContext context) {
     final blocked = _busy || _pending != null;
-    final entry = !_enteredChat;
     return PopScope(canPop: _allowPop,
         onPopInvokedWithResult: (didPop, result) { if (!didPop) _leave(); },
         child: Scaffold(backgroundColor: AppColors.background,
@@ -347,24 +394,11 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
               elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown,
               leading: IconButton(onPressed: _busy ? null : _leave, icon: const Icon(Icons.chevron_left)),
               toolbarHeight: 54,
-              shape: entry ? null : const Border(bottom: BorderSide(color: AppColors.line)),
-              title: Text(entry ? '책 이야기' : _completion ? '다 읽은 이야기 나누기' : '이야기 나누기',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF393B34))),
-              actions: [
-                // 기록 메뉴: 개굴이 바꾸기, 이전 대화 보기
-                if (_doc != null && !entry) PopupMenuButton<String>(enabled: !blocked, tooltip: '기록 메뉴',
-                    onSelected: (value) { if (value == 'history') { _history(); } else if (value == 'tone') { _changeTone(); } },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 'tone', child: Text('${_tone.emoji} 개굴이 바꾸기')),
-                      const PopupMenuItem(value: 'history', child: Text('이전 대화 보기')),
-                    ]),
-              ]),
+              title: Text(_completion ? '다 읽은 이야기' : '이야기',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black))),
           // 세션을 읽기 전: 준비 중 또는 다시 불러오기
           body: _doc == null
               ? Center(child: _error == null ? Column(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset('assets/images/frog_reading.png', width: 100, height: 100,
-                errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: AppColors.sage)),
-            const SizedBox(height: 16),
             const Text('책과 대화를 준비하고 있어…', style: TextStyle(color: AppColors.inkBrown)),
             const SizedBox(height: 16), const CircularProgressIndicator(color: AppColors.sage),
           ]) : Column(mainAxisSize: MainAxisSize.min, children: [
@@ -379,54 +413,19 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
                       Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
                       TextButton(onPressed: _busy ? null : _recoverAfterFailure, child: const Text('저장된 대화 다시 불러오기')),
                     ])))),
-            // → 로직 이동: ConversationEntry() / ConversationChat()
-            Expanded(child: entry ? _conversationEntry(blocked) : _chat(blocked)),
+            // → 로직 이동: ConversationChat()
+            Expanded(child: _chat(blocked)),
           ]))),
         ));
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
-  /// 함수: _conversationEntry
-  /// 목적: 책 이야기 입구를 그린다. 서재 책 정보로 표지와 읽음 상태를 채운다.
-  /// 인자: blocked — 요청 처리 중이면 true
-  Widget _conversationEntry(bool blocked) => FutureBuilder<Map<String, dynamic>>(
-      future: _bookInfoFuture ??= _bookInfo(),
-      builder: (context, snapshot) {
-        final book = snapshot.data ?? const <String, dynamic>{};
-        final messages = (_doc!['messages'] as List).cast<Map>();
-        // 세션 미리보기의 마지막 감상 시각. 감상이 없으면 넘겨받은 시각
-        final preview = _doc!['preview'];
-        final last = messages.any(isConversationMaterial) && preview is Map
-            ? _bookDate(preview['lastTalkAt']) : widget.previousConversationAt;
-        // → 로직 이동: ConversationEntry()
-        return ConversationEntry(bookTitle: readingText(_doc!['bookTitle']),
-            coverUrl: widget.initialCoverUrl.isNotEmpty ? widget.initialCoverUrl : readingText(book['cover']),
-            readingStatus: readingText(book['status']), lastTalkAt: last,
-            blocked: blocked, onEnter: _enterConversation);
-      });
-
-  /// 작성: 기존 개발팀
-  /// 함수: _enterConversation
-  /// 목적: 입구에서 대화로 들어간다. 첫 답을 보여 주고 처음이면 성격 고르기
-  ///       창을 띄운다.
-  void _enterConversation() {
-    if (_busy || _pending != null || _doc == null || _enteredChat) return;
-    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
-      setState(() => _error = '로그인 계정이 바뀌었어. 홈에서 다시 열어 줘.');
-      return;
-    }
-    setState(() => _enteredChat = true);
-    _showReply(_doc!, animate: (_doc!['messages'] as List).length == 1);
-    _maybePickTone();
-  }
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 14:30 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _chat
   /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다.
   ///       "어제 이야기 이어서"로 연 세션(`carryOver`)이면 대화 위에 이전
-  ///       대화 영역(접힘, 날짜 구분선)을 둔다.
+  ///       대화 영역(접힘, 날짜 구분선)을 두고, 아니면 오늘 날짜 구분선을
+  ///       둔다. 머리말 칩은 "N번째 이야기"(마무리 대화는 "다 읽은 이야기")다.
   /// 인자: blocked — 요청 처리 중이면 true
   Widget _chat(bool blocked) {
     final messages = (_doc!['messages'] as List).cast<Map>();
@@ -457,6 +456,9 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
                 publisher: readingText(book['publisher']),
                 coverUrl: widget.initialCoverUrl.isNotEmpty ? widget.initialCoverUrl : cover,
                 draftLabel: _completion ? '다 읽은 이야기 만들기' : '이야기 만들기', earlier: earlier,
+                storyLabel: _completion ? '다 읽은 이야기'
+                    : _storyOrder == null || _storyOrder! < 1 ? '' : '${storyOrdinal(_storyOrder!)} 이야기',
+                todayLabel: _todayLabel(), onHistory: blocked ? null : _history,
                 onSend: () => _send({'message': _answer.text.trim()}),
                 onTopic: _differentQuestion, onDraft: _draft)),
           ]);
@@ -464,33 +466,40 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _toneBar
-  /// 목적: 대화 위 얇은 띠. 지금 이야기하는 성격을 보여 주고 누르면 바꾼다.
+  /// 목적: 대화 위 얇은 띠("T 개굴이와 이야기 중 · 바꾸기 ›"). 지금 성격의
+  ///       캐릭터 그림과 이름을 보여 주고 누르면 바꾸기 창(이야기 10)을 연다.
   /// 인자: blocked — 요청 처리 중이면 true
   Widget _toneBar(bool blocked) => Material(
     color: _tone.bg,
     child: InkWell(
+      key: const ValueKey('conversation-tone-bar'),
       onTap: blocked ? null : _changeTone,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(children: [
-          Text(_tone.emoji, style: const TextStyle(fontSize: 15)),
+          Image.asset(_tone.image, width: 22, height: 22, fit: BoxFit.contain, excludeFromSemantics: true,
+              filterQuality: FilterQuality.medium),
           const SizedBox(width: 6),
-          Expanded(child: Text('${_tone.withRang} 이야기 중',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _tone.fg))),
+          Expanded(child: Text('${_tone.withWa} 이야기 중',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _tone.fg))),
           Text('바꾸기 ›', style: TextStyle(fontSize: 12, color: _tone.fg)),
         ]),
       ),
     ),
   );
 
-  /// 작성: 기존 개발팀
-  /// 함수: _bookDate
-  /// 목적: Firestore 시각 값을 기기 시간으로 바꾼다.
-  /// 인자: value — `Timestamp` 또는 `DateTime`
-  /// 반환: 시각. 다른 값이면 null
-  DateTime? _bookDate(Object? value) => value is Timestamp ? value.toDate().toLocal()
-      : value is DateTime ? value.toLocal() : null;
+  /// 작성: 2026-12-09 11:44 · 박건준
+  /// 함수: _todayLabel
+  /// 목적: 대화 위 날짜 구분선 문구("오늘 · 12월 9일의 이야기"). 오늘이 아닌
+  ///       세션이면 "오늘 · "을 붙이지 않는다.
+  String _todayLabel() {
+    final date = readingText(_doc!['date']);
+    final day = storyDayLabel(date);
+    if (day.isEmpty) return '';
+    return date == kstToday() ? '오늘 · $day의 이야기' : '$day의 이야기';
+  }
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-01 02:24 · 박건준

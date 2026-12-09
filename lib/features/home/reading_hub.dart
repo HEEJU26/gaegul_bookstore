@@ -12,6 +12,7 @@ import '../conversation/reading_pages.dart';
 import '../library/shelf_repository.dart';
 import 'first_book_home.dart';
 import 'story_start_sheet.dart';
+import '../conversation/tone_picker_sheet.dart';
 import '../recipe/recipe_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
@@ -80,7 +81,7 @@ Widget _button(String label, VoidCallback? action, {bool light = false}) => Size
 void _notice(BuildContext c, Object e) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(ReadingApi.error(e))));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-09 11:44 · 박건준
 /// 함수: _conversation
 /// 목적: 개굴이 대화 화면을 연다.
 /// 인자: c — 화면 이동에 쓸 위치
@@ -88,11 +89,9 @@ void _notice(BuildContext c, Object e) => ScaffoldMessenger.of(c).showSnackBar(S
 ///       sessionId — 대화 세션 id
 ///       cover — 표지 주소
 ///       bookId — 서재 책 문서 id. 모르면 null
-///       previousConversationAt — 마지막으로 감상을 나눈 시각. 이어서 할 때
-///       인사말에 쓴다
-void _conversation(BuildContext c, String uid, String sessionId, String cover, {String? bookId, DateTime? previousConversationAt}) => Navigator.push(c,
+void _conversation(BuildContext c, String uid, String sessionId, String cover, {String? bookId}) => Navigator.push(c,
     // → 로직 이동: ConversationWorkspace()
-    MaterialPageRoute<void>(builder: (_) => ConversationWorkspace(uid: uid, sessionId: sessionId, initialCoverUrl: cover, bookId: bookId, previousConversationAt: previousConversationAt)));
+    MaterialPageRoute<void>(builder: (_) => ConversationWorkspace(uid: uid, sessionId: sessionId, initialCoverUrl: cover, bookId: bookId)));
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-08 23:58 · 박건준
@@ -630,14 +629,15 @@ class _PredictionsState extends State<_Predictions> {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 14:33 · 박건준
+/// 수정: 2026-12-09 11:42 · 박건준
 /// 함수: showStoryLauncher
-/// 목적: "오늘은 어떤 이야기를 할까?" 시트(`StoryStartSheet`)를 띄우고 고른
+/// 목적: "오늘은 어떤 이야기를 할까요?" 시트(`StoryStartSheet`)를 띄우고 고른
 ///       것으로 이어 간다. 창이 닫히는 사이 로그인 계정이 바뀌면 열지 않는다.
 ///       - 다 읽었어: 책을 다 읽음으로 바꾸고 완독 화면(`CompletionPage`)
-///       - 그 밖: 대기 화면(`StoryStartLoading`)에서 시작을 요청하고 대화
-///         화면으로 바꾼다(어제 이야기 이어서는 이전 세션 id를, 오늘 기록
-///         이어서 하기는 `todayResume`을 서버에 보낸다)
+///       - 그 밖: 책 화면(`StoryBookPage`)에서 [이야기 시작하기]를 누르면
+///         처음 대화일 때 개굴이를 고르고(`pickToneIfFirst`) 시작을 요청해
+///         대화 화면으로 바꾼다(어제 이야기 이어서는 이전 세션 id를, 오늘
+///         기록 이어서 하기는 `todayResume`을 서버에 보낸다)
 /// 인자: context — 창을 띄울 위치
 ///       uid — 사용자 id
 ///       bookId — 서재 책 문서 id
@@ -663,9 +663,9 @@ Future<void> showStoryLauncher(BuildContext context, {required String uid, requi
     return;
   }
   final newId = ReadingApi.id(uid); // 새로 만들 때 쓸 세션 id(다시 시도해도 같은 id)
-  // → 로직 이동: StoryStartLoading() → ConversationWorkspace()
-  unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) => StoryStartLoading(
-    message: StoryStartLoading.messageFor(pick.choice),
+  // → 로직 이동: StoryBookPage() → TonePickerPage()(처음) → ConversationWorkspace()
+  unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) => StoryBookPage(
+    book: data, stories: pick.stories, pickTone: pickToneIfFirst,
     start: () => ReadingApi.start(sessionId: newId, bookId: bookId, continueFrom: pick.previousId,
         todayResume: pick.choice == StoryStartChoice.today),
     errorText: ReadingApi.error,

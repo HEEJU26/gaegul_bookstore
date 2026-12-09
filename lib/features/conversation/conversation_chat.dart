@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/widgets/book_cover.dart';
+import '../../core/widgets/app_artwork.dart';
+import '../story/story_book_header.dart';
 import 'reply_reveal.dart';
 import 'frog_pose_controller.dart';
 import 'conversation_turn.dart';
+import 'previous_conversation.dart' show ConversationDateDivider;
 import '../../core/design/app_colors.dart';
 export 'conversation_turn.dart' show conversationQuestionRequest;
 
@@ -17,9 +19,10 @@ export 'conversation_turn.dart' show conversationQuestionRequest;
 bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversationMaterial);
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-01 14:32 · 박건준
+/// 수정: 2026-12-09 11:44 · 박건준
 /// 클래스: ConversationChat
-/// 목적: 개굴이 대화 화면. 책 머리말, 대화 기록(개굴이 첫 인사 연출, 말풍선,
+/// 목적: 개굴이 대화 화면. 책 머리말("N번째 이야기", 이전 대화 처음부터
+///       보기), 대화 기록(개굴이 첫 인사 연출, 말풍선,
 ///       반대편 표시, 인용 강조, 위기 안내), 선택지 칩, 다른 질문·이야기
 ///       만들기 버튼, 입력창을 그린다. 위기 안내로 잠기면 입력 대신 "대화
 ///       마치기"만 보인다. 이어서 연 대화면 대화 기록 맨 위에 이전 대화
@@ -27,7 +30,7 @@ bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversation
 ///       (`ConversationWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 14:32 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -52,23 +55,28 @@ class ConversationChat extends StatefulWidget {
   ///       draftLabel — 이야기 만들기 버튼 이름(마무리 대화는 "다 읽은 이야기
   ///       만들기")
   ///       earlier — 대화 기록 맨 위에 둘 이전 대화 영역. 없으면 null
+  ///       storyLabel — 머리말 칩("두 번째 이야기"). 비면 칩 없음
+  ///       onHistory — "이전 대화 처음부터 보기"를 누르면 부른다. null이면
+  ///       버튼 없음
+  ///       todayLabel — 이전 대화 영역이 없을 때 대화 위 날짜 구분선 문구.
+  ///       비면 구분선 없음
   const ConversationChat({super.key, required this.messages, required this.controller,
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
     this.onChoice, this.onContinue, this.onRetry,
     this.bookTitle = '', this.author = '', this.publisher = '', this.coverUrl = '',
     this.pendingText, this.failed = false, this.failureText = '', this.locked = false, this.onFinish,
-    this.draftLabel = '이야기 만들기', this.earlier});
+    this.draftLabel = '이야기 만들기', this.earlier, this.storyLabel = '', this.onHistory, this.todayLabel = ''});
   final List<Map> messages;
   final TextEditingController controller;
   final ReplyRevealController reveal;
   final FrogPoseController poses;
   final bool blocked, thinking, failed, locked;
-  final String bookTitle, author, publisher, coverUrl, failureText, draftLabel;
+  final String bookTitle, author, publisher, coverUrl, failureText, draftLabel, storyLabel, todayLabel;
   final String? pendingText;
   final VoidCallback onSend, onTopic, onDraft;
   final ValueChanged<int>? onChoice;
-  final VoidCallback? onContinue, onRetry, onFinish;
+  final VoidCallback? onContinue, onRetry, onFinish, onHistory;
   final Widget? earlier;
 
   /// 작성: 기존 개발팀
@@ -308,6 +316,8 @@ class _ConversationChatState extends State<ConversationChat> {
               child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 ?widget.earlier,
+                if (widget.earlier == null && widget.todayLabel.isNotEmpty)
+                  ConversationDateDivider(label: widget.todayLabel),
                 for (var i = 0; i < widget.messages.length; i++) ...[
                   if (widget.messages[i]['greeting'] is String)
                     _assistant(i, transcript.maxWidth - 32,
@@ -427,38 +437,43 @@ class _ConversationChatState extends State<ConversationChat> {
   static const _messageStyle = TextStyle(fontSize: 14, height: 1.6, color: AppColors.inkGreen);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _bookHeading
-  /// 목적: 대화 위 책 머리말(표지·제목·저자·출판사)을 그린다.
-  Widget _bookHeading() => Container(margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFEAE6DC)),
-      borderRadius: BorderRadius.circular(17)),
-    child: Row(children: [
-      BookCover(title: widget.bookTitle, url: widget.coverUrl, width: 34),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.bookTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkGreen, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        Text([widget.author, widget.publisher].where((s) => s.trim().isNotEmpty).join(' · '),
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mutedGreen)),
-      ])),
+  /// 목적: 대화 위 책 머리말. 카드 칸 없이 큰 표지 + 제목·저자 + "N번째
+  ///       이야기" 칩, 그 아래 "이전 대화 처음부터 보기" 버튼(피그마 이야기 3).
+  /// 근거: 기획 — 피그마 수정안 D8·D9
+  Widget _bookHeading() => Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 2),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      StoryBookHeader(title: widget.bookTitle, coverUrl: widget.coverUrl, chip: widget.storyLabel,
+        author: [widget.author, widget.publisher].where((s) => s.trim().isNotEmpty).join(' · ')),
+      if (widget.onHistory != null) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(key: const ValueKey('conversation-history'), onPressed: widget.onHistory,
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.gray, backgroundColor: AppColors.surface,
+            side: const BorderSide(color: AppColors.buttonBorder), shape: const StadiumBorder(),
+            minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 14),
+            tapTargetSize: MaterialTapTargetSize.padded),
+          icon: const Icon(Icons.keyboard_arrow_up, size: 16),
+          label: const Text('이전 대화 처음부터 보기', style: TextStyle(fontSize: 11.5))),
+      ],
     ]));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 11:44 · 박건준
   /// 함수: _avatar
-  /// 목적: 개굴이 답 옆 동그란 그림을 그린다.
-  /// 인자: index — 메시지 순번(그림 고르기에 쓴다)
+  /// 목적: 개굴이 답 옆 동그란 그림. 대표 캐릭터 그림(`AppArtwork.chatFrog`)을
+  ///       쓰고, 읽지 못하면 포즈 그림(`FrogPoseController`)으로 대신한다.
+  /// 인자: index — 메시지 순번(대신할 그림 고르기에 쓴다)
+  /// 근거: 기획 — 피그마 수정안 2장 "말풍선 옆 개굴이: 대표 캐릭터 그림"
   Widget _avatar(int index) {
     final appearance = widget.poses.forReply('chat-$index');
-    return Container(width: 32, height: 32, padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: const Color(0xFFE9E8D8), shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFC9C7AE))),
-      child: Image.asset(appearance.asset, fit: BoxFit.contain, excludeFromSemantics: true,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, _, _) => const Icon(Icons.pets, color: AppColors.accentGreen, size: 23)));
+    return Container(width: 34, height: 34, padding: const EdgeInsets.fromLTRB(4, 3, 4, 2),
+      decoration: BoxDecoration(color: const Color(0xFFEFF0E4), shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFD5D6C2))),
+      child: Image.asset(AppArtwork.chatFrog, fit: BoxFit.contain, excludeFromSemantics: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => Image.asset(appearance.asset, fit: BoxFit.contain, excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => const Icon(Icons.pets, color: AppColors.accentGreen, size: 23))));
   }
 
   /// 작성: 기존 개발팀

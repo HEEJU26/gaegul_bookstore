@@ -6,11 +6,32 @@ import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-30 21:48 · 박건준
+/// 수정: 2026-12-09 11:47 · 박건준
 /// 함수: main
 /// 목적: 대화 화면의 칩·입력·버튼 동작, 작은 화면 배치, 위기 안내 잠금,
-///       연결 질문의 "그건 좀 달라" 칩을 확인한다.
+///       연결 질문의 "그건 좀 달라" 칩, 책 머리말("N번째 이야기"·이전 대화
+///       버튼·대표 캐릭터 그림)을 확인한다.
 void main() {
+  testWidgets('머리말은 "두 번째 이야기" 칩과 이전 대화 버튼이고, 말풍선 옆은 대표 캐릭터 그림이다', (tester) async {
+    final input = TextEditingController();
+    final reveal = ReplyRevealController();
+    var history = 0;
+    final messages = <Map>[{'role': 'assistant', 'content': '오늘 읽은 부분 어땠어?'}];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConversationChat(
+      messages: messages, controller: input, reveal: reveal, poses: FrogPoseController(),
+      blocked: false, thinking: false, bookTitle: '당신 인생의 이야기', author: '테드 창',
+      storyLabel: '두 번째 이야기', todayLabel: '오늘 · 12월 9일의 이야기', onHistory: () => history++,
+      onSend: () {}, onTopic: () {}, onDraft: () {}))));
+    await tester.pumpAndSettle();
+    expect(find.text('두 번째 이야기'), findsOneWidget);
+    expect(find.text('오늘 · 12월 9일의 이야기'), findsOneWidget);
+    expect(find.image(const AssetImage('assets/images/figma_2026-12/chat_frog@3x.png')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('conversation-history')));
+    expect(history, 1);
+    await tester.pumpWidget(const SizedBox());
+    input.dispose(); reveal.dispose();
+  });
+
   testWidgets('주제 칩과 직접 입력을 모두 쓸 수 있고 감상이 없으면 이야기 만들기가 꺼져 있다', (tester) async {
     final input = TextEditingController();
     final reveal = ReplyRevealController();
