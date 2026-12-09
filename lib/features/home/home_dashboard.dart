@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/widgets/app_artwork.dart';
 import '../../core/widgets/book_cover.dart';
 import '../archive/archive_book_style.dart';
 import '../archive/archive_records.dart';
@@ -205,9 +206,10 @@ class HomeCurrentBook extends StatelessWidget {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-09 11:35 · 박건준
   /// 함수: build
-  /// 목적: 초록 카드(반경 20)를 그리고 개굴이 머리 그림을 카드 위로 겹친다.
+  /// 목적: 초록 카드(반경 20)를 그리고 개굴이 그림을 카드 뒤에 두어 머리만
+  ///       카드 위로 보이게 한다.
   @override
   Widget build(BuildContext context) {
     final data = book.data();
@@ -215,6 +217,10 @@ class HomeCurrentBook extends StatelessWidget {
       // 머리 그림은 카드 위쪽 바깥(인사말 오른쪽 빈자리)에 걸친다
       clipBehavior: Clip.none,
       children: [
+        // 개굴이(피그마 4배 그림). 카드 뒤에 두어 머리만 카드 위로 보인다
+        Positioned(top: -46, right: 20, child: ExcludeSemantics(child: Image.asset(
+            AppArtwork.homeCardFrog, width: 72, height: 88,
+            fit: BoxFit.contain, alignment: Alignment.topCenter, filterQuality: FilterQuality.medium))),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
@@ -273,9 +279,6 @@ class HomeCurrentBook extends StatelessWidget {
             )),
           ]),
         ),
-        Positioned(top: -40, right: 22, child: ExcludeSemantics(child: Image.asset(
-            'assets/images/frog_peek.png', width: 76, height: 42,
-            fit: BoxFit.contain, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.medium))),
       ],
     );
   }

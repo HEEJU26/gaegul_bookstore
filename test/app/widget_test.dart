@@ -53,7 +53,7 @@ void main() {
     final sizes = [for (final tab in AppTab.values) tester.getSize(find.descendant(
       of: find.byKey(ValueKey('main-tab-${tab.name}')), matching: find.byType(OptionalArtwork)))];
     expect(sizes.toSet(), {const Size(28, 28)});
-    expect(AppTab.calendar.artwork, 'assets/images/nav_calendar.png');
+    expect(AppTab.calendar.artwork, 'assets/images/figma_2026-12/tab_calendar@4x.png');
     expect(AppTab.values.every((tab) => tab.artwork != null), isTrue);
   });
 

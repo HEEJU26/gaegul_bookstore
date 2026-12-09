@@ -7,6 +7,7 @@ import 'profile_photo.dart';
 import 'profile_edit_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/widgets/app_artwork.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-11-29 15:07 · 박건준
@@ -31,7 +32,7 @@ class MyPage extends StatefulWidget {
   const MyPage({super.key, required this.onLogin, required this.onLogout,
     required this.onAllStories, this.onDeleteAccount, this.completedBooks,
     this.reviewCount, this.recordsError,
-    this.avatarAsset = 'assets/images/frog_reading.png'});
+    this.avatarAsset = AppArtwork.profileFrog});
   final VoidCallback onAllStories;
   final Future<void> Function() onLogin, onLogout;
   final Future<void> Function()? onDeleteAccount;

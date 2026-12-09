@@ -32,6 +32,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    # 피그마 수정안 그림(12f). 원본(src_*)은 assets/design_source/figma_2026-12/에 둔다
+    - assets/images/figma_2026-12/
     # 글꼴 라이선스(OFL). main.dart가 앱 라이선스 화면에 등록한다
     - assets/fonts/pretendard/OFL.txt
     - assets/fonts/gaegu/OFL.txt

@@ -12,22 +12,22 @@ class AppArtwork {
   AppArtwork._();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:14 · 박건준
+  /// 수정: 2026-12-09 11:35 · 박건준
   /// 변수: home, calendar, records, myPage
-  /// 목적: 하단 탭 기본 아이콘 그림. 네 그림 모두 192×192 정사각형이고 둘레
-  ///       여백이 비슷하다(12c에서 대표가 다시 맞춤).
-  static const home = 'assets/images/nav_home.png';
-  static const calendar = 'assets/images/nav_calendar.png'; // 독서일지 탭
-  static const records = 'assets/images/nav_records.png'; // 기록 보관소 탭
-  static const myPage = 'assets/images/nav_my.png'; // 마이페이지 탭
+  /// 목적: 하단 탭 기본 아이콘 그림(피그마 수정안 선 아이콘, 4배 크기). 12e까지
+  ///       쓰던 `nav_*.png`는 `_lowres_backup/`에 있다.
+  static const home = 'assets/images/figma_2026-12/tab_home@4x.png';
+  static const calendar = 'assets/images/figma_2026-12/tab_calendar@4x.png'; // 독서일지 탭
+  static const records = 'assets/images/figma_2026-12/tab_records@4x.png'; // 기록 보관소 탭
+  static const myPage = 'assets/images/figma_2026-12/tab_my@4x.png'; // 마이페이지 탭
   /// 작성: 기존 개발팀
-  /// 변수: homeActive, recordsActive, myPageActive
-  /// 목적: 선택된 탭 아이콘 그림. 따로 둘 때만 넣는 선택 파일이다. 지금은
-  ///       파일이 없어 기본 아이콘을 쓴다.
-  static const homeActive = 'assets/images/nav_home_active.png';
-  // 기록 보관소 탭(선택)
-  static const recordsActive = 'assets/images/nav_records_active.png';
-  static const myPageActive = 'assets/images/nav_my_active.png'; // 마이페이지 탭(선택)
+  /// 수정: 2026-12-09 11:35 · 박건준
+  /// 변수: homeActive, myPageActive
+  /// 목적: 선택된 탭 아이콘 그림(채운 모양). 독서일지·기록 보관소는 따로 그림이
+  ///       없어 기본 선 아이콘을 주색으로 칠한다(`AppBottomBar`).
+  static const homeActive = 'assets/images/figma_2026-12/tab_home_selected@4x.png';
+  // 마이페이지 탭(선택)
+  static const myPageActive = 'assets/images/figma_2026-12/tab_my_selected@4x.png';
   /// 작성: 기존 개발팀
   /// 변수: archiveFrog
   /// 목적: 기록 보관소에 쓰는 개굴이 그림. 지금은 파일이 없어 각 화면의
@@ -44,12 +44,31 @@ class AppArtwork {
   ///       책 읽는 개굴이만 있는 그림이다. 원본은 `assets/icon/`에 둔다.
   static const appIcon = 'assets/images/app_icon.png';
   static const appIconFrog = 'assets/images/app_icon_frog.png'; // 배경 없음
+  /// 작성: 2026-12-09 11:35 · 박건준
+  /// 변수: chatFrog, homeCardFrog, profileFrog, nicknameFrog
+  /// 목적: 피그마 수정안 개굴이 그림.
+  ///       - chatFrog: 말풍선 옆 대표 캐릭터(포즈 원본에서 3배로 자름)
+  ///       - homeCardFrog: 홈 읽는 중 카드 위 개구리
+  ///       - profileFrog: 마이페이지·내 정보 수정 기본 프로필
+  ///       - nicknameFrog: 닉네임 화면 개구리 두 얼굴
+  static const chatFrog = 'assets/images/figma_2026-12/chat_frog@3x.png';
+  static const homeCardFrog = 'assets/images/figma_2026-12/home_card_frog@4x.png';
+  static const profileFrog = 'assets/images/figma_2026-12/profile_frog@4x.png';
+  static const nicknameFrog = 'assets/images/figma_2026-12/nickname_frog_face@4x.png';
+  /// 작성: 2026-12-09 11:35 · 박건준
+  /// 변수: splashLogo, splashIllustration
+  /// 목적: 시작 화면 개구리 두 얼굴(4배)과 방 그림(원본에서 배경을 비우고
+  ///       3배 크기로 줄임).
+  static const splashLogo = 'assets/images/figma_2026-12/splash_frog_logo@4x.png';
+  static const splashIllustration = 'assets/images/figma_2026-12/splash_illustration@3x.png';
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-09 11:35 · 박건준
 /// 클래스: OptionalArtwork
 /// 목적: 그림 경로 목록을 앞에서부터 시도해, 처음 읽히는 그림을 보여 준다.
-///       모두 실패하면 `fallback`을 그린다. 원본 그림의 색을 덮어쓰지 않는다.
+///       모두 실패하면 `fallback`을 그린다. `color`를 주면 그림 모양을 그
+///       색으로 칠하고, 없으면 원본 색을 그대로 둔다.
 class OptionalArtwork extends StatelessWidget {
   /// 작성: 기존 개발팀
   /// 함수: OptionalArtwork
@@ -58,12 +77,17 @@ class OptionalArtwork extends StatelessWidget {
   ///       width — 그림 너비(논리 픽셀)
   ///       height — 그림 높이(논리 픽셀)
   ///       fallback — 모든 그림이 실패하면 그릴 위젯
+  ///       color — 그림을 칠할 색. 없으면 원본 색
+  ///       imageSize — 칸 가운데 그릴 그림 크기. 없으면 칸 크기
   const OptionalArtwork({super.key, required this.paths,
-    required this.width, required this.height, required this.fallback});
+    required this.width, required this.height, required this.fallback,
+    this.color, this.imageSize});
 
   final List<String> paths;
   final double width, height;
   final Widget fallback;
+  final Color? color;
+  final Size? imageSize;
 
   /// 작성: 기존 개발팀
   /// 함수: _image
@@ -72,8 +96,11 @@ class OptionalArtwork extends StatelessWidget {
   /// 반환: 그림 위젯. 경로를 다 쓰면 `fallback`
   Widget _image(int index) {
     if (index >= paths.length) return fallback;
-    return Image.asset(paths[index], width: width, height: height,
+    return Image.asset(paths[index], width: imageSize?.width ?? width,
+      height: imageSize?.height ?? height, color: color,
+      colorBlendMode: color == null ? null : BlendMode.srcIn,
       fit: BoxFit.contain, excludeFromSemantics: true, gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => _image(index + 1));
   }
 
@@ -82,5 +109,5 @@ class OptionalArtwork extends StatelessWidget {
   /// 목적: 정해진 크기 안에 첫 그림부터 시도해 그린다.
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: width, height: height, child: _image(0));
+    width: width, height: height, child: Center(child: _image(0)));
 }

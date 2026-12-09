@@ -5,6 +5,7 @@ import '../../core/analytics/app_events.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/design/app_text.dart';
+import '../../core/widgets/app_artwork.dart';
 import '../../core/server/server_api.dart';
 import '../../core/widgets/book_cover.dart';
 import '../recommendation/book_recommendation_page.dart';
@@ -464,7 +465,7 @@ class _SignupFlowState extends State<SignupFlow> {
         return [
           const SizedBox(height: 90),
           // 작은 개구리 두 얼굴
-          Center(child: Image.asset('assets/images/splash_frog_logo.png', width: 40,
+          Center(child: Image.asset(AppArtwork.nicknameFrog, width: 40,
             filterQuality: FilterQuality.medium, excludeFromSemantics: true)),
           const SizedBox(height: 12),
           const Text('개굴책방에서 사용할\n나만의 닉네임을 정해주세요!', textAlign: TextAlign.center,

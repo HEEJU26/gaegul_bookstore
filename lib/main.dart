@@ -15,6 +15,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'core/design/app_colors.dart';
 import 'core/design/app_text.dart';
 import 'core/design/app_theme.dart';
+import 'core/widgets/app_artwork.dart';
 import 'core/config/remote_settings.dart';
 import 'core/server/server_api.dart';
 
@@ -423,8 +424,8 @@ class _SplashScreenState extends State<SplashScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // 개구리 두 얼굴(146×65 그림을 64dp 폭으로)
-                      Image.asset('assets/images/splash_frog_logo.png', width: 64,
+                      // 개구리 두 얼굴(피그마 4배 그림, 87dp 폭)
+                      Image.asset(AppArtwork.splashLogo, width: 87,
                         filterQuality: FilterQuality.medium),
                       const SizedBox(height: 6),
                       const Text('개굴책방', style: TextStyle(fontFamily: AppText.logoFontFamily,
@@ -434,11 +435,11 @@ class _SplashScreenState extends State<SplashScreen> {
                       const Text('책이 있는, 더 특별한 하루', style: TextStyle(fontSize: 12,
                         color: AppColors.grayDeep)),
                       const SizedBox(height: 36),
-                      // 방 그림(413×365 그림을 190dp 폭으로). 3배 원본이 오면 바꾼다
-                      Image.asset('assets/images/splash_illustration.png', width: 190,
+                      // 방 그림(배경을 비운 3배 그림 600×531을 200dp 폭으로)
+                      Image.asset(AppArtwork.splashIllustration, width: 200,
                         filterQuality: FilterQuality.medium,
                         errorBuilder: (context, error, stackTrace) =>
-                            const SizedBox(width: 190, height: 168)),
+                            const SizedBox(width: 200, height: 177)),
                     ],
                   ),
                 ),
