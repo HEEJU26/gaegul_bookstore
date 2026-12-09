@@ -8,6 +8,7 @@ import { guardedCall } from '../core/guarded_call';
 import { RATE_LIMITS } from '../core/limits';
 import { GuardSettings, readSettings } from '../core/params';
 import { consumeRateLimit } from '../core/rate_limit';
+import { RESEARCH_HMAC_KEY } from '../research/archive';
 import { AuthAdmin, isRecentLogin, purgeAccount } from './account';
 import { KAKAO_APP_ID, KakaoApi, kakaoApi } from './kakao_api';
 
@@ -139,26 +140,29 @@ export const kakaoSignIn = onCall({ enforceAppCheck: false, timeoutSeconds: 20, 
 
 /**
  * 작성: 2026-12-01 19:37 · 박건준
+ * 수정: 2026-12-09 19:12 · 박건준
  * 함수: runDeleteAccount
  * 목적: 회원탈퇴 처리. 최근 로그인(5분 이내)이 아니면 `failed-precondition`
  *       ("다시 로그인해 줘")을 돌려준다. 맞으면 `purgeAccount`로 개인
  *       데이터·카카오 연결·Auth 사용자를 지운다.
  * 인자: uid — 사용자 id
  *       authTime — 로그인 시각(초)
- *       deps — Auth·카카오·어드민 키·시계
+ *       deps — Auth·카카오·어드민 키·연구 보관 비밀 키·시계
  * 반환: 지운 결과
  */
 export async function runDeleteAccount(uid: string, authTime: number | null,
-    deps: { auth: AuthAdmin; kakao: KakaoApi; adminKey: string; now: () => number }) {
+    deps: { auth: AuthAdmin; kakao: KakaoApi; adminKey: string; researchSecret: string; now: () => number }) {
   if (!isRecentLogin(authTime, deps.now())) {
     throw new HttpsError('failed-precondition', '본인 확인을 위해 다시 로그인해 줘.', { reason: 'recent-login' });
   }
-  const result = await purgeAccount(uid, { auth: deps.auth, kakao: deps.kakao, adminKey: deps.adminKey, unlink: true });
+  const result = await purgeAccount(uid, { auth: deps.auth, kakao: deps.kakao, adminKey: deps.adminKey, unlink: true,
+    researchSecret: deps.researchSecret });
   return { deleted: true, kakaoUnlinked: result.kakaoUnlinked };
 }
 
 /**
  * 작성: 2026-12-01 19:37 · 박건준
+ * 수정: 2026-12-09 19:12 · 박건준
  * 함수: deleteAccount
  * 목적: 회원탈퇴(callable). `guardedCall`(로그인·App Check·호출 제한)을
  *       쓰되 결과 보관(dedupe)은 끈다(지운 뒤 `requests`에 새로 쓰지 않으려고).
@@ -166,24 +170,25 @@ export async function runDeleteAccount(uid: string, authTime: number | null,
 export const deleteAccount = guardedCall('deleteAccount',
   { rateLimit: RATE_LIMITS.ai, validate: () => ({}), dedupe: false },
   (_input, ctx) => runDeleteAccount(ctx.uid, ctx.authTime, { auth: firebaseAuthAdmin(), kakao: kakaoApi(),
-    adminKey: KAKAO_ADMIN_KEY.value(), now: () => Date.now() }),
-  { secrets: [KAKAO_ADMIN_KEY], timeoutSeconds: 300, memory: '512MiB' });
+    adminKey: KAKAO_ADMIN_KEY.value(), researchSecret: RESEARCH_HMAC_KEY.value(), now: () => Date.now() }),
+  { secrets: [KAKAO_ADMIN_KEY, RESEARCH_HMAC_KEY], timeoutSeconds: 300, memory: '512MiB' });
 
 /**
  * 작성: 2026-12-01 19:37 · 박건준
+ * 수정: 2026-12-09 19:12 · 박건준
  * 함수: runUnlinkWebhook
  * 목적: 카카오 연결 해제 알림 처리. `Authorization: KakaoAK {어드민 키}`가
  *       맞고 앱 id가 개굴책방이면 `kakao:{user_id}` 계정의 개인 데이터와 Auth
  *       사용자를 지운다(카카오 연결 끊기는 부르지 않는다). 맞지 않으면 401.
  * 인자: header — Authorization 헤더
  *       params — 요청 값(`app_id`, `user_id`, `referrer_type`)
- *       deps — Auth·어드민 키
+ *       deps — Auth·어드민 키·연구 보관 비밀 키
  * 반환: HTTP 상태 코드
  * 근거: 표준 — Kakao Developers "연결 끊기 알림"(GET·POST, KakaoAK 헤더).
  *       기획 — 12단계 결정 "카카오 연결 해제 웹훅", 카카오 운영정책
  */
 export async function runUnlinkWebhook(header: string, params: Record<string, unknown>,
-    deps: { auth: AuthAdmin; adminKey: string }): Promise<number> {
+    deps: { auth: AuthAdmin; adminKey: string; researchSecret: string }): Promise<number> {
   const expected = Buffer.from(`KakaoAK ${deps.adminKey}`), given = Buffer.from(header);
   // 시간 차이로 키를 추측하지 못하게 길이가 같을 때 고정 시간 비교를 쓴다
   if (!deps.adminKey || expected.length !== given.length || !timingSafeEqual(expected, given)) {
@@ -192,22 +197,25 @@ export async function runUnlinkWebhook(header: string, params: Record<string, un
   }
   const userId = String(params.user_id ?? '');
   if (Number(params.app_id) !== KAKAO_APP_ID || !/^\d{1,20}$/u.test(userId)) return 400;
-  await purgeAccount(`kakao:${userId}`, { auth: deps.auth, kakao: kakaoApi(), adminKey: deps.adminKey, unlink: false });
+  await purgeAccount(`kakao:${userId}`, { auth: deps.auth, kakao: kakaoApi(), adminKey: deps.adminKey, unlink: false,
+    researchSecret: deps.researchSecret });
   logger.info('카카오 연결 해제 알림', { id: userId.slice(0, 4), referrer: String(params.referrer_type ?? '').slice(0, 40) });
   return 200;
 }
 
 /**
  * 작성: 2026-12-01 19:37 · 박건준
+ * 수정: 2026-12-09 19:12 · 박건준
  * 함수: kakaoUnlinkWebhook
  * 목적: 카카오 연결 해제 알림(HTTPS, 서울). Kakao Developers에 이 함수 URL을
  *       등록한다(사람이 할 일).
  */
-export const kakaoUnlinkWebhook = onRequest({ secrets: [KAKAO_ADMIN_KEY], timeoutSeconds: 120, memory: '256MiB' },
+export const kakaoUnlinkWebhook = onRequest({ secrets: [KAKAO_ADMIN_KEY, RESEARCH_HMAC_KEY], timeoutSeconds: 120,
+  memory: '256MiB' },
   async (req, res) => {
     const params = { ...(req.query as Record<string, unknown>),
       ...(typeof req.body === 'object' && req.body !== null ? req.body as Record<string, unknown> : {}) };
     const status = await runUnlinkWebhook(String(req.headers.authorization ?? ''), params,
-      { auth: firebaseAuthAdmin(), adminKey: KAKAO_ADMIN_KEY.value() });
+      { auth: firebaseAuthAdmin(), adminKey: KAKAO_ADMIN_KEY.value(), researchSecret: RESEARCH_HMAC_KEY.value() });
     res.status(status).send(status === 200 ? 'ok' : 'rejected');
   });

@@ -60,3 +60,19 @@ export function kstDateKey(ms: number): string {
   const d = String(kst.getUTCDate()).padStart(2, '0');
   return `${y}${m}${d}`;
 }
+
+/**
+ * 작성: 2026-12-09 19:11 · 박건준
+ * 변수: RESEARCH_ARCHIVE
+ * 목적: 연구 보관 모음(최상위, 서버 전용. 앱은 규칙으로 막힌다).
+ */
+export const RESEARCH_ARCHIVE = 'researchArchive';
+
+/**
+ * 작성: 2026-12-09 19:11 · 박건준
+ * 함수: researchDoc
+ * 목적: 연구 보관 문서 경로를 만든다.
+ * 인자: id — 보관 문서 id(찾기 키·세션 id 해시)
+ * 반환: `researchArchive/{id}`
+ */
+export const researchDoc = (id: string): string => `${RESEARCH_ARCHIVE}/${id}`;

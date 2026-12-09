@@ -177,7 +177,7 @@ async function main(): Promise<void> {
     let left = await leftovers(uid);
     let authLeft = await getAuth().getUser(uid).then(() => true, () => false);
     if (left > 0 || authLeft) {
-      await purgeAccount(uid, { auth: firebaseAuthAdmin(), kakao: kakaoApi(), adminKey: '', unlink: false });
+      await purgeAccount(uid, { auth: firebaseAuthAdmin(), kakao: kakaoApi(), adminKey: '', unlink: false, researchSecret: '' });
       await db.doc(`dossierRequests/${book.isbn}`).delete().catch(() => undefined);
       rows.push({ fn: '(정리)', ok: false, ms: 0, retries: '', note: `탈퇴 뒤 남은 문서 ${left}개·로그인 ${authLeft} → 직접 지움` });
       left = await leftovers(uid);

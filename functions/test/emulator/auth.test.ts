@@ -6,17 +6,19 @@ import { AuthAdmin } from '../../src/auth/account';
 import { IP_LIMIT_TTL_MS, runDeleteAccount, runKakaoSignIn, runUnlinkWebhook, SIGN_IN_PER_IP } from '../../src/auth/callables';
 import { KAKAO_APP_ID, KakaoApi } from '../../src/auth/kakao_api';
 import { consumeRateLimit } from '../../src/core/rate_limit';
+import { archiveId, researchKey } from '../../src/research/archive';
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-12-01 19:37 · 박건준
-// 수정: 2026-12-02 00:09 · 박건준
+// 수정: 2026-12-09 19:12 · 박건준
 // 목적: 카카오 로그인(다른 앱 토큰 거절, 같은 회원번호 같은 uid, IP 호출 제한과
 //       그 문서의 TTL 시각,
 //       입력 검사), 회원탈퇴(최근 로그인, 모든 하위 모음·서버 전용 경로 삭제,
-//       공용 dossier 유지, 카카오 사용자만 연결 끊기), 연결 해제 웹훅(인증 헤더)
-//       을 확인한다. 카카오 API와 Firebase Auth는 가짜다.
+//       공용 dossier 유지, 연구 보관 삭제, 카카오 사용자만 연결 끊기),
+//       연결 해제 웹훅(인증 헤더)을 확인한다. 카카오 API와 Firebase Auth는 가짜다.
 
 const ADMIN = 'test-admin-key';
+const RESEARCH = 'test-research-key';
 
 /** 가짜 카카오 API. 토큰 → 회원번호·앱 id, 연결 끊기 호출을 모은다 */
 function fakeKakao() {
@@ -55,6 +57,8 @@ async function seedUser(uid: string) {
   await db.doc(`users/${uid}/bookNotes/b1/predictions/p1`).set({ text: '예측' });
   await db.doc(`rateLimits/${uid}`).set({ chatTurn: { count: 1 } });
   await db.doc(`requests/${uid}_req1`).set({ status: 'done' });
+  const key = researchKey(uid, RESEARCH);
+  await db.doc(`researchArchive/${archiveId(key, 's1')}`).set({ researchKey: key, turns: [] });
 }
 
 describe('카카오 로그인·회원탈퇴·연결 해제 웹훅', () => {
@@ -101,9 +105,9 @@ describe('카카오 로그인·회원탈퇴·연결 해제 웹훅', () => {
     await seedUser('google-user');
     const now = Date.now();
     expect(await codeOf(runDeleteAccount('google-user', now / 1000 - 600,
-      { auth: fakeAuth(['google-user']).auth, kakao, adminKey: ADMIN, now: () => now }))).toBe('failed-precondition');
+      { auth: fakeAuth(['google-user']).auth, kakao, adminKey: ADMIN, researchSecret: RESEARCH, now: () => now }))).toBe('failed-precondition');
     expect(await codeOf(runDeleteAccount('google-user', null,
-      { auth: fakeAuth(['google-user']).auth, kakao, adminKey: ADMIN, now: () => now }))).toBe('failed-precondition');
+      { auth: fakeAuth(['google-user']).auth, kakao, adminKey: ADMIN, researchSecret: RESEARCH, now: () => now }))).toBe('failed-precondition');
     expect(await readDoc('users/google-user')).toBeDefined();
   });
 
@@ -116,19 +120,21 @@ describe('카카오 로그인·회원탈퇴·연결 해제 웹훅', () => {
     await db.doc('bookDossiers/9788936433598').set({ status: 'ready' });
     const a = fakeAuth(['kakao:1234567', 'google-user']);
     const now = Date.now();
-    expect(await runDeleteAccount('kakao:1234567', now / 1000 - 30, { auth: a.auth, kakao, adminKey: ADMIN, now: () => now }))
+    expect(await runDeleteAccount('kakao:1234567', now / 1000 - 30, { auth: a.auth, kakao, adminKey: ADMIN, researchSecret: RESEARCH, now: () => now }))
       .toEqual({ deleted: true, kakaoUnlinked: true });
     for (const path of ['users/kakao:1234567', 'users/kakao:1234567/books/b1', 'users/kakao:1234567/sessions/s1/messages/000000',
       'users/kakao:1234567/memoryChunks/c1', 'users/kakao:1234567/recommendations/r1',
-      'users/kakao:1234567/bookNotes/b1/predictions/p1', 'rateLimits/kakao:1234567', 'requests/kakao:1234567_req1']) {
+      'users/kakao:1234567/bookNotes/b1/predictions/p1', 'rateLimits/kakao:1234567', 'requests/kakao:1234567_req1',
+      `researchArchive/${archiveId(researchKey('kakao:1234567', RESEARCH), 's1')}`]) {
       expect(await readDoc(path), path).toBeUndefined();
     }
     expect(await readDoc('bookDossiers/9788936433598')).toBeDefined();
     expect(await readDoc('requests/other_req')).toBeDefined();
     expect(await readDoc('users/google-user/books/b1')).toBeDefined(); // 다른 사용자는 그대로
+    expect(await readDoc(`researchArchive/${archiveId(researchKey('google-user', RESEARCH), 's1')}`)).toBeDefined();
     expect(unlinked).toEqual(['1234567']);
     expect(a.users.has('kakao:1234567')).toBe(false);
-    await runDeleteAccount('google-user', now / 1000, { auth: a.auth, kakao, adminKey: ADMIN, now: () => now });
+    await runDeleteAccount('google-user', now / 1000, { auth: a.auth, kakao, adminKey: ADMIN, researchSecret: RESEARCH, now: () => now });
     expect(unlinked).toEqual(['1234567']); // 구글 사용자는 카카오 연결 끊기를 부르지 않는다
     expect(a.users.has('google-user')).toBe(false);
   });
@@ -137,11 +143,11 @@ describe('카카오 로그인·회원탈퇴·연결 해제 웹훅', () => {
     await seedUser('kakao:1234567');
     const a = fakeAuth(['kakao:1234567']);
     const params = { app_id: String(KAKAO_APP_ID), user_id: '1234567', referrer_type: 'UNLINK_FROM_APPS' };
-    expect(await runUnlinkWebhook('KakaoAK wrong-key', params, { auth: a.auth, adminKey: ADMIN })).toBe(401);
-    expect(await runUnlinkWebhook('', params, { auth: a.auth, adminKey: ADMIN })).toBe(401);
+    expect(await runUnlinkWebhook('KakaoAK wrong-key', params, { auth: a.auth, adminKey: ADMIN, researchSecret: RESEARCH })).toBe(401);
+    expect(await runUnlinkWebhook('', params, { auth: a.auth, adminKey: ADMIN, researchSecret: RESEARCH })).toBe(401);
     expect(await readDoc('users/kakao:1234567')).toBeDefined();
-    expect(await runUnlinkWebhook(`KakaoAK ${ADMIN}`, { ...params, app_id: '1' }, { auth: a.auth, adminKey: ADMIN })).toBe(400);
-    expect(await runUnlinkWebhook(`KakaoAK ${ADMIN}`, params, { auth: a.auth, adminKey: ADMIN })).toBe(200);
+    expect(await runUnlinkWebhook(`KakaoAK ${ADMIN}`, { ...params, app_id: '1' }, { auth: a.auth, adminKey: ADMIN, researchSecret: RESEARCH })).toBe(400);
+    expect(await runUnlinkWebhook(`KakaoAK ${ADMIN}`, params, { auth: a.auth, adminKey: ADMIN, researchSecret: RESEARCH })).toBe(200);
     expect(await readDoc('users/kakao:1234567/books/b1')).toBeUndefined();
     expect(a.users.has('kakao:1234567')).toBe(false);
   });
