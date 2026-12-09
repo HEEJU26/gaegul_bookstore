@@ -120,7 +120,7 @@ void main() {
   setUpAll(_loadFonts);
 
   late FakeFirebaseFirestore db;
-  final kst = (int m, int d) => Timestamp.fromDate(DateTime.utc(2026, m, d, 3));
+  Timestamp kst(int m, int d) => Timestamp.fromDate(DateTime.utc(2026, m, d, 3));
 
   setUp(() async {
     db = FakeFirebaseFirestore();
