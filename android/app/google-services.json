@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "27909293589-8d3h8g18pkor52uebcbj77fd5uj7gt32.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "kr.westone.gaegulbook",
+            "certificate_hash": "15888dd6b844c8d3f333b7013af12f4c99eb4eec"
+          }
+        },
+        {
           "client_id": "27909293589-rv827s4s41blt99a2il3kc2kl1glam37.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
