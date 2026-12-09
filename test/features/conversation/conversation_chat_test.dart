@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegulbook/features/conversation/conversation_chat.dart';
 import 'package:gaegulbook/features/conversation/conversation_turn.dart';
@@ -6,11 +7,11 @@ import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 11:47 · 박건준
+/// 수정: 2026-12-09 19:39 · 박건준
 /// 함수: main
 /// 목적: 대화 화면의 칩·입력·버튼 동작, 작은 화면 배치, 위기 안내 잠금,
 ///       연결 질문의 "그건 좀 달라" 칩, 책 머리말("N번째 이야기"·이전 대화
-///       버튼·대표 캐릭터 그림)을 확인한다.
+///       버튼·대표 캐릭터 그림), 개굴이 말 길게 눌러 신고·복사를 확인한다.
 void main() {
   testWidgets('머리말은 "두 번째 이야기" 칩과 이전 대화 버튼이고, 말풍선 옆은 대표 캐릭터 그림이다', (tester) async {
     final input = TextEditingController();
@@ -151,6 +152,55 @@ void main() {
     expect(find.byKey(const ValueKey('conversation-make-story')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('conversation-finish')));
     expect(finished, 1);
+    await tester.pumpWidget(const SizedBox());
+    input.dispose(); reveal.dispose();
+  });
+
+  testWidgets('개굴이 말풍선을 길게 누르면 신고하기·복사하기가 뜨고, 신고하면 고맙다는 안내가 보인다', (tester) async {
+    final input = TextEditingController();
+    final reveal = ReplyRevealController();
+    final reports = <String>[];
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final messages = <Map>[
+      {'role': 'assistant', 'kind': 'opening', 'order': 0, 'content': '오늘 읽은 부분 어땠어?'},
+      {'role': 'user', 'kind': 'answer', 'order': 1, 'content': '내 말'},
+      {'role': 'assistant', 'kind': 'reply', 'order': 2, 'content': '그 장면이 오래 남았구나.'},
+    ];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConversationChat(
+      messages: messages, controller: input, reveal: reveal, poses: FrogPoseController(),
+      blocked: false, thinking: false, bookTitle: '테스트 책',
+      onSend: () {}, onTopic: () {}, onDraft: () {},
+      onReport: (order, reason, note) async => reports.add('$order/$reason/$note')))));
+    await tester.pumpAndSettle();
+    // 사용자 말은 길게 눌러도 메뉴가 없다
+    await tester.longPress(find.text('내 말'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reply-action-report')), findsNothing);
+    // 복사하기
+    await tester.longPress(find.byKey(const ValueKey('assistant-bubble-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reply-action-copy')));
+    await tester.pumpAndSettle();
+    expect(copied, '그 장면이 오래 남았구나.');
+    // 신고하기: 사유를 고르기 전에는 보낼 수 없다
+    await tester.pump(const Duration(seconds: 5));
+    await tester.longPress(find.byKey(const ValueKey('assistant-bubble-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reply-action-report')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('report-submit'))).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('report-reason-incorrect')));
+    await tester.enterText(find.byKey(const ValueKey('report-note')), '책 내용과 달라');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('report-submit')));
+    await tester.pumpAndSettle();
+    expect(reports, ['2/incorrect/책 내용과 달라']);
+    expect(find.text('알려 줘서 고마워. 더 조심할게.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     input.dispose(); reveal.dispose();
   });

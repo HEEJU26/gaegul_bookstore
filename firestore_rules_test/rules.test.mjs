@@ -1,5 +1,5 @@
 // 작성: 2026-11-29 16:40 · 박건준
-// 수정: 2026-12-09 19:12 · 박건준
+// 수정: 2026-12-09 19:27 · 박건준
 // 목적: firestore.rules를 에뮬레이터에서 확인한다.
 //       - 본인 문서 읽기·쓰기 허용, 가입 정보 형식(동의·취향·성별·연령대)
 //       - 남의 문서 거부, 로그인하지 않으면 거부
@@ -10,6 +10,7 @@
 //       - 정하지 않은 경로 거부
 //       - 서버 전용 경로(system, rateLimits, requests)는 로그인해도 거부
 //       - 연구 보관(researchArchive)은 앱이 읽고 쓰지 못한다(14단계)
+//       - AI 답변 신고(reports)도 앱이 읽고 쓰지 못한다(13단계)
 // 실행: 저장소 루트에서
 //       firebase emulators:exec --only firestore "npm --prefix firestore_rules_test test"
 import { readFileSync } from 'node:fs';
@@ -186,6 +187,16 @@ test('연구 보관(researchArchive)은 로그인한 본인도 읽고 쓰고 지
   await assertFails(updateDoc(doc(alice, 'researchArchive/a1'), { turns: ['x'] }));
   await assertFails(deleteDoc(doc(alice, 'researchArchive/a1')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'researchArchive/a1')));
+});
+
+test('AI 답변 신고(reports)는 로그인한 본인도 읽고 쓰지 못한다(callable reportReply만)', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'reports/r1'), { reason: 'other', reply: '답' });
+  });
+  const alice = env.authenticatedContext('alice').firestore();
+  await assertFails(getDoc(doc(alice, 'reports/r1')));
+  await assertFails(setDoc(doc(alice, 'reports/r2'), { reason: 'other' }));
+  await assertFails(deleteDoc(doc(alice, 'reports/r1')));
 });
 
 test('하루 카드는 서버만 만들고, 본인은 읽기·지우기와 편집 필드(형광펜·꾸미기·본문·한 줄)만 고친다', async () => {

@@ -1,6 +1,7 @@
 import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { rateLimitDoc } from '../core/paths';
+import { clearReporter } from '../reports/report';
 import { deleteUserResearch } from '../research/archive';
 import { KakaoApi } from './kakao_api';
 
@@ -14,6 +15,8 @@ import { KakaoApi } from './kakao_api';
  *       - 카카오 사용자(`kakao:{회원번호}`)면 어드민 키로 카카오 연결을 끊는다
  *         (웹훅은 카카오 쪽에서 이미 끊었으므로 부르지 않는다)
  *       - 연구 보관 자료(`researchArchive`)는 찾기 키(HMAC)로 찾아 지운다
+ *       - AI 답변 신고(`reports`)는 메모를 지우고 찾기 키를 비운다(답 사본·
+ *         사유는 안전 점검용으로 남긴다)
  * 근거: 기획 — 최종기획서 7장 "탈퇴 시 모든 개인 데이터 삭제", 12단계 결정
  *       "회원탈퇴(서버)·카카오 연결 해제 웹훅"
  */
@@ -74,13 +77,13 @@ export interface PurgeDeps {
 
 /**
  * 작성: 2026-12-01 19:37 · 박건준
- * 수정: 2026-12-09 19:12 · 박건준
+ * 수정: 2026-12-09 19:27 · 박건준
  * 함수: purgeAccount
  * 목적: 계정을 지운다.
  *       1. `users/{uid}`와 그 아래 모든 모음(`recursiveDelete`). 사용자 문서가
  *          지워지면 서버 `purgeMemory` 트리거도 돈다(남은 것이 없어 바로 끝)
  *       2. 서버 전용 경로: `rateLimits/{uid}`, `requests/{uid}_*`,
- *          연구 보관(`researchArchive`, 찾기 키로)
+ *          연구 보관(`researchArchive`, 찾기 키로), 신고 메모·키(`reports`)
  *       3. 카카오 사용자이고 unlink면 카카오 연결 끊기(실패해도 계정 삭제는
  *          이어 간다. 로그에 남긴다)
  *       4. Firebase Auth 사용자 삭제(없으면 넘어간다)
@@ -97,6 +100,7 @@ export async function purgeAccount(uid: string, deps: PurgeDeps):
     .where(FieldPath.documentId(), '>=', `${uid}_`).where(FieldPath.documentId(), '<', `${uid}_`).get();
   await Promise.all(requests.docs.map((d) => d.ref.delete()));
   const research = await deleteUserResearch(uid, deps.researchSecret);
+  const reports = await clearReporter(uid, deps.researchSecret);
   let kakaoUnlinked: boolean | null = null;
   const kakaoId = kakaoUserId(uid);
   if (kakaoId && deps.unlink) {
@@ -110,7 +114,7 @@ export async function purgeAccount(uid: string, deps: PurgeDeps):
     }
   }
   if (await deps.auth.exists(uid)) await deps.auth.remove(uid);
-  logger.info('계정 삭제', { uid: uid.slice(0, 6), requests: requests.size, research,
+  logger.info('계정 삭제', { uid: uid.slice(0, 6), requests: requests.size, research, reports,
     kakao: kakaoId ? kakaoUnlinked : null });
   return { requests: requests.size, research, kakaoUnlinked };
 }

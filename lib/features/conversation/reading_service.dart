@@ -129,6 +129,23 @@ class ReadingApi {
     }
   }
 
+  /// 작성: 2026-12-09 19:28 · 박건준
+  /// 함수: reportReply
+  /// 목적: 개굴이 말을 신고한다(서버 `reportReply`). 서버가 본인 세션의 개굴이
+  ///       말인지 확인하고 답 사본·사유·메모만 남긴다(사용자 말은 보내지
+  ///       않는다). 같은 말을 두 번 신고해도 한 번만 남는다.
+  /// 인자: sessionId — 세션 id
+  ///       order — 메시지 순서
+  ///       reason — 사유(inappropriate·incorrect·dangerous·other)
+  ///       note — 메모(선택, 200자)
+  /// 반환: 없음. 실패하면 예외
+  static Future<void> reportReply({required String sessionId, required int order, required String reason,
+      String note = ''}) async {
+    // → 외부 API: 서버 reportReply
+    await ServerApi.call('reportReply', {'sessionId': sessionId, 'order': order, 'reason': reason, 'note': note},
+        timeout: const Duration(seconds: 40));
+  }
+
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: buildCard
   /// 목적: 이야기 카드를 만들거나 갱신한다(서버 `buildCard`). 서버가 카드

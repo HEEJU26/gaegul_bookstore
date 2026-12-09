@@ -9,6 +9,7 @@ import 'reply_reveal.dart';
 import 'frog_pose_controller.dart';
 import 'conversation_turn.dart';
 import 'previous_conversation.dart' show ConversationDateDivider;
+import 'reply_report_sheet.dart';
 import '../../core/design/app_colors.dart';
 export 'conversation_turn.dart' show conversationQuestionRequest;
 
@@ -19,18 +20,18 @@ export 'conversation_turn.dart' show conversationQuestionRequest;
 bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversationMaterial);
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 11:44 · 박건준
+/// 수정: 2026-12-09 19:28 · 박건준
 /// 클래스: ConversationChat
 /// 목적: 개굴이 대화 화면. 책 머리말("N번째 이야기", 이전 대화 처음부터
-///       보기), 대화 기록(개굴이 첫 인사 연출, 말풍선,
-///       반대편 표시, 인용 강조, 위기 안내), 선택지 칩, 다른 질문·이야기
-///       만들기 버튼, 입력창을 그린다. 위기 안내로 잠기면 입력 대신 "대화
+///       보기), 대화 기록(개굴이 첫 인사 연출, 말풍선, 반대편 표시, 인용
+///       강조, 위기 안내, 개굴이 말을 길게 누르면 신고·복사), 선택지 칩,
+///       다른 질문·이야기 만들기 버튼, 입력창을 그린다. 위기 안내로 잠기면 입력 대신 "대화
 ///       마치기"만 보인다. 이어서 연 대화면 대화 기록 맨 위에 이전 대화
 ///       영역(`earlier`)을 둔다. 데이터 저장은 부르는 쪽
 ///       (`ConversationWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-09 19:28 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -60,13 +61,16 @@ class ConversationChat extends StatefulWidget {
   ///       버튼 없음
   ///       todayLabel — 이전 대화 영역이 없을 때 대화 위 날짜 구분선 문구.
   ///       비면 구분선 없음
+  ///       onReport — 개굴이 말을 신고한다(메시지 순서·사유·메모). null이면
+  ///       길게 누른 메뉴에 신고하기가 없다(복사하기만)
   const ConversationChat({super.key, required this.messages, required this.controller,
     required this.reveal, required this.poses, required this.blocked, required this.thinking,
     required this.onSend, required this.onTopic, required this.onDraft,
     this.onChoice, this.onContinue, this.onRetry,
     this.bookTitle = '', this.author = '', this.publisher = '', this.coverUrl = '',
     this.pendingText, this.failed = false, this.failureText = '', this.locked = false, this.onFinish,
-    this.draftLabel = '이야기 만들기', this.earlier, this.storyLabel = '', this.onHistory, this.todayLabel = ''});
+    this.draftLabel = '이야기 만들기', this.earlier, this.storyLabel = '', this.onHistory, this.todayLabel = '',
+    this.onReport});
   final List<Map> messages;
   final TextEditingController controller;
   final ReplyRevealController reveal;
@@ -78,6 +82,7 @@ class ConversationChat extends StatefulWidget {
   final ValueChanged<int>? onChoice;
   final VoidCallback? onContinue, onRetry, onFinish, onHistory;
   final Widget? earlier;
+  final Future<void> Function(int order, String reason, String note)? onReport;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -548,10 +553,11 @@ class _ConversationChatState extends State<ConversationChat> {
         child: SelectableText(text, style: _messageStyle)))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-30 20:29 · 박건준
+  /// 수정: 2026-12-09 19:28 · 박건준
   /// 함수: _bubble
   /// 목적: 메시지 하나를 말풍선으로 그린다. "다른 질문" 요청은 작은 안내로,
   ///       위기 안내는 `_crisis`로, 마지막 개굴이 답은 글자씩 보여 준다.
+  ///       개굴이 답을 길게 누르면 [신고하기] [복사하기] 메뉴가 뜬다(13단계).
   /// 인자: index — 메시지 순번
   ///       lastAi — 마지막 개굴이 메시지 순번
   ///       width — 대화 기록 너비
@@ -568,8 +574,15 @@ class _ConversationChatState extends State<ConversationChat> {
     final quote = message['quote'] as String? ?? '';
     // 답 전체가 대화다. 확인된 인용 구절은 문장 안 강조로만 보인다.
     // 예전의 따로 떨어진 인용 블록은 말풍선 위에 다시 보이지 않게 한다.
-    return _assistant(index, width, _InlineConversationReply(text: text, quote: quote,
-      reveal: index == lastAi ? widget.reveal : null), opposite: message['perspective'] == 'opposite');
+    final order = message['order'];
+    final report = widget.onReport;
+    return Semantics(onLongPressHint: '신고하거나 복사하기',
+      child: GestureDetector(key: ValueKey('assistant-bubble-$index'), behavior: HitTestBehavior.opaque,
+        // → 로직 이동: showReplyActions()
+        onLongPress: text.isEmpty ? null : () => showReplyActions(context, text: text,
+          submit: report == null || order is! int ? null : (reason, note) => report(order, reason, note)),
+        child: _assistant(index, width, _InlineConversationReply(text: text, quote: quote,
+          reveal: index == lastAi ? widget.reveal : null), opposite: message['perspective'] == 'opposite')));
   }
 }
 
@@ -656,26 +669,28 @@ class _InlineConversationReply extends StatelessWidget {
   }
 
   /// 작성: 2026-12-02 08:46 · 박건준
+  /// 수정: 2026-12-09 19:28 · 박건준
   /// 함수: _formatted
-  /// 목적: 줄바꿈 있는 답을 줄 위젯으로 세로로 놓는다. 다 보인 뒤에는 여러 줄을
-  ///       이어서 고를 수 있게 `SelectionArea`로 감싼다.
-  /// 인자: shown — 지금 보이는 글 길이. null이면 전체(고를 수 있음)
+  /// 목적: 줄바꿈 있는 답을 줄 위젯으로 세로로 놓는다. 길게 누르면 신고·복사
+  ///       메뉴가 떠야 해서 글 선택(`SelectionArea`)은 쓰지 않는다.
+  /// 인자: shown — 지금 보이는 글 길이. null이면 전체
   Widget _formatted(int? shown) {
     final column = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
       children: _blocks(shown));
-    return shown == null ? SelectionArea(child: column) : column;
+    return column;
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 08:46 · 박건준
+  /// 수정: 2026-12-09 19:28 · 박건준
   /// 함수: build
-  /// 목적: 보여 주는 중이면 누르면 전체를 보이는 겹친 글, 아니면 선택할 수
-  ///       있는 글로 그린다. 줄바꿈이 있는 답은 문단·목록 모양(`_formatted`)으로
-  ///       그린다.
+  /// 목적: 보여 주는 중이면 누르면 전체를 보이는 겹친 글, 아니면 보통 글로
+  ///       그린다. 줄바꿈이 있는 답은 문단·목록 모양(`_formatted`)으로 그린다.
+  ///       길게 누르면 신고·복사 메뉴가 떠야 해서 글 선택은 쓰지 않는다(복사는
+  ///       메뉴로).
   @override Widget build(BuildContext context) {
     final controller = reveal;
     final lines = text.contains('\n');
-    Widget done() => lines ? _formatted(null) : SelectableText.rich(_span(text), style: style);
+    Widget done() => lines ? _formatted(null) : Text.rich(_span(text), style: style);
     if (controller == null) return done();
     return AnimatedBuilder(animation: controller, builder: (context, _) {
       if (!controller.isRevealing) return done();

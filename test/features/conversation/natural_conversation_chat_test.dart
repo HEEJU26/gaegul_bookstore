@@ -6,7 +6,7 @@ import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-02 08:47 · 박건준
+/// 수정: 2026-12-09 19:39 · 박건준
 /// 함수: main
 /// 목적: 자연스러운 대화 화면(짧은 답, 인용, 반대편 표시, 다시 보내기, 늦은
 ///       답, 긴 설명 답의 문단·목록과 보여 주기 시간)을 확인한다.
@@ -74,9 +74,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('🔄 반대편 개굴이'), findsOneWidget);
     expect(find.text('‘끝까지 기다려 주는’'), findsNothing);
-    final rich = tester.widgetList<SelectableText>(find.byType(SelectableText))
+    final rich = tester.widgetList<Text>(find.byType(Text))
       .where((w) => w.textSpan?.toPlainText() == body).single;
-    final highlighted = rich.textSpan!.children!.whereType<TextSpan>()
+    final highlighted = (rich.textSpan! as TextSpan).children!.whereType<TextSpan>()
       .where((span) => span.style?.backgroundColor != null).single;
     expect(highlighted.text, '끝까지 기다려 주는');
     expect(tester.takeException(), isNull);
@@ -142,7 +142,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('•'), findsNWidgets(2));
     expect(find.text('선과 악을 하나로 품는 신'), findsOneWidget);
-    expect(find.byType(SelectionArea), findsOneWidget);
+    // 13단계: 글 선택 대신 말풍선을 길게 눌러 복사·신고한다
+    expect(find.byType(SelectionArea), findsNothing);
     expect(tester.takeException(), isNull);
 
     // 글자씩 보여 주기: 32ms × 1,500자 = 48초가 아니라 3.5초 안에 끝난다

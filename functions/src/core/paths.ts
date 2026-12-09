@@ -76,3 +76,19 @@ export const RESEARCH_ARCHIVE = 'researchArchive';
  * 반환: `researchArchive/{id}`
  */
 export const researchDoc = (id: string): string => `${RESEARCH_ARCHIVE}/${id}`;
+
+/**
+ * 작성: 2026-12-09 19:27 · 박건준
+ * 변수: REPORTS
+ * 목적: AI 답변 신고 모음(최상위, 서버 전용. 앱은 규칙으로 막힌다).
+ */
+export const REPORTS = 'reports';
+
+/**
+ * 작성: 2026-12-09 19:27 · 박건준
+ * 함수: reportDoc
+ * 목적: 신고 문서 경로를 만든다.
+ * 인자: id — 신고 문서 id(찾기 키·세션·순서 해시)
+ * 반환: `reports/{id}`
+ */
+export const reportDoc = (id: string): string => `${REPORTS}/${id}`;
