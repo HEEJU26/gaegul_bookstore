@@ -31,7 +31,8 @@ lib/
                         policy_links: 정책 사이트 주소·문의 메일·문서 열기)
     data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
                         book_notes_repository), 독서 기록 모델·구독(reading_history), 대화 세션
-                        읽기·책별 이야기 수(session_repository: storyCount)
+                        읽기·책별 이야기 수(session_repository: storyCount), 쓰다 만 글 임시
+                        저장(draft_store: 기기에만, 13)
     server/             서버 함수 호출(server_api: 모든 서버 호출이 거친다)
     design/             디자인 기초: 색(app_colors), 글자(app_text: 본문 Pretendard·로고 Gaegu, 글꼴
                         라이선스 경로), 반경·그림자·주 버튼(app_shapes), 테마(app_theme), 이야기 카드
@@ -49,7 +50,8 @@ lib/
     conversation/       대화 화면(reading_pages의 ConversationWorkspace, conversation_chat, 이전 대화·
                         날짜 구분선·지난 대화 시트 previous_conversation), 앱에 남은 메시지 판단
                         (conversation_turn), 성격(gaegul_tone: 개굴이·F 개굴이·T 개굴이), 개굴이
-                        고르기·바꾸기(tone_picker_sheet), 개굴이 연출, 대화·카드 서버 호출(reading_service)
+                        고르기·바꾸기(tone_picker_sheet), 개굴이 연출, 대화·카드 서버 호출(reading_service),
+                        개굴이 말 길게 눌러 신고·복사(reply_report_sheet, 13)
     story/              이야기 카드: 하루 카드(daily_card_page, daily_entry_repository), 책 카드
                         (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
                         (story_drafting_scene), 책 머리말·"N번째 이야기"(story_book_header), 카드
@@ -63,7 +65,8 @@ lib/
     calendar/           독서일지 탭(calendar_page: 달력 월 보기·표지·완독일, 날짜를 누르면 하루 카드를
                         바로 넘겨 보기. 코드 이름은 calendar)
     profile/            마이페이지·프로필 수정(닉네임은 가입 정보와 표시 이름을 함께 저장)·친밀도,
-                        정책 메뉴(policy_menu: 개인정보처리방침·이용약관·연구 보관 동의·라이선스·자료 출처)
+                        정책 메뉴(policy_menu: 개인정보처리방침·이용약관·연구 보관 동의·라이선스·자료 출처·
+                        문의하기), 문의 메일(contact_mail: mailto·기기 정보)
 test/                   lib/와 같은 구조
 tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
 config/                 실행 설정(dev.json은 gitignore 대상, dev.example.json이 예시)
@@ -94,6 +97,7 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
   src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
   src/research/         연구 보관(pseudonymize: 가명처리, archive: 보관·찾기 키·삭제, triggers:
                         extractInsight·researchConsent)
+  src/reports/          AI 답변 신고(report: reportReply callable, 탈퇴 때 clearReporter)
   test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
   test/fixtures/crisis/ 위기 판정 테스트 세트(정탐 30, 오탐 30, 1단계 예시)
   test/fixtures/memory_eval/ 기억 검색 평가 세트(가상 사용자 기록, 질의 29개)
@@ -159,7 +163,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 - 운영 점검: `functions` 폴더에서 `npx tsx scripts/smoke_prod.ts`. 운영 함수를 테스트 사용자 `smoke-{날짜시각}`로 한 바퀴 부르고(kakaoSearch → requestDossier → startSession → chatTurn 2 → endSession → buildCard → recommend taste·signup → deleteAccount) 성공·시간·AI 재시도 표를 낸다. 끝나면 사용자·데이터가 지워졌는지 확인한다. ADC가 westone 계정이어야 하고, westone 계정에 compute 서비스 계정의 "서비스 계정 토큰 생성자" 권한이 있어야 한다(커스텀 토큰 서명). `kakaoSignIn`은 기기에서 확인한다
-- TTL 정책은 `firestore.indexes.json`의 `fieldOverrides`(`"ttl": true`)로 관리한다: `requests.expireAt`, `rateLimits.expireAt`(로그인 전 IP 문서만 이 필드가 있다), `researchArchive.expireAt`(3년). `researchArchive.turns`는 색인하지 않는다
+- TTL 정책은 `firestore.indexes.json`의 `fieldOverrides`(`"ttl": true`)로 관리한다: `requests.expireAt`, `rateLimits.expireAt`(로그인 전 IP 문서만 이 필드가 있다), `researchArchive.expireAt`(3년), `reports.expireAt`(3년). `researchArchive.turns`는 색인하지 않는다
 
 ### 책 정보(dossier)
 
@@ -212,7 +216,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 서버 callable `recommend`(`functions/src/recommend/`)만 추천을 만든다. 앱은 `recommendation_api.dart`(`RecommendationApi`)로 부른다.
 
 - 앱 화면(12f): 홈 '도서 추천' 시트는 두 카드(흰 취향 저격, 연노랑 오늘의 메뉴 = AI 도서 레시피). 베스트셀러는 만들지 않는다. 취향 저격은 위 "○○님이 등록한 책을 기반으로 도서를 추천해 드려요" + 대표 추천 카드([책 등록하기] = 서재 등록 + 반응 saved), 아래 "○○님을 위한 도서 추천 리스트"·기준 책 줄·탭·3열 표지
-- 카카오에 보통 판본이 없고 특별판(리커버·큰글자·○○ 에디션)만 있는 책은 검증에서 빠진다(예: 꽃을 보듯 너를 본다, 물고기는 존재하지 않는다. 12f 보고서 3장)
+- 특별판만 있는 책(13): 카카오에 보통 판본이 없으면 특별판을 고른다(큰글자판 → 기념판 → 그 밖 특별판 → 리커버판, `edition.ts`의 `specialEdition`). 필사집·묶음·오디오북·전자책·덧붙인 묶음(+클래식)·다른 나라 말 판은 그래도 뺀다(`isExcludedEdition`). 결과에 `edition: 'special'`·`editionLabel`(예: 리커버판)을 붙이고 앱은 추천 카드·이유 시트·레시피 결과에 작게 보인다. AI 제안 검증 뒤에만 받고 같은 작가 탭·dossier 보완은 보통 판본만. 확인: `try_recommend.ts --editions`(AI 없이 카카오만, 에뮬레이터 안)
 
 - 입력: `mode`(taste·recipe·signup), taste는 `baseBookId`(서재 책 문서 id) 또는 `base`(검색으로 고른 책의 제목·저자·ISBN)와 `tab`(sameAuthor·similar), recipe는 `chips`(recentBookIds·kinds·moods·reasons·length), signup은 `signup`(emotions·interests), 공통 `excludeKeys`("다른 책 추천받기" 때 이번 화면에서 본 책 키)
 - 가입 추천(signup): 가입 때 고른 요즘 감정·관심 분야로 성향 문장(`summary`)과 4권(`config.ts`의 `signupBooks`, 화면은 대표 1권 + 선반 3권). 흐름은 비슷한 장르와 같고(AI 5~8권 → 카카오 검증 → 거르기 → 모자라면 한 번 더) dossier 보완은 없다. 성향 문장이 "당신은 '…마음'을 가지고 있어요" 꼴이 아니면 규칙 문장(`ruleSummary`, 앱 `signup_taste.dart`와 같은 규칙)을 쓴다. 성별·연령대는 읽지 않는다
@@ -299,12 +303,22 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 
 - 정책 사이트: `hosting/public/`의 정적 HTML(`/`, `/privacy`, `/terms`, `/account-deletion`, `/licenses`, 404). `cleanUrls`. 기본 주소 `https://gaegulbook-app.web.app`(도메인 연결은 대표). 앱의 주소는 `lib/core/config/policy_links.dart`의 `PolicyLinks` 한곳. 문서 시행일을 바꾸면 `consentVersions`도 같은 날짜로 올리고(다시 동의) 서버 `RESEARCH_CONSENT_VERSION`도 같이 바꾼다(서버 테스트가 같은지 본다)
 - 개인정보처리방침은 코드가 실제로 모으는 것만 적는다. 새 데이터를 모으면 `privacy.html` 2장·5장을 고치고 hosting을 다시 배포한다(항목 → 근거 파일 표: `docs/dev/reports/14_결과.md` 2장)
-- 마이페이지 설정(`PolicyMenu`): 개인정보처리방침·이용약관(웹), 연구 보관 동의 스위치(로그인했을 때만, 켜고 끌 때 확인 창), 오픈소스 라이선스(`showLicensePage`, 앱 이름·버전·westone, 글꼴 OFL 포함), 자료 출처(웹 `/licenses`)
+- 마이페이지 설정(`PolicyMenu`): 개인정보처리방침·이용약관(웹), 연구 보관 동의 스위치(로그인했을 때만, 켜고 끌 때 확인 창), 오픈소스 라이선스(`showLicensePage`, 앱 이름·버전·westone, 글꼴 OFL 포함), 자료 출처(웹 `/licenses`), 문의하기(메일, 13)
 - 연구 보관(`functions/src/research/`): 세션이 ended가 되면 `extractInsight`가 지금 버전(`RESEARCH_CONSENT_VERSION`) 연구 보관 동의자만 가명처리해 최상위 `researchArchive/{id}`에 쓴다. 위기 세션(`crisisFlagged`·`crisisLevelMax >= 2`)·실제 감상 없는 세션은 빼고, 위기 표시가 붙거나 세션이 지워지면 그 보관 문서를 지운다
   - 문서: `researchKey`(HMAC-SHA256(uid, `RESEARCH_HMAC_KEY`)), `book{title, author}`, `month`(YYYY-MM), `mode`, `tone`, `turnCount`, `turns[{role: user·gaegul, text}]`(개굴이 위기 안내 제외), `consentVersion`, `pseudonymVersion`, `createdAt`, `expireAt`(3년, TTL). uid·닉네임·이메일 없음. id = sha256(찾기 키:세션 id) 앞 40자(다시 연 세션은 덮는다)
   - 가명처리(`pseudonymize.ts`): 닉네임·로그인 표시 이름(2자 이상) → "사용자", 링크·이메일·주민번호(하이픈 꼴)·전화번호·주소(도로명+번호, 지번은 하이픈·번지, 동호수) → `[링크]` 등. 사람 이름은 추측하지 않는다(한계). 규칙을 바꾸면 `PSEUDONYM_VERSION`을 올리고 `test/unit/pseudonymize.test.ts`(바꿀 글 21·그대로 둘 책 문장 10)를 늘린다
   - 동의 철회: 앱이 `consents.research.agreed=false`를 쓰면 `researchConsent` 트리거가 그 사용자 보관 문서를 모두 지운다. 탈퇴는 `purgeAccount`가 지운다
   - 앱은 규칙으로 `researchArchive`를 읽지도 쓰지도 못한다. 대표만 콘솔에서 본다. 로그에는 원문 없이 개수·상태만
+
+### 공유·신고·임시 저장·문의(13)
+
+- 카드 공유: 하루 카드 [공유하기](이미지 저장 옆)·책 카드 메뉴 '공유하기'. 저장과 같은 그림(`StoryImageExport.render`)을 앱 캐시 `share/`에 PNG로 쓰고(하루 지난 파일은 다음 공유 때 지운다) `share_plus`로 넘긴다. 갤러리 저장은 그대로
+- AI 답변 신고: 개굴이 말풍선을 길게 누르면 [신고하기] [복사하기](`reply_report_sheet.dart`). 사유 4개(inappropriate·incorrect·dangerous·other)와 메모(선택, 200자) → 서버 `reportReply`(`functions/src/reports/report.ts`, `guardedCall`). 세션이 본인 것이고 그 순서 메시지가 assistant인지 보고 최상위 `reports/{id}`에 쓴다. 말풍선은 길게 누르기 때문에 글 선택(SelectionArea)을 쓰지 않는다
+  - 문서: `reporterKey`(HMAC-SHA256(`report:`+uid, `RESEARCH_HMAC_KEY`)), `reason`, `note`, `reply`(답 사본), `replyKind`, `answerKind`, `crisis`, `tone`, `model`(그때 대화 모델 값), `mode`, `bookTitle`, `author`, `status`(open), `createdAt`, `expireAt`(3년, TTL). 사용자 말·uid 없음. id = sha256(찾기 키:세션 id:순서) 앞 40자(같은 메시지는 한 번만, 두 번째는 `duplicate: true`)
+  - 로그는 경고 한 줄 `AI 답변 신고`(id·사유만). 앱은 규칙으로 `reports`를 읽지도 쓰지도 못한다. 탈퇴하면 `purgeAccount`가 그 사용자 신고의 메모를 비우고 `reporterKey`를 null로(답 사본·사유는 남긴다)
+- 임시 저장(`lib/core/data/draft_store.dart`, 기기 `shared_preferences`만): 키 `draft_{sessionId}`(대화 입력칸), `draft_daily_{entryId}`(하루 카드 글 고치기), `draft_book_{bookKey}`(책 카드 글 고치기). 값은 `{uid, fields, savedAt}` JSON. 입력이 0.5초 멈추면 저장, 보내거나 [고치기 완료]·[취소]·[새 판으로 저장]이면 지운다(책 카드 창을 밖을 눌러 닫으면 남긴다). 카드 글 고치기를 다시 열 때 저장된 글이 지금 글과 다르면 "쓰던 글을 이어서 쓸까?"(`draft_prompt.dart`). 7일 지난 글은 앱 시작(`main`) 때, 그 사용자 글은 로그아웃(`SocialAuth.signOut`)·탈퇴 때 지운다
+- 문의하기: 마이페이지 정책 메뉴 마지막 줄 → `mailto:westone251113@gmail.com`, 제목 "[개굴책방 문의]", 본문 아래에 앱 버전·기기 모델·OS 버전(`device_info_plus`, uid·대화 내용 없음). 메일 앱이 없으면 주소 복사 창. Android `queries`에 `SENDTO mailto`
+- 대화 재시도 원인은 Cloud Logging `대화 답 형식 다시 요청`(`reason`)으로 센다(13 보고서 4장)
 
 ### 위기 대응
 
