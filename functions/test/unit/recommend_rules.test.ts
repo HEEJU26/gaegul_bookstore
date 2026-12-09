@@ -4,7 +4,7 @@ import { knnReasonPrompt, parseSuggestions, parseSummary, recommendPrompt, ruleS
 import { isbnOf, verifySuggestion } from '../../src/recommend/service';
 
 // 작성: 2026-12-01 15:15 · 박건준
-// 수정: 2026-12-01 19:45 · 박건준
+// 수정: 2026-12-09 12:05 · 박건준
 // 목적: 추천 판본 규칙(앱에서 옮긴 것), AI 출력 읽기, 프롬프트 자료, 가입 추천
 //       성향 문장(AI 문장 검사·규칙 문장)을 확인한다.
 
@@ -15,6 +15,20 @@ describe('판본 규칙', () => {
       expect(isSpecialEdition(t)).toBe(true);
     }
     for (const t of ['채식주의자', '세트장에서 생긴 일', '데미안: 에밀 싱클레어의 젊은 시절']) expect(isSpecialEdition(t)).toBe(false);
+  });
+
+  it('필사집·"+클래식" 같은 특별판도 뺀다(12e 가입 추천 실제 예)', () => {
+    for (const t of ['꽃을 보듯 너를 본다 필사집', '불편한 편의점 필사집', '어쩌면 별들이 너의 슬픔을 가져갈지도 몰라+클래식',
+      '어린 왕자 + 클래식', '데미안 필사 노트', '나태주 필사본', '불편한 편의점(벚꽃 에디션)',
+      '어쩌면 별들이 너의 슬픔을 가져갈지도 몰라+플러스(리커버)', '꽃을 보듯 너를 본다(100만 부 기념 에디션)(리커버:K)',
+      '불편한 편의점 (중문판)  不便的便利店', '[대만판] 불편한 편의점 2 不便利的便利店 2',
+      '불편한편의점 2 不便的便利店：人生充電站 : 인생 충전소', 'コンビニ人間']) {
+      expect(isSpecialEdition(t)).toBe(true);
+    }
+    for (const t of ['꽃을 보듯 너를 본다', '어쩌면 별들이 너의 슬픔을 가져갈지도 몰라', '필사적인 하루',
+      '클래식 음악 산책', '불편한 편의점', '논어(論語)', '바깥은 여름']) {
+      expect(isSpecialEdition(t)).toBe(false);
+    }
   });
 
   it('판본 메모만 다른 같은 작품을 같은 책으로 본다', () => {

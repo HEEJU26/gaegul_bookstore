@@ -9,20 +9,29 @@
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-09 12:05 · 박건준
  * 변수: SPECIAL_PHRASE, SPECIAL_EDITION, BUNDLE_EDITION, BRACKET_NOTE,
  *       ORDINARY_NOTE, EDITION_SUFFIX
- * 목적: 판본 정규식(앱 규칙 그대로).
- *       - SPECIAL_EDITION: 스페셜·한정·리커버·기념·사인본·큰글자 등
+ * 목적: 판본 정규식(앱 규칙에 12f 특별판 표시를 더했다).
+ *       - SPECIAL_EDITION: 스페셜·한정·리커버·기념·사인본·큰글자 등.
+ *         12f: 필사집·필사 노트(필사적 같은 낱말은 빼려고 뒤에 집·노트·북·
+ *         에디션·판·본이 붙을 때만), "+클래식"·"+플러스" 같은 덧붙인 묶음
+ *         표시, "벚꽃 에디션"처럼 낱말 + 에디션, 중문판·대만판 같은 다른
+ *         나라 말 판
  *       - BUNDLE_EDITION: 세트·전집·합본·패키지
  *       - BRACKET_NOTE: 괄호 안 메모
  *       - ORDINARY_NOTE: 개정판·양장본·문고판 같은 보통 판본 메모
  *       - EDITION_SUFFIX: 제목 끝 판본 표시
+ * 근거: 12e 실제 확인 — 가입 추천이 "꽃을 보듯 너를 본다 필사집",
+ *       "어쩌면 별들이 너의 슬픔을 가져갈지도 몰라+클래식"을 판본으로 골랐다
  */
 const SPECIAL_PHRASE = '스페셜\\s*에디션|특별\\s*(?:판|에디션)|한정\\s*(?:판|에디션)|'
   + '리커버(?:\\s*(?:판|에디션))?|리\\s*커버\\s*판|'
   + '(?:컬렉터스?|콜렉터스?)\\s*에디션|기념\\s*(?:판|에디션)|'
   + '(?:친필\\s*)?사인\\s*본|'
   + '큰\\s*글[자씨]\\s*(?:책|도서|판|본)|대활자\\s*(?:본|판|도서)|'
+  + '필사\\s*(?:집|노트|북|에디션|판|본)(?![가-힣])|\\+\\s*(?:클래식|플러스)|'
+  + '[가-힣A-Za-z0-9]+\\s*에디션|(?:중문|영문|일문|대만|중국어|영어|일본어)\\s*판|'
   + '(?<![A-Za-z])(?:special|limited|anniversary|collector(?:s[’\']?|[’\']s)?)'
   + '[\\s-]+edition(?![A-Za-z])|'
   + '(?<![A-Za-z])large[\\s-]+print(?![A-Za-z])';
@@ -52,6 +61,16 @@ const EDITION_SUFFIX = new RegExp(
 const MEDIA_EDITION = /e?오디오\s*북|전자\s*책|e\s*북|(?<![A-Za-z])(?:e-?book|audio\s*book)(?![A-Za-z])/iu;
 
 /**
+ * 작성: 2026-12-09 12:05 · 박건준
+ * 변수: FOREIGN_TITLE
+ * 목적: 다른 나라 말 판본(중국어·일본어 제목) 정규식. 한자가 세 자 이상
+ *       이어지거나 가나가 있으면 뺀다(한자 두 자 이하 부제는 남긴다).
+ * 근거: 12f 실제 확인 — 카카오가 "불편한편의점 2 不便的便利店：人生充電站"처럼
+ *       판 표시 없는 중국어판을 돌려줘 추천 판본으로 골랐다
+ */
+const FOREIGN_TITLE = /[぀-ヿ]|[一-鿿]{3,}/u;
+
+/**
  * 작성: 2026-12-01 15:15 · 박건준
  * 함수: textKey
  * 목적: 비교용 열쇠(소문자, 공백·문장부호 제거). 앱 `readingKey`와 같다.
@@ -72,13 +91,15 @@ export const splitAuthors = (value: string): string[] =>
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:08 · 박건준
+ * 수정: 2026-12-09 12:05 · 박건준
  * 함수: isSpecialEdition
- * 목적: 추천에서 뺄 특별판·묶음 상품·오디오북·전자책인지 제목으로 판단한다.
+ * 목적: 추천에서 뺄 특별판·묶음 상품·오디오북·전자책·다른 나라 말 판인지
+ *       제목으로 판단한다.
  * 인자: title — 제목
  */
 export const isSpecialEdition = (title: string): boolean =>
-  SPECIAL_EDITION.test(title) || BUNDLE_EDITION.test(title) || MEDIA_EDITION.test(title);
+  SPECIAL_EDITION.test(title) || BUNDLE_EDITION.test(title) || MEDIA_EDITION.test(title)
+  || FOREIGN_TITLE.test(title);
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
