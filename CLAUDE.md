@@ -13,6 +13,7 @@
 | 단계별 결과 보고서 | `docs/dev/reports/NN_결과.md` |
 | 디자인 기준(피그마 수정안) | `docs/design/피그마_수정안_2026-12.md`, 캡처 `docs/design/figma_2026-12/` |
 | 출시 준비(사람이 할 일) | `docs/dev/출시_준비_목록.md` |
+| 정책 사이트(개인정보처리방침·이용약관·계정 삭제) | `hosting/public/`, https://gaegulbook-app.web.app |
 
 예전 기획서(`개굴책방_기획서_rev2.md`)는 참고용이다. 기준은 최종 기획서다.
 
@@ -26,7 +27,8 @@ lib/
                         탭 이동 연결점(app_navigation: AppNavigationScope)
   core/
     analytics/          Analytics 핵심 이벤트(app_events)
-    config/             앱 전체 설정(remote_settings: Remote Config 연결. 11단계부터 AI 모델 키 없음)
+    config/             앱 전체 설정(remote_settings: Remote Config 연결. 11단계부터 AI 모델 키 없음,
+                        policy_links: 정책 사이트 주소·문의 메일·문서 열기)
     data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
                         book_notes_repository), 독서 기록 모델·구독(reading_history), 대화 세션
                         읽기·책별 이야기 수(session_repository: storyCount)
@@ -60,7 +62,8 @@ lib/
     recipe/             AI 도서 레시피(recipe_page: 칩 선택 → 만드는 중 단계 → 결과)
     calendar/           독서일지 탭(calendar_page: 달력 월 보기·표지·완독일, 날짜를 누르면 하루 카드를
                         바로 넘겨 보기. 코드 이름은 calendar)
-    profile/            마이페이지·프로필 수정(닉네임은 가입 정보와 표시 이름을 함께 저장)·친밀도
+    profile/            마이페이지·프로필 수정(닉네임은 가입 정보와 표시 이름을 함께 저장)·친밀도,
+                        정책 메뉴(policy_menu: 개인정보처리방침·이용약관·연구 보관 동의·라이선스·자료 출처)
 test/                   lib/와 같은 구조
 tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
 config/                 실행 설정(dev.json은 gitignore 대상, dev.example.json이 예시)
@@ -89,6 +92,8 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
                         eval_crisis.ts, eval_memory.ts, eval_chat.ts: 대화 품질, eval_recognition.ts: 책
                         알아보기, regen_dossiers.ts: 운영 dossier 다시 만들기. 배포에 넣지 않는다)
   src/guard/            예산 알림으로 kill switch(onBudgetAlert, Pub/Sub budget-alerts)
+  src/research/         연구 보관(pseudonymize: 가명처리, archive: 보관·찾기 키·삭제, triggers:
+                        extractInsight·researchConsent)
   test/unit/            에뮬레이터 없이 도는 테스트(배포 전에 돈다)
   test/fixtures/crisis/ 위기 판정 테스트 세트(정탐 30, 오탐 30, 1단계 예시)
   test/fixtures/memory_eval/ 기억 검색 평가 세트(가상 사용자 기록, 질의 29개)
@@ -98,6 +103,7 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
                         AI_MODEL_RECOMMEND). 비밀값은 넣지 않는다
 firestore.rules         Firestore 보안 규칙. firestore.indexes.json(인덱스)과 함께 배포한다
 firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
+hosting/public/         westone·개굴책방 정책 사이트(정적 HTML·CSS, 빌드 도구 없음. Firebase Hosting)
 remoteconfig.template.json  Remote Config 기본값(11단계부터 파라미터 없음. 연결만 남김)
 assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다). 고해상도로 바꾼 그림의 예전 파일은
                         `_lowres_backup/`(pubspec에 넣지 않는다)
@@ -140,19 +146,20 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 |---|---|
 | 프로젝트 | `gaegulbook-app` (westone 계정, 서울 asia-northeast3) |
 | 앱 | Android·iOS `kr.westone.gaegulbook`, 앱 이름 "개굴책방" |
-| 연결 | Auth(Google, 카카오는 서버 커스텀 토큰), Firestore, App Check, Remote Config, Crashlytics, Analytics(AI Logic은 11단계부터 앱에서 쓰지 않는다) |
+| 연결 | Auth(Google, 카카오는 서버 커스텀 토큰), Firestore, App Check, Remote Config, Crashlytics, Analytics, Hosting(정책 사이트, 14)(AI Logic은 11단계부터 앱에서 쓰지 않는다) |
 
 - `firebase` 명령은 westone 계정(`westone251113@gmail.com`)으로 쓴다. 이 저장소에는 `firebase login:use westone251113@gmail.com`으로 기본 계정을 정해 두었고, `flutterfire`는 `--account=westone251113@gmail.com`을 붙인다.
 - `firebase` 명령에는 `--account westone251113@gmail.com`도 붙인다. 디렉터리 기본 계정만으로는 Secret Manager 같은 일부 명령이 다른 계정으로 불려 403이 난 적이 있다.
 - 규칙·인덱스·Remote Config 배포: `firebase deploy --only firestore,remoteconfig --project gaegulbook-app --account westone251113@gmail.com`
+- 정책 사이트 배포: `firebase deploy --only hosting --project gaegulbook-app --account westone251113@gmail.com`(뒤에 `curl -I`로 주소 확인)
 - 서버 함수 배포: `firebase deploy --only functions --project gaegulbook-app --account westone251113@gmail.com`(predeploy가 빌드와 단위 테스트를 돈다)
-- 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `KAKAO_ADMIN_KEY`(카카오 어드민 키. 연결 끊기·연결 해제 웹훅 확인), `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
+- 비밀값(Secret Manager, 이름만 적는다): `KAKAO_REST_API_KEY`, `KAKAO_ADMIN_KEY`(카카오 어드민 키. 연결 끊기·연결 해제 웹훅 확인), `NL_CERT_KEY`(국립중앙도서관 서지정보. 키를 받기 전에는 `UNSET` 표시값이 들어 있고, 코드가 키 없음으로 처리한다), `RESEARCH_HMAC_KEY`(연구 보관 찾기 키를 만드는 32바이트 임의 값, 2026-12-09. **바꾸면 이전 보관 문서를 찾아 지우지 못하므로 바꾸지 않는다**). 바꿀 때는 값을 파일로 두고 `firebase functions:secrets:set KAKAO_REST_API_KEY --data-file <파일> --project gaegulbook-app --account westone251113@gmail.com`로 넣은 뒤 파일을 지우고 함수를 다시 배포한다. 값은 화면·로그·커밋에 남기지 않는다
 - 매개변수(`functions/.env`): `DAILY_CALL_LIMIT`(하루 전체 호출 임계치, 기본 5000), `ENFORCE_APP_CHECK`(기본 false), `AI_MODEL_DOSSIER`(dossier 생성 모델), `AI_MODEL_EMBEDDING`(임베딩 모델), `AI_MODEL_CHAT`(대화 모델), `AI_MODEL_CRISIS`(위기 판정 모델), `AI_MODEL_CARD`(이야기 카드 모델), `AI_MODEL_RECOMMEND`(추천·레시피 모델). 바꾸면 함수를 다시 배포한다
 - 모델(12d, 2026-12-02): 대화 `gemini-3.8-flash@medium`, dossier `gemini-3.8-flash@high`, 카드·추천 `gemini-3.8-flash`(생각 낮음 기본), 위기 `gemini-3.5-flash-lite`, 임베딩 `gemini-embedding-001`. 값 꼴은 `모델@생각수준`(low·medium·high, `functions/src/ai/gemini.ts`의 `parseModelSpec`). 3.8부터는 온도 값을 넣지 않는다. Gemini 4 계열은 쓰지 않는다(비용)
 - 규칙 테스트: `firebase emulators:exec --only firestore --project demo-gaegulbook "npm --prefix firestore_rules_test test"`(Java 필요. Android Studio의 `jbr`을 `JAVA_HOME`으로 쓸 수 있다)
 - App Check 강제(enforcement)는 디버그 토큰을 등록하기 전에는 켜지 않는다.
 - 운영 점검: `functions` 폴더에서 `npx tsx scripts/smoke_prod.ts`. 운영 함수를 테스트 사용자 `smoke-{날짜시각}`로 한 바퀴 부르고(kakaoSearch → requestDossier → startSession → chatTurn 2 → endSession → buildCard → recommend taste·signup → deleteAccount) 성공·시간·AI 재시도 표를 낸다. 끝나면 사용자·데이터가 지워졌는지 확인한다. ADC가 westone 계정이어야 하고, westone 계정에 compute 서비스 계정의 "서비스 계정 토큰 생성자" 권한이 있어야 한다(커스텀 토큰 서명). `kakaoSignIn`은 기기에서 확인한다
-- TTL 정책은 `firestore.indexes.json`의 `fieldOverrides`(`"ttl": true`)로 관리한다: `requests.expireAt`, `rateLimits.expireAt`(로그인 전 IP 문서만 이 필드가 있다)
+- TTL 정책은 `firestore.indexes.json`의 `fieldOverrides`(`"ttl": true`)로 관리한다: `requests.expireAt`, `rateLimits.expireAt`(로그인 전 IP 문서만 이 필드가 있다), `researchArchive.expireAt`(3년). `researchArchive.turns`는 색인하지 않는다
 
 ### 책 정보(dossier)
 
@@ -281,12 +288,23 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - 카카오 로그인: 앱 `kakao_flutter_sdk_user`(카카오톡이 있으면 카카오톡, 없거나 실패하면 카카오계정) → 서버 `kakaoSignIn`(로그인 전 함수라 `guardedCall` 대신 App Check 설정·IP별 1분 10회(`rateLimits/ip_*`, 마지막 호출 1일 뒤 TTL로 지움)·토큰 형식 검사) → 카카오 `/v1/user/access_token_info`로 앱 id 1669547 확인 → `/v2/user/me` 회원번호 → Firebase 사용자 `kakao:{회원번호}`가 없으면 만들고 커스텀 토큰 → 앱 `signInWithCustomToken`. 카카오 동의항목은 받지 않는다. 커스텀 토큰은 함수 서비스 계정에 `roles/iam.serviceAccountTokenCreator`가 있어야 만든다
 - 가입 8단계(12e, `users/{uid}`, 단계마다 저장, `signupStep`으로 이어서): 1 약관(필수 3개 `consents.terms/privacy/age14 = {version, agreedAt}`) → 2 연구 보관(선택, 기본 꺼짐, `consents.research = {agreed, version, at}`) → 3 닉네임(2~12자) → 4 환영 → 5 요즘 감정(`taste.emotions`) → 6 관심 분야(`taste.interests`, 각 최대 3개) → 7 성별·연령대(선택·건너뛰기, `profile.gender`·`ageBand`, 건너뛰면 null) → 8 취향 결과(`recommend(signup)`, `taste.summary`, 실패하면 규칙 문장과 "나중에 홈에서 추천받기". [다음]·닫기 모두 `signupCompletedAt`) → 홈. 첫 책 꽂기 단계는 없고 홈 빈 책장이 대신한다
 - 단계 번호 형식: 새 번호를 쓴 문서에는 `signupStepVersion: 2`가 있다. 이 필드가 없는 옛 문서(1 시작 ~ 9 첫 책 꽂기)는 읽을 때 `migrateSignupStep`으로 바꾼다(옛 1·2 → 약관, 3 → 연구 보관, 4 → 닉네임, 5~8 그대로, 9 → 가입 완료로 쓰고 앱으로). 규칙은 `signupStep` 1~9를 받고, `signupStepVersion`이 있으면 2이고 단계는 8 이하여야 한다
-- `SignupGate`: 필수 동의(지금 버전)·닉네임·`signupCompletedAt`이 모두 있어야 앱으로 간다. 약관 버전은 `signup_store.dart`의 `consentVersions`. 바꾸면 가입을 마친 사용자도 약관 화면만 다시 본다. 정책 문서 URL은 14단계(지금은 앱 안 임시 안내)
+- `SignupGate`: 필수 동의(지금 버전)·닉네임·`signupCompletedAt`이 모두 있어야 앱으로 간다. 약관 버전은 `signup_store.dart`의 `consentVersions`(14: terms·privacy·research `2026-12-09`, age14 `2026-12-01`). 바꾸면 가입을 마친 사용자도 약관 화면만 다시 본다. 약관 "보기"는 정책 사이트 문서를 앱 안 브라우저 탭으로 연다(`PolicyLinks.open`)
 - 성별·연령대는 통계·추천 참고용이다. 대화·카드·추천 AI 입력에 넣지 않는다(서버 테스트로 확인)
 - 규칙: `users/{uid}` 문서는 가입 정보 형식(동의 모양, 취향 개수, 성별·연령대 선택지)을 검사하고, 앱은 지우지 못한다
 - 내 정보 수정의 닉네임은 `users/{uid}.nickname`(`UserRepository.saveNickname`)과 Firebase 표시 이름을 함께 바꾼다(`saveProfileName`, 12f). 가입 정보를 먼저 쓴다
-- 회원탈퇴 `deleteAccount`(callable): 로그인 5분 이내(`auth_time`)가 아니면 `failed-precondition` → 앱이 로그인 방식별로 다시 확인(Google 재인증, 카카오는 같은 uid로 다시 로그인)하고 한 번 더 부른다 → `users/{uid}` 전체(`recursiveDelete`)·`rateLimits/{uid}`·`requests/{uid}_*` → 카카오 사용자면 어드민 키로 연결 끊기(실패해도 진행) → Auth 사용자 삭제. 공용 `bookDossiers`는 남긴다. 연구 보관 데이터(14)가 생기면 `functions/src/auth/account.ts`의 `purgeAccount`에서 함께 처리한다
+- 회원탈퇴 `deleteAccount`(callable): 로그인 5분 이내(`auth_time`)가 아니면 `failed-precondition` → 앱이 로그인 방식별로 다시 확인(Google 재인증, 카카오는 같은 uid로 다시 로그인)하고 한 번 더 부른다 → `users/{uid}` 전체(`recursiveDelete`)·`rateLimits/{uid}`·`requests/{uid}_*` → 카카오 사용자면 어드민 키로 연결 끊기(실패해도 진행) → Auth 사용자 삭제. 공용 `bookDossiers`는 남긴다. 연구 보관(`researchArchive`)은 찾기 키로 찾아 지운다(`purgeAccount`, 웹훅도 같다)
 - 카카오 연결 해제 웹훅 `kakaoUnlinkWebhook`(HTTPS, `https://asia-northeast3-gaegulbook-app.cloudfunctions.net/kakaoUnlinkWebhook`): `Authorization: KakaoAK {어드민 키}`가 맞고 `app_id`가 1669547이면 `kakao:{user_id}` 계정을 같은 방법으로 지운다(연결 끊기는 부르지 않는다). 틀리면 401
+
+### 정책 사이트·연구 보관(14)
+
+- 정책 사이트: `hosting/public/`의 정적 HTML(`/`, `/privacy`, `/terms`, `/account-deletion`, `/licenses`, 404). `cleanUrls`. 기본 주소 `https://gaegulbook-app.web.app`(도메인 연결은 대표). 앱의 주소는 `lib/core/config/policy_links.dart`의 `PolicyLinks` 한곳. 문서 시행일을 바꾸면 `consentVersions`도 같은 날짜로 올리고(다시 동의) 서버 `RESEARCH_CONSENT_VERSION`도 같이 바꾼다(서버 테스트가 같은지 본다)
+- 개인정보처리방침은 코드가 실제로 모으는 것만 적는다. 새 데이터를 모으면 `privacy.html` 2장·5장을 고치고 hosting을 다시 배포한다(항목 → 근거 파일 표: `docs/dev/reports/14_결과.md` 2장)
+- 마이페이지 설정(`PolicyMenu`): 개인정보처리방침·이용약관(웹), 연구 보관 동의 스위치(로그인했을 때만, 켜고 끌 때 확인 창), 오픈소스 라이선스(`showLicensePage`, 앱 이름·버전·westone, 글꼴 OFL 포함), 자료 출처(웹 `/licenses`)
+- 연구 보관(`functions/src/research/`): 세션이 ended가 되면 `extractInsight`가 지금 버전(`RESEARCH_CONSENT_VERSION`) 연구 보관 동의자만 가명처리해 최상위 `researchArchive/{id}`에 쓴다. 위기 세션(`crisisFlagged`·`crisisLevelMax >= 2`)·실제 감상 없는 세션은 빼고, 위기 표시가 붙거나 세션이 지워지면 그 보관 문서를 지운다
+  - 문서: `researchKey`(HMAC-SHA256(uid, `RESEARCH_HMAC_KEY`)), `book{title, author}`, `month`(YYYY-MM), `mode`, `tone`, `turnCount`, `turns[{role: user·gaegul, text}]`(개굴이 위기 안내 제외), `consentVersion`, `pseudonymVersion`, `createdAt`, `expireAt`(3년, TTL). uid·닉네임·이메일 없음. id = sha256(찾기 키:세션 id) 앞 40자(다시 연 세션은 덮는다)
+  - 가명처리(`pseudonymize.ts`): 닉네임·로그인 표시 이름(2자 이상) → "사용자", 링크·이메일·주민번호(하이픈 꼴)·전화번호·주소(도로명+번호, 지번은 하이픈·번지, 동호수) → `[링크]` 등. 사람 이름은 추측하지 않는다(한계). 규칙을 바꾸면 `PSEUDONYM_VERSION`을 올리고 `test/unit/pseudonymize.test.ts`(바꿀 글 21·그대로 둘 책 문장 10)를 늘린다
+  - 동의 철회: 앱이 `consents.research.agreed=false`를 쓰면 `researchConsent` 트리거가 그 사용자 보관 문서를 모두 지운다. 탈퇴는 `purgeAccount`가 지운다
+  - 앱은 규칙으로 `researchArchive`를 읽지도 쓰지도 못한다. 대표만 콘솔에서 본다. 로그에는 원문 없이 개수·상태만
 
 ### 위기 대응
 
