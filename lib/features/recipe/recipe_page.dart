@@ -330,6 +330,7 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-09 19:37 · 박건준
   /// 함수: _resultView
   /// 목적: 결과 화면(책 목록, 다른 책 추천받기·재료 다시 고르기).
   Widget _resultView() {
@@ -363,6 +364,8 @@ class _RecipePageState extends State<RecipePage> {
                 style: const TextStyle(fontSize: 11, color: AppColors.muted)),
               const SizedBox(height: 6),
               Text(b.reason, style: const TextStyle(fontSize: 12, height: 1.5, color: AppColors.inkDeep)),
+              if (b.editionLabel != null) Padding(padding: const EdgeInsets.only(top: 4),
+                child: Text(b.editionLabel!, style: const TextStyle(fontSize: 10, color: AppColors.primary))),
               if (b.seenBefore) const Padding(padding: EdgeInsets.only(top: 4),
                 child: Text('전에 추천했던 책', style: TextStyle(fontSize: 10, color: AppColors.muted))),
             ])),

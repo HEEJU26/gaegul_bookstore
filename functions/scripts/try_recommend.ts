@@ -6,14 +6,16 @@ import { AiClient, vertexClient } from '../src/ai/gemini';
 import { createDossierFor } from '../src/books/dossier';
 import { lookupSeoji } from '../src/books/nl_seoji';
 import { KakaoSearchInput, searchKakao } from '../src/kakao/search';
+import { specialEdition } from '../src/recommend/edition';
 import { parseSuggestions } from '../src/recommend/prompts/recommend';
 import { recommend, RecommendDeps, RecommendInput, verifySuggestion } from '../src/recommend/service';
 
 // 작성: 2026-12-01 19:05 · 박건준
-// 수정: 2026-12-02 00:11 · 박건준
+// 수정: 2026-12-09 19:37 · 박건준
 // 목적: 책 추천(recommend)을 실제 모델·실제 카카오로 돌려 결과 표를 남긴다.
 //       --signup이면 가입 추천(감정·관심 분야 3조합의 성향 문장·4권)만,
-//       --taste면 채식주의자 dossier 하나로 비슷한 장르 1번만 돈다
+//       --taste면 채식주의자 dossier 하나로 비슷한 장르 1번만,
+//       --editions면 AI 없이 특별판만 있는 책의 판본 고르기(13단계)만 본다
 //       - Firestore는 에뮬레이터만 쓴다(FIRESTORE_EMULATOR_HOST가 없으면
 //         멈춘다). 끝나면 가상 사용자와 만든 dossier를 지운다
 //       - 기준 책 3권(채식주의자·데미안·불편한 편의점)과 후보 4권의 dossier를
@@ -36,6 +38,16 @@ const models = { dossier: process.env.AI_MODEL_DOSSIER ?? 'gemini-3.5-flash-lite
 const UID = 'try-recommend-user';
 const signupOnly = process.argv.includes('--signup');
 const tasteOnly = process.argv.includes('--taste');
+const editionsOnly = process.argv.includes('--editions');
+
+/** 특별판만 있는 책(13단계 확인 세트) */
+const EDITIONS = [
+  { title: '꽃을 보듯 너를 본다', author: '나태주' },
+  { title: '불편한 편의점', author: '김호연' },
+  { title: '어서 오세요, 휴남동 서점입니다', author: '황보름' },
+  { title: '물고기는 존재하지 않는다', author: '룰루 밀러' },
+  { title: '채식주의자', author: '한강' },
+];
 
 /** 가입 추천 조합(요즘 감정·관심 분야) */
 const SIGNUPS = [
@@ -81,7 +93,7 @@ async function runCase(name: string, input: RecommendInput, deps: RecommendDeps,
     suggested: suggestions.length, notFound: verified.filter((v) => !v).length,
     notFoundTitles: suggestions.filter((_, i) => !verified[i]).map((s) => `${s.title} / ${s.author}`),
     note: out.note, summary: out.summary, books: out.books.map((b) => ({ title: b.title, author: b.author, reason: b.reason, source: b.source,
-      verified: !!b.isbn, cover: !!b.thumbnail, seenBefore: b.seenBefore })) };
+      verified: !!b.isbn, cover: !!b.thumbnail, seenBefore: b.seenBefore, editionLabel: b.editionLabel ?? null })) };
 }
 
 /** 실제 추천을 돌리고 결과를 남긴다 */
@@ -111,6 +123,17 @@ async function main(): Promise<void> {
   const deps: RecommendDeps = { ai, model, search, now: () => Date.now() };
   const result: Record<string, unknown> = { model, dossiers: {}, taste: [], recipe: [], signup: [] };
   try {
+    if (editionsOnly) {
+      // AI 없이 카카오 제목 검색 결과와 고른 판본만 본다
+      result.editions = await Promise.all(EDITIONS.map(async (e) => {
+        const found = await verifySuggestion({ ...e, reason: '' }, deps);
+        const all = await searchKakao({ query: e.title, page: 1, target: 'title' }, key);
+        return { ...e, picked: found?.title ?? null, label: found ? specialEdition(found.title)?.label ?? '보통 판본' : null,
+          candidates: all.documents.filter((d) => d.authors.some((a) => a.includes(e.author.split(' ')[0])))
+            .map((d) => d.title) };
+      }));
+      return;
+    }
     if (signupOnly) {
       await db.doc(`users/${UID}`).set({ nickname: '실제 확인', profile: { gender: '여성', ageBand: '20대' } });
       for (const s of SIGNUPS) {

@@ -51,14 +51,16 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-01 15:45 · 박건준
+/// 수정: 2026-12-09 19:39 · 박건준
 /// 함수: main
 /// 목적: 추천 이유 시트의 버튼 3개(서재에 담기·이미 읽었어요·이 책 말고),
 ///       이미 읽었어요의 등록 선택, 레시피 칩 → 단계 표시 → 결과, 서버 요청
-///       모양과 응답 읽기를 확인한다. 책 정보는 테스트용이다.
+///       모양과 응답 읽기, 특별판 표시(13단계)를 확인한다. 책 정보는
+///       테스트용이다.
 void main() {
   const isbn = '9788936456788';
-  RecommendedBook item({bool seen = false}) => RecommendedBook(bookKey: isbn, reason: '마음을 들여다보는 이야기라서',
-    seenBefore: seen, book: const ShelfBook(id: isbn, title: '아몬드', author: '손원평', cover: '', publisher: '창비',
+  RecommendedBook item({bool seen = false, String? edition}) => RecommendedBook(bookKey: isbn,
+    reason: '마음을 들여다보는 이야기라서', seenBefore: seen, editionLabel: edition, book: const ShelfBook(id: isbn, title: '아몬드', author: '손원평', cover: '', publisher: '창비',
       contents: '카카오 책 소개(화면 표시용)'));
 
   group('추천 이유 시트', () {
@@ -73,13 +75,13 @@ void main() {
       await db.doc('users/u1/recommendations/rec1').set({'mode': 'taste', 'reactions': <String, dynamic>{}});
     });
 
-    Future<void> open(WidgetTester tester, {bool seen = false}) async {
+    Future<void> open(WidgetTester tester, {bool seen = false, String? edition}) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) => TextButton(
         onPressed: () async {
-          picked = await showRecommendationBookSheet(context, uid: 'u1', recommendationId: 'rec1', item: item(seen: seen),
+          picked = await showRecommendationBookSheet(context, uid: 'u1', recommendationId: 'rec1', item: item(seen: seen, edition: edition),
             referenceTitle: '채식주의자', repository: RecommendationRepository(firestore: db, auth: auth),
             shelf: ShelfRepository(firestore: db, auth: auth));
         }, child: const Text('열기'))))));
@@ -97,6 +99,12 @@ void main() {
       expect(picked, RecommendationReaction.saved);
       expect((await db.doc('users/u1/books/${item().book.documentId}').get()).data()?['status'], 'reading');
       expect((await db.doc('users/u1/recommendations/rec1').get()).data()?['reactions'], {isbn: 'saved'});
+    });
+
+    testWidgets('특별판으로 고른 책은 시트에 판 이름을 작게 보인다', (tester) async {
+      await open(tester, edition: '리커버판');
+      expect(find.byKey(const ValueKey('reason-edition')), findsOneWidget);
+      expect(find.text('리커버판'), findsOneWidget);
     });
 
     testWidgets('이 책 말고는 반응 notThis와 "이 책 말고" 문서를 남긴다', (tester) async {
@@ -157,12 +165,21 @@ void main() {
     expect(sent, {'mode': 'recipe', 'excludeKeys': <String>[], 'chips': {'recentBookIds': ['b_veg'], 'kinds': ['소설'],
       'moods': ['감성'], 'reasons': <String>[], 'length': '보통'}});
     reply.complete({'id': 'rec9', 'books': [{'bookKey': isbn, 'isbn': isbn, 'title': '아몬드', 'authors': ['손원평'],
-      'reason': '감성 재료랑 잘 맞아', 'source': 'ai', 'seenBefore': true, 'thumbnail': '', 'contents': ''}]});
+      'reason': '감성 재료랑 잘 맞아', 'source': 'ai', 'seenBefore': true, 'thumbnail': '', 'contents': '',
+      'edition': 'special', 'editionLabel': '큰글자판'}]});
     await tester.pumpAndSettle();
     expect(find.text('개굴이 레시피 완성!'), findsOneWidget);
     expect(find.text('아몬드'), findsWidgets); // 제목과 표지 대체 그림
     expect(find.text('감성 재료랑 잘 맞아'), findsOneWidget);
     expect(find.text('전에 추천했던 책'), findsOneWidget);
+    expect(find.text('큰글자판'), findsOneWidget);
+  });
+
+  test('특별판 표시는 edition이 special일 때만 읽는다', () {
+    expect(RecommendedBook.fromJson({'bookKey': isbn, 'title': '아몬드', 'edition': 'special',
+      'editionLabel': '기념판'}).editionLabel, '기념판');
+    expect(RecommendedBook.fromJson({'bookKey': isbn, 'title': '아몬드', 'editionLabel': '기념판'}).editionLabel, isNull);
+    expect(RecommendedBook.fromJson({'bookKey': isbn, 'title': '아몬드'}).editionLabel, isNull);
   });
 
   test('취향 저격 요청: 서재 책은 문서 id만, 검색으로 고른 책은 제목·저자·ISBN을 보낸다', () async {

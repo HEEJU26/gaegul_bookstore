@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isSpecialEdition, sameWork, splitAuthors, workTitleKey } from '../../src/recommend/edition';
+import { isExcludedEdition, isSpecialEdition, sameWork, specialEdition, splitAuthors, workTitleKey }
+  from '../../src/recommend/edition';
 import { knnReasonPrompt, parseSuggestions, parseSummary, recommendPrompt, ruleSummary } from '../../src/recommend/prompts/recommend';
 import { isbnOf, verifySuggestion } from '../../src/recommend/service';
 
 // 작성: 2026-12-01 15:15 · 박건준
-// 수정: 2026-12-09 12:05 · 박건준
-// 목적: 추천 판본 규칙(앱에서 옮긴 것), AI 출력 읽기, 프롬프트 자료, 가입 추천
-//       성향 문장(AI 문장 검사·규칙 문장)을 확인한다.
+// 수정: 2026-12-09 19:35 · 박건준
+// 목적: 추천 판본 규칙(앱에서 옮긴 것, 13단계 특별판 고르기), AI 출력 읽기,
+//       프롬프트 자료, 가입 추천 성향 문장(AI 문장 검사·규칙 문장)을 확인한다.
 
 describe('판본 규칙', () => {
   it('특별판·묶음은 추천하지 않는다(보통 판본·부제는 그대로)', () => {
@@ -31,6 +32,20 @@ describe('판본 규칙', () => {
     }
   });
 
+  it('특별판 종류와 순서를 정하고, 필사집·묶음·전자책·다른 나라 말 판은 고르지 않는다(13단계)', () => {
+    expect(specialEdition('불편한 편의점 (큰글자책)')).toEqual({ rank: 0, label: '큰글자판' });
+    expect(specialEdition('꽃을 보듯 너를 본다(100만 부 기념 에디션)(리커버:K)')).toEqual({ rank: 1, label: '기념판' });
+    expect(specialEdition('불편한 편의점(벚꽃 에디션)')).toEqual({ rank: 2, label: '특별판' });
+    expect(specialEdition('어서 오세요, 휴남동 서점입니다 (리커버 에디션)')).toEqual({ rank: 3, label: '리커버판' });
+    for (const t of ['꽃을 보듯 너를 본다 필사집', '어쩌면 별들이 너의 슬픔을 가져갈지도 몰라+플러스(리커버)',
+      '불편한 편의점 (중문판)  不便的便利店', '해리 포터 세트 (전7권)', '82년생 김지영(e오디오북)', '아몬드 (전자책)']) {
+      expect(specialEdition(t)).toBeNull();
+      expect(isExcludedEdition(t)).toBe(true);
+    }
+    expect(specialEdition('불편한 편의점')).toBeNull();
+    expect(isExcludedEdition('불편한 편의점(벚꽃 에디션)')).toBe(false);
+  });
+
   it('판본 메모만 다른 같은 작품을 같은 책으로 본다', () => {
     expect(workTitleKey('데미안 (개정판)')).toBe(workTitleKey('데미안'));
     expect(sameWork({ title: '채식주의자 (양장본)', author: '한강' }, { title: '채식주의자', author: '한강' })).toBe(true);
@@ -52,6 +67,30 @@ describe('카카오 검증', () => {
     const deps = { ai: {} as never, model: '', search, now: () => 0 };
     expect((await verifySuggestion({ title: '82년생 김지영', author: '조남주', reason: '' }, deps))?.title).toBe('82년생 김지영');
     expect(await verifySuggestion({ title: '82년생 김지영', author: '다른 사람', reason: '' }, deps)).toBeNull();
+  });
+
+  it('보통 판본이 없으면 특별판을 큰글자 → 기념 → 그 밖 → 리커버 순으로 고른다(13단계)', async () => {
+    const doc = (title: string, author: string, isbn: string) => ({ title, authors: [author], publisher: '', isbn: `x ${isbn}`,
+      thumbnail: 'https://t', contents: '', url: '' });
+    const pick = async (title: string, author: string, docs: ReturnType<typeof doc>[]) => (await verifySuggestion(
+      { title, author, reason: '' }, { ai: {} as never, model: '', now: () => 0,
+        search: async () => ({ meta: { is_end: true, total_count: docs.length }, documents: docs }) }))?.title ?? null;
+    // 꽃을 보듯 너를 본다: 필사집은 빼고 기념 리커버판
+    expect(await pick('꽃을 보듯 너를 본다', '나태주', [doc('꽃을 보듯 너를 본다 필사집', '나태주', '9791111111112'),
+      doc('꽃을 보듯 너를 본다(100만 부 기념 에디션)(리커버:K)', '나태주', '9791111111129')]))
+      .toBe('꽃을 보듯 너를 본다(100만 부 기념 에디션)(리커버:K)');
+    // 불편한 편의점: 중문판은 빼고 큰글자가 벚꽃 에디션보다 먼저
+    expect(await pick('불편한 편의점', '김호연', [doc('불편한 편의점(벚꽃 에디션)', '김호연', '9791111111211'),
+      doc('불편한 편의점 (중문판)  不便的便利店', '김호연', '9791111111228'),
+      doc('불편한 편의점 (큰글자책)', '김호연', '9791111111235')])).toBe('불편한 편의점 (큰글자책)');
+    // 휴남동 서점: 리커버뿐이면 리커버, 보통 판본이 있으면 보통 판본
+    const recover = doc('어서 오세요, 휴남동 서점입니다 (리커버 에디션)', '황보름', '9791111111310');
+    expect(await pick('어서 오세요, 휴남동 서점입니다', '황보름', [recover]))
+      .toBe('어서 오세요, 휴남동 서점입니다 (리커버 에디션)');
+    expect(await pick('어서 오세요, 휴남동 서점입니다', '황보름', [recover,
+      doc('어서 오세요, 휴남동 서점입니다', '황보름', '9791111111327')])).toBe('어서 오세요, 휴남동 서점입니다');
+    // 빼는 판만 있으면 버린다
+    expect(await pick('꽃을 보듯 너를 본다', '나태주', [doc('꽃을 보듯 너를 본다 필사집', '나태주', '9791111111129')])).toBeNull();
   });
 });
 

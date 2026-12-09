@@ -284,7 +284,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:58 · 박건준
+  /// 수정: 2026-12-09 19:37 · 박건준
   /// 함수: _featured
   /// 목적: 맨 위 안내("○○님이 등록한 책을 기반으로 도서를 추천해 드려요")와
   ///       개굴이, 대표 추천(첫 번째 책) 카드를 그린다. 카드에는 표지·제목·
@@ -331,6 +331,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
                 const SizedBox(height: 9),
                 Wrap(spacing: 5, runSpacing: 4, children: [
                   _tag('#${_kind.label}'),
+                  if (item.editionLabel != null) _tag(item.editionLabel!),
                   if (item.seenBefore) _tag('전에 추천했던 책'),
                 ]),
               ])),
@@ -422,7 +423,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
             fontWeight: _kind == kind ? FontWeight.w700 : FontWeight.normal))))))]));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:58 · 박건준
+  /// 수정: 2026-12-09 19:37 · 박건준
   /// 함수: _grid
   /// 목적: 추천 책 격자(좁으면 2열, 아니면 3열)를 그린다. 누르면 추천 이유
   ///       시트.
@@ -451,6 +452,9 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
                 const SizedBox(height: 5),
                 Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, height: 1.3, color: AppColors.grayLight)),
+                if (item.editionLabel != null) Padding(padding: const EdgeInsets.only(top: 5),
+                  child: Text(item.editionLabel!, key: ValueKey('recommend-edition-${item.bookKey}'),
+                    style: const TextStyle(fontSize: 9, color: AppColors.primary))),
                 if (item.seenBefore) const Padding(padding: EdgeInsets.only(top: 5),
                   child: Text('전에 추천했던 책', style: TextStyle(fontSize: 9, color: _muted))),
                 if (_registered(item)) const Padding(padding: EdgeInsets.only(top: 5),
@@ -651,7 +655,7 @@ class _RecommendationBookSheetState extends State<RecommendationBookSheet> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 15:35 · 박건준
+  /// 수정: 2026-12-09 19:37 · 박건준
   /// 함수: build
   /// 목적: 시트 내용과 아래 버튼(서재에 담기, 이미 읽었어요·이 책 말고)을
   ///       그린다.
@@ -679,6 +683,10 @@ class _RecommendationBookSheetState extends State<RecommendationBookSheet> {
                   if (item.seenBefore) Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                     decoration: BoxDecoration(color: const Color(0xFFECEFDF), borderRadius: AppShapes.radiusCard),
                     child: const Text('전에 추천했던 책', style: TextStyle(fontSize: 10, color: AppColors.primary))),
+                  if (item.editionLabel != null) Container(key: const ValueKey('reason-edition'),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: const Color(0xFFECEFDF), borderRadius: AppShapes.radiusCard),
+                    child: Text(item.editionLabel!, style: const TextStyle(fontSize: 10, color: AppColors.primary))),
                 ]),
               ])),
             ]),

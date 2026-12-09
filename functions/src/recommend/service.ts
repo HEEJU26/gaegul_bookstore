@@ -5,7 +5,8 @@ import { AiClient } from '../ai/gemini';
 import { isIsbn13 } from '../books/dossier';
 import { KakaoBook, KakaoSearchInput, KakaoSearchResult } from '../kakao/search';
 import { RECOMMEND_CONFIG, RecommendConfig } from './config';
-import { isSpecialEdition, sameWork, splitAuthors, textKey, WorkRef, workTitleKey } from './edition';
+import { isExcludedEdition, isSpecialEdition, sameWork, specialEdition, splitAuthors, textKey, WorkRef,
+  workTitleKey } from './edition';
 import { KNN_REASON_SCHEMA, knnReasonPrompt, parseSuggestions, parseSummary, RECOMMEND_SCHEMA, RecommendContext,
   recommendPrompt, ruleSummary, SIGNUP_SCHEMA, Suggestion } from './prompts/recommend';
 
@@ -62,12 +63,15 @@ export interface RecommendInput {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-09 19:35 · 박건준
  * 클래스: RecommendedBook
  * 목적: 앱에 돌려주는 추천 책 하나. 표지·출판사·소개·주소는 카카오 값으로
  *       화면 표시에만 쓴다(저장하지 않고 AI에 넣지 않는다).
  *       - bookKey: ISBN-13(반응·"이 책 말고" 키)
  *       - source: ai(AI 제안)·knn(dossier 보완)·author(같은 작가 검색)
  *       - seenBefore: 최근 30일 안에 추천했던 책
+ *       - edition·editionLabel: 특별판이면 'special'과 표시 이름(카카오
+ *         제목으로 정한다)
  */
 export interface RecommendedBook {
   bookKey: string;
@@ -82,6 +86,9 @@ export interface RecommendedBook {
   reason: string;
   source: 'ai' | 'knn' | 'author';
   seenBefore: boolean;
+  /** 특별판이면 'special'과 표시 이름(예: 리커버판). 13단계 */
+  edition?: 'special';
+  editionLabel?: string;
 }
 
 /**
@@ -152,6 +159,7 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-09 19:35 · 박건준
  * 함수: toBook
  * 목적: 카카오 책을 추천 책 값으로 바꾼다.
  * 인자: doc — 카카오 책
@@ -160,20 +168,22 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
  */
 function toBook(doc: KakaoBook, reason: string, source: RecommendedBook['source']): RecommendedBook {
   const isbn = isbnOf(doc.isbn);
+  const special = specialEdition(doc.title);
   return { bookKey: isbn, isbn, title: doc.title.trim(), author: doc.authors.join(', '), authors: doc.authors,
     publisher: doc.publisher, thumbnail: doc.thumbnail, contents: doc.contents, url: doc.url, reason, source,
-    seenBefore: false };
+    seenBefore: false, ...(special ? { edition: 'special' as const, editionLabel: special.label } : {}) };
 }
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:04 · 박건준
+ * 수정: 2026-12-09 19:35 · 박건준
  * 함수: verifySuggestion
  * 목적: AI가 제안한 책이 실제로 있는지 카카오 제목 검색으로 확인하고 판본을
  *       고른다. 제목 열쇠가 같거나(부제가 붙은 것 포함) 저자가 겹치고,
  *       ISBN-13이 있으며 특별판·묶음이 아닌 판본 중 표지가 있는 것을 먼저
- *       고른다(제목이 정확히 같은 판본, 짧은 제목 순). 카카오에는 제목만
- *       보낸다.
+ *       고른다(제목이 정확히 같은 판본, 짧은 제목 순). 보통 판본이 없으면
+ *       특별판을 고른다(큰글자 → 기념 → 그 밖 특별판 → 리커버, 13단계).
+ *       카카오에는 제목만 보낸다.
  * 인자: s — 제안
  *       deps — 카카오 검색·조정값
  * 반환: 고른 카카오 책. 못 찾거나 실패하면 null(버린다)
@@ -191,11 +201,22 @@ export async function verifySuggestion(s: Suggestion, deps: RecommendDeps): Prom
       const titleOk = key === want || (key.startsWith(want) && want.length >= 2);
       const authors = d.authors.map(textKey).filter(Boolean);
       const authorOk = authors.some((a) => wantAuthors.some((w) => a === w || a.includes(w) || w.includes(a)));
-      return titleOk && authorOk && !!isbnOf(d.isbn) && !isSpecialEdition(d.title);
+      return titleOk && authorOk && !!isbnOf(d.isbn) && !isExcludedEdition(d.title);
     });
     // 제목이 정확히 같은 판본 → 표지가 있는 판본 → 짧은 제목 순으로 고른다
     const rank = (d: KakaoBook) => (workTitleKey(d.title) === want ? 0 : 2) + (d.thumbnail ? 0 : 1);
-    return [...matches].sort((a, b) => rank(a) - rank(b) || a.title.length - b.title.length)[0] ?? null;
+    const best = (list: KakaoBook[]) =>
+      [...list].sort((a, b) => rank(a) - rank(b) || a.title.length - b.title.length)[0] ?? null;
+    const ordinary = matches.filter((d) => !isSpecialEdition(d.title));
+    if (ordinary.length) return best(ordinary);
+    // 보통 판본이 없으면 특별판 종류 순서를 먼저 본다
+    const specials = matches.flatMap((d) => {
+      const special = specialEdition(d.title);
+      return special ? [{ d, order: special.rank }] : [];
+    });
+    if (!specials.length) return null;
+    const first = Math.min(...specials.map((x) => x.order));
+    return best(specials.filter((x) => x.order === first).map((x) => x.d));
   } catch {
     return null;
   }
@@ -217,18 +238,21 @@ interface Exclusions {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:01 · 박건준
+ * 수정: 2026-12-09 19:35 · 박건준
  * 함수: excluded
  * 목적: 책이 걸러야 할 책인지 본다(키, 같은 작품, 특별판·묶음, 비슷한
- *       장르 탭의 기준 책 작가).
+ *       장르 탭의 기준 책 작가). AI 제안을 검증해 고른 특별판(보통 판본이
+ *       없던 책)은 특별판이라는 이유로는 빼지 않는다.
  * 인자: book — 후보
  *       ex — 거를 책 모음
  *       chosen — 이미 고른 책
+ *       allowSpecial — 고를 수 있는 특별판을 받을지(AI 제안 검증 뒤만 true)
  */
-function excluded(book: RecommendedBook, ex: Exclusions, chosen: RecommendedBook[]): boolean {
+function excluded(book: RecommendedBook, ex: Exclusions, chosen: RecommendedBook[], allowSpecial = false): boolean {
   const ref = { isbn: book.isbn, title: book.title, author: book.author };
   if (ex.authors?.size && splitAuthors(book.author).some((a) => ex.authors!.has(textKey(a)))) return true;
-  return ex.keys.has(book.bookKey) || isSpecialEdition(book.title) || ex.refs.some((r) => sameWork(r, ref)) ||
+  const edition = allowSpecial && book.edition === 'special' ? isExcludedEdition(book.title) : isSpecialEdition(book.title);
+  return ex.keys.has(book.bookKey) || edition || ex.refs.some((r) => sameWork(r, ref)) ||
     chosen.some((c) => sameWork({ isbn: c.isbn, title: c.title, author: c.author }, ref));
 }
 
@@ -535,7 +559,7 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
           if (!doc) return;
           verified++;
           const book = toBook(doc, s.reason, 'ai');
-          if (!excluded(book, ex, books)) books.push(book);
+          if (!excluded(book, ex, books, true)) books.push(book);
         });
         // 다음 차례에는 이번에 나온 책을 모두 제외에 넣는다(지어낸 책 포함)
         context.exclude = [...context.exclude, ...suggestions.map((s) => ({ title: s.title, author: s.author }))].slice(-60);

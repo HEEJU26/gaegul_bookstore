@@ -2,7 +2,10 @@
  * 작성: 2026-12-01 15:15 · 박건준
  * 목적: 추천 판본 규칙. 앱의 `recommendation_edition_filter.dart`(기존 개발팀)
  *       규칙을 서버로 옮겼다.
- *       - 특별판·묶음 상품은 추천하지 않는다(제목으로만 판단)
+ *       - 특별판·묶음 상품은 추천하지 않는다(제목으로만 판단). 13단계부터
+ *         보통 판본이 없고 특별판만 있는 책은 특별판을 고른다(큰글자 →
+ *         기념 → 그 밖 특별판 → 리커버). 묶음·오디오북·전자책·필사집·
+ *         덧붙인 묶음·다른 나라 말 판은 그래도 뺀다
  *       - 판본 메모(개정판·양장본 등)만 다른 같은 작품은 같은 책으로 본다
  * 근거: 기획 — 11단계 결정 "판본 거르기를 서버로 옮긴다"
  */
@@ -71,6 +74,25 @@ const MEDIA_EDITION = /e?오디오\s*북|전자\s*책|e\s*북|(?<![A-Za-z])(?:e-
 const FOREIGN_TITLE = /[぀-ヿ]|[一-鿿]{3,}/u;
 
 /**
+ * 작성: 2026-12-09 19:35 · 박건준
+ * 변수: NEVER_SPECIAL
+ * 목적: 특별판 중에서도 고르지 않는 판(필사집·필사 노트, "+클래식" 같은
+ *       덧붙인 묶음, 중문판 같은 다른 나라 말 판).
+ * 근거: 기획 — 13단계 "특별판만 있는 책": 필사집·묶음·오디오북·전자책·다른
+ *       나라 말 판은 계속 제외
+ */
+const NEVER_SPECIAL = /필사\s*(?:집|노트|북|에디션|판|본)(?![가-힣])|\+\s*(?:클래식|플러스)|(?:중문|영문|일문|대만|중국어|영어|일본어)\s*판/iu;
+
+/**
+ * 작성: 2026-12-09 19:35 · 박건준
+ * 변수: LARGE_PRINT, ANNIVERSARY, RECOVER
+ * 목적: 특별판 종류(큰글자·기념·리커버) 정규식.
+ */
+const LARGE_PRINT = /큰\s*글[자씨]|대활자|(?<![A-Za-z])large[\s-]+print(?![A-Za-z])/iu;
+const ANNIVERSARY = /기념\s*(?:판|에디션)|\d+\s*주년|(?<![A-Za-z])anniversary(?![A-Za-z])/iu;
+const RECOVER = /리\s*커버/u;
+
+/**
  * 작성: 2026-12-01 15:15 · 박건준
  * 함수: textKey
  * 목적: 비교용 열쇠(소문자, 공백·문장부호 제거). 앱 `readingKey`와 같다.
@@ -100,6 +122,45 @@ export const splitAuthors = (value: string): string[] =>
 export const isSpecialEdition = (title: string): boolean =>
   SPECIAL_EDITION.test(title) || BUNDLE_EDITION.test(title) || MEDIA_EDITION.test(title)
   || FOREIGN_TITLE.test(title);
+
+/**
+ * 작성: 2026-12-09 19:35 · 박건준
+ * 함수: isExcludedEdition
+ * 목적: 특별판만 있어도 고르지 않는 판인지 본다(묶음·오디오북·전자책·다른
+ *       나라 말 판·필사집·덧붙인 묶음).
+ * 인자: title — 제목
+ */
+export const isExcludedEdition = (title: string): boolean =>
+  BUNDLE_EDITION.test(title) || MEDIA_EDITION.test(title) || FOREIGN_TITLE.test(title) || NEVER_SPECIAL.test(title);
+
+/**
+ * 작성: 2026-12-09 19:35 · 박건준
+ * 클래스: SpecialEdition
+ * 목적: 고를 수 있는 특별판의 순서(작을수록 먼저)와 표시 이름.
+ */
+export interface SpecialEdition {
+  rank: number;
+  label: string;
+}
+
+/**
+ * 작성: 2026-12-09 19:35 · 박건준
+ * 함수: specialEdition
+ * 목적: 고를 수 있는 특별판인지 보고 순서·표시 이름을 정한다. 큰글자판(0) →
+ *       기념판(1) → 그 밖 특별판(2, 스페셜·한정·○○ 에디션·사인본) →
+ *       리커버판(3).
+ * 인자: title — 제목
+ * 반환: 특별판 값. 보통 판본이거나 빼는 판이면 null
+ * 근거: 기획 — 13단계 "특별판만 있는 책: 큰글자 → 기념 → 리커버 순(리커버는
+ *       마지막)"
+ */
+export function specialEdition(title: string): SpecialEdition | null {
+  if (!SPECIAL_EDITION.test(title) || isExcludedEdition(title)) return null;
+  if (LARGE_PRINT.test(title)) return { rank: 0, label: '큰글자판' };
+  if (ANNIVERSARY.test(title)) return { rank: 1, label: '기념판' };
+  if (RECOVER.test(title)) return { rank: 3, label: '리커버판' };
+  return { rank: 2, label: '특별판' };
+}
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
