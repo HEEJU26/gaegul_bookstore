@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/story_card_style.dart';
+import '../../core/data/draft_store.dart';
 import '../../core/server/server_api.dart';
 import '../../core/widgets/book_cover.dart';
 import '../conversation/reading_service.dart';
 import 'book_card_repository.dart';
+import 'draft_prompt.dart';
 import 'story_details.dart';
 import 'story_drafting_scene.dart';
 import 'story_image_export.dart';
@@ -183,7 +187,7 @@ class BookCardView extends StatelessWidget {
 /// 목적: 다 읽은 이야기(책 카드) 화면. 책 카드 문서를 구독해 상태에 따라
 ///       쓰는 중·감상 부족·실패·카드를 보여 준다.
 ///       - 카드: 섹션 표시 켜고 끄기, "다시 쓰기"(새 판), "책장에 저장"(표시
-///         필드), 이전 판 보기, 글 고치기(서버가 새 판으로), 이미지 저장, 지우기
+///         필드), 이전 판 보기, 글 고치기(서버가 새 판으로), 이미지 저장·공유, 지우기
 ///       build가 true면 들어올 때 서버에 카드를 만들어 달라고 한다.
 /// 근거: 기획 — 09단계 결정 "책 카드", "완독 흐름", 피그마 05b
 class BookCardPage extends StatefulWidget {
@@ -322,14 +326,42 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: _editText
   /// 목적: 제목·요약·본문을 고치는 창을 띄우고, 고친 글로 새 판을 만든다(서버).
+  ///       고치는 동안 글을 임시 저장하고, 다시 열 때 쓰다 만 글이 있으면
+  ///       이어서 쓸지 묻는다. [새 판으로 저장]·[취소]를 누르면 임시 글을
+  ///       지운다(창 밖을 눌러 닫으면 남긴다).
   /// 인자: data — 책 카드 문서
   Future<void> _editText(Map<String, dynamic> data) async {
-    final title = TextEditingController(text: data['title'] as String? ?? '');
-    final summary = TextEditingController(text: data['summary'] as String? ?? '');
-    final body = TextEditingController(text: data['body'] as String? ?? '');
+    final fields = {for (final k in const ['title', 'summary', 'body']) k: data[k] as String? ?? ''};
+    final key = DraftStore.bookKey(widget.bookKey);
+    final drafts = DraftStore();
+    Map<String, String>? draft;
+    try {
+      // → 로직 이동: DraftStore.load()
+      draft = await drafts.load(key, widget.uid);
+    } catch (_) {/* 임시 글 없이 고친다 */}
+    if (!mounted) return;
+    if (draft != null && fields.keys.any((k) => draft![k] != fields[k])) {
+      final resume = await askResumeDraft(context);
+      if (!mounted) return;
+      if (resume) {
+        for (final k in fields.keys) { fields[k] = draft[k] ?? fields[k]!; }
+      } else {
+        unawaited(drafts.remove(key).catchError((_) {}));
+      }
+    }
+    final title = TextEditingController(text: fields['title']);
+    final summary = TextEditingController(text: fields['summary']);
+    final body = TextEditingController(text: fields['body']);
+    Timer? timer;
+    void saveDraft() {
+      timer?.cancel();
+      timer = Timer(const Duration(milliseconds: 500), () => unawaited(drafts.save(key, widget.uid,
+          {'title': title.text, 'summary': summary.text, 'body': body.text}).catchError((_) {})));
+    }
+    for (final c in [title, summary, body]) { c.addListener(saveDraft); }
     final saved = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: const Text('글 고치기'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -340,10 +372,17 @@ class _BookCardPageState extends State<BookCardPage> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('새 판으로 저장')),
-      ])) ?? false;
+      ]));
     final edit = {'title': title.text.trim(), 'summary': summary.text.trim(), 'body': body.text.trim()};
+    final pending = timer?.isActive ?? false;
+    timer?.cancel();
+    if (saved != null) {
+      unawaited(drafts.remove(key).catchError((_) {}));
+    } else if (pending) {
+      unawaited(drafts.save(key, widget.uid, edit).catchError((_) {}));
+    }
     title.dispose(); summary.dispose(); body.dispose();
-    if (!saved || !mounted) return;
+    if (saved != true || !mounted) return;
     if (edit.values.any((v) => v.isEmpty)) {
       setState(() => _error = '제목·요약·종합 글을 모두 써 줘.');
       return;
@@ -375,18 +414,31 @@ class _BookCardPageState extends State<BookCardPage> {
         }))));
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 19:25 · 박건준
   /// 함수: _export
-  /// 목적: 카드를 이미지로 갤러리 "개굴책방" 앨범에 저장한다(숨긴 섹션은 빼고).
+  /// 목적: 카드를 이미지로 갤러리 "개굴책방" 앨범에 저장하거나(share false)
+  ///       공유 시트로 넘긴다(share true). 숨긴 섹션은 빼고 같은 그림을 쓴다.
   /// 인자: data — 책 카드 문서
-  Future<void> _export(Map<String, dynamic> data) async {
+  ///       share — 공유면 true
+  Future<void> _export(Map<String, dynamic> data, {bool share = false}) async {
+    final card = Padding(padding: const EdgeInsets.all(12),
+        child: BookCardView(data: data, coverUrl: widget.coverUrl, visibility: _visibility));
     try {
+      if (share) {
+        // → 외부 API: 기기 공유 시트(StoryImageExport.share)
+        await StoryImageExport.share(context, card: card, coverUrl: widget.coverUrl, frogAsset: storyFrogAssets.first);
+        return;
+      }
       // → 외부 API: 기기 사진 저장소(StoryImageExport)
-      await StoryImageExport.save(context, card: Padding(padding: const EdgeInsets.all(12),
-          child: BookCardView(data: data, coverUrl: widget.coverUrl, visibility: _visibility)),
-          coverUrl: widget.coverUrl, frogAsset: storyFrogAssets.first);
+      await StoryImageExport.save(context, card: card, coverUrl: widget.coverUrl, frogAsset: storyFrogAssets.first);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('사진첩에 저장했어요.')));
     } catch (e) {
-      if (mounted) setState(() => _error = ReadingApi.error(e));
+      if (!mounted) return;
+      if (e is StateError) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message.toString())));
+      } else {
+        setState(() => _error = ReadingApi.error(e));
+      }
     }
   }
 
@@ -413,7 +465,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-02 00:02 · 박건준
+  /// 수정: 2026-12-09 19:25 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다. 만드는
   ///       중으로 멈춘 카드는 실패로 본다(전 판이 있었으면 그 판).
@@ -438,11 +490,13 @@ class _BookCardPageState extends State<BookCardPage> {
             if (data != null && status == 'ready') PopupMenuButton<String>(tooltip: '다 읽은 이야기 메뉴',
               enabled: !_requesting && !_saving,
               onSelected: (v) => switch (v) {
-                'versions' => _versions(), 'edit' => _editText(data), 'export' => _export(data), _ => _delete() },
+                'versions' => _versions(), 'edit' => _editText(data), 'export' => _export(data),
+                'share' => _export(data, share: true), _ => _delete() },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'versions', child: Text('이전 판 보기')),
                 PopupMenuItem(value: 'edit', child: Text('글 고치기')),
                 PopupMenuItem(value: 'export', child: Text('이미지로 저장')),
+                PopupMenuItem(value: 'share', child: Text('공유하기')),
                 PopupMenuItem(value: 'delete', child: Text('지우기', style: TextStyle(color: AppColors.dangerText))),
               ]),
           ]),

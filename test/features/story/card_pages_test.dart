@@ -2,12 +2,14 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gaegulbook/core/data/draft_store.dart';
 import 'package:gaegulbook/features/story/book_card_page.dart';
 import 'package:gaegulbook/features/story/completion_page.dart';
 import 'package:gaegulbook/features/story/daily_card_page.dart';
 import 'package:gaegulbook/features/story/daily_entry_repository.dart';
 import 'package:gaegulbook/features/story/story_details.dart';
 import 'package:gaegulbook/features/story/story_drafting_scene.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 작성: 2026-12-01 02:24 · 박건준
 /// 클래스: _FakeUser
@@ -50,11 +52,13 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-01 02:24 · 박건준
-/// 수정: 2026-12-09 11:50 · 박건준
+/// 수정: 2026-12-09 19:39 · 박건준
 /// 함수: main
-/// 목적: 정리 중 화면, 하루 카드 편집 저장, 완독 화면 수치, 책 카드 섹션
-///       표시를 확인한다.
+/// 목적: 정리 중 화면, 하루 카드 편집 저장, 쓰다 만 글 이어 쓰기, 완독 화면
+///       수치, 책 카드 섹션 표시를 확인한다.
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('정리 중 화면은 두 줄 문구와 로딩 아이콘만 있고 단계는 화면 읽기로만 알린다', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StoryDraftingScene(stage: StoryDraftStage.checking))));
     await tester.pump(const Duration(milliseconds: 100));
@@ -94,6 +98,42 @@ void main() {
     expect(saved['oneLine'], '고친 오늘의 한 줄');
     expect(saved['body'], '영혜가 답답했다.\n그래도 이해됐다.');
     expect(saved['revision'], 1); // 판은 서버만 올린다
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('하루 카드 글 고치기를 다시 열면 쓰던 글을 이어서 쓸지 묻고, 취소하면 임시 글을 지운다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final key = DraftStore.dailyKey('20261102_b1');
+    await tester.runAsync(() => DraftStore().save(key, 'u1', {'oneLine': '쓰다 만 한 줄', 'body': '쓰다 만 본문'}));
+    final db = FakeFirebaseFirestore();
+    final repository = DailyEntryRepository(firestore: db, auth: _FakeAuth(_FakeUser('u1')));
+    await repository.entry('u1', '20261102_b1').set({'status': 'ready', 'revision': 1, 'bookTitle': '채식주의자',
+      'author': '한강', 'oneLine': '답답했지만 이해됐다', 'body': '영혜가 답답했다.', 'comment': '끝까지 함께했네',
+      'frogIndex': 2, 'highlights': [], 'style': {}, 'bookId': 'b1', 'date': '2026-11-02'});
+    await tester.pumpWidget(MaterialApp(home: DailyCardPage(uid: 'u1', entryId: '20261102_b1', repository: repository,
+      storyCount: (_, _) async => 1)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이야기 수정하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 글을 이어서 쓸까?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('draft-resume')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('daily-card-oneline'))).controller!.text, '쓰다 만 한 줄');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('daily-card-body'))).controller!.text, '쓰다 만 본문');
+    // 고치는 동안 입력이 멈추면 임시 저장한다
+    await tester.enterText(find.byKey(const ValueKey('daily-card-oneline')), '조금 더 쓴 한 줄');
+    await tester.pump(const Duration(milliseconds: 600));
+    expect((await tester.runAsync(() => DraftStore().load(key, 'u1')))?['oneLine'], '조금 더 쓴 한 줄');
+    await tester.ensureVisible(find.text('취소'));
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(() => DraftStore().load(key, 'u1')), isNull);
+    // 임시 글이 없으면 묻지 않는다
+    await tester.tap(find.text('이야기 수정하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 글을 이어서 쓸까?'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

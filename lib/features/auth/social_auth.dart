@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart' as kakao_sdk;
 
+import '../../core/data/draft_store.dart';
 import '../../core/server/server_api.dart';
 
 /// 작성: 기존 개발팀
@@ -205,12 +206,18 @@ class SocialAuth {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 19:49 · 박건준
+  /// 수정: 2026-12-09 19:33 · 박건준
   /// 함수: signOut
-  /// 목적: Firebase에서 로그아웃하고, 앱에서 Google·카카오 로그인을 쓴 적이
-  ///       있으면 그쪽도 로그아웃한다. Google·카카오 로그아웃 실패는 무시한다.
+  /// 목적: 이 사용자의 임시 글을 지우고 Firebase에서 로그아웃한다. 앱에서
+  ///       Google·카카오 로그인을 쓴 적이 있으면 그쪽도 로그아웃한다. 임시 글
+  ///       삭제와 Google·카카오 로그아웃 실패는 무시한다.
   static Future<void> signOut() async {
-    final wasKakao = isKakaoUser(FirebaseAuth.instance.currentUser?.uid ?? '');
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final wasKakao = isKakaoUser(uid);
+    if (uid.isNotEmpty) {
+      // → 로직 이동: DraftStore.purgeUser()
+      try { await DraftStore().purgeUser(uid); } catch (_) {}
+    }
     await FirebaseAuth.instance.signOut();
     if (!kIsWeb && _googleReady != null) {
       try { await GoogleSignIn.instance.signOut(); } catch (_) {}

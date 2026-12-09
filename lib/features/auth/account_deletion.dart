@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/data/draft_store.dart';
 import '../../core/server/server_api.dart';
 import 'social_auth.dart';
 
@@ -36,9 +37,10 @@ class AccountDeletion {
   static bool _running = false;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-09 19:33 · 박건준
   /// 함수: deleteCurrentAccount
   /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다(실제 서버·로그인).
+  ///       기기에 남은 검색 기록·임시 글도 지운다.
   /// 반환: 없음. 실패하면 `AccountDeletionException`
   static Future<void> deleteCurrentAccount() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -61,6 +63,8 @@ class AccountDeletion {
           final prefs = await SharedPreferences.getInstance();
           await prefs.remove('kakao_book_search_history_$uid');
           await prefs.remove('archive_story_search_history_$uid');
+          // → 로직 이동: DraftStore.purgeUser()
+          await DraftStore(prefs: prefs).purgeUser(uid);
         } catch (_) {}
         // 서버가 로그인 계정을 지웠으므로 기기에 남은 로그인 정보만 지운다
         try { await SocialAuth.signOut(); } catch (_) {}

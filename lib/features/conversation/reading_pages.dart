@@ -2,6 +2,7 @@ import 'dart:async';
 import 'conversation_chat.dart';
 import 'conversation_turn.dart';
 import 'previous_conversation.dart';
+import '../../core/data/draft_store.dart';
 import '../../core/data/session_repository.dart';
 import '../../core/server/server_api.dart';
 import 'package:flutter/material.dart';
@@ -80,6 +81,10 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   /// 대화 입력칸
   final _answer = TextEditingController();
 
+  /// 입력칸 임시 글 저장소와, 입력이 멈춘 뒤 저장하는 타이머
+  final _drafts = DraftStore();
+  Timer? _draftTimer;
+
   /// 서버에서 마지막으로 읽은 세션(메시지 포함). 읽기 전이면 null
   Map<String, dynamic>? _doc;
 
@@ -99,15 +104,46 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   GaegulTone _tone = GaegulTone.basic;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: initState
-  /// 목적: 세션과 저장된 성격을 읽기 시작하고, 처음 대화면 개굴이 고르기를
-  ///       띄운다.
+  /// 목적: 세션·저장된 성격·쓰다 만 글을 읽기 시작하고, 처음 대화면 개굴이
+  ///       고르기를 띄운다.
   @override
   void initState() {
     super.initState();
-    _load(); _loadTone();
+    _load(); _loadTone(); _restoreDraft();
+    _answer.addListener(_onAnswerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _maybePickTone(); });
+  }
+
+  /// 작성: 2026-12-09 19:32 · 박건준
+  /// 함수: _restoreDraft
+  /// 목적: 이 세션에 쓰다 만 글이 있으면 빈 입력칸에 채운다.
+  Future<void> _restoreDraft() async {
+    try {
+      // → 로직 이동: DraftStore.load()
+      final draft = await _drafts.load(DraftStore.chatKey(widget.sessionId), widget.uid);
+      final text = draft?['message'] ?? '';
+      if (mounted && text.isNotEmpty && _answer.text.isEmpty) _answer.text = text;
+    } catch (_) {/* 임시 글 없이 대화한다 */}
+  }
+
+  /// 작성: 2026-12-09 19:32 · 박건준
+  /// 함수: _onAnswerChanged
+  /// 목적: 입력이 0.5초 멈추면 쓰던 글을 임시 저장한다. 보내서 입력칸이
+  ///       비면 임시 글도 지운다.
+  void _onAnswerChanged() {
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 500), _saveDraft);
+  }
+
+  /// 작성: 2026-12-09 19:32 · 박건준
+  /// 함수: _saveDraft
+  /// 목적: 입력칸 글을 임시 저장한다(비었으면 지운다). 실패해도 무시한다.
+  void _saveDraft() {
+    // → 로직 이동: DraftStore.save()
+    unawaited(_drafts.save(DraftStore.chatKey(widget.sessionId), widget.uid,
+        {'message': _answer.text}).catchError((_) {}));
   }
 
   /// 작성: 기존 개발팀
@@ -163,12 +199,16 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: dispose
-  /// 목적: 제어기와 입력칸을 정리한다. 열린 대화 세션을 마친다(서버가 여운
-  ///       질문을 저장하고 하루 카드를 만든다. 기다리지 않고 실패해도 무시).
+  /// 목적: 제어기와 입력칸을 정리한다(쓰던 글은 임시 저장). 열린 대화 세션을
+  ///       마친다(서버가 여운 질문을 저장하고 하루 카드를 만든다. 기다리지
+  ///       않고 실패해도 무시).
   @override
   void dispose() {
+    if (_draftTimer?.isActive ?? false) _saveDraft();
+    _draftTimer?.cancel();
+    _answer.removeListener(_onAnswerChanged);
     if (_doc?['status'] == 'active') {
       // → 로직 이동: ReadingApi.endSession()
       unawaited(ReadingApi.endSession(widget.sessionId));
@@ -420,9 +460,10 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-09 19:28 · 박건준
   /// 함수: _chat
-  /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다.
+  /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다
+  ///       (개굴이 말 신고는 `ReadingApi.reportReply`).
   ///       "어제 이야기 이어서"로 연 세션(`carryOver`)이면 대화 위에 이전
   ///       대화 영역(접힘, 날짜 구분선)을 두고, 아니면 오늘 날짜 구분선을
   ///       둔다. 머리말 칩은 "N번째 이야기"(마무리 대화는 "다 읽은 이야기")다.
@@ -460,7 +501,10 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
                     : _storyOrder == null || _storyOrder! < 1 ? '' : '${storyOrdinal(_storyOrder!)} 이야기',
                 todayLabel: _todayLabel(), onHistory: blocked ? null : _history,
                 onSend: () => _send({'message': _answer.text.trim()}),
-                onTopic: _differentQuestion, onDraft: _draft)),
+                onTopic: _differentQuestion, onDraft: _draft,
+                // → 로직 이동: ReadingApi.reportReply()
+                onReport: (order, reason, note) => ReadingApi.reportReply(sessionId: widget.sessionId,
+                    order: order, reason: reason, note: note))),
           ]);
         });
   }

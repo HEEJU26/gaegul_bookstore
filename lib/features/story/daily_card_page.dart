@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/story_card_style.dart';
+import '../../core/data/draft_store.dart';
 import '../../core/data/session_repository.dart';
 import '../../core/server/server_api.dart';
 import '../conversation/reading_service.dart';
 import 'daily_entry_repository.dart';
+import 'draft_prompt.dart';
 import 'review_story_view.dart';
 import 'story_book_header.dart';
 import 'story_details.dart';
@@ -88,21 +92,59 @@ class _DailyCardPageState extends State<DailyCardPage> {
   final _oneLineInput = TextEditingController();
   final _bodyInput = TextEditingController();
 
+  /// 고치던 글 임시 저장소와, 입력이 멈춘 뒤 저장하는 타이머
+  final _drafts = DraftStore();
+  Timer? _draftTimer;
+
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: initState
-  /// 목적: build가 true면 카드 만들기를 요청한다.
+  /// 목적: build가 true면 카드 만들기를 요청한다. 고치는 동안 편집 칸 글을
+  ///       임시 저장하도록 듣는다.
   @override
   void initState() {
     super.initState();
+    _oneLineInput.addListener(_onEditChanged);
+    _bodyInput.addListener(_onEditChanged);
     if (widget.build) _request();
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-02 00:02 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: dispose
-  /// 목적: 편집 칸과 타이머를 정리한다.
+  /// 목적: 편집 칸과 타이머를 정리한다. 고치던 글은 임시 저장한다.
   @override
-  void dispose() { _oneLineInput.dispose(); _bodyInput.dispose(); _watch.dispose(); super.dispose(); }
+  void dispose() {
+    if (_editing && (_draftTimer?.isActive ?? false)) _saveDraft();
+    _draftTimer?.cancel();
+    _oneLineInput.dispose(); _bodyInput.dispose(); _watch.dispose(); super.dispose();
+  }
+
+  /// 작성: 2026-12-09 19:32 · 박건준
+  /// 함수: _onEditChanged
+  /// 목적: 고치는 중 입력이 0.5초 멈추면 임시 저장한다.
+  void _onEditChanged() {
+    if (!_editing) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 500), _saveDraft);
+  }
+
+  /// 작성: 2026-12-09 19:32 · 박건준
+  /// 함수: _saveDraft
+  /// 목적: 고치던 한 줄·본문을 임시 저장한다. 실패해도 무시한다.
+  void _saveDraft() {
+    // → 로직 이동: DraftStore.save()
+    unawaited(_drafts.save(DraftStore.dailyKey(widget.entryId), widget.uid,
+        {'oneLine': _oneLineInput.text, 'body': _bodyInput.text}).catchError((_) {}));
+  }
+
+  /// 작성: 2026-12-09 19:32 · 박건준
+  /// 함수: _dropDraft
+  /// 목적: 고치기를 마치거나 취소했을 때 임시 글을 지운다.
+  void _dropDraft() {
+    _draftTimer?.cancel();
+    unawaited(_drafts.remove(DraftStore.dailyKey(widget.entryId)).catchError((_) {}));
+  }
 
   /// 만드는 중으로 멈춘 카드를 알아채는 타이머
   final _watch = CardBuildWatch();
@@ -165,16 +207,33 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: _startEdit
-  /// 목적: 한 줄·본문 고치기를 시작한다.
-  void _startEdit() {
+  /// 목적: 한 줄·본문 고치기를 시작한다. 쓰다 만 글이 있으면 이어서 쓸지
+  ///       묻고, 이어서 쓰면 그 글로 채운다(아니면 임시 글을 지운다).
+  Future<void> _startEdit() async {
     _oneLineInput.text = _oneLine;
     _bodyInput.text = _body;
+    Map<String, String>? draft;
+    try {
+      // → 로직 이동: DraftStore.load()
+      draft = await _drafts.load(DraftStore.dailyKey(widget.entryId), widget.uid);
+    } catch (_) {/* 임시 글 없이 고친다 */}
+    if (!mounted) return;
+    if (draft != null && (draft['oneLine'] != _oneLine || draft['body'] != _body)) {
+      if (await askResumeDraft(context)) {
+        _oneLineInput.text = draft['oneLine'] ?? _oneLine;
+        _bodyInput.text = draft['body'] ?? _body;
+      } else {
+        _dropDraft();
+      }
+      if (!mounted) return;
+    }
     setState(() => _editing = true);
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: _finishEdit
   /// 목적: 고친 한 줄·본문을 카드에 반영한다(저장은 "이야기 저장하기"). 본문이
   ///       바뀌면 형광펜을 지운다.
@@ -186,6 +245,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
       return;
     }
     FocusScope.of(context).unfocus();
+    _dropDraft();
     setState(() {
       if (body != _body) _highlights = [];
       _oneLine = oneLine; _body = body; _editing = false; _dirty = true; _error = null;
@@ -350,6 +410,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 19:32 · 박건준
   /// 함수: _editor
   /// 목적: 오늘의 한 줄·본문을 고치는 화면을 그린다.
   Widget _editor() => ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
@@ -365,6 +426,6 @@ class _DailyCardPageState extends State<DailyCardPage> {
     if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
     const SizedBox(height: 12),
     StoryActionPair(leftLabel: '취소', rightLabel: '고치기 완료',
-        left: () => setState(() { _editing = false; _error = null; }), right: _finishEdit),
+        left: () { _dropDraft(); setState(() { _editing = false; _error = null; }); }, right: _finishEdit),
   ]);
 }

@@ -17,6 +17,7 @@ import 'core/design/app_text.dart';
 import 'core/design/app_theme.dart';
 import 'core/widgets/app_artwork.dart';
 import 'core/config/remote_settings.dart';
+import 'core/data/draft_store.dart';
 import 'core/server/server_api.dart';
 
 /// 작성: 2026-12-02 00:18 · 박건준
@@ -29,11 +30,11 @@ import 'core/server/server_api.dart';
 const appCheckDebug = bool.fromEnvironment('APP_CHECK_DEBUG');
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-08 23:45 · 박건준
+/// 수정: 2026-12-09 19:33 · 박건준
 /// 함수: main
 /// 목적: Firebase, 오류 보고(Crashlytics), App Check, 카카오 SDK를 준비한 뒤
-///       앱을 띄운다. Remote Config는 기다리지 않고 가져온다. 글꼴
-///       라이선스(OFL)를 앱 라이선스 화면에 등록한다.
+///       앱을 띄운다. Remote Config와 7일 지난 임시 글 지우기는 기다리지
+///       않는다. 글꼴 라이선스(OFL)를 앱 라이선스 화면에 등록한다.
 /// 근거: 표준 — Firebase App Check 문서. 디버그 빌드(또는
 ///       `APP_CHECK_DEBUG`)는 debug provider, 출시 빌드는 Android Play
 ///       Integrity, iOS App Attest(지원하지 않는 기기는 DeviceCheck)로 기기를
@@ -60,6 +61,8 @@ void main() async {
   await SocialAuth.initKakao();
   // → 로직 이동: RemoteSettings.load()
   unawaited(RemoteSettings.load());
+  // → 로직 이동: DraftStore.purgeExpired()
+  unawaited(DraftStore().purgeExpired().then((_) {}, onError: (_) {}));
   runApp(const BookApp());
 }
 
