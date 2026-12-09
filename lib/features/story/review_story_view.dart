@@ -70,8 +70,11 @@ class ReviewStoryView extends StatefulWidget {
 /// 클래스: _ReviewStoryViewState
 /// 목적: 형광펜 도구·선택·드래그, 이미지 저장 중 여부, 저장 안내를 관리한다.
 class _ReviewStoryViewState extends State<ReviewStoryView> {
-  /// `_exporting`: 이미지 저장 중. `_showSavedToast`: 저장 안내를 띄우는 중
+  /// `_exporting`: 이미지 저장·공유 중. `_showSavedToast`: 저장 안내를 띄우는 중
   bool _exporting = false, _showSavedToast = false;
+
+  /// 이미지 공유 중이면 true(저장 중이면 false). 버튼 문구에 쓴다
+  bool _sharing = false;
 
   /// 저장 안내를 2.4초 뒤 끄는 시계
   Timer? _toastTimer;
@@ -314,28 +317,36 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     highlights: widget.highlights, bodyWidget: interactive ? _body() : null, showBook: !interactive);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-09 19:25 · 박건준
   /// 함수: _saveImage
-  /// 목적: 카드를 이미지로 휴대폰 사진에 저장하고 결과를 안내한다. 저장 중에는
-  ///       다른 동작을 막는다.
-  Future<void> _saveImage() async {
+  /// 목적: 카드를 이미지로 휴대폰 사진에 저장하거나(share false) 공유 시트로
+  ///       넘기고(share true) 결과를 안내한다. 하는 중에는 다른 동작을 막는다.
+  ///       두 동작은 같은 그림을 쓴다.
+  /// 인자: share — 공유면 true
+  Future<void> _saveImage({bool share = false}) async {
     if (_blocked) return;
     FocusScope.of(context).unfocus();
-    setState(() { _exporting = true; _selection = null; _selectionKey++; });
+    setState(() { _exporting = true; _sharing = share; _selection = null; _selectionKey++; });
     widget.onExportingChanged?.call(true);
+    final frog = widget.storyDetails?.frogAsset ?? storyFrogAssets[legacyStoryFrogIndex(widget.storyId)];
     try {
-      // → 로직 이동: StoryImageExport.save()
-      await StoryImageExport.save(context, card: _card(interactive: false),
-        coverUrl: widget.coverUrl, frogAsset: widget.storyDetails?.frogAsset ??
-          storyFrogAssets[legacyStoryFrogIndex(widget.storyId)]);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('이야기 이미지를 휴대폰 사진에 저장했어.')));
+      if (share) {
+        // → 로직 이동: StoryImageExport.share()
+        await StoryImageExport.share(context, card: _card(interactive: false),
+          coverUrl: widget.coverUrl, frogAsset: frog);
+      } else {
+        // → 로직 이동: StoryImageExport.save()
+        await StoryImageExport.save(context, card: _card(interactive: false),
+          coverUrl: widget.coverUrl, frogAsset: frog);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('이야기 이미지를 휴대폰 사진에 저장했어.')));
+        }
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        error is StateError ? error.message.toString() : '이미지를 저장하지 못했어. 다시 해 줘.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is StateError
+          ? error.message.toString() : share ? '공유하지 못했어. 다시 해 줘.' : '이미지를 저장하지 못했어. 다시 해 줘.')));
       }
     } finally {
       if (mounted) { setState(() => _exporting = false); widget.onExportingChanged?.call(false); }
@@ -434,10 +445,10 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         style: TextStyle(fontSize: 11 * scale, height: 1.4, color: Colors.white, fontWeight: FontWeight.w600))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-09 19:25 · 박건준
   /// 함수: _footer
   /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼, 저장 안내, 보관소 바로
-  ///       가기, 이미지 저장 버튼을 그린다. 글자가 크면 안내를 버튼 위 줄에
+  ///       가기, 이미지 저장·공유하기 버튼을 그린다. 글자가 크면 안내를 버튼 위 줄에
   ///       따로 둔다.
   /// 인자: scale — 카드 배율
   Widget _footer(double scale) {
@@ -466,12 +477,21 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             textAlign: TextAlign.center, style: TextStyle(fontSize: 11 * scale, height: 1.5,
               color: const Color(0xFF788B52), fontWeight: FontWeight.w600, decoration: TextDecoration.underline)))),
         SizedBox(height: 6 * scale),
-        TextButton(key: const ValueKey('story-save-image'), onPressed: _blocked ? null : _saveImage,
-          style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
-          child: Text(_exporting ? '이미지를 저장하고 있어…' : '📥 이미지로 내 폰에 저장',
-            style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
+        // 이미지 저장·공유: 좁거나 글자가 크면 줄을 바꾼다
+        Wrap(alignment: WrapAlignment.center, spacing: 8 * scale, children: [
+          TextButton(key: const ValueKey('story-save-image'), onPressed: _blocked ? null : () => _saveImage(),
+            style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
+            child: Text(_exporting && !_sharing ? '이미지를 저장하고 있어…' : '📥 이미지로 내 폰에 저장',
+              style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
+          TextButton(key: const ValueKey('story-share-image'), onPressed: _blocked ? null : () => _saveImage(share: true),
+            style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
+            child: Text(_exporting && _sharing ? '공유할 이미지를 만들고 있어…' : '공유하기',
+              style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
+        ]),
       ]));
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,9 +27,33 @@ Widget frame(Widget child, {double scale = 1}) => MaterialApp(
   home: Scaffold(body: child));
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-09 19:39 · 박건준
 /// 함수: main
-/// 목적: 이야기 카드 보기·편집·이미지 내보내기 동작을 확인한다.
+/// 목적: 이야기 카드 보기·편집·이미지 내보내기(저장·공유) 동작을 확인한다.
 void main() {
+  testWidgets('이미지 저장 옆에 공유하기가 있고, 휴대폰 앱이 아니면 안내만 보인다', (tester) async {
+    tester.view.physicalSize = const Size(380, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final exporting = <bool>[];
+    await tester.pumpWidget(frame(ReviewStoryView(bookTitle: '신데렐라', author: '저자',
+      body: '나는 등장인물의 선택을 다시 생각했다.', storyId: 'story-1', storyDetails: details,
+      completed: true, blocked: false, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {},
+      style: const StoryCardStyle(), hasUnsavedHighlights: false, onStyleChanged: (_) {}, onSave: () {}, onRecords: () {},
+      onExportingChanged: exporting.add)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('story-save-image')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('story-share-image')));
+    await tester.tap(find.byKey(const ValueKey('story-share-image')));
+    await tester.pumpAndSettle();
+    expect(find.text('이미지 공유는 안드로이드·아이폰 앱에서 할 수 있어.'), findsOneWidget);
+    expect(exporting, [true, false]);
+    debugDefaultTargetPlatformOverride = null;
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('보기 설정과 섹션 표시가 카드를 바꾸고 저장 안내가 이야기 탭을 연다', (tester) async {
     tester.view.physicalSize = const Size(380, 820);
     tester.view.devicePixelRatio = 1;
