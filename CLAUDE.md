@@ -40,24 +40,27 @@ lib/
                         8단계(signup_flow, 저장·옛 번호 변환 signup_store, 선택지·규칙 문장
                         signup_taste), 회원탈퇴(account_deletion: 서버 deleteAccount 호출)
     home/               홈(reading_hub: 홈·기록 보관소 탭 구독과 책 상세, home_dashboard: 홈 화면·지금
-                        읽는 책 카드), "오늘은 어떤 이야기를 할까?" 시트·대기 화면(story_start_sheet),
+                        읽는 책 카드), "오늘은 어떤 이야기를 할까요?" 시트·책 화면 StoryBookPage
+                        (story_start_sheet),
                         도서 추천 카드·시트(home_recommendation_cards), 책 없는 홈(first_book_home)
     library/            책 검색·등록(library_flow), 카카오 책 API, 책장 저장소
     conversation/       대화 화면(reading_pages의 ConversationWorkspace, conversation_chat, 이전 대화·
-                        날짜 구분선 previous_conversation), 앱에 남은 메시지 판단(conversation_turn),
-                        성격(gaegul_tone), 개굴이 연출, 대화·카드 서버 호출(reading_service)
+                        날짜 구분선·지난 대화 시트 previous_conversation), 앱에 남은 메시지 판단
+                        (conversation_turn), 성격(gaegul_tone: 개굴이·F 개굴이·T 개굴이), 개굴이
+                        고르기·바꾸기(tone_picker_sheet), 개굴이 연출, 대화·카드 서버 호출(reading_service)
     story/              이야기 카드: 하루 카드(daily_card_page, daily_entry_repository), 책 카드
                         (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
-                        (story_drafting_scene), 카드 그림·편집·하이라이트·이미지 내보내기
+                        (story_drafting_scene), 책 머리말·"N번째 이야기"(story_book_header), 카드
+                        그림·편집·하이라이트·이미지 내보내기
     archive/            기록 보관소 대시보드(바깥 스크롤 하나, 나무 책장 + 표지. 책장 틀 wood_shelf는 책
                         없는 홈과 같이 쓴다)·이야기 읽기, 최근 읽은 책
                         기준(archive_records: archiveSortRecentRead, 홈 내 책장과 같이 쓴다)
     recommendation/     취향 저격(book_recommendation_page: 화면·추천 이유 시트, recommendation_api: 서버
                         recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기)
     recipe/             AI 도서 레시피(recipe_page: 칩 선택 → 만드는 중 단계 → 결과)
-    calendar/           독서일지 탭(calendar_page: 달력 월 보기·표지·완독일, 날짜별 하루 카드 넘겨 보기.
-                        코드 이름은 calendar)
-    profile/            마이페이지·프로필 수정·친밀도
+    calendar/           독서일지 탭(calendar_page: 달력 월 보기·표지·완독일, 날짜를 누르면 하루 카드를
+                        바로 넘겨 보기. 코드 이름은 calendar)
+    profile/            마이페이지·프로필 수정(닉네임은 가입 정보와 표시 이름을 함께 저장)·친밀도
 test/                   lib/와 같은 구조
 tool/                   주석 작업 검사 도구(앱에는 들어가지 않는다)
 config/                 실행 설정(dev.json은 gitignore 대상, dev.example.json이 예시)
@@ -171,17 +174,20 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 
 앱은 대화 턴을 서버 함수로만 보낸다(`reading_service.dart` → `startSession`·`chatTurn`·`endSession`). 대화·카드·추천 프롬프트는 서버에만 있다. 앱이 직접 부르는 AI는 없다(11단계).
 
-- 흐름: 홈·책 상세의 '개굴이랑 이야기하기' → "오늘은 어떤 이야기를 할까?" 시트 → 대기 화면에서 `startSession`(`mode` daily·completion, 첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼내고 없으면 "오늘 읽은 부분 어땠어?") → 말할 때마다 `chatTurn` → 화면을 떠나거나 이야기를 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다. daily 세션이면 하루 카드를 자동으로 만들고, 실패해도 세션 종료는 성공)
+- 흐름(12f): 홈·책 상세의 '개굴이랑 이야기하기' → "오늘은 어떤 이야기를 할까요?" 시트 → 책 화면(`StoryBookPage`: 큰 표지·칩·[이야기 시작하기]) → 처음 한 번만 개굴이 고르기(`pickToneIfFirst`, 전체 화면) → `startSession`(`mode` daily·completion, 첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼내고 없으면 "오늘 읽은 부분 어땠어?") → 말할 때마다 `chatTurn` → 화면을 떠나거나 이야기를 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다. daily 세션이면 하루 카드를 자동으로 만들고, 실패해도 세션 종료는 성공)
 - `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·다 읽기 전·후·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시. 직전 두 답의 구절 8자 이상 되풀이도 다시 요청) → 사용자 말·답·세션(홈 "이어서 이야기하기"용 `preview` 포함)을 한 배치로 저장
+- 시작 시트 칸(12f): 기본 두 칸 [새 이야기] [완독]. 이 책 지난 날 대화가 있으면 "어제 이야기 이어서", 오늘 대화가 있으면 "오늘 기록 이어서 하기"를 더한다(3~4칸). 다 읽은 책이면 [완독]이 없다. X 없음, 책은 상자 없이 칩 "읽는 중 · 이야기 N"
 - 시작 시트 선택별 서버 동작(`startSession`)
   - 새 이야기: 새 세션 + 여운 질문. 다 읽은 책을 daily로 열면 다 읽은 책에 맞는 첫 인사("다 읽은 책이지…")
   - 어제 이야기 이어서(`continueFrom`: 이 책의 지난 대화 중 오늘보다 앞 날짜의 가장 최근, 감상 있는 것): 오늘 날짜 새 세션(오늘 하루 카드)에 `carryOver`(이전 세션 id·날짜·요약·여운 질문·마지막 감상)를 담는다. 첫 인사는 "지난번에 "…"까지 이야기했지", 메모리북(지난 대화 메모) 앞에 이전 요약·여운 질문을 넣는다(원문은 넣지 않는다). 다른 책·마무리 대화·위기 세션은 이어 가지 않는다
   - 오늘 기록 이어서 하기(`todayResume`): 오늘 같은 책 daily 세션 중 가장 최근 것을 다시 연다(`status: active`, `resumedAt`). 다음 `endSession`이 하루 카드를 갱신한다. 오늘 대화가 없으면 새 세션
-  - 다 읽었어: 앱이 책을 다 읽음으로 바꾸고 완독 화면으로 간다(서버 호출 없음)
-- 대화 화면: `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
+  - 완독(옛 '다 읽었어'): 앱이 책을 다 읽음으로 바꾸고 완독 화면으로 간다(서버 호출 없음)
+  - 세션은 책 화면의 [이야기 시작하기]를 누를 때 만든다(책 화면에서 뒤로 가면 세션이 생기지 않는다)
+- 대화 화면(12f): 오른쪽 위 메뉴(⋮) 없음. 머리에 큰 표지·제목·저자와 칩 "N번째 이야기"(그 세션 날짜까지 센 이야기 수, 첫 번째 … 열 번째, 11부터 "11번째", 마무리 대화는 "다 읽은 이야기"), 그 아래 "이전 대화 처음부터 보기"(이 책의 지난 대화를 날짜별로 시트에, `carryOver` 없어도 된다). 키보드가 올라오면 머리는 접힌다(12c). 대화 위 띠 "○ 개굴이와 이야기 중 · 바꾸기 ›"로 성격을 바꾼다. `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
+- 성격 이름(12f): 개굴이(basic) · F 개굴이(soft, 옛 말랑개굴) · T 개굴이(fact, 옛 팩트개굴). 저장 값(`tone`)은 그대로이고 화면·서버 이름표(`prompts/chat.ts`)만 바꿨다
 - 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고 지운다. 앱은 읽기만 한다(규칙)
 - `chatTurn`은 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값)
-- 이야기 수(홈 칩 "읽는 중 · 이야기 N", 12f의 시작 시트·카드도 쓴다): 그 책 daily 세션의 서로 다른 `date` 수. 앱 `SessionRepository.storyCount`가 `bookId` 같음 하나로 읽고 거른다(새 인덱스 없음)
+- 이야기 수(홈 칩 "읽는 중 · 이야기 N", 12f의 시작 시트·카드도 쓴다): 그 책 daily 세션의 서로 다른 `date` 수. 앱 `SessionRepository.storyCount`(한 번 읽기, `upTo`로 그 날짜까지)·`watchStoryCount`(홈, 세션 구독이라 대화 직후 바로 바뀐다)가 `bookId` 같음 하나로 읽고 거른다(새 인덱스 없음)
 - 대화 길이 제한은 없다. 이야기 만들기 제안은 실제 감상 5개부터(`RECOMMENDED_TURNS`)
 - 답 종류(12d, `kind`): 설명(explain, 묻거나 "자세히"일 때. 보통 600~1,500자, 서버 상한 2,500자, 문단·"• " 목록 유지, 물음표 둘까지) · 감상(talk, 2~5문장·600자·질문 하나). 설명을 원했는데 300자 미만 감상 답이면 다시 요청(`wantsExplanation`), 다시 요청한 답은 감상 7문장·물음표 둘까지 받는다. 값은 `turn_rules.ts`의 `REPLY_LIMITS`
 - 지식 범위: [책 자료] + 모델 일반 지식(작가·시대·널리 알려진 해석). 책 문장 따옴표 인용 금지. `limited` 책은 첫 인사에서 자세히 모른다고 말한다
@@ -198,10 +204,13 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 
 서버 callable `recommend`(`functions/src/recommend/`)만 추천을 만든다. 앱은 `recommendation_api.dart`(`RecommendationApi`)로 부른다.
 
+- 앱 화면(12f): 홈 '도서 추천' 시트는 두 카드(흰 취향 저격, 연노랑 오늘의 메뉴 = AI 도서 레시피). 베스트셀러는 만들지 않는다. 취향 저격은 위 "○○님이 등록한 책을 기반으로 도서를 추천해 드려요" + 대표 추천 카드([책 등록하기] = 서재 등록 + 반응 saved), 아래 "○○님을 위한 도서 추천 리스트"·기준 책 줄·탭·3열 표지
+- 카카오에 보통 판본이 없고 특별판(리커버·큰글자·○○ 에디션)만 있는 책은 검증에서 빠진다(예: 꽃을 보듯 너를 본다, 물고기는 존재하지 않는다. 12f 보고서 3장)
+
 - 입력: `mode`(taste·recipe·signup), taste는 `baseBookId`(서재 책 문서 id) 또는 `base`(검색으로 고른 책의 제목·저자·ISBN)와 `tab`(sameAuthor·similar), recipe는 `chips`(recentBookIds·kinds·moods·reasons·length), signup은 `signup`(emotions·interests), 공통 `excludeKeys`("다른 책 추천받기" 때 이번 화면에서 본 책 키)
 - 가입 추천(signup): 가입 때 고른 요즘 감정·관심 분야로 성향 문장(`summary`)과 4권(`config.ts`의 `signupBooks`, 화면은 대표 1권 + 선반 3권). 흐름은 비슷한 장르와 같고(AI 5~8권 → 카카오 검증 → 거르기 → 모자라면 한 번 더) dossier 보완은 없다. 성향 문장이 "당신은 '…마음'을 가지고 있어요" 꼴이 아니면 규칙 문장(`ruleSummary`, 앱 `signup_taste.dart`와 같은 규칙)을 쓴다. 성별·연령대는 읽지 않는다
 - 같은 작가 탭: AI 없이 카카오 저자 검색(인물). 저자가 정확히 같은 책만, 판본·거를 책 제외, 최대 8권
-- 비슷한 장르 탭·레시피: AI 5~8권 제안(입력: 기준 책 제목·저자 + dossier `intro`·주제·분위기, 가입 취향 `taste.emotions`·`interests`, 칩, 제외 목록) → 카카오 제목 검색으로 병렬 검증(제목·저자 일치, ISBN-13, 판본은 제목 정확히 같은 것 → 표지 → 짧은 제목, 특별판·묶음·오디오북·전자책 제외. 못 찾으면 버린다) → 거르기(책장·"이 책 말고"·이번 화면에서 본 책·같은 작품 판본, 비슷한 장르 탭은 기준 책 작가도) → 3권 미만이면 앞 제안을 제외에 넣어 한 번 더 → dossier 벡터 검색 보완(기준 책·레시피 첫 최근 책의 dossier 임베딩, ready·high·medium, 유사도 임계값 이상, 최대 2권, 이유는 AI가 그 dossier 값으로 쓴다)
+- 비슷한 장르 탭·레시피: AI 5~8권 제안(입력: 기준 책 제목·저자 + dossier `intro`·주제·분위기, 가입 취향 `taste.emotions`·`interests`, 칩, 제외 목록) → 카카오 제목 검색으로 병렬 검증(제목·저자 일치, ISBN-13, 판본은 제목 정확히 같은 것 → 표지 → 짧은 제목, 특별판·묶음·오디오북·전자책·필사집·"+클래식"·"○○ 에디션"·다른 나라 말 판 제외(`edition.ts`). 못 찾으면 버린다) → 거르기(책장·"이 책 말고"·이번 화면에서 본 책·같은 작품 판본, 비슷한 장르 탭은 기준 책 작가도) → 3권 미만이면 앞 제안을 제외에 넣어 한 번 더 → dossier 벡터 검색 보완(기준 책·레시피 첫 최근 책의 dossier 임베딩, ready·high·medium, 유사도 임계값 이상, 최대 2권, 이유는 AI가 그 dossier 값으로 쓴다)
 - 이력 `users/{uid}/recommendations/{requestId}`: `mode`, `input`(기준 책 id·탭·칩), `base`(제목·저자), `results[{bookKey, title, author, reason, source(ai·knn·author), seenBefore}]`, `reactions`, `note`, `summary`(가입 추천), `status`, `createdAt`. 서버가 쓰고 카카오 응답은 저장하지 않는다. 최근 30일 이력에 있던 책은 `seenBefore`("전에 추천했던 책")
 - 중복 요청: `guardedCall`의 결과 보관(`requests`) 대신 이력 문서로 처리한다(같은 requestId면 AI 없이 이력의 ISBN으로 카카오 표시 값만 다시 찾는다. 결과에 카카오 값이 있어 `requests`에 저장하지 않으려고)
 - 반응: 앱이 이력의 `reactions.{bookKey}`(saved·alreadyRead·notThis)만 고친다(규칙). "이 책 말고"는 `users/{uid}/recommendationBlocks/{ISBN}`(제목·저자·만든 시각)에도 남겨 다음 추천에서 뺀다. 시트 버튼: 서재에 담기(등록) / 이미 읽었어요("다 읽은 책으로 등록할까?" → 등록 + 다 읽음) / 이 책 말고
@@ -243,7 +252,8 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 `lib/features/calendar/calendar_page.dart`. 12c에서 탭 이름을 "독서일지"로 바꿨다(코드 이름 `AppTab.calendar`는 그대로). 피그마에 없어 디자인 기초(`core/design`) 값으로 만들었다(디자인·에셋 교체 TODO).
 
 - 데이터: 그 달 하루 카드(`DailyEntryRepository.forMonth`: `status == ready` + `date` 범위. 복합 인덱스 `dailyEntries(status, date)`)와 서재 책(표지 `cover`, 완독일 `completedAt`을 한국 날짜로)
-- 월 보기(일요일 시작): 기록한 날 첫 표지와 "+N", 완독일 깃발, 오늘 표시, 이전·다음 달. 날짜를 누르면 그날 하루 카드를 좌우로 넘겨 본다(여러 장이면 페이지 점) → 카드를 누르면 나의 이야기(`DailyCardPage`)
+- 머리말 "독서 일지"(가운데 15 굵게, `CalendarHeading`, 12f)
+- 월 보기(일요일 시작): 기록한 날 첫 표지와 "+N", 완독일 깃발, 오늘 표시, 이전·다음 달. 날짜를 누르면 그날 하루 카드를 바로 보여 준다(12f): "○월 ○일의 이야기", 책 머리말(표지·"N번째 이야기"·제목·저자), 읽기 전용 카드. 여러 장이면 좌우로 넘기고 페이지 점. 카드를 누르면 고치는 나의 이야기(`DailyCardPage`)
 - 빈 상태: 로그인 전이거나 그 달 기록이 없으면 "아직 쌓인 기록이 없어" 안내. 알림은 없다
 
 ### 개인 기억(RAG)
@@ -274,6 +284,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - `SignupGate`: 필수 동의(지금 버전)·닉네임·`signupCompletedAt`이 모두 있어야 앱으로 간다. 약관 버전은 `signup_store.dart`의 `consentVersions`. 바꾸면 가입을 마친 사용자도 약관 화면만 다시 본다. 정책 문서 URL은 14단계(지금은 앱 안 임시 안내)
 - 성별·연령대는 통계·추천 참고용이다. 대화·카드·추천 AI 입력에 넣지 않는다(서버 테스트로 확인)
 - 규칙: `users/{uid}` 문서는 가입 정보 형식(동의 모양, 취향 개수, 성별·연령대 선택지)을 검사하고, 앱은 지우지 못한다
+- 내 정보 수정의 닉네임은 `users/{uid}.nickname`(`UserRepository.saveNickname`)과 Firebase 표시 이름을 함께 바꾼다(`saveProfileName`, 12f). 가입 정보를 먼저 쓴다
 - 회원탈퇴 `deleteAccount`(callable): 로그인 5분 이내(`auth_time`)가 아니면 `failed-precondition` → 앱이 로그인 방식별로 다시 확인(Google 재인증, 카카오는 같은 uid로 다시 로그인)하고 한 번 더 부른다 → `users/{uid}` 전체(`recursiveDelete`)·`rateLimits/{uid}`·`requests/{uid}_*` → 카카오 사용자면 어드민 키로 연결 끊기(실패해도 진행) → Auth 사용자 삭제. 공용 `bookDossiers`는 남긴다. 연구 보관 데이터(14)가 생기면 `functions/src/auth/account.ts`의 `purgeAccount`에서 함께 처리한다
 - 카카오 연결 해제 웹훅 `kakaoUnlinkWebhook`(HTTPS, `https://asia-northeast3-gaegulbook-app.cloudfunctions.net/kakaoUnlinkWebhook`): `Authorization: KakaoAK {어드민 키}`가 맞고 `app_id`가 1669547이면 `kakao:{user_id}` 계정을 같은 방법으로 지운다(연결 끊기는 부르지 않는다). 틀리면 401
 
