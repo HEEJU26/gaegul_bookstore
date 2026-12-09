@@ -177,11 +177,12 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:19 · 박건준
+  /// 수정: 2026-12-09 11:57 · 박건준
   /// 함수: build
   /// 목적: 제목·검색 버튼, 두 탭 전환(위에 붙음), 검색창, 지금 탭 내용을 바깥
   ///       스크롤(`CustomScrollView`) 하나에 그린다. 안쪽에 따로 스크롤되는
   ///       영역이 없고, 높이에 따라 트리 모양이 바뀌지 않는다.
+  ///       12f: 제목은 가운데 작은 글씨, 돋보기는 테두리 없이 그림자(캡처 14)
   /// 근거: 기획 — 12c 결정 "기록 보관소: 화면 전체가 한 번에 스크롤"
   @override Widget build(BuildContext context) {
     if (_auth.currentUser?.uid != widget.uid) {
@@ -193,12 +194,17 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         // 제목과 검색 버튼(스크롤하면 올라간다)
-        SliverPadding(padding: const EdgeInsets.fromLTRB(20, 22, 20, 8), sliver: SliverToBoxAdapter(child: Row(children: [
-          const Expanded(child: Text('기록 보관소', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink))),
-          IconButton(onPressed: () => setState(() => _searchOpen = !_searchOpen), tooltip: '기록 검색',
-            style: IconButton.styleFrom(backgroundColor: AppColors.surface, foregroundColor: AppColors.ink,
-              side: const BorderSide(color: AppColors.line), shape: const CircleBorder()),
-            icon: Icon(_searchOpen ? Icons.close : Icons.search, size: 20)),
+        SliverPadding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 8), sliver: SliverToBoxAdapter(child: Stack(
+          alignment: Alignment.center, children: [
+          Semantics(header: true, child: const Text('기록 보관소',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink))),
+          Align(alignment: Alignment.centerRight, child: DecoratedBox(
+            decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: AppShapes.softShadow),
+            child: IconButton(onPressed: () => setState(() => _searchOpen = !_searchOpen), tooltip: '기록 검색',
+              style: IconButton.styleFrom(backgroundColor: AppColors.surface, foregroundColor: AppColors.ink,
+                shape: const CircleBorder(), minimumSize: const Size(36, 36), fixedSize: const Size(36, 36),
+                padding: EdgeInsets.zero),
+              icon: Icon(_searchOpen ? Icons.close : Icons.search, size: 18)))),
         ]))),
         // 책장 / 이야기 탭 전환(위에 붙는다)
         SliverPersistentHeader(pinned: true, delegate: _PinnedBar(height: 46 * scale + 12, child: _tabBar())),

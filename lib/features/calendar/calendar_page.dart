@@ -2,17 +2,26 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/data/session_repository.dart';
 import '../../core/design/app_text.dart';
+import '../../core/design/story_card_style.dart';
 import '../../core/widgets/book_cover.dart';
 import '../library/shelf_repository.dart';
 import '../story/daily_card_page.dart';
 import '../story/daily_entry_repository.dart';
+import '../story/story_book_header.dart';
+import '../story/story_card.dart';
+import '../story/story_details.dart';
+import '../story/story_highlight.dart';
 
 /// 작성: 2026-12-01 14:35 · 박건준
+/// 수정: 2026-12-09 11:54 · 박건준
 /// 클래스: CalendarEntry
-/// 목적: 달력에 놓을 하루 카드 하나(id, 책 제목·표지, 오늘의 한 줄).
+/// 목적: 달력에 놓을 하루 카드 하나(id, 책 id·제목·저자·표지, 날짜, 오늘의
+///       한 줄, 본문, 카드 문서 값).
 class CalendarEntry {
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-09 11:54 · 박건준
   /// 함수: CalendarEntry
   /// 목적: 값을 만든다.
   /// 인자: id — 하루 카드 id
@@ -20,8 +29,14 @@ class CalendarEntry {
   ///       cover — 표지 주소(없으면 빈 글)
   ///       oneLine — 오늘의 한 줄
   ///       body — 본문
-  const CalendarEntry({required this.id, required this.bookTitle, this.cover = '', this.oneLine = '', this.body = ''});
-  final String id, bookTitle, cover, oneLine, body;
+  ///       bookId — 서재 책 문서 id(몇 번째 이야기를 셀 때)
+  ///       author — 저자
+  ///       date — 날짜(YYYY-MM-DD)
+  ///       data — 하루 카드 문서(형광펜·꾸미기·한마디·개굴이 그림)
+  const CalendarEntry({required this.id, required this.bookTitle, this.cover = '', this.oneLine = '',
+    this.body = '', this.bookId = '', this.author = '', this.date = '', this.data = const {}});
+  final String id, bookTitle, cover, oneLine, body, bookId, author, date;
+  final Map<String, dynamic> data;
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준
@@ -39,6 +54,7 @@ class CalendarDay {
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준
+/// 수정: 2026-12-09 11:54 · 박건준
 /// 함수: calendarMonth
 /// 목적: 한 달의 하루 카드와 서재 책으로 날짜별 칸 값을 만든다.
 ///       - 하루 카드는 `date`(한국 날짜)로 묶고, 표지는 서재 책의 `cover`를 쓴다
@@ -59,7 +75,9 @@ Map<String, CalendarDay> calendarMonth(DateTime month, Map<String, Map<String, d
     final book = books[text(e.value['bookId'])] ?? const {};
     rows.putIfAbsent(date, () => []).add(CalendarEntry(id: e.key,
         bookTitle: text(e.value['bookTitle']).isNotEmpty ? text(e.value['bookTitle']) : text(book['title']),
-        cover: text(book['cover']), oneLine: text(e.value['oneLine']), body: text(e.value['body'])));
+        cover: text(book['cover']), oneLine: text(e.value['oneLine']), body: text(e.value['body']),
+        bookId: text(e.value['bookId']), date: date, data: e.value,
+        author: text(e.value['author']).isNotEmpty ? text(e.value['author']) : text(book['author'])));
   }
   final done = <String, List<String>>{};
   for (final b in books.values) {
@@ -74,7 +92,7 @@ Map<String, CalendarDay> calendarMonth(DateTime month, Map<String, Map<String, d
 }
 
 /// 작성: 2026-11-29 15:05 · 박건준
-/// 수정: 2026-12-01 14:35 · 박건준
+/// 수정: 2026-12-09 11:54 · 박건준
 /// 클래스: CalendarPage
 /// 목적: 달력 탭. 월 보기에 기록한 날의 책 표지(여러 권이면 "+N")와 완독일을
 ///       표시하고, 날짜를 누르면 그날 하루 카드를 넘겨 보는 화면으로 간다.
@@ -84,18 +102,21 @@ Map<String, CalendarDay> calendarMonth(DateTime month, Map<String, Map<String, d
 /// 근거: 기획 — 최종기획서 4-4 "달력 탭", 10단계 결정 "달력 탭(피그마 없음)"
 class CalendarPage extends StatefulWidget {
   /// 작성: 2026-11-29 15:05 · 박건준
-  /// 수정: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-09 11:54 · 박건준
   /// 함수: CalendarPage
   /// 목적: 달력 탭 화면을 만든다.
   /// 인자: uid — 로그인 사용자 id. null이면 빈 상태만
   ///       entries — 하루 카드 저장소(테스트에서 바꿔 넣을 때만)
   ///       shelf — 서재 저장소(테스트에서 바꿔 넣을 때만)
   ///       today — 오늘(테스트에서 정할 때만)
-  const CalendarPage({super.key, this.uid, this.entries, this.shelf, this.today});
+  ///       storyCount — 책 id·날짜로 그날까지의 이야기 수를 센다(테스트에서
+  ///       바꿔 넣을 때만. 기본은 `SessionRepository.storyCount`)
+  const CalendarPage({super.key, this.uid, this.entries, this.shelf, this.today, this.storyCount});
   final String? uid;
   final DailyEntryRepository? entries;
   final ShelfRepository? shelf;
   final DateTime? today;
+  final Future<int> Function(String bookId, String date)? storyCount;
 
   /// 작성: 2026-12-01 14:35 · 박건준
   /// 함수: createState
@@ -149,6 +170,7 @@ class _CalendarPageState extends State<CalendarPage> {
   });
 
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-09 11:54 · 박건준
   /// 함수: _open
   /// 목적: 기록이 있는 날을 누르면 그날 화면(`CalendarDayPage`)을 연다.
   /// 인자: date — 날짜(YYYY-MM-DD)
@@ -157,7 +179,8 @@ class _CalendarPageState extends State<CalendarPage> {
     final uid = widget.uid;
     if (uid == null) return;
     // → 로직 이동: CalendarDayPage()
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CalendarDayPage(uid: uid, date: date, day: day)));
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CalendarDayPage(uid: uid, date: date, day: day,
+        storyCount: widget.storyCount)));
   }
 
   /// 작성: 2026-11-29 15:05 · 박건준
@@ -184,17 +207,17 @@ class _CalendarPageState extends State<CalendarPage> {
   );
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-02 01:14 · 박건준
+  /// 수정: 2026-12-09 11:54 · 박건준
   /// 함수: _body
   /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
+  ///       제목 "독서 일지"는 가운데 작은 글씨다(캡처 13).
   /// 인자: days — 날짜별 칸 값
   ///       error — 읽기 오류 문구. 없으면 null
   Widget _body(Map<String, CalendarDay> days, {String? error}) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
     children: [
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text('독서일지', style: AppText.title.copyWith(color: AppColors.ink))),
-      const SizedBox(height: 10),
+      const CalendarHeading(),
+      const SizedBox(height: 14),
       // 달 이동
       Row(children: [
         IconButton(key: const ValueKey('calendar-prev'), tooltip: '이전 달', onPressed: () => _move(-1),
@@ -222,6 +245,24 @@ class _CalendarPageState extends State<CalendarPage> {
       ],
     ],
   );
+}
+
+/// 작성: 2026-12-09 11:54 · 박건준
+/// 클래스: CalendarHeading
+/// 목적: 독서일지 탭과 날짜 화면의 머리말 "독서 일지"(가운데, 15 굵게).
+/// 근거: 기획 — 피그마 수정안 캡처 13 "상단 '독서 일지' 글씨 위치와 디자인"
+class CalendarHeading extends StatelessWidget {
+  /// 작성: 2026-12-09 11:54 · 박건준
+  /// 함수: CalendarHeading
+  /// 목적: 머리말을 만든다.
+  const CalendarHeading({super.key});
+
+  /// 작성: 2026-12-09 11:54 · 박건준
+  /// 함수: build
+  /// 목적: 가운데 제목 글을 그린다.
+  @override
+  Widget build(BuildContext context) => Center(child: Semantics(header: true, child: Text('독서 일지',
+      style: AppText.subtitle.copyWith(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600))));
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준
@@ -312,20 +353,29 @@ class CalendarMonthView extends StatelessWidget {
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준
+/// 수정: 2026-12-09 11:54 · 박건준
 /// 클래스: CalendarDayPage
-/// 목적: 달력에서 고른 날. 그날 다 읽은 책이 있으면 먼저 알리고, 그날 하루
-///       카드를 좌우로 넘겨 본다(여러 장이면 페이지 점). 카드를 누르면 나의
-///       이야기 화면(`DailyCardPage`)으로 간다.
+/// 목적: 달력에서 고른 날. 머리말 "독서 일지" 아래 "○월 ○일의 이야기"를 두고,
+///       그날 다 읽은 책이 있으면 알린 뒤 그날 하루 카드를 바로 보여 준다(12f,
+///       "눌러서 나의 이야기 보기" 단계 없음).
+///       - 카드마다 책 머리말(표지·"N번째 이야기"·제목·저자)과 카드
+///       - 여러 장이면 좌우로 넘기고 페이지 점을 둔다
+///       - 카드를 누르면 고치거나 저장하는 나의 이야기 화면(`DailyCardPage`)
+/// 근거: 기획 — 피그마 수정안 캡처 13 "처음부터 이야기카드를 보여주기"
 class CalendarDayPage extends StatefulWidget {
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-09 11:54 · 박건준
   /// 함수: CalendarDayPage
   /// 목적: 그날 화면을 만든다.
   /// 인자: uid — 사용자 id
   ///       date — 날짜(YYYY-MM-DD)
   ///       day — 그날 칸 값
-  const CalendarDayPage({super.key, required this.uid, required this.date, required this.day});
+  ///       storyCount — 책 id·날짜로 그날까지의 이야기 수를 센다(테스트에서
+  ///       바꿔 넣을 때만)
+  const CalendarDayPage({super.key, required this.uid, required this.date, required this.day, this.storyCount});
   final String uid, date;
   final CalendarDay day;
+  final Future<int> Function(String bookId, String date)? storyCount;
 
   /// 작성: 2026-12-01 14:35 · 박건준
   /// 함수: createState
@@ -335,32 +385,58 @@ class CalendarDayPage extends StatefulWidget {
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준
+/// 수정: 2026-12-09 11:54 · 박건준
 /// 클래스: _CalendarDayPageState
-/// 목적: 보고 있는 카드 순번을 관리한다.
+/// 목적: 보고 있는 카드 순번과 카드별 "N번째 이야기" 읽기를 관리한다.
 class _CalendarDayPageState extends State<CalendarDayPage> {
   /// 보고 있는 카드 순번(0부터)
   int _page = 0;
 
+  /// 하루 카드 id → 그날까지의 이야기 수(한 번만 읽는다)
+  final _orders = <String, Future<int>>{};
+
   /// 작성: 2026-12-01 14:35 · 박건준
   /// 함수: _title
-  /// 목적: 화면 제목("12월 1일의 이야기")을 만든다.
+  /// 목적: 날짜 제목("12월 1일의 이야기")을 만든다.
   String get _title {
     final p = widget.date.split('-');
     return p.length == 3 ? '${int.tryParse(p[1]) ?? p[1]}월 ${int.tryParse(p[2]) ?? p[2]}일의 이야기' : '이날의 이야기';
   }
 
+  /// 작성: 2026-12-09 11:54 · 박건준
+  /// 함수: _order
+  /// 목적: 카드의 "N번째"를 셀 그 책 그날까지의 이야기 수를 읽는다. 실패하면
+  ///       0(칩을 그리지 않는다)
+  /// 인자: entry — 하루 카드
+  Future<int> _order(CalendarEntry entry) => _orders[entry.id] ??= () async {
+    if (entry.bookId.isEmpty) return 0;
+    try {
+      final count = widget.storyCount;
+      // → 로직 이동: SessionRepository.storyCount()
+      return count != null
+          ? await count(entry.bookId, entry.date)
+          : await SessionRepository().storyCount(widget.uid, entry.bookId, upTo: entry.date);
+    } catch (_) {
+      return 0;
+    }
+  }();
+
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-09 11:54 · 박건준
   /// 함수: build
-  /// 목적: 완독 알림, 하루 카드 넘겨 보기, 페이지 점을 그린다.
+  /// 목적: 머리말, 날짜 제목, 완독 알림, 하루 카드 넘겨 보기, 페이지 점을
+  ///       그린다.
   @override
   Widget build(BuildContext context) {
     final entries = widget.day.entries;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
-          title: Text(_title, style: AppText.subtitle.copyWith(color: AppColors.ink))),
-      body: SafeArea(child: Column(children: [
-        for (final title in widget.day.completed) Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+          centerTitle: true, title: const CalendarHeading()),
+      body: SafeArea(top: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+            child: Text(_title, style: AppText.body.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600))),
+        for (final title in widget.day.completed) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Row(children: [
             const Icon(Icons.flag, size: 16, color: AppColors.sage),
             const SizedBox(width: 6),
@@ -373,10 +449,9 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
             key: const ValueKey('calendar-day-pages'),
             itemCount: entries.length,
             onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (context, i) => Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                child: _card(entries[i])),
+            itemBuilder: (context, i) => _card(entries[i]),
           )),
-          if (entries.length > 1) Padding(padding: const EdgeInsets.only(bottom: 18), child: Row(
+          if (entries.length > 1) Padding(padding: const EdgeInsets.only(top: 6, bottom: 14), child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [for (var i = 0; i < entries.length; i++) Container(
               key: ValueKey('calendar-dot-$i'), width: 7, height: 7, margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -388,35 +463,35 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
   }
 
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-09 11:54 · 박건준
   /// 함수: _card
-  /// 목적: 하루 카드 한 장의 미리보기(표지·책 제목·오늘의 한 줄·본문 앞부분).
-  ///       누르면 나의 이야기 화면을 연다.
+  /// 목적: 하루 카드 한 장: 책 머리말(칩 "N번째 이야기")과 읽기 전용 카드.
+  ///       카드를 누르면 나의 이야기 화면을 연다.
   /// 인자: entry — 하루 카드
-  Widget _card(CalendarEntry entry) => InkWell(
-    key: ValueKey('calendar-card-${entry.id}'),
-    borderRadius: AppShapes.radiusLarge,
-    // → 로직 이동: DailyCardPage()
-    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-        DailyCardPage(uid: widget.uid, entryId: entry.id, coverUrl: entry.cover))),
-    child: Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: AppShapes.radiusLarge,
-          border: Border.all(color: AppColors.line)),
-      child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          BookCover(title: entry.bookTitle, url: entry.cover, width: 44),
-          const SizedBox(width: 12),
-          Expanded(child: Text(entry.bookTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: AppText.subtitle.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700))),
-        ]),
-        const SizedBox(height: 16),
-        Text(entry.oneLine, style: AppText.subtitle.copyWith(color: AppColors.primary, height: 1.5)),
-        const SizedBox(height: 10),
-        Text(entry.body, maxLines: 8, overflow: TextOverflow.ellipsis,
-            style: AppText.body.copyWith(color: AppColors.ink, height: 1.6)),
-        const SizedBox(height: 14),
-        Text('눌러서 나의 이야기 보기 ›', style: AppText.small.copyWith(color: AppColors.muted)),
-      ])),
-    ),
-  );
+  Widget _card(CalendarEntry entry) {
+    final data = entry.data;
+    final comment = data['comment'] is String ? (data['comment'] as String).trim() : '';
+    final frog = data['frogIndex'] is int ? data['frogIndex'] as int : legacyStoryFrogIndex(entry.id);
+    final details = StoryDetails(summary: entry.oneLine,
+        comment: comment.isEmpty ? legacyStoryComment(entry.id) : comment,
+        frogIndex: frog.clamp(0, storyFrogAssets.length - 1));
+    return SingleChildScrollView(
+      key: ValueKey('calendar-card-${entry.id}'),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FutureBuilder<int>(future: _order(entry), builder: (context, order) => StoryBookHeader(
+          title: entry.bookTitle, author: entry.author, coverUrl: entry.cover, coverWidth: 62, chipOnTop: true,
+          chip: (order.data ?? 0) < 1 ? '' : '${storyOrdinal(order.data!)} 이야기')),
+        const SizedBox(height: 18),
+        GestureDetector(
+          // → 로직 이동: DailyCardPage()
+          onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
+              DailyCardPage(uid: widget.uid, entryId: entry.id, coverUrl: entry.cover))),
+          child: StoryCard(bookTitle: entry.bookTitle, author: entry.author, body: entry.body,
+              storyId: entry.id, coverUrl: entry.cover, details: details, showBook: false,
+              style: StoryCardStyle.read(data['style']), highlights: StoryHighlight.read(data['highlights'], entry.body)),
+        ),
+      ]),
+    );
+  }
 }

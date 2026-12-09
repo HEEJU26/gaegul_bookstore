@@ -12,7 +12,7 @@ import 'package:gaegulbook/features/calendar/calendar_page.dart';
 import 'package:gaegulbook/main.dart';
 
 /// 작성: 2026-11-27 15:16 · 박건준
-/// 수정: 2026-12-08 23:50 · 박건준
+/// 수정: 2026-12-09 11:56 · 박건준
 /// 함수: main
 /// 목적: 앱 첫 화면 흐름을 확인한다(하단 탭 4개와 이동, 달력 빈 화면,
 ///       로그인 화면, 시작 화면, 글꼴 라이선스).
@@ -64,7 +64,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: CalendarPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('독서일지'), findsOneWidget);
+    expect(find.text('독서 일지'), findsOneWidget);
     expect(find.text('아직 쌓인 기록이 없어'), findsOneWidget);
     expect(find.text('오늘 읽은 책을 개굴이와 이야기하면 여기에 기록이 쌓여.'), findsOneWidget);
     expect(tester.takeException(), isNull);
