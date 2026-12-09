@@ -202,12 +202,15 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-09 12:00 · 박건준
   /// 함수: build
   /// 목적: 단계에 맞는 화면을 그린다.
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
+      centerTitle: true, title: const Text('오늘의 메뉴',
+        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black)),
       leading: IconButton(tooltip: '뒤로', icon: const Icon(Icons.chevron_left),
         onPressed: _phase == _RecipePhase.cooking ? null : () => Navigator.maybePop(context))),
     body: SafeArea(child: switch (_phase) {
@@ -218,15 +221,16 @@ class _RecipePageState extends State<RecipePage> {
   );
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-09 12:00 · 박건준
   /// 함수: _pick
   /// 목적: 칩 고르기 화면(제목·셰프 개굴이, 칩 묶음, "다음" 버튼).
   Widget _pick() => Column(children: [
     Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 20), children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('AI 도서 레시피 🍳', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: AppColors.inkDeep)),
+          Text('AI 도서 레시피 🍳', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.black)),
           SizedBox(height: 6),
-          Text('재료를 골라 주면 개굴이가\n딱 맞는 책을 요리해 줄게!', style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.muted)),
+          Text('재료를 골라 주면 개굴이가\n딱 맞는 책을 요리해 줄게!', style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.grayLight)),
         ])),
         // TODO(박건준, 2026-12-01): 에셋 교체(피그마 셰프 개굴이 그림, 지금은 결과 화면 셰프 그림)
         Image.asset('assets/images/recipe_result_chef.png', width: 86, height: 86, fit: BoxFit.contain,
@@ -246,7 +250,8 @@ class _RecipePageState extends State<RecipePage> {
       _section('읽고 싶은 이유', '1~2개', [for (final r in recipeReasons) (r, r)], _reasons, 2),
       _label('분량', ''),
       Wrap(spacing: 8, runSpacing: 8, children: [for (final l in recipeLengths) ChoiceChip(label: Text(l),
-        selected: _length == l, onSelected: (_) => setState(() => _length = l), selectedColor: AppColors.sageLight)]),
+        selected: _length == l, onSelected: (_) => setState(() => _length = l),
+        selectedColor: AppColors.selectedFill, side: _chipSide(_length == l), showCheckmark: false)]),
     ])),
     Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: SizedBox(width: double.infinity,
       height: AppShapes.buttonHeight, child: FilledButton(key: const ValueKey('recipe-next'),
@@ -254,6 +259,7 @@ class _RecipePageState extends State<RecipePage> {
   ]);
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-09 12:00 · 박건준
   /// 함수: _label
   /// 목적: 칩 묶음 제목과 안내를 그린다.
   /// 인자: title — 제목
@@ -261,10 +267,18 @@ class _RecipePageState extends State<RecipePage> {
   Widget _label(String title, String hint) => Padding(padding: const EdgeInsets.only(top: 20, bottom: 8),
     child: Text.rich(TextSpan(children: [
       TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      if (hint.isNotEmpty) TextSpan(text: '  $hint', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-    ]), style: const TextStyle(fontSize: 14, color: AppColors.inkDeep)));
+      if (hint.isNotEmpty) TextSpan(text: '  $hint', style: const TextStyle(fontSize: 11, color: AppColors.grayLight)),
+    ]), style: const TextStyle(fontSize: 14, color: AppColors.black)));
+
+  /// 작성: 2026-12-09 12:00 · 박건준
+  /// 함수: _chipSide
+  /// 목적: 칩 테두리. 고른 칩은 주색 1px(공통 "선택된 칸"), 아니면 연한 회색.
+  /// 인자: selected — 고른 칩이면 true
+  BorderSide _chipSide(bool selected) =>
+    BorderSide(color: selected ? AppColors.primary : AppColors.buttonBorder);
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-09 12:00 · 박건준
   /// 함수: _section
   /// 목적: 칩 묶음 하나. 최대 개수를 넘으면 가장 먼저 고른 칩을 뺀다.
   /// 인자: title — 제목
@@ -277,7 +291,8 @@ class _RecipePageState extends State<RecipePage> {
       _label(title, hint),
       Wrap(spacing: 8, runSpacing: 8, children: [for (final (value, label) in options) FilterChip(
         key: ValueKey('recipe-chip-$label'), label: Text(label, overflow: TextOverflow.ellipsis),
-        selected: picked.contains(value), selectedColor: AppColors.sageLight, showCheckmark: false,
+        selected: picked.contains(value), selectedColor: AppColors.selectedFill, showCheckmark: false,
+        side: _chipSide(picked.contains(value)),
         onSelected: (on) => setState(() {
           if (!on) { picked.remove(value); return; }
           if (picked.length >= max) picked.remove(picked.first);
