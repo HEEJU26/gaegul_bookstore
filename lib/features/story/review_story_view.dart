@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'story_card.dart';
+import 'story_book_header.dart';
 import '../../core/design/story_card_style.dart';
 import 'story_details.dart';
 import 'story_highlight.dart';
@@ -12,21 +13,23 @@ import '../../core/design/app_shapes.dart';
 export 'story_card.dart' show storyLayoutScale;
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-09 11:49 · 박건준
 /// 클래스: ReviewStoryView
-/// 목적: 이야기 카드 보기 화면. 카드 미리보기, 형광펜·배경 도구, 섹션 표시
-///       켜고 끄기, 수정하기·책갈피로 저장 버튼, 저장 안내, 이미지 저장을
-///       그린다.
+/// 목적: 이야기 카드 보기 화면(피그마 이야기 8). 위에서부터 책 머리말(표지·
+///       "N번째 이야기"·제목·저자), 카드, 형광펜·배경 도구, 섹션 켜고 끄기
+///       스위치 두 줄, [이야기 수정하기] [이야기 저장하기], 저장 안내, 이미지
+///       저장을 그린다.
 class ReviewStoryView extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: ReviewStoryView
   /// 목적: 카드 보기 화면을 만든다.
   /// 인자: `bookTitle`, `author`, `coverUrl` — 책 정보
   ///       body — 이야기 본문
-  ///       completed — 책갈피로 저장을 마쳤으면 true
+  ///       completed — 이야기 저장하기를 마쳤으면 true
   ///       blocked — 요청 처리 중이면 true
   ///       onEdit — 수정하기를 누르면 부른다
-  ///       onSave — 책갈피로 저장을 누르면 부른다
+  ///       onSave — 이야기 저장하기를 누르면 부른다
   ///       onRecords — 저장 안내의 "보러 가기"를 누르면 부른다
   ///       highlights — 형광펜
   ///       onHighlightsChanged — 형광펜이 바뀌면 부른다
@@ -36,6 +39,7 @@ class ReviewStoryView extends StatefulWidget {
   ///       hasUnsavedHighlights — 저장하지 않은 수정이 있으면 true
   ///       saveSequence — 저장 성공 번호. 늘면 저장 안내를 띄운다
   ///       `storyId`, `storyDetails`, `messages` — 카드 정보
+  ///       storyLabel — 책 머리말 칩("두 번째 이야기"). 비면 칩 없음
   const ReviewStoryView({super.key, required this.bookTitle, required this.author,
     required this.body, required this.completed,
     required this.blocked, this.coverUrl = '', required this.onEdit,
@@ -43,8 +47,8 @@ class ReviewStoryView extends StatefulWidget {
     required this.onHighlightsChanged, this.style = const StoryCardStyle(),
     this.onStyleChanged, this.onExportingChanged, this.hasUnsavedHighlights = false,
     this.saveSequence = 0,
-    this.storyId = '', this.storyDetails, this.messages = const []});
-  final String bookTitle, author, body, coverUrl, storyId;
+    this.storyId = '', this.storyDetails, this.messages = const [], this.storyLabel = ''});
+  final String bookTitle, author, body, coverUrl, storyId, storyLabel;
   final StoryDetails? storyDetails;
   final List<Map> messages;
   final StoryCardStyle style;
@@ -298,15 +302,16 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: _card
-  /// 목적: 이 화면의 값으로 이야기 카드를 만든다.
+  /// 목적: 이 화면의 값으로 이야기 카드를 만든다. 화면에서는 책 정보를 카드
+  ///       위 머리말로 따로 그리고, 이미지로 저장할 때는 카드 안에 넣는다.
   /// 인자: interactive — 형광펜 편집 본문을 쓰면 true(이미지 저장은 false)
   StoryCard _card({bool interactive = true}) => StoryCard(
     bookTitle: widget.bookTitle, author: widget.author,
     body: widget.body, storyId: widget.storyId, coverUrl: widget.coverUrl,
     details: widget.storyDetails, messages: widget.messages, style: widget.style,
-    highlights: widget.highlights, bodyWidget: interactive ? _body() : null);
+    highlights: widget.highlights, bodyWidget: interactive ? _body() : null, showBook: !interactive);
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-02 00:03 · 박건준
@@ -391,25 +396,30 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: _toggle
-  /// 목적: 카드 섹션 켜고 끄기 칩을 그린다.
+  /// 목적: 카드 섹션 켜고 끄기 한 줄(왼쪽 이름, 오른쪽 작은 스위치)을 그린다.
+  ///       줄 전체를 눌러도 바뀐다.
   /// 인자: scale — 카드 배율
-  ///       label — 칩 이름
+  ///       label — 줄 이름
   ///       selected — 켜져 있으면 true
   ///       action — 누르면 할 일
-  ///       keyName — 테스트용 열쇠 이름
-  Widget _toggle(double scale, String label, bool selected, VoidCallback action, String keyName) =>
-    FilterChip(key: ValueKey(keyName), selected: selected, showCheckmark: false,
-      avatar: selected ? Icon(Icons.check, size: 14 * scale, color: const Color(0xFF667849)) : null,
-      onSelected: _blocked || widget.onStyleChanged == null ? null : (_) => action(),
-      label: Text(label, style: TextStyle(fontSize: 11 * scale, color: AppColors.inkGreen)),
-      selectedColor: const Color(0xFFE0E8CA), backgroundColor: Colors.transparent,
-      checkmarkColor: const Color(0xFF667849), visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  ///       keyName — 테스트용 열쇠 이름(스위치에 단다)
+  /// 근거: 기획 — 피그마 수정안 5장 "이야기 8"(토글 2개)
+  Widget _toggle(double scale, String label, bool selected, VoidCallback action, String keyName) {
+    final enabled = !_blocked && widget.onStyleChanged != null;
+    return InkWell(onTap: enabled ? action : null, child: Padding(
       padding: EdgeInsets.symmetric(horizontal: 6 * scale),
-      side: BorderSide(color: selected ? const Color(0xFF96A771) : const Color(0xFFD9D6CA)),
-      shape: const StadiumBorder());
+      child: Row(children: [
+        Expanded(child: Text(label, style: TextStyle(fontSize: 12 * scale, color: AppColors.black))),
+        Transform.scale(scale: .72, child: Switch(key: ValueKey(keyName), value: selected,
+          onChanged: enabled ? (_) => action() : null,
+          activeThumbColor: Colors.white, activeTrackColor: AppColors.black,
+          inactiveThumbColor: Colors.white, inactiveTrackColor: const Color(0xFFD9D6CA),
+          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap)),
+      ])));
+  }
 
   /// 작성: 기존 개발팀
   /// 함수: _saveToast
@@ -424,15 +434,16 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         style: TextStyle(fontSize: 11 * scale, height: 1.4, color: Colors.white, fontWeight: FontWeight.w600))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: _footer
-  /// 목적: 수정하기·책갈피로 저장 버튼, 저장 안내, 보관소 바로 가기, 이미지
-  ///       저장 버튼을 그린다. 글자가 크면 안내를 버튼 위 줄에 따로 둔다.
+  /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼, 저장 안내, 보관소 바로
+  ///       가기, 이미지 저장 버튼을 그린다. 글자가 크면 안내를 버튼 위 줄에
+  ///       따로 둔다.
   /// 인자: scale — 카드 배율
   Widget _footer(double scale) {
     final buttons = StoryActionPair(key: const ValueKey('story-action-buttons'), scale: scale,
-      leftLabel: '✏️ 이야기 수정하기',
-      rightLabel: _saved ? '✓ 책갈피로 저장됨' : '📌 책갈피로 저장',
+      leftLabel: '이야기 수정하기',
+      rightLabel: _saved ? '✓ 이야기 저장됨' : '이야기 저장하기',
       left: _blocked ? null : widget.onEdit,
       right: _blocked || _saved ? null : widget.onSave);
     final largeText = MediaQuery.textScalerOf(context).scale(11) > 14;
@@ -465,10 +476,10 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: build
-  /// 목적: 카드, 도구 띠, 섹션 칩, 도구 안내, 아래 버튼을 가운데(최대 너비
-  ///       450)에 세로로 그린다.
+  /// 목적: 책 머리말, 카드, 도구 띠, 섹션 스위치, 도구 안내, 아래 버튼을
+  ///       가운데(최대 너비 450)에 세로로 그린다.
   @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
     child: LayoutBuilder(builder: (context, bounds) {
       final width = math.min(bounds.maxWidth, storyPageMaxWidth);
@@ -479,12 +490,16 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
           padding: EdgeInsets.fromLTRB(12 * scale, 6 * scale, 12 * scale, 20 * scale),
           child: Column(mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: EdgeInsets.fromLTRB(14 * scale, 8 * scale, 14 * scale, 6 * scale),
+              child: StoryBookHeader(title: widget.bookTitle, author: widget.author, coverUrl: widget.coverUrl,
+                chip: widget.storyLabel, chipOnTop: true, coverWidth: 62 * scale)),
             Center(child: SizedBox(width: storyCardDesignWidth * scale, child: _card())),
             _toolbar(scale), SizedBox(height: 10 * scale),
             // 섹션 켜고 끄기: 달라진 생각(대화에서 확인됐을 때만), 개굴이 한마디
-            Wrap(key: const ValueKey('story-option-toggles'),
-              alignment: WrapAlignment.center, spacing: 6 * scale, runSpacing: 6 * scale, children: [
-              _toggle(scale, '달라진 생각', widget.style.showChangedThought && hasThought, () {
+            Padding(key: const ValueKey('story-option-toggles'),
+              padding: EdgeInsets.symmetric(horizontal: 14 * scale),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _toggle(scale, '대화하면서 달라진 생각', widget.style.showChangedThought && hasThought, () {
                 if (!hasThought) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
                     Text('대화에서 확인된 생각의 변화가 아직 없어. 수정하기에서 내 생각을 더할 수 있어.')));
@@ -492,10 +507,10 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
                 }
                 widget.onStyleChanged!(widget.style.copyWith(showChangedThought: !widget.style.showChangedThought));
               }, 'toggle-changed-thought'),
-              _toggle(scale, '개굴이 한마디', widget.style.showFrogComment, () =>
+              _toggle(scale, '개굴이의 한 마디 보기', widget.style.showFrogComment, () =>
                 widget.onStyleChanged!(widget.style.copyWith(showFrogComment: !widget.style.showFrogComment)),
                 'toggle-frog-comment'),
-            ]),
+            ])),
             if (_tool != -2) Padding(padding: EdgeInsets.only(top: 4 * scale),
               child: Text(_tool == -1 ? '지울 부분을 드래그해 줘. 다시 누르면 읽기 모드야.'
                 : '본문을 드래그해 줘. 같은 색을 다시 누르면 읽기 모드야.',
@@ -549,7 +564,7 @@ class ReviewStoryEditor extends StatelessWidget {
       onChanged: (_) => onChanged()));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: build
   /// 목적: 책 정보와 입력칸들, 취소·수정 완료 버튼을 그린다.
   @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
@@ -568,7 +583,7 @@ class ReviewStoryEditor extends StatelessWidget {
       StoryActionPair(leftLabel: '취소', rightLabel: '수정 완료',
         left: blocked ? null : onBack, right: blocked ? null : onDone),
       const SizedBox(height: 10),
-      const Text('수정 완료 후 카드에서 책갈피로 저장해 줘.', textAlign: TextAlign.center,
+      const Text('수정 완료 후 카드에서 이야기 저장하기를 눌러 줘.', textAlign: TextAlign.center,
         style: TextStyle(fontSize: 11, color: AppColors.mutedGreen)),
     ]));
 }

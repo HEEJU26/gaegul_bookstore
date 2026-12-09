@@ -448,7 +448,7 @@ class _BookCardPageState extends State<BookCardPage> {
           ]),
         body: SafeArea(top: building, child: building
           ? StoryDraftingScene(stage: StoryDraftStage.fromBuildStage(data?['buildStage']),
-              title: '다 읽은 이야기를\n쓰는 중이야')
+              title: '다 읽은 이야기를\n정리하는 중이야')
           : _notEnough ? _message(_error ?? '조금 더 이야기해 줘.', '더 이야기하기', () => Navigator.pop(context))
           : failed
             ? _message(_error ?? (data == null ? '아직 다 읽은 이야기가 없어.'

@@ -56,7 +56,7 @@ List<TextSpan> storyBodySpans(String body, List<StoryHighlight> marks) {
 ///       책 정보, 내 말, 본문(형광펜), 달라진 생각, 개굴이 한마디를 그린다.
 class StoryCard extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-27 21:34 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: StoryCard
   /// 목적: 카드를 만든다.
   /// 인자: bookTitle — 책 제목
@@ -70,13 +70,16 @@ class StoryCard extends StatelessWidget {
   ///       highlights — 형광펜
   ///       bodyWidget — 본문 대신 그릴 위젯(형광펜 편집용). 없으면 기본 본문
   ///       cardCaption — 책 정보 아래 작은 글
+  ///       showBook — 종이 위쪽에 책 정보를 그리면 true. 하루 카드 화면은 카드
+  ///       위에 책 머리말을 따로 두어 false(이미지 저장·기록 보관소는 true)
   const StoryCard({super.key, required this.bookTitle, required this.author,
     required this.body, required this.storyId,
     this.coverUrl = '', this.details, this.messages = const [],
     this.style = const StoryCardStyle(), this.highlights = const [], this.bodyWidget,
-    this.cardCaption = '나의 이야기 카드'});
+    this.cardCaption = '나의 이야기 카드', this.showBook = true});
   final String bookTitle, author, body, storyId, coverUrl;
   final String cardCaption;
+  final bool showBook;
   final StoryDetails? details;
   final Iterable<dynamic> messages;
   final StoryCardStyle style;
@@ -84,7 +87,7 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-09 11:49 · 박건준
   /// 함수: build
   /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
   @override Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
@@ -113,7 +116,7 @@ class StoryCard extends StatelessWidget {
                 border: Border.all(color: const Color(0xFF8D8A7E), width: .8 * scale)),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (showBook) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     BookCover(title: bookTitle, url: coverUrl, width: 36 * scale),
                     SizedBox(width: 10 * scale),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -125,7 +128,7 @@ class StoryCard extends StatelessWidget {
                         style: TextStyle(fontSize: 9 * scale, color: AppColors.mutedGreen, height: 1.4))),
                     ])),
                   ]),
-                  Divider(height: 20 * scale, color: const Color(0xFFE8E5DD)),
+                  if (showBook) Divider(height: 20 * scale, color: const Color(0xFFE8E5DD)),
                   // 내 말(사용자가 실제로 한 말의 요약)
                   if (summary.isNotEmpty) Container(
                     key: const ValueKey('story-my-words'),

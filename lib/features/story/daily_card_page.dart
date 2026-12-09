@@ -3,22 +3,26 @@ import 'package:flutter/material.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/story_card_style.dart';
+import '../../core/data/session_repository.dart';
 import '../../core/server/server_api.dart';
 import '../conversation/reading_service.dart';
 import 'daily_entry_repository.dart';
 import 'review_story_view.dart';
+import 'story_book_header.dart';
 import 'story_details.dart';
 import 'story_drafting_scene.dart';
 import 'story_highlight.dart';
 
 /// 작성: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-09 11:51 · 박건준
 /// 클래스: DailyCardPage
-/// 목적: 나의 이야기(하루 카드) 화면. 하루 카드 문서를 구독해 상태에 따라
-///       보여 준다.
-///       - 만드는 중: "이야기 쓰는 중" 단계 표시(`StoryDraftingScene`)
+/// 목적: 나의 이야기(하루 카드) 화면(피그마 이야기 8·9). 하루 카드 문서를
+///       구독해 상태에 따라 보여 준다.
+///       - 만드는 중: "정리하는 중이야" 화면(`StoryDraftingScene`)
 ///       - 실패: 이유와 "다시 만들기"
-///       - 다 만듦: 카드(`ReviewStoryView`: 형광펜 4색·이야기 수정하기·
-///         책갈피로 저장·이미지 저장), 같은 날 새 대화가 있으면 "반영할까요?"
+///       - 다 만듦: 책 머리말("N번째 이야기")과 카드(`ReviewStoryView`:
+///         형광펜·배경·스위치 두 개·이야기 수정하기·이야기 저장하기·이미지
+///         저장), 같은 날 새 대화가 있으면 "반영할까요?"
 ///       build가 true면 들어올 때 서버에 카드를 만들어 달라고 한다. 편집 필드
 ///       (형광펜·꾸미기·한 줄·본문)만 앱이 저장한다.
 /// 근거: 기획 — 09단계 결정 "화면", 피그마 07a(이야기 쓰는 중·나의 이야기)
@@ -31,11 +35,14 @@ class DailyCardPage extends StatefulWidget {
   ///       coverUrl — 책 표지 주소
   ///       build — 들어오면서 카드를 만들면 true
   ///       repository — 하루 카드 저장소(테스트에서 바꿔 넣을 때만 넘긴다)
+  ///       storyCount — 책 id·날짜로 "N번째 이야기"의 N을 센다(테스트에서
+  ///       바꿔 넣을 때만 넘긴다. 없으면 `SessionRepository.storyCount`)
   const DailyCardPage({super.key, required this.uid, required this.entryId, this.coverUrl = '', this.build = false,
-    this.repository});
+    this.repository, this.storyCount});
   final String uid, entryId, coverUrl;
   final bool build;
   final DailyEntryRepository? repository;
+  final Future<int> Function(String bookId, String date)? storyCount;
 
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: createState
@@ -73,6 +80,9 @@ class _DailyCardPageState extends State<DailyCardPage> {
 
   /// 저장을 마칠 때마다 늘리는 번호(저장 안내용)
   int _saveSequence = 0;
+
+  /// 이 카드 날짜까지 센 이야기 수 읽기. 카드를 처음 받을 때 한 번 읽는다
+  Future<int>? _storyOrder;
 
   /// 편집 칸
   final _oneLineInput = TextEditingController();
@@ -137,7 +147,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
 
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: _save
-  /// 목적: "책갈피로 저장": 형광펜·꾸미기·한 줄·본문을 저장한다.
+  /// 목적: "이야기 저장하기": 형광펜·꾸미기·한 줄·본문을 저장한다.
   Future<void> _save() async {
     if (_saving) return;
     setState(() { _saving = true; _error = null; });
@@ -166,7 +176,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 수정: 2026-12-02 00:03 · 박건준
   /// 함수: _finishEdit
-  /// 목적: 고친 한 줄·본문을 카드에 반영한다(저장은 "책갈피로 저장"). 본문이
+  /// 목적: 고친 한 줄·본문을 카드에 반영한다(저장은 "이야기 저장하기"). 본문이
   ///       바뀌면 형광펜을 지운다.
   /// 근거: 미확인 — 길이 기준(한 줄 120자, 본문 2,000자)은 규칙과 같게 잡았다
   void _finishEdit() {
@@ -219,11 +229,30 @@ class _DailyCardPageState extends State<DailyCardPage> {
     }
   }
 
+  /// 작성: 2026-12-09 11:51 · 박건준
+  /// 함수: _countStories
+  /// 목적: 이 카드의 책·날짜까지 센 이야기 수를 읽는다. 읽지 못하면 0(칩
+  ///       없음).
+  /// 인자: data — 하루 카드 문서
+  Future<int> _countStories(Map<String, dynamic> data) async {
+    final bookId = data['bookId'] is String ? data['bookId'] as String : '';
+    final date = data['date'] is String ? data['date'] as String : '';
+    if (bookId.isEmpty || date.isEmpty) return 0;
+    try {
+      // → 로직 이동: SessionRepository.storyCount()
+      return await (widget.storyCount?.call(bookId, date)
+          ?? SessionRepository().storyCount(widget.uid, bookId, upTo: date));
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-02 00:02 · 박건준
+  /// 수정: 2026-12-09 11:51 · 박건준
   /// 함수: build
-  /// 목적: 카드 문서 상태에 따라 쓰는 중·실패·카드를 그린다. 만드는 중으로
-  ///       멈춘 카드는 실패로 본다(전에 내용이 있었으면 그 내용).
+  /// 목적: 카드 문서 상태에 따라 정리 중·실패·카드를 그린다. 앱 바 제목은
+  ///       "이야기"다. 만드는 중으로 멈춘 카드는 실패로 본다(전에 내용이
+  ///       있었으면 그 내용).
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
     stream: _stream,
@@ -248,9 +277,10 @@ class _DailyCardPageState extends State<DailyCardPage> {
           if (leave == true && context.mounted) { setState(() => _dirty = false); Navigator.pop(context); }
         },
         child: Scaffold(backgroundColor: AppColors.background,
-          appBar: building ? null : AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
-            centerTitle: true, elevation: 0, foregroundColor: const Color(0xFF38382F),
-            title: Text('나의 이야기', style: TextStyle(fontSize: 15 * scale, color: const Color(0xFF87925F))),
+          appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
+            centerTitle: true, elevation: 0, scrolledUnderElevation: 0, foregroundColor: AppColors.black,
+            title: Text('이야기', style: TextStyle(fontSize: 15 * scale, fontWeight: FontWeight.w600,
+              color: AppColors.black)),
             actions: [
               if (data != null && !building) PopupMenuButton<String>(tooltip: '이야기 메뉴', enabled: !_saving && !_exporting,
                 onSelected: (v) => v == 'rebuild' ? _request() : _delete(),
@@ -259,7 +289,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
                   PopupMenuItem(value: 'delete', child: Text('이야기 지우기', style: TextStyle(color: AppColors.dangerText))),
                 ]),
             ]),
-          body: SafeArea(top: building, child: building
+          body: SafeArea(top: false, child: building
             ? StoryDraftingScene(stage: StoryDraftStage.fromBuildStage(data?['buildStage']))
             : failed ? _failed(data == null && snap.connectionState != ConnectionState.waiting, stale: stale)
             : _editing ? _editor() : _card(data)),
@@ -287,15 +317,17 @@ class _DailyCardPageState extends State<DailyCardPage> {
     ])));
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-09 11:51 · 박건준
   /// 함수: _card
   /// 목적: 다 만든 카드를 그린다. 같은 날 새 대화 내용이 보류돼 있으면 위에
-  ///       "반영할까요?"를 띄운다.
+  ///       "반영할까요?"를 띄운다. 머리말 칩은 "N번째 이야기"다.
   /// 인자: data — 하루 카드 문서
   Widget _card(Map<String, dynamic> data) {
     final comment = (data['comment'] as String? ?? '').trim();
     final frog = data['frogIndex'] is int ? data['frogIndex'] as int : legacyStoryFrogIndex(widget.entryId);
     final details = StoryDetails(summary: _oneLine, comment: comment.isEmpty ? legacyStoryComment(widget.entryId) : comment,
         frogIndex: frog.clamp(0, storyFrogAssets.length - 1));
+    final order = _storyOrder ??= _countStories(data);
     return Column(children: [
       if (data['pendingUpdate'] is Map) MaterialBanner(key: const ValueKey('daily-card-pending'),
         backgroundColor: const Color(0xFFF6F1DC),
@@ -304,14 +336,16 @@ class _DailyCardPageState extends State<DailyCardPage> {
         actions: [TextButton(onPressed: _requesting ? null : () => _request(apply: true), child: const Text('반영하기'))]),
       if (_error != null) Padding(padding: const EdgeInsets.all(8),
           child: Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12))),
-      Expanded(child: ReviewStoryView(bookTitle: data['bookTitle'] as String? ?? '나의 책',
+      Expanded(child: FutureBuilder<int>(future: order, builder: (context, stories) => ReviewStoryView(
+        storyLabel: (stories.data ?? 0) < 1 ? '' : '${storyOrdinal(stories.data!)} 이야기',
+        bookTitle: data['bookTitle'] as String? ?? '나의 책',
         author: data['author'] as String? ?? '', body: _body, coverUrl: widget.coverUrl,
         completed: true, blocked: _saving || _requesting, storyId: widget.entryId, storyDetails: details,
         highlights: _highlights, hasUnsavedHighlights: _dirty, saveSequence: _saveSequence,
         onHighlightsChanged: (marks) => setState(() { _highlights = marks; _dirty = true; }),
         style: _style, onStyleChanged: (style) => setState(() { _style = style; _dirty = true; }),
         onExportingChanged: (v) => setState(() => _exporting = v),
-        onEdit: _startEdit, onSave: _save, onRecords: _toRecords)),
+        onEdit: _startEdit, onSave: _save, onRecords: _toRecords))),
     ]);
   }
 

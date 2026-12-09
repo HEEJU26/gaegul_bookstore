@@ -50,23 +50,23 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-09 11:50 · 박건준
 /// 함수: main
-/// 목적: 이야기 쓰는 중 단계 표시, 하루 카드 편집 저장, 완독 화면 수치, 책 카드
-///       섹션 표시를 확인한다.
+/// 목적: 정리 중 화면, 하루 카드 편집 저장, 완독 화면 수치, 책 카드 섹션
+///       표시를 확인한다.
 void main() {
-  testWidgets('이야기 쓰는 중은 네 단계를 보여 주고 지금 단계까지 진행을 표시한다', (tester) async {
+  testWidgets('정리 중 화면은 두 줄 문구와 로딩 아이콘만 있고 단계는 화면 읽기로만 알린다', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StoryDraftingScene(stage: StoryDraftStage.checking))));
     await tester.pump(const Duration(milliseconds: 100));
-    for (final step in ['대화에서 네가 한 말 고르기', '글로 엮기', '네 말 그대로인지 확인하기', '저장하기']) {
-      expect(find.text(step), findsOneWidget);
-    }
-    expect(find.bySemanticsLabel('글로 엮기, 완료'), findsOneWidget);
-    expect(find.bySemanticsLabel('네 말 그대로인지 확인하기, 진행 중'), findsOneWidget);
-    expect(find.bySemanticsLabel('저장하기, 대기'), findsOneWidget);
+    expect(find.text('오늘 너와 나눈 이야기를\n정리하는 중이야'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(Image), findsNothing); // 개굴이 그림 없음
+    expect(find.text('글로 엮기'), findsNothing); // 단계 목록 없음
+    expect(find.bySemanticsLabel('네 말 그대로인지 확인하는 중'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('하루 카드에서 한 줄을 고치고 책갈피로 저장하면 편집 필드가 저장된다', (tester) async {
+  testWidgets('하루 카드에서 한 줄을 고치고 이야기 저장하기를 누르면 편집 필드가 저장된다', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -74,16 +74,21 @@ void main() {
     final repository = DailyEntryRepository(firestore: db, auth: _FakeAuth(_FakeUser('u1')));
     await repository.entry('u1', '20261102_b1').set({'status': 'ready', 'revision': 1, 'bookTitle': '채식주의자',
       'author': '한강', 'oneLine': '답답했지만 이해됐다', 'body': '영혜가 답답했다.\n그래도 이해됐다.', 'comment': '끝까지 함께했네',
-      'frogIndex': 2, 'highlights': [], 'style': {}});
-    await tester.pumpWidget(MaterialApp(home: DailyCardPage(uid: 'u1', entryId: '20261102_b1', repository: repository)));
+      'frogIndex': 2, 'highlights': [], 'style': {}, 'bookId': 'b1', 'date': '2026-11-02'});
+    final counted = <String>[];
+    await tester.pumpWidget(MaterialApp(home: DailyCardPage(uid: 'u1', entryId: '20261102_b1', repository: repository,
+      storyCount: (bookId, date) async { counted.add('$bookId/$date'); return 2; })));
     await tester.pumpAndSettle();
     expect(find.text('답답했지만 이해됐다'), findsWidgets);
-    await tester.tap(find.text('✏️ 이야기 수정하기'));
+    // 카드 위 책 머리말: 이 카드 날짜까지 센 "두 번째 이야기"
+    expect(find.text('두 번째 이야기'), findsOneWidget);
+    expect(counted, ['b1/2026-11-02']);
+    await tester.tap(find.text('이야기 수정하기'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('daily-card-oneline')), '고친 오늘의 한 줄');
     await tester.tap(find.text('고치기 완료'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('📌 책갈피로 저장'));
+    await tester.tap(find.text('이야기 저장하기'));
     await tester.pumpAndSettle();
     final saved = (await repository.entry('u1', '20261102_b1').get()).data()!;
     expect(saved['oneLine'], '고친 오늘의 한 줄');

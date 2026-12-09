@@ -49,15 +49,15 @@ void main() {
     await tester.pumpAndSettle();
     final frame = tester.getSize(find.byKey(const ValueKey('story-card-frame')));
     expect(frame.width, closeTo(260 * 350 / 360, 2));
-    await tester.ensureVisible(find.text('📌 책갈피로 저장'));
-    await tester.tap(find.text('📌 책갈피로 저장')); await tester.pump();
+    await tester.ensureVisible(find.text('이야기 저장하기'));
+    await tester.tap(find.text('이야기 저장하기')); await tester.pump();
     expect(requests, 1);
     expect(find.byKey(const ValueKey('story-saved-banner')), findsNothing);
     expect(find.byKey(const ValueKey('story-save-toast')), findsNothing);
 
     update(() { saved = true; sequence++; });
     await tester.pump(); await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('✓ 책갈피로 저장됨'), findsOneWidget);
+    expect(find.text('✓ 이야기 저장됨'), findsOneWidget);
     expect(find.byKey(const ValueKey('story-save-toast')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('story-saved-banner')));
     await tester.tap(find.byKey(const ValueKey('story-saved-banner'))); await tester.pump();
@@ -68,7 +68,7 @@ void main() {
 
     update(() => dirty = true); await tester.pump();
     expect(find.byKey(const ValueKey('story-saved-banner')), findsNothing);
-    expect(find.text('📌 책갈피로 저장'), findsOneWidget);
+    expect(find.text('이야기 저장하기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -104,8 +104,8 @@ void main() {
         storyDetails: details, completed: false, blocked: false,
         highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}))));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('📌 책갈피로 저장')); await tester.pumpAndSettle();
-    expect(find.text('📌 책갈피로 저장').hitTestable(), findsOneWidget);
+    await tester.ensureVisible(find.text('이야기 저장하기')); await tester.pumpAndSettle();
+    expect(find.text('이야기 저장하기').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -147,8 +147,8 @@ void main() {
     expect(actions.top - toggles.bottom, closeTo(44, 1));
     expect(actions.bottom, lessThan(700));
     expect(find.byKey(const ValueKey('story-changed-thought')), findsNothing);
-    final toggle = tester.widget<FilterChip>(find.byKey(const ValueKey('toggle-changed-thought')));
-    expect(toggle.selected, isFalse);
+    final toggle = tester.widget<Switch>(find.byKey(const ValueKey('toggle-changed-thought')));
+    expect(toggle.value, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

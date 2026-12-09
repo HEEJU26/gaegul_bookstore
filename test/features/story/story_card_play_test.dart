@@ -59,9 +59,9 @@ void main() {
     }
     expect(find.byKey(const ValueKey('story-changed-thought')), findsNothing);
     expect(find.byKey(const ValueKey('story-frog-comment')), findsNothing);
-    await tester.ensureVisible(find.text('📌 책갈피로 저장'));
-    await tester.tap(find.text('📌 책갈피로 저장')); await tester.pump();
-    expect(find.text('✓ 책갈피로 저장됨'), findsOneWidget);
+    await tester.ensureVisible(find.text('이야기 저장하기'));
+    await tester.tap(find.text('이야기 저장하기')); await tester.pump();
+    expect(find.text('✓ 이야기 저장됨'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('story-saved-banner')));
     await tester.tap(find.byKey(const ValueKey('story-saved-banner'))); await tester.pump();
     expect(destinations, ['stories']);
@@ -78,8 +78,8 @@ void main() {
       storyDetails: details, completed: false, blocked: false, highlights: const [],
       onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}), scale: 2));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('📌 책갈피로 저장')); await tester.pumpAndSettle();
-    expect(find.text('📌 책갈피로 저장').hitTestable(), findsOneWidget);
+    await tester.ensureVisible(find.text('이야기 저장하기')); await tester.pumpAndSettle();
+    expect(find.text('이야기 저장하기').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
