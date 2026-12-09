@@ -52,7 +52,7 @@ bool _contains(String value, String query) => value.toLowerCase().replaceAll(Reg
   .contains(query.toLowerCase().replaceAll(RegExp(r'\s+'), ''));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-02 01:20 · 박건준
+/// 수정: 2026-12-09 19:16 · 박건준
 /// 클래스: ArchiveDashboard
 /// 목적: 기록 보관소 탭. 책장 탭(읽는 중·완독 월별 묶음을 나무 책장에
 ///       표지로)과 이야기 탭(필터, 책별 이야기 묶음)을 그리고, 검색을
@@ -78,7 +78,8 @@ class ArchiveDashboard extends StatefulWidget {
     this.initialStories = false, this.auth, this.bookCards});
   final String uid;
   final bool initialStories;
-  final List<_Doc> books, reviews;
+  // 공개 필드라 비공개 별칭(_Doc) 대신 원래 타입을 쓴다
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> books, reviews;
   final ValueChanged<String> onOpenBook;
   final void Function(String bookId, Map<String, dynamic> data)? onTalkBook;
   final FirebaseAuth? auth;

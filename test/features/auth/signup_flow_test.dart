@@ -4,6 +4,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart';
+import 'package:gaegulbook/core/config/policy_links.dart';
 import 'package:gaegulbook/core/design/app_text.dart';
 import 'package:gaegulbook/core/design/app_theme.dart';
 import 'package:gaegulbook/core/widgets/book_cover.dart';
@@ -14,10 +15,10 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-09 12:03 · 박건준
+/// 수정: 2026-12-09 19:16 · 박건준
 /// 함수: main
-/// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 연구 보관 동의 기본
-///       꺼짐, 닉네임 다음 환영, 성별·연령대 건너뛰기, 중간에 닫은 뒤 이어서,
+/// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 약관 "보기"는 웹
+///       문서, 연구 보관 동의 기본 꺼짐, 닉네임 다음 환영, 성별·연령대 건너뛰기, 중간에 닫은 뒤 이어서,
 ///       옛 단계 번호 변환, 취향 결과 4권·2권·0권 표시와 가입 완료, 약관
 ///       버전이 바뀌면 다시 동의). 저장소는 가짜 Firestore, 서버 추천·화면
 ///       이동은 가짜다.
@@ -35,8 +36,11 @@ void main() {
     openedBooks = [];
   });
 
-  /// 가짜 의존성. recommend는 주어진 결과를 돌려주거나 실패한다
+  /// 가짜 의존성. recommend는 주어진 결과를 돌려주거나 실패한다. 연 웹 문서는
+  /// opened에 모은다
+  final opened = <Uri>[];
   SignupDeps deps({Future<RecommendationResult> Function()? recommend}) => SignupDeps(
+    openUrl: (uri) async { opened.add(uri); return true; },
     store: store,
     recommend: (emotions, interests) {
       recommendCalls.add([...emotions, ...interests]);
@@ -105,6 +109,17 @@ void main() {
     }
     expect((await saved())['signupStep'], SignupStep.research);
     expect((await saved())['createdAt'], isA<Timestamp>());
+  });
+
+  testWidgets('약관 "보기"는 정책 사이트의 이용약관·개인정보처리방침을 연다', (tester) async {
+    opened.clear();
+    await pump(tester, const SignupState(savedStep: SignupStep.terms), deps());
+    await tester.tap(find.byKey(const ValueKey('consent-view-terms')));
+    await tester.tap(find.byKey(const ValueKey('consent-view-privacy')));
+    await tester.pumpAndSettle();
+    expect(opened, [PolicyLinks.terms, PolicyLinks.privacy]);
+    expect(PolicyLinks.privacy.toString(), 'https://gaegulbook-app.web.app/privacy');
+    expect(find.byKey(const ValueKey('consent-view-age14')), findsNothing);
   });
 
   testWidgets('연구 보관 동의는 기본으로 꺼져 있고, 그대로 넘어가면 동의하지 않음으로 저장한다', (tester) async {

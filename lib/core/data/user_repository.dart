@@ -54,4 +54,18 @@ class UserRepository {
     'nickname': nickname.trim(),
     'updatedAt': FieldValue.serverTimestamp(),
   }, SetOptions(merge: true));
+
+  /// 작성: 2026-12-09 19:14 · 박건준
+  /// 함수: saveResearchConsent
+  /// 목적: 연구 보관 동의(선택)를 켜거나 끈다(`consents.research`). 끄면 서버
+  ///       `researchConsent` 트리거가 그 사용자 연구 보관 자료를 지운다.
+  /// 인자: uid — 사용자 id
+  ///       agreed — 동의하면 true
+  ///       version — 지금 동의 버전(`consentVersions['research']`)
+  /// 반환: 없음
+  Future<void> saveResearchConsent(String uid, {required bool agreed, required String version}) =>
+      user(uid).set({
+        'consents': {'research': {'agreed': agreed, 'version': version, 'at': FieldValue.serverTimestamp()}},
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 }

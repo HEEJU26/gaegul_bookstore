@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/analytics/app_events.dart';
+import '../../core/config/policy_links.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/design/app_text.dart';
@@ -23,21 +24,23 @@ String signupError(Object error) => error is StateError ? error.message.toString
   : '가입 정보를 저장하거나 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-08 23:50 · 박건준
+/// 수정: 2026-12-09 19:14 · 박건준
 /// 클래스: SignupDeps
 /// 목적: 가입 절차가 쓰는 저장·서버·화면 이동(테스트에서 가짜로 바꾼다).
 ///       - store: 가입 정보 저장소
 ///       - recommend: 서버 가입 추천(감정·관심 분야 → 성향 문장·4권)
 ///       - onComplete: 가입을 마칠 때(표시 이름·Analytics)
 ///       - openBook: 추천 책을 누르면 추천 이유 시트(서재에 담기 등)를 연다
+///       - openUrl: 약관 "보기"로 정책 문서(웹)를 연다
 class SignupDeps {
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-09 19:14 · 박건준
   /// 함수: SignupDeps
   /// 목적: 의존성을 묶는다.
   const SignupDeps({required this.store, required this.recommend, required this.onComplete,
-    required this.openBook});
+    required this.openBook, this.openUrl = PolicyLinks.open});
   final SignupStore store;
+  final UrlOpener openUrl;
   final Future<RecommendationResult> Function(List<String> emotions, List<String> interests) recommend;
   final Future<void> Function(String nickname) onComplete;
   final Future<void> Function(BuildContext context, String uid, String recommendationId,
@@ -361,6 +364,18 @@ class _SignupFlowState extends State<SignupFlow> {
       border: Border.all(color: on ? AppColors.primary : AppColors.chipBorder, width: 1.4)),
     child: Icon(Icons.check_rounded, size: 15, color: on ? Colors.white : AppColors.chipBorder));
 
+  /// 작성: 2026-12-09 19:14 · 박건준
+  /// 함수: _openDocument
+  /// 목적: 정책 문서(웹)를 연다. 열지 못하면 주소를 안내한다.
+  /// 인자: uri — 문서 주소
+  Future<void> _openDocument(Uri uri) async {
+    // → 로직 이동: PolicyLinks.open()
+    final opened = await _deps.openUrl(uri);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('문서를 열지 못했어요. $uri 에서 볼 수 있어요.')));
+    }
+  }
+
   /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _checkRow
   /// 목적: 동그라미 체크 한 줄(누르면 켜고 끈다).
@@ -411,17 +426,16 @@ class _SignupFlowState extends State<SignupFlow> {
     ]);
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-09 19:14 · 박건준
   /// 함수: _consentRow
   /// 목적: 필수 동의 한 줄(동그라미 체크·문구·보기).
   /// 인자: key — 동의 항목(terms·privacy·age14)
   ///       label — 문구
-  ///       document — 문서가 있으면 그 이름("보기"를 보인다)
-  Widget _consentRow(String key, String label, {String? document}) => _checkRow(label, _agreed.contains(key),
+  ///       document — 문서가 있으면 그 주소("보기"를 누르면 웹 문서를 연다)
+  Widget _consentRow(String key, String label, {Uri? document}) => _checkRow(label, _agreed.contains(key),
     () => setState(() => _agreed.contains(key) ? _agreed.remove(key) : _agreed.add(key)),
-    trailing: document == null ? null : TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
-        // → 로직 이동: PolicyNoticePage()
-        builder: (_) => PolicyNoticePage(title: document))),
+    trailing: document == null ? null : TextButton(key: ValueKey('consent-view-$key'),
+      onPressed: () => _openDocument(document),
       style: TextButton.styleFrom(foregroundColor: AppColors.gray, minimumSize: const Size(40, 32),
         textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 12)),
       child: const Text('보기')));
@@ -445,8 +459,8 @@ class _SignupFlowState extends State<SignupFlow> {
               () => setState(() => all ? _agreed.clear() : _agreed.addAll(requiredConsents)), bold: true))),
           const SizedBox(height: 10),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Column(children: [
-            _consentRow('terms', '[필수] 서비스 이용약관 동의', document: '서비스 이용약관'),
-            _consentRow('privacy', '[필수] 개인정보 수집·이용 동의', document: '개인정보 수집·이용'),
+            _consentRow('terms', '[필수] 서비스 이용약관 동의', document: PolicyLinks.terms),
+            _consentRow('privacy', '[필수] 개인정보 수집·이용 동의', document: PolicyLinks.privacy),
             _consentRow('age14', '[필수] 만 14세 이상입니다'),
           ])),
         ];
@@ -458,7 +472,12 @@ class _SignupFlowState extends State<SignupFlow> {
               '동의하지 않아도 모든 기능을 똑같이 이용할 수 있어요.', color: AppColors.grayDeep),
           const SizedBox(height: 22),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _checkRow('대화 연구 보관에 동의',
-            _research, () => setState(() => _research = !_research))),
+            _research, () => setState(() => _research = !_research),
+            trailing: TextButton(key: const ValueKey('consent-view-research'),
+              onPressed: () => _openDocument(PolicyLinks.privacy),
+              style: TextButton.styleFrom(foregroundColor: AppColors.gray, minimumSize: const Size(40, 32),
+                textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 12)),
+              child: const Text('보기')))),
         ];
       case SignupStep.nickname:
         final length = _name.text.characters.length;
@@ -794,28 +813,4 @@ class _SignupFlowState extends State<SignupFlow> {
               child: Text(_buttonLabel)))),
         ]))));
   }
-}
-
-/// 작성: 2026-12-01 19:54 · 박건준
-/// 클래스: PolicyNoticePage
-/// 목적: 약관 "보기" 임시 안내 화면. 정식 문서(14단계 정책 문서, Firebase
-///       Hosting)가 생기면 그 주소를 연다.
-class PolicyNoticePage extends StatelessWidget {
-  /// 작성: 2026-12-01 19:54 · 박건준
-  /// 함수: PolicyNoticePage
-  /// 목적: 안내 화면을 만든다.
-  /// 인자: title — 문서 이름
-  const PolicyNoticePage({super.key, required this.title});
-  final String title;
-
-  /// 작성: 2026-12-01 19:54 · 박건준
-  /// 함수: build
-  /// 목적: 문서 이름과 준비 중 안내를 그린다.
-  @override
-  Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: Text(title), backgroundColor: AppColors.background),
-    // TODO(박건준, 2026-12-01): 정책 문서 URL(14단계 Firebase Hosting)이 생기면 그 문서를 연다
-    body: const Padding(padding: EdgeInsets.all(26), child: Text(
-      '정식 문서를 준비하고 있어요.\n문서가 공개되면 이 화면에서 바로 볼 수 있어요.',
-      style: TextStyle(height: 1.7, color: AppColors.inkBrown))));
 }

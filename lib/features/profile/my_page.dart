@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'friendship_level.dart';
 import '../auth/account_deletion.dart';
+import 'policy_menu.dart';
 import 'profile_photo.dart';
 import 'profile_edit_page.dart';
 import '../../core/design/app_colors.dart';
@@ -10,11 +11,11 @@ import '../../core/design/app_shapes.dart';
 import '../../core/widgets/app_artwork.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 15:07 · 박건준
+/// 수정: 2026-12-09 19:14 · 박건준
 /// 클래스: MyPage
 /// 목적: 마이페이지 화면. 친밀도 카드(프로필 사진·닉네임·단계 막대),
-///       통계(함께한 날·남긴 이야기·다 읽은 책), 설정(내 정보 수정·로그아웃·
-///       회원탈퇴)을 보여 준다. 하단 탭은 `AppShell`이 그린다.
+///       통계(함께한 날·남긴 이야기·다 읽은 책), 설정(내 정보 수정·정책 메뉴·
+///       로그아웃·회원탈퇴)을 보여 준다. 하단 탭은 `AppShell`이 그린다.
 class MyPage extends StatefulWidget {
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-27 21:34 · 박건준
@@ -340,9 +341,10 @@ class _MyPageState extends State<MyPage> {
       onTap: action);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-09 19:14 · 박건준
   /// 함수: build
   /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
+  ///       정책 메뉴(`PolicyMenu`)는 로그인하지 않아도 보인다.
   @override
   Widget build(BuildContext context) => ColoredBox(color: AppColors.background, child: SafeArea(bottom: false,
     child: StreamBuilder<User?>(stream: _users, initialData: FirebaseAuth.instance.currentUser,
@@ -361,10 +363,16 @@ class _MyPageState extends State<MyPage> {
               const SizedBox(height: 20),
               const Text('설정', style: TextStyle(fontSize: 12, color: AppColors.muted)),
               const SizedBox(height: 4),
-              // 설정 메뉴: 로그아웃 상태면 로그인, 로그인 상태면 수정·로그아웃·탈퇴
-              if (user == null) _setting('로그인', Icons.login, widget.onLogin)
-              else ...[
+              // 설정 메뉴: 로그아웃 상태면 로그인, 로그인 상태면 수정·정책·로그아웃·탈퇴
+              if (user == null) ...[
+                _setting('로그인', Icons.login, widget.onLogin),
+                const Divider(height: 1, color: Color(0xFFF0EBE1)),
+                const PolicyMenu(uid: null),
+              ] else ...[
                 _setting('내 정보 수정', Icons.edit_outlined, _busy ? null : () => _editName(user), arrow: true),
+                const Divider(height: 1, color: Color(0xFFF0EBE1)),
+                // → 로직 이동: PolicyMenu()
+                PolicyMenu(key: ValueKey('policy-${user.uid}'), uid: user.uid),
                 const Divider(height: 1, color: Color(0xFFF0EBE1)),
                 _setting('로그아웃', Icons.logout, _busy ? null : () => _accountAction(delete: false)),
                 const Divider(height: 1, color: Color(0xFFF0EBE1)),
