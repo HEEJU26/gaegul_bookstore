@@ -19,4 +19,13 @@ Figma "캡스톤아자아자"에서 꺼낸 그림. `@4x`는 피그마 화면 크
 | `src_icon_sheet_original.png` | 작은 아이콘 시트 원본(1536×1024) | 아이콘 6·7 등이 여기서 잘린 것 |
 
 - 말풍선 옆 대표 캐릭터·개굴이 포즈는 `assets/design_source/08_개굴이_포즈16.png`(1254×1254)과 같은 원본이다.
-- 아직 없는 것: `frog_reading` 큰 그림, `recipe_result_chef`의 3배 원본(피그마에 없음). `design_source`에서 자를 수 있으면 자른다.
+- 아직 없는 것: `frog_reading` 큰 그림, `recipe_result_chef`의 3배 원본(피그마에 없음). `design_source`에서도 더 큰 것을 자를 수 없었다(12f 보고서 4장).
+
+## 12f 반영(2026-12-09)
+
+- `src_*`와 `tab_my_original.png`는 `assets/design_source/figma_2026-12/`로 옮겼다(앱에 넣지 않는다). 위 표의 "쓰는 곳"은 그 원본에서 만든 아래 파일이 맡는다
+- 새로 만든 파일
+  - `tab_my@4x.png`·`tab_my_selected@4x.png`: 마이페이지 탭 기본·선택(흰 잡티를 지우고 여백을 잘랐다)
+  - `splash_illustration@3x.png`: 스플래시 그림(원본을 투명 배경 3배로)
+  - `chat_frog@3x.png`: 말풍선 옆 대표 캐릭터(`08_개굴이_포즈16.png`에서 3배 기준으로 자름)
+- 바꾼 옛 그림은 `assets/images/_lowres_backup/`에 `*_12e.png`로 남겼다
