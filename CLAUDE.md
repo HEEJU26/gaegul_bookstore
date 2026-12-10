@@ -152,7 +152,7 @@ flutter build apk --release --dart-define-from-file=config/dev.json --dart-defin
 - gradle을 직접 돌릴 때는 JDK 21(`C:\Users\User\.jdks\jbr-21.0.11`)을 `JAVA_HOME`으로 쓴다(Android Studio jbr 25는 Gradle 8.14에서 실패)
 - AAB 빌드 끝에 "failed to strip debug symbols"가 나오는 것은 SDK cmdline-tools가 없어서다. AAB 안의 라이브러리는 줄어 있고 디버그 기호는 `BUNDLE-METADATA`에 들어 있다(15 보고서)
 - 결과는 바탕화면 `개굴책방_출시준비/`에 `개굴책방_{버전}.aab`, `개굴책방_{버전}_테스트.apk`로 복사한다. 기기 확인 목록은 `docs/dev/1차_기기테스트_목록.md`(Word 사본도 같은 폴더)
-- 스토어 자료: `docs/store/`(등록정보·데이터 보안·콘텐츠 등급·AI 정책 점검, 그래픽·스크린샷). 그림은 `flutter test tool/store/store_images_test.dart`로 다시 그린다(예시 데이터, 1080×1920)
+- 스토어 자료: `docs/store/`(등록정보·데이터 보안·콘텐츠 등급·AI 정책 점검, 그래픽·스크린샷). 그림은 `flutter test tool/store/store_images_test.dart`로 다시 그린다(예시 데이터, 1080×1920). 사용 흐름 화면 모음(시작·책_선택·이야기·독서일지·기록보관소·마이페이지·책_추천, 1080×2520)은 `flutter test tool/store/flow_screens_test.dart` → `build/flow_screens/`, 바탕화면 `개굴책방_출시준비/screenshot/`에 복사한다(완독·책 상세·보관소 이야기 읽기는 Firestore를 직접 읽어 빠진다)
 
 ## Firebase
 
