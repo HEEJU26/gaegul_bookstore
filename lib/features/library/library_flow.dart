@@ -239,7 +239,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 12:01 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다(글씨는 검정 12). 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   ///       결과가 없으면 안내 아래에 "직접 등록하기" 링크를 둔다.
@@ -269,12 +269,12 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
         final book = _books[i];
         final selected = _selected?.id == book.id;
         final details = [book.author, book.publisher].where((s) => s.isNotEmpty).join(' · ');
-        // 책 한 권: 표지, 제목, 저자·출판사. 누르면 등록할 책으로 고른다
+        // 책 한 권: 표지, 제목, 저자·출판사. 누르면 등록할 책으로 고른다.
+        // 고른 칸은 공통 선택 모양(연두 7% 바탕, 주색 1px 테두리, 그림자 없음)
         return Padding(padding: const EdgeInsets.only(bottom: 12), child: Material(
-          color: selected ? const Color(0xFFFAFAFA) : AppColors.background,
-          elevation: selected ? 2 : 0,
+          color: selected ? AppColors.selectedFill : AppColors.background,
           shape: RoundedRectangleBorder(borderRadius: AppShapes.radiusMedium,
-            side: BorderSide(color: selected ? const Color(0xFFA79F91) : Colors.transparent)),
+            side: BorderSide(color: selected ? AppColors.primary : Colors.transparent)),
           child: InkWell(borderRadius: AppShapes.radiusMedium,
             onTap: _busy ? null : () => setState(() => _selected = book),
             child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
