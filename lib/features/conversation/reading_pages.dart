@@ -460,12 +460,13 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:28 · 박건준
+  /// 수정: 2026-12-10 15:00 · 박건준
   /// 함수: _chat
   /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다
   ///       (개굴이 말 신고는 `ReadingApi.reportReply`).
-  ///       "어제 이야기 이어서"로 연 세션(`carryOver`)이면 대화 위에 이전
-  ///       대화 영역(접힘, 날짜 구분선)을 두고, 아니면 오늘 날짜 구분선을
+  ///       이전 대화는 "이전 대화 처음부터 보기"(`_history`) 하나로 본다.
+  ///       "어제 이야기 이어서"로 연 세션(`carryOver`)의 이전 세션도 같은
+  ///       책 세션이라 거기 들어 있다. 대화 위에는 오늘 날짜 구분선을
   ///       둔다. 머리말 칩은 "N번째 이야기"(마무리 대화는 "다 읽은 이야기")다.
   /// 인자: blocked — 요청 처리 중이면 true
   Widget _chat(bool blocked) {
@@ -499,7 +500,9 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
                 draftLabel: _completion ? '다 읽은 이야기 만들기' : '이야기 만들기', earlier: earlier,
                 storyLabel: _completion ? '다 읽은 이야기'
                     : _storyOrder == null || _storyOrder! < 1 ? '' : '${storyOrdinal(_storyOrder!)} 이야기',
-                todayLabel: _todayLabel(), onHistory: blocked ? null : _history,
+                // 처음부터 보기는 읽기만 해서 답을 기다리는 중에도 연다. 버튼이
+                // 사라지면 이어보기가 대신 나타나 깜박이므로 늘 넘긴다(15b)
+                todayLabel: _todayLabel(), onHistory: _history,
                 onSend: () => _send({'message': _answer.text.trim()}),
                 onTopic: _differentQuestion, onDraft: _draft,
                 // → 로직 이동: ReadingApi.reportReply()

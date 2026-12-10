@@ -20,18 +20,19 @@ export 'conversation_turn.dart' show conversationQuestionRequest;
 bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversationMaterial);
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 19:28 · 박건준
+/// 수정: 2026-12-10 15:00 · 박건준
 /// 클래스: ConversationChat
 /// 목적: 개굴이 대화 화면. 책 머리말("N번째 이야기", 이전 대화 처음부터
 ///       보기), 대화 기록(개굴이 첫 인사 연출, 말풍선, 반대편 표시, 인용
 ///       강조, 위기 안내, 개굴이 말을 길게 누르면 신고·복사), 선택지 칩,
 ///       다른 질문·이야기 만들기 버튼, 입력창을 그린다. 위기 안내로 잠기면 입력 대신 "대화
-///       마치기"만 보인다. 이어서 연 대화면 대화 기록 맨 위에 이전 대화
-///       영역(`earlier`)을 둔다. 데이터 저장은 부르는 쪽
+///       마치기"만 보인다. 이어서 연 대화라도 "이전 대화 처음부터 보기"가
+///       있으면 이전 대화 영역(`earlier`)은 그리지 않고 날짜 구분선만 둔다
+///       (이전 대화 버튼은 하나, 15b). 데이터 저장은 부르는 쪽
 ///       (`ConversationWorkspace`)이 맡는다.
 class ConversationChat extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:28 · 박건준
+  /// 수정: 2026-12-10 15:00 · 박건준
   /// 함수: ConversationChat
   /// 목적: 대화 화면을 만든다.
   /// 인자: messages — 저장된 대화 메시지
@@ -55,11 +56,12 @@ class ConversationChat extends StatefulWidget {
   ///       onFinish — "대화 마치기"를 누르면 부른다
   ///       draftLabel — 이야기 만들기 버튼 이름(마무리 대화는 "다 읽은 이야기
   ///       만들기")
-  ///       earlier — 대화 기록 맨 위에 둘 이전 대화 영역. 없으면 null
+  ///       earlier — 대화 기록 맨 위에 둘 이전 대화 영역. 없으면 null.
+  ///       onHistory가 있으면 그리지 않는다(같은 대화를 처음부터 보기로 본다)
   ///       storyLabel — 머리말 칩("두 번째 이야기"). 비면 칩 없음
   ///       onHistory — "이전 대화 처음부터 보기"를 누르면 부른다. null이면
   ///       버튼 없음
-  ///       todayLabel — 이전 대화 영역이 없을 때 대화 위 날짜 구분선 문구.
+  ///       todayLabel — 이전 대화 영역을 그리지 않을 때 대화 위 날짜 구분선 문구.
   ///       비면 구분선 없음
   ///       onReport — 개굴이 말을 신고한다(메시지 순서·사유·메모). null이면
   ///       길게 누른 메뉴에 신고하기가 없다(복사하기만)
@@ -279,7 +281,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 08:46 · 박건준
+  /// 수정: 2026-12-10 15:00 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -320,8 +322,9 @@ class _ConversationChatState extends State<ConversationChat> {
               minHeight: math.max(0.0, transcript.maxHeight - 22)),
               child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                ?widget.earlier,
-                if (widget.earlier == null && widget.todayLabel.isNotEmpty)
+                // 이전 대화 버튼은 하나만: 처음부터 보기가 있으면 이어보기는 없다
+                if (widget.onHistory == null) ?widget.earlier,
+                if ((widget.earlier == null || widget.onHistory != null) && widget.todayLabel.isNotEmpty)
                   ConversationDateDivider(label: widget.todayLabel),
                 for (var i = 0; i < widget.messages.length; i++) ...[
                   if (widget.messages[i]['greeting'] is String)

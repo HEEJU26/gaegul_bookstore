@@ -4,14 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegulbook/features/conversation/conversation_chat.dart';
 import 'package:gaegulbook/features/conversation/conversation_turn.dart';
 import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
+import 'package:gaegulbook/features/conversation/previous_conversation.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 19:39 · 박건준
+/// 수정: 2026-12-10 15:00 · 박건준
 /// 함수: main
 /// 목적: 대화 화면의 칩·입력·버튼 동작, 작은 화면 배치, 위기 안내 잠금,
 ///       연결 질문의 "그건 좀 달라" 칩, 책 머리말("N번째 이야기"·이전 대화
-///       버튼·대표 캐릭터 그림), 개굴이 말 길게 눌러 신고·복사를 확인한다.
+///       버튼·대표 캐릭터 그림), 이전 대화 버튼이 하나만 나오는지, 개굴이 말
+///       길게 눌러 신고·복사를 확인한다.
 void main() {
   testWidgets('머리말은 "두 번째 이야기" 칩과 이전 대화 버튼이고, 말풍선 옆은 대표 캐릭터 그림이다', (tester) async {
     final input = TextEditingController();
@@ -29,6 +31,33 @@ void main() {
     expect(find.image(const AssetImage('assets/images/figma_2026-12/chat_frog@3x.png')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('conversation-history')));
     expect(history, 1);
+    await tester.pumpWidget(const SizedBox());
+    input.dispose(); reveal.dispose();
+  });
+
+  testWidgets('이어 온 대화에서 "처음부터 보기"가 있으면 "이어보기"는 없고, 없을 때만 "이어보기"가 나온다', (tester) async {
+    final input = TextEditingController();
+    final reveal = ReplyRevealController();
+    final messages = <Map>[{'role': 'assistant', 'content': '지난번 이야기 이어서 해 볼까?'}];
+    /// 이어 온 대화 화면(이전 대화 영역 있음). history가 있으면 처음부터 보기 버튼
+    Widget chat(VoidCallback? history) => MaterialApp(home: Scaffold(body: ConversationChat(
+      messages: messages, controller: input, reveal: reveal, poses: FrogPoseController(),
+      blocked: false, thinking: false, bookTitle: '데미안', author: '헤르만 헤세',
+      todayLabel: '오늘 · 12월 9일의 이야기', onHistory: history,
+      earlier: PreviousConversation(previousDate: '2026-12-08', todayDate: '2026-12-09', load: () async => []),
+      onSend: () {}, onTopic: () {}, onDraft: () {})));
+
+    await tester.pumpWidget(chat(() {}));
+    await tester.pumpAndSettle();
+    expect(find.text('이전 대화 처음부터 보기'), findsOneWidget);
+    expect(find.text('이전 대화 이어보기'), findsNothing);
+    expect(find.text('오늘 · 12월 9일의 이야기'), findsOneWidget); // 날짜 구분선은 남는다
+
+    await tester.pumpWidget(chat(null));
+    await tester.pumpAndSettle();
+    expect(find.text('이전 대화 처음부터 보기'), findsNothing);
+    expect(find.text('이전 대화 이어보기'), findsOneWidget);
+    expect(find.text('오늘 · 12월 9일의 이야기'), findsOneWidget); // 이전 대화 영역 끝의 구분선 하나
     await tester.pumpWidget(const SizedBox());
     input.dispose(); reveal.dispose();
   });

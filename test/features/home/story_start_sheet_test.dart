@@ -158,7 +158,7 @@ void main() {
     });
   });
 
-  testWidgets('이전 대화 영역은 접혀 있다가 펴면 이전 날짜 구분선과 메시지를 보여 준다', (tester) async {
+  testWidgets('"처음부터 보기"가 없을 때 쓰는 이전 대화 영역은 접혀 있다가 펴면 이전 날짜 구분선과 메시지를 보여 준다', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: PreviousConversation(
       previousDate: '2026-11-28', todayDate: today,
       load: () async => [
