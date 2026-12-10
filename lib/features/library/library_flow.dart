@@ -8,6 +8,7 @@ import '../conversation/reading_pages.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: _repository
@@ -290,14 +291,15 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 출처, 등록하기 버튼을
   ///       그린다.
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 16, color: AppColors.sage)),
-      centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent),
+      centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
+      leading: appBackButton(context)),
     body: SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
       // 검색창
       TextField(controller: _input, maxLength: 100, enabled: !_busy,
@@ -407,7 +409,7 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 개굴이 말풍선(진행·결과), 책 표지·정보, 다시 고르기·서재로 가기
   ///       버튼을 그린다. 등록 중에는 뒤로 가기를 막는다.
@@ -416,7 +418,7 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
     child: Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, color: AppColors.sage)),
         centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
-        automaticallyImplyLeading: !_busy),
+        automaticallyImplyLeading: !_busy, leading: _busy ? null : appBackButton(context)),
       body: ListView(padding: const EdgeInsets.fromLTRB(26, 48, 26, 24), children: [
         // 개굴이와 결과 말풍선
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -490,12 +492,13 @@ class _ManualBookPageState extends State<_ManualBookPage> {
   @override void dispose() { _title.dispose(); _author.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 제목·저자 입력칸과 선택 버튼을 그린다. 선택하면 `manual:제목|저자`
   ///       id를 가진 책을 돌려준다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: const Text('책 직접 등록'), backgroundColor: AppColors.background),
+    appBar: AppBar(title: const Text('책 직접 등록'), backgroundColor: AppColors.background,
+      leading: appBackButton(context)),
     body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(24), children: [
       const Text('검색에 없는 책도 내 서재에 담을 수 있어요.'), const SizedBox(height: 24),
       TextFormField(controller: _title, maxLength: 150, decoration: const InputDecoration(labelText: '책 제목'),

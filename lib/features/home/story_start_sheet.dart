@@ -6,6 +6,7 @@ import '../../core/design/app_shapes.dart';
 import '../../core/widgets/book_cover.dart';
 import '../story/story_book_header.dart';
 import 'home_dashboard.dart';
+import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 2026-12-01 14:30 · 박건준
 /// 클래스: StoryStartChoice
@@ -384,6 +385,7 @@ class _StoryBookPageState extends State<StoryBookPage> {
   }
 
   /// 작성: 2026-12-09 11:41 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 가운데 표지·제목·저자·칩, 아래 오류 문구와
   ///       버튼을 그린다. 바깥 스크롤 하나로 두고 버튼은 아래에 붙인다.
@@ -392,6 +394,7 @@ class _StoryBookPageState extends State<StoryBookPage> {
     backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
         elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.black,
+        leading: appBackButton(context),
         title: const Text('이야기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
     body: SafeArea(top: false, child: CustomScrollView(slivers: [
       SliverFillRemaining(hasScrollBody: false, child: Padding(

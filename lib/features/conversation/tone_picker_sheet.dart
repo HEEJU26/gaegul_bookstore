@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'gaegul_tone.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-09 11:40 · 박건준
@@ -195,6 +196,7 @@ class _TonePickerPageState extends State<TonePickerPage> {
   }
 
   /// 작성: 2026-12-09 11:40 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 제목·안내, 세 카드, [선택 완료]를 그린다. 바깥
   ///       스크롤 하나로 두고 버튼은 아래에 붙인다.
@@ -203,6 +205,7 @@ class _TonePickerPageState extends State<TonePickerPage> {
     backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
         elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.black,
+        leading: appBackButton(context),
         title: const Text('이야기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
     body: SafeArea(top: false, child: CustomScrollView(slivers: [
       SliverFillRemaining(hasScrollBody: false, child: Padding(

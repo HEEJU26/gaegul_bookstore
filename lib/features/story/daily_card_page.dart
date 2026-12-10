@@ -16,6 +16,7 @@ import 'story_book_header.dart';
 import 'story_details.dart';
 import 'story_drafting_scene.dart';
 import 'story_highlight.dart';
+import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 2026-12-01 02:24 · 박건준
 /// 수정: 2026-12-09 11:51 · 박건준
@@ -308,7 +309,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-09 11:51 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 정리 중·실패·카드를 그린다. 앱 바 제목은
   ///       "이야기"다. 만드는 중으로 멈춘 카드는 실패로 본다(전에 내용이
@@ -339,6 +340,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
         child: Scaffold(backgroundColor: AppColors.background,
           appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
             centerTitle: true, elevation: 0, scrolledUnderElevation: 0, foregroundColor: AppColors.black,
+            leading: appBackButton(context), // maybePop이라 수정 중 나가기 확인을 거친다
             title: Text('이야기', style: TextStyle(fontSize: 15 * scale, fontWeight: FontWeight.w600,
               color: AppColors.black)),
             actions: [

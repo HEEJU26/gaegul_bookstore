@@ -15,6 +15,7 @@ import 'draft_prompt.dart';
 import 'story_details.dart';
 import 'story_drafting_scene.dart';
 import 'story_image_export.dart';
+import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 2026-12-01 02:24 · 박건준
 /// 변수: bookCardSections
@@ -465,7 +466,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-09 19:25 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다. 만드는
   ///       중으로 멈춘 카드는 실패로 본다(전 판이 있었으면 그 판).
@@ -484,7 +485,7 @@ class _BookCardPageState extends State<BookCardPage> {
       if (data != null && status == 'ready') _sync(data);
       return StoryPageMode(active: true, child: Scaffold(backgroundColor: AppColors.background,
         appBar: building ? null : AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
-          centerTitle: true, elevation: 0,
+          centerTitle: true, elevation: 0, leading: appBackButton(context),
           title: const Text('다 읽은 이야기', style: TextStyle(fontSize: 15, color: Color(0xFF87925F))),
           actions: [
             if (data != null && status == 'ready') PopupMenuButton<String>(tooltip: '다 읽은 이야기 메뉴',

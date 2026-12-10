@@ -6,6 +6,7 @@ import 'package:gaegulbook/features/story/story_book_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 작성: 2026-12-09 11:46 · 박건준
+/// 수정: 2026-12-10 15:02 · 박건준
 /// 함수: main
 /// 목적: 개굴이 고르기 전체 화면이 처음 한 번만 뜨는지, 바꾸기 창의 문구·
 ///       저장, "N번째 이야기" 서수 표기를 확인한다.
@@ -44,7 +45,7 @@ void main() {
       onPressed: () async => results.add(await pickToneIfFirst(context)), child: const Text('시작'))))));
     await tester.tap(find.text('시작'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('뒤로')); // 앱 바의 < 버튼(appBackButton)
     await tester.pumpAndSettle();
     expect(results, [false]);
     expect(await GaegulTone.hasChosen(), isFalse);

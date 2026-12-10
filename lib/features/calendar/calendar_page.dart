@@ -13,6 +13,7 @@ import '../story/story_book_header.dart';
 import '../story/story_card.dart';
 import '../story/story_details.dart';
 import '../story/story_highlight.dart';
+import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 2026-12-01 14:35 · 박건준
 /// 수정: 2026-12-09 11:54 · 박건준
@@ -422,7 +423,7 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
   }();
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-10 15:02 · 박건준
   /// 함수: build
   /// 목적: 머리말, 날짜 제목, 완독 알림, 하루 카드 넘겨 보기, 페이지 점을
   ///       그린다.
@@ -432,7 +433,7 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
-          centerTitle: true, title: const CalendarHeading()),
+          centerTitle: true, leading: appBackButton(context), title: const CalendarHeading()),
       body: SafeArea(top: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
             child: Text(_title, style: AppText.body.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600))),
