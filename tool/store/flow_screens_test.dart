@@ -1,5 +1,6 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 목적: 1.0.0+5 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
+// 수정: 2026-12-10 15:07 · 박건준
+// 목적: 1.0.0+6 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
 //       - 크기: 360×840 논리 × 3배 = 1080×2520(예전 폰 캡처와 같은 크기),
@@ -9,6 +10,9 @@
 //         글은 예시로 지어 쓴 것. 실제 사용자 데이터는 쓰지 않는다
 //       - Firestore를 직접 부르는 화면(대화 화면 틀·마이페이지)은 같은
 //         조각(대화 띠·대화, 마이페이지는 가짜 로그인)으로 띄운다
+//       - 앱에서 다른 화면 위로 밀려 들어오는 화면(책 검색·책 화면·개굴이
+//         고르기·하루 카드)은 빈 앞 화면 위에 푸시해 그린다. 그래야 뒤로
+//         가기(<)가 실제처럼 보인다(15b)
 // 실행: flutter test tool/store/flow_screens_test.dart
 // 결과: build/flow_screens/{폴더}/{번호}.png
 // ignore_for_file: depend_on_referenced_packages
@@ -171,6 +175,19 @@ Widget _app(Widget home, {List<NavigatorObserver> observers = const []}) => Repa
         height: 4, decoration: BoxDecoration(color: AppColors.black.withValues(alpha: .55),
             borderRadius: BorderRadius.circular(2)))))),
   ])));
+
+/// 앞 화면(빈 바탕)을 띄우고 그 위에 page를 푸시한다. settle이 false면
+/// 끝없는 움직임이 있는 화면이라 넘어가는 시간만 흘린다
+Future<void> _pushed(WidgetTester tester, Widget page, {bool settle = true}) async {
+  await tester.pumpWidget(_app(const Scaffold(backgroundColor: AppColors.background)));
+  tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => page));
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
 
 /// 하단 탭이 있는 앱 셸 모양(홈·독서일지·기록 보관소·마이페이지)
 Widget _shell(AppTab tab, Widget body) => Scaffold(backgroundColor: AppColors.background,
@@ -424,8 +441,7 @@ void main() {
       _phone(tester);
       final api = KakaoBookApi(call: (_) async =>
           {'documents': documents, 'meta': {'is_end': true, 'total_count': documents.length}});
-      await tester.pumpWidget(_app(ShelfSearchPage(uid: 'u1', api: api)));
-      await tester.pumpAndSettle();
+      await _pushed(tester, ShelfSearchPage(uid: 'u1', api: api));
       await tester.enterText(find.byType(TextField), '데미안');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
@@ -438,8 +454,7 @@ void main() {
       _phone(tester);
       final api = KakaoBookApi(call: (_) async =>
           {'documents': documents, 'meta': {'is_end': true, 'total_count': documents.length}});
-      await tester.pumpWidget(_app(ShelfSearchPage(uid: 'u1', api: api)));
-      await tester.pumpAndSettle();
+      await _pushed(tester, ShelfSearchPage(uid: 'u1', api: api));
       await tester.enterText(find.byType(TextField), '데미안');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
@@ -535,17 +550,15 @@ void main() {
 
     testWidgets('2 책 화면', (tester) async {
       _phone(tester);
-      await tester.pumpWidget(_app(StoryBookPage(
+      await _pushed(tester, StoryBookPage(
         book: const {'title': '데미안', 'author': '헤르만 헤세', 'status': 'reading'}, stories: 2,
-        pickTone: (_) async => true, start: () async => 's1', errorText: (_) => '', onReady: (_, _) {})));
-      await tester.pumpAndSettle();
+        pickTone: (_) async => true, start: () async => 's1', errorText: (_) => '', onReady: (_, _) {}));
       await _shot(tester, '이야기', 2);
     });
 
     testWidgets('3 개굴이 고르기', (tester) async {
       _phone(tester);
-      await tester.pumpWidget(_app(const TonePickerPage()));
-      await tester.pumpAndSettle();
+      await _pushed(tester, const TonePickerPage());
       await tester.tap(find.text('F 개굴이').first);
       await tester.pumpAndSettle();
       await _shot(tester, '이야기', 3);
@@ -595,8 +608,9 @@ void main() {
       await db.doc('users/u1/dailyEntries/20261209_b1').set({'status': 'building', 'buildStage': 'write',
         'buildStartedAt': Timestamp.now(), 'date': '2026-12-09', 'bookId': 'b1', 'bookTitle': '데미안',
         'author': '헤르만 헤세'});
-      await tester.pumpWidget(_app(DailyCardPage(uid: 'u1', entryId: '20261209_b1',
-        repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 3)));
+      await _pushed(tester, DailyCardPage(uid: 'u1', entryId: '20261209_b1',
+        repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 3),
+        settle: false);
       await tester.pump(const Duration(seconds: 2));
       await _shot(tester, '이야기', 8, settle: false);
       await tester.pumpWidget(const SizedBox());
@@ -605,9 +619,8 @@ void main() {
     testWidgets('9 하루 카드', (tester) async {
       _phone(tester);
       final db = await _seed();
-      await tester.pumpWidget(_app(DailyCardPage(uid: 'u1', entryId: '20261208_b1',
-        repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 2)));
-      await tester.pumpAndSettle();
+      await _pushed(tester, DailyCardPage(uid: 'u1', entryId: '20261208_b1',
+        repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 2));
       await _shot(tester, '이야기', 9);
     });
 
@@ -630,6 +643,7 @@ void main() {
       await tester.pumpWidget(_app(Scaffold(backgroundColor: AppColors.background,
         appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
           centerTitle: true, elevation: 0,
+          leading: IconButton(onPressed: () {}, tooltip: '뒤로', icon: const Icon(Icons.chevron_left)),
           title: const Text('다 읽은 이야기', style: TextStyle(fontSize: 15, color: Color(0xFF87925F))),
           actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert))]),
         body: SafeArea(top: false, child: Column(children: [
