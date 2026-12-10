@@ -3,6 +3,8 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gaegulbook/core/design/app_colors.dart';
+import 'package:gaegulbook/core/design/app_shapes.dart';
 import 'package:gaegulbook/features/archive/archive_book_style.dart';
 import 'package:gaegulbook/features/archive/archive_dashboard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,10 +50,10 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-02 01:10 · 박건준
-/// 수정: 2026-12-02 08:49 · 박건준
+/// 수정: 2026-12-10 15:12 · 박건준
 /// 함수: main
 /// 목적: 기록 보관소 화면을 확인한다(검색창 키보드 유지, 바깥 스크롤 하나,
-///       나무 책장 + 표지(전환 없음), 정렬, 책 12권).
+///       나무 책장 + 표지(전환 없음), 정렬, 책 12권, 돋보기 모양).
 void main() {
   late FakeFirebaseFirestore db;
 
@@ -110,6 +112,24 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('돋보기는 흰 원(36)에만 그림자가 있고 버튼 자체에는 바탕·테두리가 없다', (tester) async {
+    await open(tester);
+    final circle = find.byKey(const ValueKey('archive-search-circle'));
+    expect(tester.getSize(circle), const Size(36, 36));
+    final box = tester.widget<DecoratedBox>(find.descendant(of: circle, matching: find.byType(DecoratedBox)));
+    final decoration = box.decoration as BoxDecoration;
+    expect(decoration.color, AppColors.surface);
+    expect(decoration.border, isNull);
+    expect(decoration.boxShadow, AppShapes.softShadow);
+    final button = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.search));
+    expect(button.style?.backgroundColor, isNull);
+    expect(button.style?.side, isNull);
+    // 그림자는 이 원 하나뿐(누르는 자리 전체에 그림자를 주지 않는다)
+    final shadowed = find.descendant(of: find.ancestor(of: circle, matching: find.byType(Stack)).first, matching: find.byWidgetPredicate((w) =>
+        w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).boxShadow != null));
+    expect(shadowed, findsOneWidget);
   });
 
   testWidgets('책장은 나무 책장에 표지로만 꽂고 보기 전환·+N이 없다', (tester) async {
