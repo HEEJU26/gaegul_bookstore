@@ -15,13 +15,14 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-09 19:16 · 박건준
+/// 수정: 2026-12-10 14:57 · 박건준
 /// 함수: main
 /// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 약관 "보기"는 웹
-///       문서, 연구 보관 동의 기본 꺼짐, 닉네임 다음 환영, 성별·연령대 건너뛰기, 중간에 닫은 뒤 이어서,
-///       옛 단계 번호 변환, 취향 결과 4권·2권·0권 표시와 가입 완료, 약관
-///       버전이 바뀌면 다시 동의). 저장소는 가짜 Firestore, 서버 추천·화면
-///       이동은 가짜다.
+///       문서, 연구 보관 동의 기본 꺼짐, 닉네임 다음 환영, 성별·연령대
+///       건너뛰기, 중간에 닫은 뒤 이어서, 옛 단계 번호 변환, 관심 분야
+///       3칸씩 4줄(폭 360·393·412), 취향 결과 4권·2권·0권 표시와 가입
+///       완료, 약관 버전이 바뀌면 다시 동의). 저장소는 가짜 Firestore,
+///       서버 추천·화면 이동은 가짜다.
 void main() {
   const uid = 'user-signup';
   late FakeFirebaseFirestore db;
@@ -161,6 +162,32 @@ void main() {
     expect(find.text('관심 분야를 선택해주세요.'), findsOneWidget);
     expect(find.text('2/2'), findsOneWidget);
   });
+
+  for (final size in const [Size(360, 760), Size(393, 852), Size(412, 915)]) {
+    testWidgets('관심 분야는 폭 ${size.width.toInt()}에서도 3칸씩 4줄이고 [다음] 버튼과 겹치지 않는다', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: SignupFlow(uid: uid,
+          initial: SignupState.fromMap(agreedUser(SignupStep.interests)), deps: deps(), onDone: () {})));
+      await tester.pumpAndSettle();
+
+      /// 분야 칸 하나의 자리(글씨를 감싼 가장 가까운 Material)
+      Rect tile(String label) =>
+          tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(Material)).first);
+      final rects = [for (final label in signupInterests) tile(label)];
+      expect(rects, hasLength(12));
+      for (var row = 0; row < 4; row++) {
+        final line = rects.sublist(row * 3, row * 3 + 3);
+        expect(line.map((r) => r.top).toSet(), hasLength(1), reason: '${row + 1}째 줄 칸 3개가 같은 높이');
+        if (row > 0) expect(line.first.top, greaterThan(rects[row * 3 - 1].top));
+      }
+      expect(rects.first.width, lessThanOrEqualTo(103));
+      expect(tester.takeException(), isNull); // 글씨 넘침 없음
+      final button = tester.getRect(find.widgetWithText(FilledButton, '다음'));
+      expect(rects.last.bottom, lessThan(button.top));
+    });
+  }
 
   testWidgets('추천을 받지 못하면 규칙 문장과 "나중에 홈에서 추천받기" 안내를 보이고, [다음]을 누르면 가입을 마친다', (tester) async {
     await db.doc('users/$uid').set(agreedUser(SignupStep.result));

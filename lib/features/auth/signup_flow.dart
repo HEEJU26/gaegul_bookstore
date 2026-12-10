@@ -540,9 +540,14 @@ class _SignupFlowState extends State<SignupFlow> {
           _title('관심 분야를 선택해주세요.', align: TextAlign.center),
           _note('최대 $signupPickLimit개까지 골라 주세요.', align: TextAlign.center),
           const SizedBox(height: 22),
-          Center(child: Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final label in signupInterests) _gridChip(label),
-          ])),
+          // 늘 3칸씩 4줄. 좁은 폰(360dp)에서도 칸을 줄여 3칸을 맞춘다(15b)
+          LayoutBuilder(builder: (context, box) {
+            // 칸 폭: 칸 사이 10씩 둘을 빼고 3등분, 최대 103
+            final width = ((box.maxWidth - 20) / 3).clamp(0.0, 103.0);
+            return Center(child: Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final label in signupInterests) _gridChip(label, width),
+            ]));
+          }),
         ];
       case SignupStep.profile:
         return [
@@ -568,14 +573,16 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-10 14:57 · 박건준
   /// 함수: _gridChip
-  /// 목적: 관심 분야 칸 하나(103×86, 반경 10, 누르면 고르기·풀기).
-  /// 인자: label — 분야
+  /// 목적: 관심 분야 칸 하나(기본 103×86, 반경 10, 누르면 고르기·풀기).
+  ///       칸이 좁으면 높이·글씨를 폭에 맞춰 같은 비율로 줄인다.
+  /// 인자: label — 분야, width — 칸 폭(최대 103)
   /// 근거: 기획 — 피그마 수정안 3장 "취향 분석 2"
-  Widget _gridChip(String label) {
+  Widget _gridChip(String label, double width) {
     final on = _interests.contains(label);
-    return Semantics(selected: on, button: true, child: SizedBox(width: 103, height: 86, child: Material(
+    final scale = width / 103; // 피그마 칸(103×86)에 대한 비율
+    return Semantics(selected: on, button: true, child: SizedBox(width: width, height: 86 * scale, child: Material(
       color: on ? AppColors.selectedFill : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: AppShapes.r10,
         side: BorderSide(color: on ? AppColors.primary : AppColors.chipBorder)),
@@ -586,7 +593,7 @@ class _SignupFlowState extends State<SignupFlow> {
           return;
         }
         setState(() => on ? _interests.remove(label) : _interests.add(label));
-      }, child: Center(child: Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13,
+      }, child: Center(child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 13 * scale,
           fontWeight: FontWeight.w400, color: AppColors.black)))))));
   }
 
