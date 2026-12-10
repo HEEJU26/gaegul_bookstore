@@ -38,7 +38,8 @@ lib/
     design/             디자인 기초: 색(app_colors), 글자(app_text: 본문 Pretendard·로고 Gaegu, 글꼴
                         라이선스 경로), 반경·그림자·주 버튼(app_shapes), 테마(app_theme), 이야기 카드
                         보기 설정·배경 색(story_card_style)
-    widgets/            공용 위젯(app_artwork, book_cover)
+    widgets/            공용 위젯(app_artwork, book_cover, 앱 바 뒤로 가기 < app_back_button: 밀려 들어오는
+                        화면의 AppBar `leading`에 쓴다. 테마 기본 뒤로 가기 그림도 <)
   features/
     auth/               Google·카카오 로그인(social_auth, 버튼·공식 카카오 심볼 login_brand), 가입
                         8단계(signup_flow, 저장·옛 번호 변환 signup_store, 선택지·규칙 문장
@@ -135,13 +136,13 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+5`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+6`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
 flutter build appbundle --release --dart-define-from-file=config/dev.json
-# 폰에 직접 설치하는 테스트 APK(업로드 키 + App Check 디버그 제공자)
-flutter build apk --release --dart-define-from-file=config/dev.json --dart-define=APP_CHECK_DEBUG=true
+# 폰에 직접 설치하는 테스트 APK(15b부터 디버그 키 + App Check 디버그 제공자. 1.0.0+5 테스트 APK는 업로드 키였다)
+flutter build apk --release -P testSigning=true --dart-define-from-file=config/dev.json --dart-define=APP_CHECK_DEBUG=true
 ```
 
 - 서명(`android/app/build.gradle.kts`): 릴리스는 `android/key.properties`(gitignore. `storeFile`·`storePassword`·`keyAlias`·`keyPassword`)의 **업로드 키**로 서명한다. 이 파일이 없으면 릴리스 빌드가 "출시 서명 키가 없다"로 멈춘다. 이 PC 디버그 키로 서명하려면 `-P testSigning=true`를 붙인다(예: `flutter build apk --release -P testSigning=true …`, 0.2.0+4까지의 테스트 APK와 같은 키)
