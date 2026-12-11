@@ -1,3 +1,4 @@
 {
-  "KAKAO_REST_API_KEY": "ed0ea91318ba565eafc4e9b0dbf4fe63"
+  "GOOGLE_WEB_CLIENT_ID": "27909293589-qg2ch6c7ah4rnj65ct2dnvn78ebjpaf1.apps.googleusercontent.com",
+  "KAKAO_NATIVE_APP_KEY": "<Kakao Developers 앱 → 플랫폼 키 → Default Native AppKey>"
 }
