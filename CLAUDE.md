@@ -39,7 +39,8 @@ lib/
                         라이선스 경로), 반경·그림자·주 버튼(app_shapes), 테마(app_theme), 이야기 카드
                         보기 설정·배경 색(story_card_style)
     widgets/            공용 위젯(app_artwork, book_cover, 앱 바 뒤로 가기 < app_back_button: 밀려 들어오는
-                        화면의 AppBar `leading`에 쓴다. 테마 기본 뒤로 가기 그림도 <)
+                        화면의 AppBar `leading`에 쓴다. 테마 기본 뒤로 가기 그림도 <, 막대형 로딩 화면
+                        loading_progress_scene: 두 줄 제목·진행 막대·회색 안내, 15d)
   features/
     auth/               Google·카카오 로그인(social_auth, 버튼·공식 카카오 심볼 login_brand), 가입
                         8단계(signup_flow, 저장·옛 번호 변환 signup_store, 선택지·규칙 문장
@@ -55,15 +56,17 @@ lib/
                         고르기·바꾸기(tone_picker_sheet), 개굴이 연출, 대화·카드 서버 호출(reading_service),
                         개굴이 말 길게 눌러 신고·복사(reply_report_sheet, 13)
     story/              이야기 카드: 하루 카드(daily_card_page, daily_entry_repository), 책 카드
-                        (book_card_page, book_card_repository), 완독(completion_page), 이야기 쓰는 중
-                        (story_drafting_scene), 책 머리말·"N번째 이야기"(story_book_header), 카드
+                        (book_card_page, book_card_repository), 완독(completion_page), 이야기 정리 중
+                        (story_drafting_scene: 막대형, 단계별 25·55·80·95%), 책 머리말·"N번째 이야기"(story_book_header), 카드
                         그림·편집·하이라이트·이미지 내보내기
     archive/            기록 보관소 대시보드(바깥 스크롤 하나, 나무 책장 + 표지. 책장 틀 wood_shelf는 책
                         없는 홈과 같이 쓴다)·이야기 읽기, 최근 읽은 책
                         기준(archive_records: archiveSortRecentRead, 홈 내 책장과 같이 쓴다)
     recommendation/     취향 저격(book_recommendation_page: 화면·추천 이유 시트, recommendation_api: 서버
-                        recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기)
-    recipe/             AI 도서 레시피(recipe_page: 칩 선택 → 만드는 중 단계 → 결과)
+                        recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기,
+                        recommendation_cards: 대표 추천 카드·3열 격자·표지. 레시피 결과와 같이 쓴다)
+    recipe/             AI 도서 레시피(recipe_page: 칩 선택 → 만드는 중 단계 → 결과. 결과는 취향 저격과
+                        같은 대표 카드 + "○○님을 위한 추천 리스트" 3열, 15d)
     calendar/           독서일지 탭(calendar_page: 달력 월 보기·표지·완독일, 날짜를 누르면 하루 카드를
                         바로 넘겨 보기. 코드 이름은 calendar)
     profile/            마이페이지·프로필 수정(닉네임은 가입 정보와 표시 이름을 함께 저장)·친밀도,
@@ -136,7 +139,7 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+7`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+8`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
@@ -267,6 +270,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
   - 하루 카드를 지우면 그 카드의 세션·메시지·기억 청크를 지운다(`indexMemoryDaily`). 앱 확인 문구에 "이날 개굴이와 나눈 대화도 함께 지워져"가 있다
   - 책 카드를 지우면 이전 판(`versions`)과 청크를 지운다(`indexMemoryBookCard`). 하루 카드는 남는다
   - 책장에서 책을 빼도 카드·대화는 남는다. 회원탈퇴는 서버 `deleteAccount`가 사용자 아래 전부를 지운다(아래 "계정")
+- 저장 버튼(15d D14): 하루 카드 버튼은 늘 [이야기 저장하기]다. 누르면 바뀐 것(형광펜·꾸미기)이 있으면 저장하고(실패하면 스낵바, 그 화면에 남는다), 기록 보관소 '이야기' 탭으로 가서 그 카드를 맨 위에 두고 잠깐 테두리로 표시한다(`AppNavigationScope.openStoriesFor`, `ArchiveDashboard.focusBookId`). 기록 보관소에서 연 카드(`returnOnSave`)는 그 목록으로 돌아간다. 책 카드 [책장에 저장]도 같은 규칙으로 기록 보관소 '책장'에 간다. "✓ 이야기 저장됨"·저장 안내 줄은 없다. "🐸 개굴책방에서 나눈 이야기" 줄은 화면에서 빼고 내보내는 그림(저장·공유)에만 둔다(`StoryCard.showSource`)
 - 완독 흐름: 책 상세 '다 읽었어'(또는 시작 시트의 '다 읽었어') → 완독 화면(함께한 날·나의 이야기 수·처음의 나와 지금의 나) → '다 읽은 이야기 나누기'(`startSession` completion) → 책 카드. 하루 카드가 없으면 바로 마무리 대화로 간다
 - 실제 확인: `functions` 폴더에서 `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_card.ts --out <결과.json>"`(ADC 필요, Firestore는 에뮬레이터만)
 
@@ -276,7 +280,8 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 
 - 데이터: 그 달 하루 카드(`DailyEntryRepository.forMonth`: `status == ready` + `date` 범위. 복합 인덱스 `dailyEntries(status, date)`)와 서재 책(표지 `cover`, 완독일 `completedAt`을 한국 날짜로)
 - 머리말 "독서 일지"(가운데 15 굵게, `CalendarHeading`, 12f)
-- 월 보기(일요일 시작): 기록한 날 첫 표지와 "+N", 완독일 깃발, 오늘 표시, 이전·다음 달. 날짜를 누르면 그날 하루 카드를 바로 보여 준다(12f): "○월 ○일의 이야기", 책 머리말(표지·"N번째 이야기"·제목·저자), 읽기 전용 카드. 여러 장이면 좌우로 넘기고 페이지 점. 카드를 누르면 고치는 나의 이야기(`DailyCardPage`)
+- 월 보기(일요일 시작): 기록한 날 첫 표지와 "+N", 완독일 깃발, 오늘 표시, 이전·다음 달. 날짜를 누르면 그날 하루 카드를 바로 보여 준다(12f): "○월 ○일의 이야기", 책 머리말(표지·"N번째 이야기"·제목·저자), 읽기 전용 카드. 카드를 누르면 고치는 나의 이야기(`DailyCardPage`)
+- 여러 권 읽은 날(15d D12): 그날 카드가 2장 이상이면 아래 시트(`CalendarDaySheet`)를 먼저 연다. 제목 "12월 2일 (수) · 읽은 책 N권", 줄마다 표지·제목·저자·칩 "이야기 N"(`SessionRepository.storyCount(upTo:)`)·그날 한 줄·›, 맨 아래 [+ 책 추가하기](홈과 같은 `ShelfSearchPage`). 줄을 누르면 그 책 카드 한 장 화면으로 간다. 시트 높이는 내용만큼, 최대 화면 80%
 - 빈 상태: 로그인 전이거나 그 달 기록이 없으면 "아직 쌓인 기록이 없어" 안내. 알림은 없다
 
 ### 개인 기억(RAG)
@@ -302,7 +307,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 로그인은 Google·카카오 두 가지다(Apple은 만들지 않았다. iOS 출시 전 심사 지침 4.8 대응을 다시 정한다).
 
 - 카카오 로그인: 앱 `kakao_flutter_sdk_user`(카카오톡이 있으면 카카오톡, 없거나 실패하면 카카오계정) → 서버 `kakaoSignIn`(로그인 전 함수라 `guardedCall` 대신 App Check 설정·IP별 1분 10회(`rateLimits/ip_*`, 마지막 호출 1일 뒤 TTL로 지움)·토큰 형식 검사) → 카카오 `/v1/user/access_token_info`로 앱 id 1669547 확인 → `/v2/user/me` 회원번호 → Firebase 사용자 `kakao:{회원번호}`가 없으면 만들고 커스텀 토큰 → 앱 `signInWithCustomToken`. 카카오 동의항목은 받지 않는다. 커스텀 토큰은 함수 서비스 계정에 `roles/iam.serviceAccountTokenCreator`가 있어야 만든다
-- 가입 8단계(12e, `users/{uid}`, 단계마다 저장, `signupStep`으로 이어서): 1 약관(필수 3개 `consents.terms/privacy/age14 = {version, agreedAt}`) → 2 연구 보관(선택, 기본 꺼짐, `consents.research = {agreed, version, at}`) → 3 닉네임(2~12자) → 4 환영 → 5 요즘 감정(`taste.emotions`) → 6 관심 분야(`taste.interests`, 각 최대 3개) → 7 성별·연령대(선택·건너뛰기, `profile.gender`·`ageBand`, 건너뛰면 null) → 8 취향 결과(`recommend(signup)`, `taste.summary`, 실패하면 규칙 문장과 "나중에 홈에서 추천받기". [다음]·닫기 모두 `signupCompletedAt`) → 홈. 첫 책 꽂기 단계는 없고 홈 빈 책장이 대신한다
+- 가입 8단계(12e, `users/{uid}`, 단계마다 저장, `signupStep`으로 이어서): 1 약관(필수 3개 `consents.terms/privacy/age14 = {version, agreedAt}`) → 2 연구 보관(선택, 기본 꺼짐, `consents.research = {agreed, version, at}`) → 3 닉네임(2~12자) → 4 환영 → 5 요즘 감정(`taste.emotions`) → 6 관심 분야(`taste.interests`, 각 최대 3개) → 7 성별·연령대(선택·건너뛰기, `profile.gender`·`ageBand`, 건너뛰면 null) → 8 취향 결과(기다리는 동안 막대형 "개굴이가 취향을 살펴보고 있어요"(60초에 90%, 결과가 오면 끝까지 채우고 넘김), 대표 책 태그는 그 책 주제 `tags`이고 없으면 고른 분야·감정, `recommend(signup)`, `taste.summary`, 실패하면 규칙 문장과 "나중에 홈에서 추천받기". [다음]·닫기 모두 `signupCompletedAt`) → 홈. 첫 책 꽂기 단계는 없고 홈 빈 책장이 대신한다
 - 단계 번호 형식: 새 번호를 쓴 문서에는 `signupStepVersion: 2`가 있다. 이 필드가 없는 옛 문서(1 시작 ~ 9 첫 책 꽂기)는 읽을 때 `migrateSignupStep`으로 바꾼다(옛 1·2 → 약관, 3 → 연구 보관, 4 → 닉네임, 5~8 그대로, 9 → 가입 완료로 쓰고 앱으로). 규칙은 `signupStep` 1~9를 받고, `signupStepVersion`이 있으면 2이고 단계는 8 이하여야 한다
 - `SignupGate`: 필수 동의(지금 버전)·닉네임·`signupCompletedAt`이 모두 있어야 앱으로 간다. 약관 버전은 `signup_store.dart`의 `consentVersions`(14: terms·privacy·research `2026-12-09`, age14 `2026-12-01`). 바꾸면 가입을 마친 사용자도 약관 화면만 다시 본다. 약관 "보기"는 정책 사이트 문서를 앱 안 브라우저 탭으로 연다(`PolicyLinks.open`)
 - 성별·연령대는 통계·추천 참고용이다. 대화·카드·추천 AI 입력에 넣지 않는다(서버 테스트로 확인)
