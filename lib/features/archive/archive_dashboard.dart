@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -62,7 +63,7 @@ bool _contains(String value, String query) => value.toLowerCase().replaceAll(Reg
 /// 근거: 기획 — 최종기획서 3장 "기록 보관소: 책장 탭, 이야기 탭"
 class ArchiveDashboard extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:12 · 박건준
+  /// 수정: 2026-12-14 03:55 · 박건준
   /// 함수: ArchiveDashboard
   /// 목적: 기록 보관소를 만든다.
   /// 인자: uid — 사용자 id
@@ -71,12 +72,15 @@ class ArchiveDashboard extends StatefulWidget {
   ///       onOpenBook — 표지를 누르면 책 문서 id로 부른다
   ///       onTalkBook — 읽기 화면에서 "이 책으로 이야기하기"를 고르면 부른다
   ///       initialStories — 이야기 탭으로 열면 true
+  ///       focusBookId — 이야기 탭에서 이 책의 묶음을 맨 위에 두고 잠깐
+  ///       강조한다(하루 카드 [이야기 저장하기] 뒤, 15d). 없으면 null
   ///       auth — Firebase 로그인. 테스트에서 바꿔 넣을 때만 넘긴다
   ///       bookCards — 책 카드 구독. 테스트에서 바꿔 넣을 때만 넘긴다
   const ArchiveDashboard({super.key, required this.uid, required this.books,
     required this.reviews, required this.onOpenBook, this.onTalkBook,
-    this.initialStories = false, this.auth, this.bookCards});
+    this.initialStories = false, this.focusBookId, this.auth, this.bookCards});
   final String uid;
+  final String? focusBookId;
   final bool initialStories;
   // 공개 필드라 비공개 별칭(_Doc) 대신 원래 타입을 쓴다
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> books, reviews;
@@ -92,18 +96,31 @@ class ArchiveDashboard extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-02 08:49 · 박건준
+/// 수정: 2026-12-14 03:55 · 박건준
 /// 클래스: _ArchiveDashboardState
-/// 목적: 탭, 정렬·필터, 검색어, 화면 여는 중 여부를 관리한다.
+/// 목적: 탭, 정렬·필터, 검색어, 화면 여는 중 여부, 저장한 책 강조를 관리한다.
 class _ArchiveDashboardState extends State<ArchiveDashboard> {
   /// 지금 탭(0 책장, 1 이야기)
   late int _tab;
 
+  /// 맞춘 책 묶음을 강조하는 중이면 true(`focusBookId`가 있을 때 1.8초)
+  bool _flash = false;
+
+  /// 강조를 끄는 시계
+  Timer? _flashTimer;
+
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 08:49 · 박건준
+  /// 수정: 2026-12-14 03:55 · 박건준
   /// 함수: initState
-  /// 목적: 처음 탭을 정한다.
-  @override void initState() { super.initState(); _tab = widget.initialStories ? 1 : 0; }
+  /// 목적: 처음 탭을 정하고, 맞춘 책이 있으면 잠깐 강조한다.
+  @override void initState() {
+    super.initState();
+    _tab = widget.initialStories ? 1 : 0;
+    if (widget.focusBookId != null && widget.initialStories) {
+      _flash = true;
+      _flashTimer = Timer(const Duration(milliseconds: 1800), () { if (mounted) setState(() => _flash = false); });
+    }
+  }
 
   /// `_sort`: 책장 정렬(`recent`·`registered`·`title`). `_filter`: 이야기
   /// 필터(`all`·`reading`·`completed`). `_query`: 검색어
@@ -125,9 +142,10 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   final _search = TextEditingController();
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-14 03:55 · 박건준
   /// 함수: dispose
-  /// 목적: 검색 입력칸을 정리한다.
-  @override void dispose() { _search.dispose(); super.dispose(); }
+  /// 목적: 검색 입력칸과 강조 시계를 정리한다.
+  @override void dispose() { _flashTimer?.cancel(); _search.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-02 01:12 · 박건준
@@ -400,9 +418,10 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
           showTitle: true, color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId')))))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:19 · 박건준
+  /// 수정: 2026-12-14 03:55 · 박건준
   /// 함수: _stories
   /// 목적: 이야기 탭(바깥 스크롤에 들어갈 조각들). 필터 칩과 책별 이야기 묶음.
+  ///       맞춘 책(`focusBookId`)이 있으면 그 묶음을 맨 위에 둔다.
   List<Widget> _stories() {
     final groups = _groups.where((group) {
       if (_filter == 'reading' && !group.readingBook) return false;
@@ -410,6 +429,8 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
       return _contains('${group.title} ${group.author}', _query) || group.stories.any((story) =>
         _contains('${story.text('title')} ${story.text('body')} ${archiveUserWords(story)}', _query));
     }).toList();
+    final focus = groups.indexWhere(_focused);
+    if (focus > 0) groups.insert(0, groups.removeAt(focus));
     return [
       SliverPadding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 14), sliver: SliverToBoxAdapter(
         child: Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 7, runSpacing: 6, children: [
@@ -435,10 +456,19 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     builder: (context, cards) => _storyCardBody(group, hasBookCard: group.book != null &&
         (cards.data?.docs ?? const []).any((c) => c.data()['bookId'] == group.book!.id && c.data()['status'] == 'ready')));
 
+  /// 작성: 2026-12-14 03:55 · 박건준
+  /// 함수: _focused
+  /// 목적: 맞춘 책(`focusBookId`)의 이야기 묶음인지 알려 준다.
+  /// 인자: group — 이야기 묶음
+  bool _focused(ArchiveStoryGroup group) =>
+    widget.focusBookId != null && group.book?.id == widget.focusBookId;
+
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 03:55 · 박건준
   /// 함수: _storyCardBody
   /// 목적: 책별 이야기 묶음 카드 하나를 그린다. 다 읽은 이야기(책 카드)가
-  ///       있으면 "다 읽은 이야기" 표시를 붙인다.
+  ///       있으면 "다 읽은 이야기" 표시를 붙인다. 방금 저장한 책이면 잠깐
+  ///       주색 테두리로 강조한다(Material이 테두리 바뀜을 부드럽게 넘긴다).
   /// 인자: group — 책별 이야기 묶음
   ///       hasBookCard — 이 책의 책 카드가 있으면 true
   Widget _storyCardBody(ArchiveStoryGroup group, {required bool hasBookCard}) {
@@ -446,14 +476,17 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     final complete = group.completedBook;
     final color = archiveBookColor(bookId: group.book?.id ?? group.key, reviewId: group.colorSeed);
     final status = complete ? '다 읽음' : group.readingBook ? '읽는 중' : '남겨 둔 기록';
+    final flash = _flash && _focused(group);
     return Padding(padding: const EdgeInsets.only(bottom: 16, top: 5), child: Stack(clipBehavior: Clip.none, children: [
       if (group.stories.length > 1) Positioned(left: 10, right: 10, top: -6, bottom: 6,
         child: DecoratedBox(decoration: BoxDecoration(color: const Color(0xFFF0ECE1),
           border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(20)))),
-      Material(color: complete ? const Color(0xFFFFFCED) : AppColors.surface,
+      Material(key: ValueKey('archive-story-card-${group.key}'),
+        color: complete ? const Color(0xFFFFFCED) : AppColors.surface,
         elevation: 1, shadowColor: const Color(0x19000000), clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: complete ? const Color(0xFFE2D79E) : AppColors.line)),
+          side: flash ? const BorderSide(color: AppColors.primary, width: 2)
+            : BorderSide(color: complete ? const Color(0xFFE2D79E) : AppColors.line)),
         child: InkWell(onTap: () => _openGroup(group), child: Padding(padding: const EdgeInsets.all(15),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ArchiveBookCover(title: group.title, url: group.cover, width: 54, color: color),

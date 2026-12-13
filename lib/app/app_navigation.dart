@@ -8,26 +8,30 @@ import 'package:flutter/material.dart';
 enum AppDestination { home, records, stories }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 15:07 · 박건준
+/// 수정: 2026-12-14 03:50 · 박건준
 /// 클래스: AppNavigationScope
 /// 목적: 중첩 Navigator 안의 화면에서도 실제 하단 탭을 바꿀 수 있게 하는
 ///       연결점. 앱 셸(`AppShell`)이 위에 두고, 안쪽 화면은 `maybeOf`로
-///       찾아 쓴다. 전체 화면 모드 제어기도 함께 넘긴다.
+///       찾아 쓴다. 전체 화면 모드 제어기도 함께 넘긴다. 이야기 탭은 책
+///       하나를 맨 위에 두고 잠깐 강조해 열 수 있다(`openStoriesFor`, 15d).
 class AppNavigationScope extends InheritedWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
+  /// 수정: 2026-12-14 03:50 · 박건준
   /// 함수: AppNavigationScope
   /// 목적: 탭 이동 연결점을 만든다.
   /// 인자: onHome — 홈 탭으로 바꾼다
   ///       onRecords — 기록 보관소 책장 탭으로 바꾼다
   ///       child — 연결점 아래 화면
   ///       onStories — 기록 보관소 이야기 탭으로 바꾼다. null이면 `onRecords`
+  ///       onStoriesFor — 이야기 탭을 열며 책 id의 묶음을 맨 위에 두고 잠깐
+  ///       강조한다. null이면 `onStories`
   ///       storyPresentation — 이야기 화면의 전체 화면(하단 탭 숨김) 제어기
   const AppNavigationScope({super.key, required this.onHome,
-    required this.onRecords, required super.child, this.onStories,
+    required this.onRecords, required super.child, this.onStories, this.onStoriesFor,
     this.storyPresentation});
   final VoidCallback onHome, onRecords;
   final VoidCallback? onStories;
+  final ValueChanged<String>? onStoriesFor;
   final StoryPresentationController? storyPresentation;
 
   /// 작성: 기존 개발팀
@@ -59,8 +63,23 @@ class AppNavigationScope extends InheritedWidget {
     }
   }
 
+  /// 작성: 2026-12-14 03:50 · 박건준
+  /// 함수: openStoriesFor
+  /// 목적: 기록 보관소 이야기 탭을 열고 그 책의 이야기 묶음을 맨 위에 두어
+  ///       잠깐 강조한다(하루 카드 [이야기 저장하기] 뒤, 15d). 책 id가 비었거나
+  ///       연결점이 책을 받지 않으면 이야기 탭만 연다.
+  /// 인자: bookId — 서재 책 문서 id
+  void openStoriesFor(String bookId) {
+    // → 로직 이동: AppShell._select()
+    if (bookId.isEmpty || onStoriesFor == null) {
+      open(AppDestination.stories);
+    } else {
+      onStoriesFor!(bookId);
+    }
+  }
+
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:07 · 박건준
+  /// 수정: 2026-12-14 03:50 · 박건준
   /// 함수: updateShouldNotify
   /// 목적: 넘기는 함수·제어기 중 하나라도 바뀌면 아래 화면에 알린다.
   /// 인자: oldWidget — 이전 연결점
@@ -68,7 +87,7 @@ class AppNavigationScope extends InheritedWidget {
   @override
   bool updateShouldNotify(covariant AppNavigationScope oldWidget) =>
     oldWidget.onHome != onHome || oldWidget.onRecords != onRecords ||
-    oldWidget.onStories != onStories ||
+    oldWidget.onStories != onStories || oldWidget.onStoriesFor != onStoriesFor ||
     oldWidget.storyPresentation != storyPresentation;
 }
 

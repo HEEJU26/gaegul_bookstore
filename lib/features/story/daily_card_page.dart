@@ -19,20 +19,24 @@ import 'story_highlight.dart';
 import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 2026-12-01 02:24 · 박건준
-/// 수정: 2026-12-09 11:51 · 박건준
+/// 수정: 2026-12-14 04:00 · 박건준
 /// 클래스: DailyCardPage
 /// 목적: 나의 이야기(하루 카드) 화면(피그마 이야기 8·9). 하루 카드 문서를
 ///       구독해 상태에 따라 보여 준다.
-///       - 만드는 중: "정리하는 중이야" 화면(`StoryDraftingScene`)
+///       - 만드는 중: 막대형 "정리하는 중이에요" 화면(`StoryDraftingScene`)
 ///       - 실패: 이유와 "다시 만들기"
 ///       - 다 만듦: 책 머리말("N번째 이야기")과 카드(`ReviewStoryView`:
 ///         형광펜·배경·스위치 두 개·이야기 수정하기·이야기 저장하기·이미지
 ///         저장), 같은 날 새 대화가 있으면 "반영할까요?"
+///       [이야기 저장하기]는 저장한 뒤(바뀐 것이 없으면 저장 없이) 기록
+///       보관소 '이야기' 탭으로 가서 이 책 묶음을 맨 위에 강조한다(15d).
+///       기록 보관소에서 연 카드면 뒤로 돌아가 그 목록을 보인다
 ///       build가 true면 들어올 때 서버에 카드를 만들어 달라고 한다. 편집 필드
 ///       (형광펜·꾸미기·한 줄·본문)만 앱이 저장한다.
 /// 근거: 기획 — 09단계 결정 "화면", 피그마 07a(이야기 쓰는 중·나의 이야기)
 class DailyCardPage extends StatefulWidget {
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 04:00 · 박건준
   /// 함수: DailyCardPage
   /// 목적: 화면을 만든다.
   /// 인자: uid — 사용자 id
@@ -42,10 +46,12 @@ class DailyCardPage extends StatefulWidget {
   ///       repository — 하루 카드 저장소(테스트에서 바꿔 넣을 때만 넘긴다)
   ///       storyCount — 책 id·날짜로 "N번째 이야기"의 N을 센다(테스트에서
   ///       바꿔 넣을 때만 넘긴다. 없으면 `SessionRepository.storyCount`)
+  ///       returnOnSave — 저장 뒤 기록 보관소로 가지 않고 앞 화면으로
+  ///       돌아가면 true(기록 보관소 이야기 읽기에서 연 카드)
   const DailyCardPage({super.key, required this.uid, required this.entryId, this.coverUrl = '', this.build = false,
-    this.repository, this.storyCount});
+    this.repository, this.storyCount, this.returnOnSave = false});
   final String uid, entryId, coverUrl;
-  final bool build;
+  final bool build, returnOnSave;
   final DailyEntryRepository? repository;
   final Future<int> Function(String bookId, String date)? storyCount;
 
@@ -82,9 +88,6 @@ class _DailyCardPageState extends State<DailyCardPage> {
   StoryCardStyle _style = const StoryCardStyle();
   String _oneLine = '', _body = '';
   int _loadedRevision = -1;
-
-  /// 저장을 마칠 때마다 늘리는 번호(저장 안내용)
-  int _saveSequence = 0;
 
   /// 이 카드 날짜까지 센 이야기 수 읽기. 카드를 처음 받을 때 한 번 읽는다
   Future<int>? _storyOrder;
@@ -189,21 +192,52 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 04:00 · 박건준
   /// 함수: _save
-  /// 목적: "이야기 저장하기": 형광펜·꾸미기·한 줄·본문을 저장한다.
-  Future<void> _save() async {
+  /// 목적: "이야기 저장하기": 바뀐 것이 있으면 형광펜·꾸미기·한 줄·본문을
+  ///       저장하고, 기록 보관소 이야기 탭으로 간다(`_afterSave`). 저장에
+  ///       실패하면 스낵바로 알리고 머문다.
+  /// 인자: bookId — 이 카드의 서재 책 id(보관소에서 맨 위에 둘 책)
+  /// 근거: 기획 — 피그마 수정안 D14, 카톡 2026-12-10 17:56
+  Future<void> _save(String bookId) async {
     if (_saving) return;
-    setState(() { _saving = true; _error = null; });
-    try {
-      // → 로직 이동: DailyEntryRepository.saveEdits()(로그인 계정도 확인한다)
-      await _repository.saveEdits(widget.uid, widget.entryId,
-          highlights: StoryHighlight.trimmed(_highlights, _body).map((h) => h.toMap()).toList(),
-          style: _style.toMap(), oneLine: _oneLine, body: _body);
-      if (mounted) setState(() { _dirty = false; _saveSequence++; });
-    } catch (e) {
-      if (mounted) setState(() => _error = ReadingApi.error(e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    if (_dirty) {
+      setState(() { _saving = true; _error = null; });
+      try {
+        // → 로직 이동: DailyEntryRepository.saveEdits()(로그인 계정도 확인한다)
+        await _repository.saveEdits(widget.uid, widget.entryId,
+            highlights: StoryHighlight.trimmed(_highlights, _body).map((h) => h.toMap()).toList(),
+            style: _style.toMap(), oneLine: _oneLine, body: _body);
+      } catch (e) {
+        if (mounted) {
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ReadingApi.error(e))));
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() { _dirty = false; _saving = false; });
+    }
+    _afterSave(bookId);
+  }
+
+  /// 작성: 2026-12-14 04:00 · 박건준
+  /// 함수: _afterSave
+  /// 목적: 저장 뒤 이동. 기록 보관소에서 연 카드면 앞 화면(그 책 이야기
+  ///       목록)으로 돌아가고, 아니면 기록 보관소 이야기 탭으로 가서 이 책
+  ///       묶음을 맨 위에 강조한다. 앱 셸 밖(테스트 등)이면 첫 화면까지 닫는다.
+  /// 인자: bookId — 이 카드의 서재 책 id
+  void _afterSave(String bookId) {
+    if (widget.returnOnSave) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final navigation = AppNavigationScope.maybeOf(context);
+    if (navigation != null) {
+      // → 로직 이동: AppNavigationScope.openStoriesFor()
+      navigation.openStoriesFor(bookId);
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 
@@ -274,19 +308,6 @@ class _DailyCardPageState extends State<DailyCardPage> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => _error = ReadingApi.error(e));
-    }
-  }
-
-  /// 작성: 2026-12-01 02:24 · 박건준
-  /// 함수: _toRecords
-  /// 목적: 기록 보관소 이야기 탭으로 간다.
-  void _toRecords() {
-    final navigation = AppNavigationScope.maybeOf(context);
-    if (navigation != null) {
-      // → 로직 이동: AppShell._select()
-      navigation.open(AppDestination.stories);
-    } else {
-      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 
@@ -379,10 +400,11 @@ class _DailyCardPageState extends State<DailyCardPage> {
     ])));
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-09 11:51 · 박건준
+  /// 수정: 2026-12-14 04:00 · 박건준
   /// 함수: _card
   /// 목적: 다 만든 카드를 그린다. 같은 날 새 대화 내용이 보류돼 있으면 위에
   ///       "반영할까요?"를 띄운다. 머리말 칩은 "N번째 이야기"다.
+  ///       [이야기 저장하기]는 이 카드의 책 id로 `_save`를 부른다.
   /// 인자: data — 하루 카드 문서
   Widget _card(Map<String, dynamic> data) {
     final comment = (data['comment'] as String? ?? '').trim();
@@ -402,12 +424,12 @@ class _DailyCardPageState extends State<DailyCardPage> {
         storyLabel: (stories.data ?? 0) < 1 ? '' : '${storyOrdinal(stories.data!)} 이야기',
         bookTitle: data['bookTitle'] as String? ?? '나의 책',
         author: data['author'] as String? ?? '', body: _body, coverUrl: widget.coverUrl,
-        completed: true, blocked: _saving || _requesting, storyId: widget.entryId, storyDetails: details,
-        highlights: _highlights, hasUnsavedHighlights: _dirty, saveSequence: _saveSequence,
+        blocked: _saving || _requesting, storyId: widget.entryId, storyDetails: details,
+        highlights: _highlights,
         onHighlightsChanged: (marks) => setState(() { _highlights = marks; _dirty = true; }),
         style: _style, onStyleChanged: (style) => setState(() { _style = style; _dirty = true; }),
         onExportingChanged: (v) => setState(() => _exporting = v),
-        onEdit: _startEdit, onSave: _save, onRecords: _toRecords))),
+        onEdit: _startEdit, onSave: () => _save(data['bookId'] is String ? data['bookId'] as String : '')))),
     ]);
   }
 

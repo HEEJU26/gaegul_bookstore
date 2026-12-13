@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gaegulbook/app/app_navigation.dart';
 import 'package:gaegulbook/features/story/review_story_view.dart';
 import 'package:gaegulbook/features/story/story_card.dart';
 import 'package:gaegulbook/core/design/app_colors.dart';
@@ -27,9 +26,10 @@ Widget frame(Widget child, {double scale = 1}) => MaterialApp(
   home: Scaffold(body: child));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 19:39 · 박건준
+/// 수정: 2026-12-14 04:05 · 박건준
 /// 함수: main
-/// 목적: 이야기 카드 보기·편집·이미지 내보내기(저장·공유) 동작을 확인한다.
+/// 목적: 이야기 카드 보기·편집·이미지 내보내기(저장·공유) 동작과 출처 줄
+///       (이미지에만)을 확인한다.
 void main() {
   testWidgets('이미지 저장 옆에 공유하기가 있고, 휴대폰 앱이 아니면 안내만 보인다', (tester) async {
     tester.view.physicalSize = const Size(380, 820);
@@ -40,8 +40,8 @@ void main() {
     final exporting = <bool>[];
     await tester.pumpWidget(frame(ReviewStoryView(bookTitle: '신데렐라', author: '저자',
       body: '나는 등장인물의 선택을 다시 생각했다.', storyId: 'story-1', storyDetails: details,
-      completed: true, blocked: false, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {},
-      style: const StoryCardStyle(), hasUnsavedHighlights: false, onStyleChanged: (_) {}, onSave: () {}, onRecords: () {},
+      blocked: false, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {},
+      style: const StoryCardStyle(), onStyleChanged: (_) {}, onSave: () {},
       onExportingChanged: exporting.add)));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('story-save-image')), findsOneWidget);
@@ -54,26 +54,19 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('보기 설정과 섹션 표시가 카드를 바꾸고 저장 안내가 이야기 탭을 연다', (tester) async {
+  testWidgets('보기 설정과 섹션 표시가 카드를 바꾸고 이야기 저장하기가 저장을 부른다', (tester) async {
     tester.view.physicalSize = const Size(380, 820);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     var style = const StoryCardStyle();
-    var dirty = false, saved = false;
-    final destinations = <String>[];
-    await tester.pumpWidget(frame(AppNavigationScope(
-      onHome: () => destinations.add('home'), onRecords: () => destinations.add('books'),
-      onStories: () => destinations.add('stories'), child: StatefulBuilder(builder: (context, update) =>
-        ReviewStoryView(bookTitle: '신데렐라', author: '저자',
-          body: '나는 등장인물의 선택을 다시 생각했다.', storyId: 'story-1', storyDetails: details,
-          completed: saved, blocked: false, highlights: const [],
-          onHighlightsChanged: (_) {}, onEdit: () {}, style: style, hasUnsavedHighlights: dirty,
-          onStyleChanged: (next) => update(() { style = next; dirty = true; }),
-          onSave: () => update(() { saved = true; dirty = false; }),
-          onRecords: () => AppNavigationScope.maybeOf(context)!.open(AppDestination.stories))))));
+    var saves = 0;
+    await tester.pumpWidget(frame(StatefulBuilder(builder: (context, update) =>
+      ReviewStoryView(bookTitle: '신데렐라', author: '저자',
+        body: '나는 등장인물의 선택을 다시 생각했다.', storyId: 'story-1', storyDetails: details,
+        blocked: false, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {}, style: style,
+        onStyleChanged: (next) => update(() => style = next), onSave: () => saves++))));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('story-saved-banner')), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('story-background-2')));
     await tester.tap(find.byKey(const ValueKey('story-background-2')));
     await tester.pump();
@@ -86,10 +79,19 @@ void main() {
     expect(find.byKey(const ValueKey('story-frog-comment')), findsNothing);
     await tester.ensureVisible(find.text('이야기 저장하기'));
     await tester.tap(find.text('이야기 저장하기')); await tester.pump();
-    expect(find.text('✓ 이야기 저장됨'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('story-saved-banner')));
-    await tester.tap(find.byKey(const ValueKey('story-saved-banner'))); await tester.pump();
-    expect(destinations, ['stories']);
+    expect(saves, 1);
+    expect(find.text('이야기 저장하기'), findsOneWidget); // "저장됨"으로 바뀌지 않는다
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"개굴책방에서 나눈 이야기" 출처는 이미지용 카드(showSource)에만 그린다', (tester) async {
+    Future<void> show({required bool source}) => tester.pumpWidget(frame(SingleChildScrollView(child: StoryCard(
+      bookTitle: '신데렐라', author: '저자', body: '나는 등장인물의 선택을 다시 생각했다.', storyId: 'story-1',
+      details: details, showSource: source))));
+    await show(source: false);
+    expect(find.text('🐸 개굴책방에서 나눈 이야기'), findsNothing);
+    await show(source: true);
+    expect(find.byKey(const ValueKey('story-card-source')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -100,8 +102,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(frame(ReviewStoryView(bookTitle: '매우 긴 책 제목으로 줄바꿈 확인',
       author: '저자', body: List.filled(20, '여러 시선으로 생각해 봤다.').join('\n\n'),
-      storyDetails: details, completed: false, blocked: false, highlights: const [],
-      onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}), scale: 2));
+      storyDetails: details, blocked: false, highlights: const [],
+      onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}), scale: 2));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('이야기 저장하기')); await tester.pumpAndSettle();
     expect(find.text('이야기 저장하기').hitTestable(), findsOneWidget);

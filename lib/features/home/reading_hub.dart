@@ -105,7 +105,7 @@ void _conversation(BuildContext c, String uid, String sessionId, String cover, {
 ///       - 보관소: `ArchiveDashboard`
 class ReadingHub extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:58 · 박건준
+  /// 수정: 2026-12-14 03:50 · 박건준
   /// 함수: ReadingHub
   /// 목적: 홈·보관소 화면을 만든다.
   /// 인자: uid — 로그인 사용자 id. null이면 로그인 안내
@@ -116,10 +116,12 @@ class ReadingHub extends StatefulWidget {
   ///       onArchive — 기록 보관소 탭으로 바꾼다
   ///       onFirstRegister — 첫 책 등록 화면을 연다. null이면 `onRegister`
   ///       initialArchiveStories — 보관소를 이야기 탭으로 열면 true
+  ///       archiveFocusBookId — 이야기 탭에서 맨 위에 두고 강조할 책 id
   const ReadingHub({super.key, required this.uid, required this.archive,
     required this.onLogin, required this.onRegister, required this.onBook,
-    required this.onArchive, this.onFirstRegister, this.initialArchiveStories = false});
-  final String? uid;
+    required this.onArchive, this.onFirstRegister, this.initialArchiveStories = false,
+    this.archiveFocusBookId});
+  final String? uid, archiveFocusBookId;
   final bool archive, initialArchiveStories;
   final VoidCallback onLogin, onRegister, onArchive;
   final VoidCallback? onFirstRegister;
@@ -264,7 +266,7 @@ class _ReadingHubState extends State<ReadingHub> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 03:50 · 박건준
   /// 함수: _archive
   /// 목적: 기록 보관소 탭을 그린다.
   /// 인자: books — 서재 책(최근순)
@@ -272,7 +274,7 @@ class _ReadingHubState extends State<ReadingHub> {
   // → 로직 이동: ArchiveDashboard()
   Widget _archive(List<HubDoc> books, List<HubDoc> reviews) => ArchiveDashboard(
     key: ValueKey('archive-${widget.uid}'), uid: widget.uid!, books: books, reviews: reviews,
-    initialStories: widget.initialArchiveStories,
+    initialStories: widget.initialArchiveStories, focusBookId: widget.archiveFocusBookId,
     onOpenBook: widget.onBook,
     // → 로직 이동: showStoryLauncher()
     onTalkBook: (id, data) => showStoryLauncher(context, uid: widget.uid!, bookId: id, data: data),

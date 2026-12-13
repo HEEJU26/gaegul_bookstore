@@ -50,10 +50,11 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-02 01:10 · 박건준
-/// 수정: 2026-12-10 15:12 · 박건준
+/// 수정: 2026-12-14 04:10 · 박건준
 /// 함수: main
 /// 목적: 기록 보관소 화면을 확인한다(검색창 키보드 유지, 바깥 스크롤 하나,
-///       나무 책장 + 표지(전환 없음), 정렬, 책 12권, 돋보기 모양).
+///       나무 책장 + 표지(전환 없음), 정렬, 책 12권, 돋보기 모양, 저장하고
+///       온 책 맨 위·강조).
 void main() {
   late FakeFirebaseFirestore db;
 
@@ -168,6 +169,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('archive-cover-b2')), findsOneWidget);
     expect(find.byKey(const ValueKey('archive-cover-b0')), findsNothing);
+  });
+
+  testWidgets('저장하고 온 책(focusBookId)은 이야기 탭 맨 위에 오고 잠깐 주색 테두리로 강조된다(15d)', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    for (var i = 0; i < 3; i++) {
+      await db.doc('users/u1/books/b$i').set({'title': '책 $i', 'author': '저자 $i', 'status': 'reading',
+        'registeredAt': Timestamp.fromMillisecondsSinceEpoch(1000 * i)});
+      // 뒤 번호 책일수록 최근에 쓴 이야기라 원래는 b2가 맨 위다
+      await db.doc('users/u1/dailyEntries/2026110${i + 1}_b$i').set({'bookId': 'b$i', 'bookTitle': '책 $i',
+        'author': '저자 $i', 'status': 'ready', 'oneLine': '한 줄 $i', 'body': '본문 $i', 'date': '2026-11-0${i + 1}',
+        'createdAt': Timestamp.fromDate(DateTime(2026, 11, 1 + i)), 'updatedAt': Timestamp.fromDate(DateTime(2026, 11, 1 + i))});
+    }
+    final docs = (await db.collection('users/u1/books').get()).docs;
+    final reviews = (await db.collection('users/u1/dailyEntries').get()).docs;
+    Future<void> show(String? focus) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: ArchiveDashboard(key: ValueKey('a-$focus'), uid: 'u1',
+        books: docs, reviews: reviews, onOpenBook: (_) {}, auth: _FakeAuth(_FakeUser('u1')),
+        initialStories: true, focusBookId: focus, bookCards: db.collection('users/u1/bookCards').snapshots()))));
+      await tester.pump();
+    }
+    double top(String id) => tester.getTopLeft(find.byKey(ValueKey('archive-story-card-book:$id'))).dy;
+    BorderSide side(String id) => ((tester.widget<Material>(find.byKey(ValueKey('archive-story-card-book:$id'))).shape!
+      as RoundedRectangleBorder).side);
+
+    await show(null);
+    expect(top('b2'), lessThan(top('b0')));
+    expect(side('b0').width, isNot(2));
+
+    await show('b0');
+    expect(top('b0'), lessThan(top('b2'))); // 맨 위로
+    expect(side('b0').color, AppColors.primary);
+    expect(side('b0').width, 2);
+    expect(side('b2').width, isNot(2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(side('b0').width, isNot(2)); // 강조는 잠깐
+    expect(top('b0'), lessThan(top('b2'))); // 순서는 그대로
   });
 
   testWidgets('책 12권: 바깥 스크롤 하나로 마지막 책까지 닿고, 안쪽 스크롤이 없다(책장·이야기)', (tester) async {

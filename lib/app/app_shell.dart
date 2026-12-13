@@ -36,6 +36,7 @@ class AppShell extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-14 03:50 · 박건준
 /// 클래스: _AppShellState
 /// 목적: 선택된 탭, 안쪽 Navigator, 로그인 상태 구독을 관리한다.
 class _AppShellState extends State<AppShell> {
@@ -53,6 +54,9 @@ class _AppShellState extends State<AppShell> {
 
   /// 기록 보관소를 이야기 탭으로 열지 여부
   bool _archiveStories = false;
+
+  /// 이야기 탭에서 맨 위에 두고 강조할 책 id(하루 카드 저장 뒤). 없으면 null
+  String? _archiveFocus;
 
   /// 탭을 누를 때마다 늘려 홈·보관소 화면을 새로 만든다
   int _archiveEntry = 0;
@@ -85,25 +89,30 @@ class _AppShellState extends State<AppShell> {
   @override void dispose() { _auth?.cancel(); _storyPresentation.dispose(); _rebuild.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:05 · 박건준
+  /// 수정: 2026-12-14 03:50 · 박건준
   /// 함수: _select
   /// 목적: 탭을 바꾼다. 안쪽 화면을 첫 화면까지 닫고 새 탭 화면을 그린다.
   /// 인자: tab — 바꿀 탭
   ///       stories — 기록 보관소를 이야기 탭으로 열면 true
-  void _select(AppTab tab, {bool stories = false}) {
+  ///       focusBookId — 이야기 탭에서 맨 위에 두고 강조할 책 id(15d)
+  void _select(AppTab tab, {bool stories = false, String? focusBookId}) {
     _nav.currentState?.popUntil((r) => r.isFirst);
-    setState(() { _tab = tab; _archiveStories = tab == AppTab.records && stories; _archiveEntry++; });
+    setState(() {
+      _tab = tab; _archiveStories = tab == AppTab.records && stories; _archiveEntry++;
+      _archiveFocus = _archiveStories ? focusBookId : null;
+    });
     _rebuild.value++;
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:05 · 박건준
+  /// 수정: 2026-12-14 03:50 · 박건준
   /// 함수: build
   /// 목적: 탭 전환 연결점 아래 안쪽 Navigator를 두고, 이야기 전체 화면이
   ///       아닐 때만 하단 탭을 그린다. 뒤로 가기는 안쪽 Navigator부터 닫는다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     body: AppNavigationScope(onHome: () => _select(AppTab.home), onRecords: () => _select(AppTab.records),
       onStories: () => _select(AppTab.records, stories: true),
+      onStoriesFor: (bookId) => _select(AppTab.records, stories: true, focusBookId: bookId),
       storyPresentation: _storyPresentation,
       child: NavigatorPopHandler<Object?>(
       onPopWithResult: (_) { _nav.currentState?.maybePop(); },
@@ -119,7 +128,7 @@ class _AppShellState extends State<AppShell> {
   final _rebuild = ValueNotifier<int>(0);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:58 · 박건준
+  /// 수정: 2026-12-14 03:50 · 박건준
   /// 함수: _root
   /// 목적: 선택된 탭의 첫 화면을 만든다.
   ///       - 홈·기록 보관소: `ReadingHub`(보관소는 `archive: true`)
@@ -143,7 +152,7 @@ class _AppShellState extends State<AppShell> {
     }
     // → 로직 이동: ReadingHub()
     return ReadingHub(key: ValueKey('hub-$_uid-${_tab.name}-$_archiveEntry'), uid: _uid,
-      archive: _tab == AppTab.records, initialArchiveStories: _archiveStories,
+      archive: _tab == AppTab.records, initialArchiveStories: _archiveStories, archiveFocusBookId: _archiveFocus,
       onLogin: () { widget.onLogin(); }, onArchive: () => _select(AppTab.records),
       onFirstRegister: () {
         final uid = _uid;

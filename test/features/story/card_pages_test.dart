@@ -2,6 +2,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gaegulbook/app/app_navigation.dart';
 import 'package:gaegulbook/core/data/draft_store.dart';
 import 'package:gaegulbook/features/story/book_card_page.dart';
 import 'package:gaegulbook/features/story/completion_page.dart';
@@ -54,8 +55,8 @@ class _FakeAuth implements FirebaseAuth {
 /// 작성: 2026-12-01 02:24 · 박건준
 /// 수정: 2026-12-14 03:10 · 박건준
 /// 함수: main
-/// 목적: 정리 중 화면, 하루 카드 편집 저장, 쓰다 만 글 이어 쓰기, 완독 화면
-///       수치, 책 카드 섹션 표시를 확인한다.
+/// 목적: 정리 중 화면(막대), 하루 카드 편집 저장과 저장 뒤 이동, 쓰다 만 글
+///       이어 쓰기, 완독 화면 수치, 책 카드 섹션 표시를 확인한다.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -121,6 +122,80 @@ void main() {
     expect(saved['body'], '영혜가 답답했다.\n그래도 이해됐다.');
     expect(saved['revision'], 1); // 판은 서버만 올린다
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('이야기 저장하기 뒤 이동(15d)', () {
+    late FakeFirebaseFirestore db;
+    late List<String> focused;
+
+    // 하루 카드를 앱 셸 연결점 안, 앞 화면("앞 목록") 위에 띄운다. user가
+    // 'u1'이 아니면 저장이 실패한다
+    Future<DailyEntryRepository> open(WidgetTester tester, {String user = 'u1', bool returnOnSave = false}) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      db = FakeFirebaseFirestore();
+      focused = [];
+      final repository = DailyEntryRepository(firestore: db, auth: _FakeAuth(_FakeUser(user)));
+      await repository.entry('u1', '20261102_b1').set({'status': 'ready', 'revision': 1, 'bookTitle': '채식주의자',
+        'author': '한강', 'oneLine': '답답했지만 이해됐다', 'body': '영혜가 답답했다.', 'comment': '끝까지 함께했네',
+        'frogIndex': 2, 'highlights': [], 'style': {}, 'bookId': 'b1', 'date': '2026-11-02'});
+      // 앱 셸처럼 연결점을 Navigator 위에 둔다
+      await tester.pumpWidget(MaterialApp(builder: (context, child) => AppNavigationScope(onHome: () {},
+        onRecords: () {}, onStoriesFor: focused.add, child: child!),
+        home: Builder(builder: (context) => Scaffold(body: TextButton(
+          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DailyCardPage(uid: 'u1',
+            entryId: '20261102_b1', repository: repository, storyCount: (_, _) async => 1,
+            returnOnSave: returnOnSave))),
+          child: const Text('앞 목록'))))));
+      await tester.tap(find.text('앞 목록'));
+      await tester.pumpAndSettle();
+      return repository;
+    }
+
+    Future<void> tapSave(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('이야기 저장하기'));
+      await tester.tap(find.text('이야기 저장하기'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('저장 안내 줄·"저장됨" 없이, 고친 것을 저장한 뒤 기록 보관소 이야기 탭으로 이 책을 맞춰 간다', (tester) async {
+      final repository = await open(tester);
+      expect(find.textContaining('보러 가기'), findsNothing);
+      expect(find.text('🐸 개굴책방에서 나눈 이야기'), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('story-background-1')));
+      await tester.tap(find.byKey(const ValueKey('story-background-1')));
+      await tester.pump();
+      await tapSave(tester);
+      expect(((await repository.entry('u1', '20261102_b1').get()).data()!['style'] as Map)['background'], 1);
+      expect(focused, ['b1']);
+    });
+
+    testWidgets('바뀐 것이 없으면 저장하지 않고 이동만 한다', (tester) async {
+      final repository = await open(tester);
+      await tapSave(tester);
+      expect((await repository.entry('u1', '20261102_b1').get()).data()!.containsKey('updatedAt'), isFalse);
+      expect(focused, ['b1']);
+    });
+
+    testWidgets('저장에 실패하면 스낵바로 알리고 카드에 머문다', (tester) async {
+      await open(tester, user: 'someone-else');
+      await tester.ensureVisible(find.byKey(const ValueKey('story-background-1')));
+      await tester.tap(find.byKey(const ValueKey('story-background-1')));
+      await tester.pump();
+      await tapSave(tester);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(focused, isEmpty);
+      expect(find.text('이야기 저장하기'), findsOneWidget);
+    });
+
+    testWidgets('기록 보관소에서 연 카드는 저장 뒤 앞 목록으로 돌아간다', (tester) async {
+      await open(tester, returnOnSave: true);
+      await tapSave(tester);
+      expect(find.text('앞 목록'), findsOneWidget);
+      expect(find.text('이야기 저장하기'), findsNothing);
+      expect(focused, isEmpty);
+    });
   });
 
   testWidgets('하루 카드 글 고치기를 다시 열면 쓰던 글을 이어서 쓸지 묻고, 취소하면 임시 글을 지운다', (tester) async {

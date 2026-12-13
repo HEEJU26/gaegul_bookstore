@@ -24,52 +24,51 @@ void phone(WidgetTester tester, Size size) {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-14 04:05 · 박건준
 /// 함수: main
-/// 목적: 이야기 카드 저장 안내, 전체 화면 모드, 큰 글자·짧은 화면 배치를
-///       확인한다.
+/// 목적: 이야기 카드 저장 버튼(15d: 늘 같은 글, 저장 안내 줄 없음), 이야기
+///       탭 맞춰 열기, 전체 화면 모드, 큰 글자·짧은 화면 배치를 확인한다.
 void main() {
-  testWidgets('저장 안내는 저장 확인을 기다리고 그 링크가 이야기 탭을 연다', (tester) async {
+  testWidgets('이야기 저장하기는 늘 같은 글로 누를 수 있고 저장 안내 줄·출처 줄이 없다', (tester) async {
     phone(tester, const Size(350, 770));
-    var saved = false, dirty = false;
-    var sequence = 0, requests = 0;
-    final destinations = <String>[];
+    var requests = 0, blocked = false;
     late StateSetter update;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AppNavigationScope(
-      onHome: () => destinations.add('home'), onRecords: () => destinations.add('books'),
-      onStories: () => destinations.add('stories'),
-      child: StatefulBuilder(builder: (context, change) {
-        update = change;
-        return ReviewStoryView(bookTitle: '모순', author: '양귀자',
-          body: '나는 이야기를 통해 다른 시선도 생각해 봤다.', storyDetails: details,
-          completed: saved, hasUnsavedHighlights: dirty, saveSequence: sequence,
-          blocked: false, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {},
-          onSave: () => requests++,
-          onRecords: () => AppNavigationScope.maybeOf(context)!.open(AppDestination.stories));
-      })))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(builder: (context, change) {
+      update = change;
+      return ReviewStoryView(bookTitle: '모순', author: '양귀자',
+        body: '나는 이야기를 통해 다른 시선도 생각해 봤다.', storyDetails: details,
+        blocked: blocked, highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {},
+        onSave: () => requests++);
+    }))));
     await tester.pumpAndSettle();
     final frame = tester.getSize(find.byKey(const ValueKey('story-card-frame')));
     expect(frame.width, closeTo(260 * 350 / 360, 2));
+    // 화면 카드에는 "개굴책방에서 나눈 이야기" 출처가 없다(이미지에만 넣는다)
+    expect(find.text('🐸 개굴책방에서 나눈 이야기'), findsNothing);
     await tester.ensureVisible(find.text('이야기 저장하기'));
     await tester.tap(find.text('이야기 저장하기')); await tester.pump();
-    expect(requests, 1);
-    expect(find.byKey(const ValueKey('story-saved-banner')), findsNothing);
-    expect(find.byKey(const ValueKey('story-save-toast')), findsNothing);
-
-    update(() { saved = true; sequence++; });
-    await tester.pump(); await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('✓ 이야기 저장됨'), findsOneWidget);
-    expect(find.byKey(const ValueKey('story-save-toast')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('story-saved-banner')));
-    await tester.tap(find.byKey(const ValueKey('story-saved-banner'))); await tester.pump();
-    expect(destinations, ['stories']);
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.byKey(const ValueKey('story-save-toast')), findsNothing);
-    expect(find.byKey(const ValueKey('story-saved-banner')), findsOneWidget);
-
-    update(() => dirty = true); await tester.pump();
-    expect(find.byKey(const ValueKey('story-saved-banner')), findsNothing);
-    expect(find.text('이야기 저장하기'), findsOneWidget);
+    await tester.tap(find.text('이야기 저장하기')); await tester.pump();
+    expect(requests, 2); // 바뀐 것이 없어도 누를 수 있다(화면이 이동만 한다)
+    expect(find.textContaining('저장되었어'), findsNothing);
+    expect(find.textContaining('이야기 저장됨'), findsNothing);
+    expect(find.textContaining('기록 보관소에 꽂았어'), findsNothing);
+    expect(find.text('📥 이미지로 내 폰에 저장'), findsOneWidget);
+    expect(find.text('공유하기'), findsOneWidget);
+    update(() => blocked = true); await tester.pump();
+    await tester.tap(find.text('이야기 저장하기')); await tester.pump();
+    expect(requests, 2); // 처리 중에는 막는다
     expect(tester.takeException(), isNull);
+  });
+
+  test('openStoriesFor: 책 id면 그 책을 맞춰 열고, 비었거나 받는 쪽이 없으면 이야기 탭만 연다', () {
+    final calls = <String>[];
+    AppNavigationScope scope({bool focus = true}) => AppNavigationScope(onHome: () {}, onRecords: () => calls.add('books'),
+      onStories: () => calls.add('stories'), onStoriesFor: focus ? (id) => calls.add('stories:$id') : null,
+      child: const SizedBox());
+    scope().openStoriesFor('b1');
+    scope().openStoriesFor('');
+    scope(focus: false).openStoriesFor('b1');
+    expect(calls, ['stories:b1', 'stories', 'stories']);
   });
 
   testWidgets('전체 화면 이야기에서 나오면 하단 탭이 돌아온다', (tester) async {
@@ -101,8 +100,8 @@ void main() {
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)), child: child!),
       home: Scaffold(body: ReviewStoryView(bookTitle: '길게 이어지는 책 제목', author: '저자',
         body: List.filled(25, '서로 다른 시선으로 다시 생각해 보았다.').join('\n\n'),
-        storyDetails: details, completed: false, blocked: false,
-        highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}))));
+        storyDetails: details, blocked: false,
+        highlights: const [], onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}))));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('이야기 저장하기')); await tester.pumpAndSettle();
     expect(find.text('이야기 저장하기').hitTestable(), findsOneWidget);
@@ -115,8 +114,8 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReviewStoryView(
         bookTitle: '신데렐라', author: '샤를 페로',
         body: '그 사람에게는 다른 이유가 있었을지도 모르겠다.', storyDetails: details,
-        completed: false, blocked: false, highlights: const [],
-        onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}))));
+        blocked: false, highlights: const [],
+        onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}))));
       await tester.pumpAndSettle();
       final scale = width / 360;
       final frame = tester.getRect(find.byKey(const ValueKey('story-card-frame')));
@@ -137,8 +136,8 @@ void main() {
     phone(tester, const Size(360, 1100));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ReviewStoryView(
       bookTitle: '나의 책', author: '저자', body: '마지막 장면이 기억에 남았다.',
-      completed: false, blocked: false, highlights: const [],
-      onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}, onRecords: () {}))));
+      blocked: false, highlights: const [],
+      onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}))));
     await tester.pumpAndSettle();
     final paper = tester.getSize(find.byKey(const ValueKey('story-card-paper')));
     final toggles = tester.getRect(find.byKey(const ValueKey('story-option-toggles')));

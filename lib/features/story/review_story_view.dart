@@ -13,52 +13,47 @@ import '../../core/design/app_shapes.dart';
 export 'story_card.dart' show storyLayoutScale;
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 11:49 · 박건준
+/// 수정: 2026-12-14 03:45 · 박건준
 /// 클래스: ReviewStoryView
 /// 목적: 이야기 카드 보기 화면(피그마 이야기 8). 위에서부터 책 머리말(표지·
 ///       "N번째 이야기"·제목·저자), 카드, 형광펜·배경 도구, 섹션 켜고 끄기
-///       스위치 두 줄, [이야기 수정하기] [이야기 저장하기], 저장 안내, 이미지
-///       저장을 그린다.
+///       스위치 두 줄, [이야기 수정하기] [이야기 저장하기], 이미지 저장·
+///       공유를 그린다. 15d부터 "저장됨" 표시와 보관소 안내 줄이 없다
+///       ([이야기 저장하기]를 누르면 화면이 저장한 뒤 기록 보관소로 간다).
 class ReviewStoryView extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-14 03:45 · 박건준
   /// 함수: ReviewStoryView
   /// 목적: 카드 보기 화면을 만든다.
   /// 인자: `bookTitle`, `author`, `coverUrl` — 책 정보
   ///       body — 이야기 본문
-  ///       completed — 이야기 저장하기를 마쳤으면 true
   ///       blocked — 요청 처리 중이면 true
   ///       onEdit — 수정하기를 누르면 부른다
-  ///       onSave — 이야기 저장하기를 누르면 부른다
-  ///       onRecords — 저장 안내의 "보러 가기"를 누르면 부른다
+  ///       onSave — 이야기 저장하기를 누르면 부른다(바뀐 것이 없어도 누를
+  ///       수 있다)
   ///       highlights — 형광펜
   ///       onHighlightsChanged — 형광펜이 바뀌면 부른다
   ///       style — 보기 설정
   ///       onStyleChanged — 보기 설정이 바뀌면 부른다
   ///       onExportingChanged — 이미지 저장 시작·끝에 부른다
-  ///       hasUnsavedHighlights — 저장하지 않은 수정이 있으면 true
-  ///       saveSequence — 저장 성공 번호. 늘면 저장 안내를 띄운다
   ///       `storyId`, `storyDetails`, `messages` — 카드 정보
   ///       storyLabel — 책 머리말 칩("두 번째 이야기"). 비면 칩 없음
   const ReviewStoryView({super.key, required this.bookTitle, required this.author,
-    required this.body, required this.completed,
-    required this.blocked, this.coverUrl = '', required this.onEdit,
-    required this.onSave, required this.onRecords, required this.highlights,
+    required this.body, required this.blocked, this.coverUrl = '', required this.onEdit,
+    required this.onSave, required this.highlights,
     required this.onHighlightsChanged, this.style = const StoryCardStyle(),
-    this.onStyleChanged, this.onExportingChanged, this.hasUnsavedHighlights = false,
-    this.saveSequence = 0,
+    this.onStyleChanged, this.onExportingChanged,
     this.storyId = '', this.storyDetails, this.messages = const [], this.storyLabel = ''});
   final String bookTitle, author, body, coverUrl, storyId, storyLabel;
   final StoryDetails? storyDetails;
   final List<Map> messages;
   final StoryCardStyle style;
-  final bool completed, blocked, hasUnsavedHighlights;
-  final int saveSequence;
+  final bool blocked;
   final List<StoryHighlight> highlights;
   final ValueChanged<List<StoryHighlight>> onHighlightsChanged;
   final ValueChanged<StoryCardStyle>? onStyleChanged;
   final ValueChanged<bool>? onExportingChanged;
-  final VoidCallback onEdit, onSave, onRecords;
+  final VoidCallback onEdit, onSave;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -67,61 +62,20 @@ class ReviewStoryView extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-14 03:45 · 박건준
 /// 클래스: _ReviewStoryViewState
-/// 목적: 형광펜 도구·선택·드래그, 이미지 저장 중 여부, 저장 안내를 관리한다.
+/// 목적: 형광펜 도구·선택·드래그, 이미지 저장 중 여부를 관리한다.
 class _ReviewStoryViewState extends State<ReviewStoryView> {
-  /// `_exporting`: 이미지 저장·공유 중. `_showSavedToast`: 저장 안내를 띄우는 중
-  bool _exporting = false, _showSavedToast = false;
+  /// 이미지 저장·공유 중이면 true
+  bool _exporting = false;
 
   /// 이미지 공유 중이면 true(저장 중이면 false). 버튼 문구에 쓴다
   bool _sharing = false;
-
-  /// 저장 안내를 2.4초 뒤 끄는 시계
-  Timer? _toastTimer;
-
-  /// 버튼 영역 위치(저장 뒤 그 영역이 보이게 스크롤한다)
-  final _saveFooterKey = GlobalKey();
-
-  /// 작성: 기존 개발팀
-  /// 함수: initState
-  /// 목적: 저장을 마친 상태로 열리면 저장 안내를 띄운다.
-  @override void initState() {
-    super.initState();
-    if (widget.saveSequence > 0 && _saved) _showAcknowledgedSave();
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: _showAcknowledgedSave
-  /// 목적: 저장 안내를 2.4초 띄우고, 다음 프레임에 버튼 영역이 보이게 스크롤한다.
-  void _showAcknowledgedSave() {
-    _toastTimer?.cancel();
-    _showSavedToast = true;
-    _toastTimer = Timer(const Duration(milliseconds: 2400), () {
-      if (mounted) setState(() => _showSavedToast = false);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final footer = _saveFooterKey.currentContext;
-      if (!mounted || footer == null || !_saved) return;
-      Scrollable.ensureVisible(footer, alignment: 1,
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic);
-    });
-  }
-
-  /// 작성: 기존 개발팀
-  /// 함수: dispose
-  /// 목적: 안내 시계를 정리한다.
-  @override void dispose() { _toastTimer?.cancel(); super.dispose(); }
 
   /// 작성: 기존 개발팀
   /// 함수: _blocked
   /// 목적: 요청 처리 중이거나 이미지 저장 중인지 알려 준다.
   bool get _blocked => widget.blocked || _exporting;
-
-  /// 작성: 기존 개발팀
-  /// 함수: _saved
-  /// 목적: 저장을 마쳤고 저장하지 않은 수정이 없는지 알려 준다.
-  bool get _saved => widget.completed && !widget.hasUnsavedHighlights;
 
   /// 작성: 기존 개발팀
   /// 변수: colors
@@ -227,14 +181,12 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-14 03:45 · 박건준
   /// 함수: didUpdateWidget
-  /// 목적: 저장 상태가 바뀌면 저장 안내를 끄거나 띄우고, 본문이 바뀌면 선택을
-  ///       비운다.
+  /// 목적: 본문이 바뀌면 선택을 비운다.
   /// 인자: oldWidget — 이전 위젯
   @override void didUpdateWidget(covariant ReviewStoryView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_saved) { _toastTimer?.cancel(); _showSavedToast = false; }
-    else if (widget.saveSequence > oldWidget.saveSequence) { _showAcknowledgedSave(); }
     if (widget.body != oldWidget.body) { _selection = null; _dragStart = null; _dragRange = null; _selectionKey++; }
   }
 
@@ -305,16 +257,18 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-14 03:45 · 박건준
   /// 함수: _card
   /// 목적: 이 화면의 값으로 이야기 카드를 만든다. 화면에서는 책 정보를 카드
   ///       위 머리말로 따로 그리고, 이미지로 저장할 때는 카드 안에 넣는다.
+  ///       "개굴책방에서 나눈 이야기" 출처는 이미지에만 넣는다(15d).
   /// 인자: interactive — 형광펜 편집 본문을 쓰면 true(이미지 저장은 false)
   StoryCard _card({bool interactive = true}) => StoryCard(
     bookTitle: widget.bookTitle, author: widget.author,
     body: widget.body, storyId: widget.storyId, coverUrl: widget.coverUrl,
     details: widget.storyDetails, messages: widget.messages, style: widget.style,
-    highlights: widget.highlights, bodyWidget: interactive ? _body() : null, showBook: !interactive);
+    highlights: widget.highlights, bodyWidget: interactive ? _body() : null, showBook: !interactive,
+    showSource: !interactive);
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-09 19:25 · 박건준
@@ -433,50 +387,20 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 함수: _saveToast
-  /// 목적: "📌 기록 보관소에 꽂았어" 저장 안내를 그린다.
-  /// 인자: scale — 카드 배율
-  Widget _saveToast(double scale) => Semantics(liveRegion: true,
-    child: Container(key: const ValueKey('story-save-toast'),
-      constraints: BoxConstraints(maxWidth: 280 * scale),
-      padding: EdgeInsets.symmetric(horizontal: 14 * scale, vertical: 10 * scale),
-      decoration: BoxDecoration(color: const Color(0xFF38362F), borderRadius: BorderRadius.circular(15 * scale)),
-      child: Text('📌 기록 보관소에 꽂았어', textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 11 * scale, height: 1.4, color: Colors.white, fontWeight: FontWeight.w600))));
-
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:25 · 박건준
+  /// 수정: 2026-12-14 03:45 · 박건준
   /// 함수: _footer
-  /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼, 저장 안내, 보관소 바로
-  ///       가기, 이미지 저장·공유하기 버튼을 그린다. 글자가 크면 안내를 버튼 위 줄에
-  ///       따로 둔다.
+  /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼과 이미지 저장·공유하기
+  ///       버튼을 그린다. 저장하기는 늘 같은 글이고 처리 중에만 막는다.
   /// 인자: scale — 카드 배율
+  /// 근거: 기획 — 피그마 수정안 D14(하루 카드 저장 → 기록 보관소), 카톡
+  ///       2026-12-10 17:56
   Widget _footer(double scale) {
-    final buttons = StoryActionPair(key: const ValueKey('story-action-buttons'), scale: scale,
-      leftLabel: '이야기 수정하기',
-      rightLabel: _saved ? '✓ 이야기 저장됨' : '이야기 저장하기',
-      left: _blocked ? null : widget.onEdit,
-      right: _blocked || _saved ? null : widget.onSave);
-    final largeText = MediaQuery.textScalerOf(context).scale(11) > 14;
-    return Padding(key: _saveFooterKey, padding: EdgeInsets.only(top: 44 * scale),
+    return Padding(padding: EdgeInsets.only(top: 44 * scale),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (largeText && _showSavedToast) Padding(padding: const EdgeInsets.only(bottom: 8),
-          child: Center(child: _saveToast(scale))),
-        Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
-          buttons,
-          if (!largeText && _showSavedToast) Positioned(top: -28 * scale, left: 0, right: 0,
-            child: IgnorePointer(child: Center(child: _saveToast(scale)))),
-        ]),
-        // → 로직 이동: ReviewWorkspace._navigateTo()(기록 보관소 이야기 탭)
-        if (_saved) Semantics(liveRegion: true, child: TextButton(
-          key: const ValueKey('story-saved-banner'), onPressed: _blocked ? null : widget.onRecords,
-          style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 5 * scale)),
-          child: Text('✓ 기록 보관소 ‘이야기’에 저장되었어 · 보러 가기 ›',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 11 * scale, height: 1.5,
-              color: const Color(0xFF788B52), fontWeight: FontWeight.w600, decoration: TextDecoration.underline)))),
-        SizedBox(height: 6 * scale),
+        StoryActionPair(key: const ValueKey('story-action-buttons'), scale: scale,
+          leftLabel: '이야기 수정하기', rightLabel: '이야기 저장하기',
+          left: _blocked ? null : widget.onEdit, right: _blocked ? null : widget.onSave),
+        SizedBox(height: 10 * scale),
         // 이미지 저장·공유: 좁거나 글자가 크면 줄을 바꾼다
         Wrap(alignment: WrapAlignment.center, spacing: 8 * scale, children: [
           TextButton(key: const ValueKey('story-save-image'), onPressed: _blocked ? null : () => _saveImage(),

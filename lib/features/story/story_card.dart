@@ -56,7 +56,7 @@ List<TextSpan> storyBodySpans(String body, List<StoryHighlight> marks) {
 ///       책 정보, 내 말, 본문(형광펜), 달라진 생각, 개굴이 한마디를 그린다.
 class StoryCard extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-14 03:40 · 박건준
   /// 함수: StoryCard
   /// 목적: 카드를 만든다.
   /// 인자: bookTitle — 책 제목
@@ -72,14 +72,16 @@ class StoryCard extends StatelessWidget {
   ///       cardCaption — 책 정보 아래 작은 글
   ///       showBook — 종이 위쪽에 책 정보를 그리면 true. 하루 카드 화면은 카드
   ///       위에 책 머리말을 따로 두어 false(이미지 저장·기록 보관소는 true)
+  ///       showSource — 카드 아래 "🐸 개굴책방에서 나눈 이야기" 출처를 그리면
+  ///       true. 화면에서는 빼고(15d) 이미지로 저장·공유하는 그림에만 넣는다
   const StoryCard({super.key, required this.bookTitle, required this.author,
     required this.body, required this.storyId,
     this.coverUrl = '', this.details, this.messages = const [],
     this.style = const StoryCardStyle(), this.highlights = const [], this.bodyWidget,
-    this.cardCaption = '나의 이야기 카드', this.showBook = true});
+    this.cardCaption = '나의 이야기 카드', this.showBook = true, this.showSource = false});
   final String bookTitle, author, body, storyId, coverUrl;
   final String cardCaption;
-  final bool showBook;
+  final bool showBook, showSource;
   final StoryDetails? details;
   final Iterable<dynamic> messages;
   final StoryCardStyle style;
@@ -87,9 +89,10 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-14 03:40 · 박건준
   /// 함수: build
   /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
+  ///       출처 줄은 `showSource`일 때만 그린다.
   @override Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
     final scale = bounds.hasBoundedWidth
       ? (bounds.maxWidth / storyCardDesignWidth).clamp(.85, 1.25).toDouble() : 1.0;
@@ -159,9 +162,11 @@ class StoryCard extends StatelessWidget {
                           height: 1.5, color: AppColors.inkGreen)))),
                     ])),
                 ])),
-            SizedBox(height: 10 * scale),
-            Text('🐸 개굴책방에서 나눈 이야기', textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 9 * scale, height: 1.4, color: AppColors.mutedGreen)),
+            if (showSource) ...[
+              SizedBox(height: 10 * scale),
+              Text('🐸 개굴책방에서 나눈 이야기', key: const ValueKey('story-card-source'), textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 9 * scale, height: 1.4, color: AppColors.mutedGreen)),
+            ],
           ])),
         // 카드 위 새싹 장식
         Positioned(top: -18 * scale, right: 26 * scale, width: 34 * scale, height: 34 * scale,

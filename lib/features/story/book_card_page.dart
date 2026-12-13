@@ -184,15 +184,20 @@ class BookCardView extends StatelessWidget {
 }
 
 /// 작성: 2026-12-01 02:24 · 박건준
+/// 수정: 2026-12-14 04:15 · 박건준
 /// 클래스: BookCardPage
 /// 목적: 다 읽은 이야기(책 카드) 화면. 책 카드 문서를 구독해 상태에 따라
 ///       쓰는 중·감상 부족·실패·카드를 보여 준다.
 ///       - 카드: 섹션 표시 켜고 끄기, "다시 쓰기"(새 판), "책장에 저장"(표시
 ///         필드), 이전 판 보기, 글 고치기(서버가 새 판으로), 이미지 저장·공유, 지우기
+///       [책장에 저장]은 하루 카드와 같은 규칙이다(15d): 늘 같은 글이고,
+///       저장한 뒤(바뀐 것이 없으면 저장 없이) 기록 보관소 '책장' 탭으로
+///       간다. 기록 보관소에서 연 카드면 앞 화면으로 돌아간다
 ///       build가 true면 들어올 때 서버에 카드를 만들어 달라고 한다.
 /// 근거: 기획 — 09단계 결정 "책 카드", "완독 흐름", 피그마 05b
 class BookCardPage extends StatefulWidget {
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 04:15 · 박건준
   /// 함수: BookCardPage
   /// 목적: 화면을 만든다.
   /// 인자: uid — 사용자 id
@@ -200,10 +205,12 @@ class BookCardPage extends StatefulWidget {
   ///       bookId — 서재 책 문서 id
   ///       coverUrl — 책 표지 주소
   ///       build — 들어오면서 카드를 만들면 true
+  ///       returnOnSave — 저장 뒤 기록 보관소로 가지 않고 앞 화면으로
+  ///       돌아가면 true(기록 보관소 이야기 읽기에서 연 카드)
   const BookCardPage({super.key, required this.uid, required this.bookKey, this.bookId = '', this.coverUrl = '',
-    this.build = false});
+    this.build = false, this.returnOnSave = false});
   final String uid, bookKey, bookId, coverUrl;
-  final bool build;
+  final bool build, returnOnSave;
 
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: createState
@@ -293,25 +300,43 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 04:15 · 박건준
   /// 함수: _save
-  /// 목적: "책장에 저장": 섹션 표시·꾸미기를 저장한다.
+  /// 목적: "책장에 저장": 바뀐 것이 있으면 섹션 표시·꾸미기를 저장하고 기록
+  ///       보관소 책장 탭으로 간다. 기록 보관소에서 연 카드면 앞 화면으로
+  ///       돌아간다. 저장에 실패하면 스낵바로 알리고 머문다.
+  /// 인자: data — 책 카드 문서
+  /// 근거: 기획 — 피그마 수정안 D14(하루 카드와 같은 규칙)
   Future<void> _save(Map<String, dynamic> data) async {
     if (_saving) return;
-    setState(() { _saving = true; _error = null; });
-    try {
-      if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
-      // → 로직 이동: BookCardRepository.saveDisplay()
-      await BookCardRepository().saveDisplay(widget.uid, widget.bookKey,
-          highlights: (data['highlights'] as List? ?? const []).whereType<Map<String, dynamic>>().toList(),
-          style: _style.toMap(), sectionVisibility: _visibility);
-      if (mounted) {
-        setState(() => _dirty = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('책장에 저장했어요.')));
+    if (_dirty) {
+      setState(() { _saving = true; _error = null; });
+      try {
+        if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
+        // → 로직 이동: BookCardRepository.saveDisplay()
+        await BookCardRepository().saveDisplay(widget.uid, widget.bookKey,
+            highlights: (data['highlights'] as List? ?? const []).whereType<Map<String, dynamic>>().toList(),
+            style: _style.toMap(), sectionVisibility: _visibility);
+      } catch (e) {
+        if (mounted) {
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ReadingApi.error(e))));
+        }
+        return;
       }
-    } catch (e) {
-      if (mounted) setState(() => _error = ReadingApi.error(e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      if (!mounted) return;
+      setState(() { _dirty = false; _saving = false; });
+    }
+    if (widget.returnOnSave) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final navigation = AppNavigationScope.maybeOf(context);
+    if (navigation != null) {
+      // → 로직 이동: AppShell._select()(기록 보관소 책장 탭)
+      navigation.open(AppDestination.records);
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 
@@ -531,8 +556,10 @@ class _BookCardPageState extends State<BookCardPage> {
     ])));
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 04:15 · 박건준
   /// 함수: _card
-  /// 목적: 다 만든 카드와 아래 버튼(다시 쓰기·책장에 저장)을 그린다.
+  /// 목적: 다 만든 카드와 아래 버튼(다시 쓰기·책장에 저장)을 그린다. 저장
+  ///       버튼 글은 늘 "책장에 저장"이다("저장됨" 없음, 15d).
   /// 인자: data — 책 카드 문서
   Widget _card(Map<String, dynamic> data) => Column(children: [
     if (_error != null) Padding(padding: const EdgeInsets.all(8),
@@ -549,7 +576,7 @@ class _BookCardPageState extends State<BookCardPage> {
       Expanded(child: FilledButton(key: const ValueKey('book-card-save'), onPressed: _saving ? null : () => _save(data),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: const StadiumBorder(),
               backgroundColor: AppColors.primary),
-          child: Text(_dirty ? '책장에 저장' : '책장에 저장됨'))),
+          child: const Text('책장에 저장'))),
     ])),
   ]);
 }

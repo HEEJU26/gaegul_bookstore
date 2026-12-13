@@ -205,18 +205,19 @@ class _StoryPagerState extends State<_StoryPager> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 04:00 · 박건준
   /// 함수: _edit
-  /// 목적: 지금 보는 이야기를 나의 이야기(하루 카드) 화면에서 연다.
+  /// 목적: 지금 보는 이야기를 나의 이야기(하루 카드) 화면에서 연다. 거기서
+  ///       [이야기 저장하기]를 누르면 이 목록으로 돌아온다(15d).
   void _edit() {
     if (FirebaseAuth.instance.currentUser?.uid != widget.uid) return;
     // → 로직 이동: DailyCardPage()
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => DailyCardPage(
-      uid: widget.uid, entryId: _current.id, coverUrl: widget.group.cover)));
+      uid: widget.uid, entryId: _current.id, coverUrl: widget.group.cover, returnOnSave: true)));
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 04:15 · 박건준
   /// 함수: build
   /// 목적: 제목·장 수, 장 칩, 카드 페이지, 이전·다음, 아래 버튼을 그린다. 글자가
   ///       크면 전체를 스크롤한다.
@@ -235,7 +236,8 @@ class _StoryPagerState extends State<_StoryPager> {
               : IconButton(key: const ValueKey('archive-open-book-card'), tooltip: '다 읽은 이야기',
                 // → 로직 이동: BookCardPage()
                 onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BookCardPage(
-                  uid: widget.uid, bookKey: card.data!.id, bookId: group.book!.id, coverUrl: group.cover))),
+                  uid: widget.uid, bookKey: card.data!.id, bookId: group.book!.id, coverUrl: group.cover,
+                  returnOnSave: true))),
                 icon: const Icon(Icons.auto_stories_outlined, color: AppColors.primary))),
           IconButton(tooltip: '이야기 보기·고치기', onPressed: _edit,
             icon: const Icon(Icons.edit_note, color: AppColors.primary))]),
