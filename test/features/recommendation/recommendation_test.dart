@@ -51,12 +51,12 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-01 15:45 · 박건준
-/// 수정: 2026-12-09 19:39 · 박건준
+/// 수정: 2026-12-14 04:40 · 박건준
 /// 함수: main
 /// 목적: 추천 이유 시트의 버튼 3개(서재에 담기·이미 읽었어요·이 책 말고),
-///       이미 읽었어요의 등록 선택, 레시피 칩 → 단계 표시 → 결과, 서버 요청
-///       모양과 응답 읽기, 특별판 표시(13단계)를 확인한다. 책 정보는
-///       테스트용이다.
+///       이미 읽었어요의 등록 선택, 레시피 칩 → 단계 표시 → 결과, 레시피 결과의
+///       취향 저격 구성(15d), 서버 요청 모양과 응답 읽기, 특별판 표시(13단계)를
+///       확인한다. 책 정보는 테스트용이다.
 void main() {
   const isbn = '9788936456788';
   RecommendedBook item({bool seen = false, String? edition}) => RecommendedBook(bookKey: isbn,
@@ -173,6 +173,96 @@ void main() {
     expect(find.text('감성 재료랑 잘 맞아'), findsOneWidget);
     expect(find.text('전에 추천했던 책'), findsOneWidget);
     expect(find.text('큰글자판'), findsOneWidget);
+  });
+
+  group('레시피 결과: 취향 저격과 같은 구성(15d)', () {
+    late FakeFirebaseFirestore db;
+    late _FakeAuth auth;
+
+    setUp(() async {
+      db = FakeFirebaseFirestore();
+      auth = _FakeAuth(_FakeUser('u1'));
+      await db.doc('users/u1/recommendations/rec9').set({'mode': 'recipe', 'reactions': <String, dynamic>{}});
+    });
+
+    Map<String, dynamic> book(String isbn13, String title, {List<String> tags = const [], bool seen = false,
+        String? edition}) => {'bookKey': isbn13, 'isbn': isbn13, 'title': title, 'authors': ['$title 작가'],
+      'reason': '$title 추천 이유', 'source': 'ai', 'seenBefore': seen, 'thumbnail': '', 'contents': '',
+      'tags': tags, if (edition != null) 'edition': 'special', 'editionLabel': ?edition};
+
+    Future<void> cook(WidgetTester tester, List<Map<String, dynamic>> books) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final api = RecommendationApi(call: (data, requestId) async => {'id': 'rec9', 'books': books});
+      await tester.pumpWidget(MaterialApp(home: RecipePage(uid: 'u1', api: api, loadRecent: (_) async => const [],
+        loadName: (_) async => '개굴', shelf: ShelfRepository(firestore: db, auth: auth),
+        reactions: RecommendationRepository(firestore: db, auth: auth))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recipe-chip-소설')));
+      await tester.tap(find.byKey(const ValueKey('recipe-chip-감성')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('recipe-next')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('첫 책은 대표 카드(이유·#주제·특별판·전에 추천), 나머지는 "○○님을 위한 추천 리스트" 3열', (tester) async {
+      await cook(tester, [
+        book('9788936456788', '아몬드', tags: ['성장', '공감'], seen: true, edition: '리커버판'),
+        book('9788937460449', '데미안'), book('9788954651134', '파친코'), book('9788932917245', '변신'),
+      ]);
+      expect(find.text('개굴이 레시피 완성!'), findsOneWidget);
+      expect(find.text('감성'), findsWidgets); // 고른 재료 칩
+      final featured = find.byKey(const ValueKey('recipe-featured'));
+      expect(featured, findsOneWidget);
+      expect(find.descendant(of: featured, matching: find.text('아몬드 추천 이유')), findsOneWidget);
+      final tags = find.byKey(const ValueKey('recommend-featured-tags'));
+      for (final t in ['#성장', '#공감', '리커버판', '전에 추천했던 책']) {
+        expect(find.descendant(of: tags, matching: find.text(t)), findsOneWidget);
+      }
+      expect(find.text('개굴님을 위한 추천 리스트'), findsOneWidget);
+      for (final key in ['9788937460449', '9788954651134', '9788932917245']) {
+        expect(find.byKey(ValueKey('recommend-book-$key')), findsOneWidget);
+      }
+      // 대표 책은 리스트에 다시 나오지 않고, 리스트는 한 줄 3열이다
+      expect(find.byKey(const ValueKey('recommend-book-9788936456788')), findsNothing);
+      final y = {for (final key in ['9788937460449', '9788954651134', '9788932917245'])
+        tester.getTopLeft(find.byKey(ValueKey('recommend-book-$key'))).dy};
+      expect(y.length, 1);
+      expect(find.text('데미안 추천 이유'), findsNothing); // 리스트는 표지·제목·저자만
+      expect(find.byKey(const ValueKey('recipe-more')), findsOneWidget);
+      expect(find.text('재료 다시 고르기'), findsOneWidget);
+      // 리스트 책을 누르면 추천 이유 시트
+      await tester.tap(find.byKey(const ValueKey('recommend-book-9788954651134')));
+      await tester.pumpAndSettle();
+      expect(find.text('개굴이가 추천한 이유'), findsOneWidget);
+      expect(find.text('파친코 추천 이유'), findsOneWidget);
+    });
+
+    testWidgets('대표 카드 [책 등록하기]는 책장에 등록하고 반응 saved를 남긴다', (tester) async {
+      await cook(tester, [book('9788936456788', '아몬드')]);
+      await tester.tap(find.byKey(const ValueKey('recommend-featured-register')));
+      await tester.pumpAndSettle();
+      expect(find.text('✓ 책장에 있어요'), findsOneWidget);
+      expect((await db.collection('users/u1/books').get()).docs.single.data()['title'], '아몬드');
+      expect((await db.doc('users/u1/recommendations/rec9').get()).data()?['reactions'], {'9788936456788': 'saved'});
+    });
+
+    testWidgets('1권이면 대표 카드만 있고 리스트 제목이 없다. 태그가 없으면 태그 줄도 없다', (tester) async {
+      await cook(tester, [book('9788936456788', '아몬드')]);
+      expect(find.byKey(const ValueKey('recipe-featured')), findsOneWidget);
+      expect(find.byKey(const ValueKey('recipe-list-title')), findsNothing);
+      expect(find.byKey(const ValueKey('recommend-featured-tags')), findsNothing);
+      expect(find.byKey(const ValueKey('recipe-more')), findsOneWidget);
+    });
+
+    testWidgets('0권이면 대표 카드 없이 빈 안내를 보여 준다', (tester) async {
+      await cook(tester, const []);
+      expect(find.byKey(const ValueKey('recipe-featured')), findsNothing);
+      expect(find.byKey(const ValueKey('recipe-list-title')), findsNothing);
+      expect(find.text('이번 재료로는 딱 맞는 책을 못 골랐어. 다른 책을 추천받아 볼래?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('recipe-more')), findsOneWidget);
+    });
   });
 
   test('특별판 표시는 edition이 special일 때만 읽는다', () {

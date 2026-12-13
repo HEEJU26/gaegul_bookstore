@@ -1,15 +1,17 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../core/data/reading_history.dart';
+import '../../core/data/user_repository.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/server/server_api.dart';
-import '../../core/widgets/book_cover.dart';
 import '../conversation/reading_service.dart';
 import '../library/shelf_repository.dart';
 import '../recommendation/book_recommendation_page.dart';
 import '../recommendation/recommendation_api.dart';
+import '../recommendation/recommendation_cards.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-01 15:40 · 박건준
@@ -58,6 +60,29 @@ Future<List<RecipeRecentBook>> loadRecipeRecentBooks(String uid) async {
       .where((b) => b.title.isNotEmpty).take(3).toList();
 }
 
+/// 작성: 2026-12-14 04:35 · 박건준
+/// 함수: loadRecipeName
+/// 목적: 결과 "○○님을 위한 추천 리스트"의 이름을 읽는다. 가입 닉네임, 없으면
+///       로그인 표시 이름, 둘 다 없거나 읽지 못하면 "독서 친구".
+/// 인자: uid — 사용자 id
+Future<String> loadRecipeName(String uid) async {
+  try {
+    // → 로직 이동: UserRepository.user()
+    final doc = await UserRepository().user(uid).get().timeout(const Duration(seconds: 15));
+    final nickname = readingText(doc.data()?['nickname']);
+    if (nickname.isNotEmpty) return nickname;
+  } catch (_) {
+    // 이름은 꾸밈이라 읽기 실패는 다음 값으로 넘어간다
+  }
+  try {
+    final name = FirebaseAuth.instance.currentUser?.displayName?.trim() ?? '';
+    if (name.isNotEmpty) return name;
+  } catch (_) {
+    // 로그인 모듈이 없으면(테스트) 기본 이름
+  }
+  return '독서 친구';
+}
+
 /// 작성: 2026-12-01 15:40 · 박건준
 /// 함수: openRecipe
 /// 목적: AI 도서 레시피 화면을 연다(홈 추천 카드, 첫 책 안내에서 부른다).
@@ -74,20 +99,29 @@ Future<void> openRecipe(BuildContext context, {required String uid}) =>
 ///       2. "레시피 만드는 중이야": 셰프 개굴이와 단계 표시(후보 책 찾는 중 →
 ///          재료와 맞춰 보는 중 → 추천 이유 쓰는 중). 서버 `recommend`(recipe)를
 ///          기다린다
-///       3. 결과: 책 목록, 책을 누르면 추천 이유 시트, 다른 책 추천받기·재료
-///          다시 고르기
-/// 근거: 기획 — 11단계 결정 "AI 도서 레시피: 칩 → 단계 표시 → 결과"
+///       3. 결과: 취향 저격과 같은 구성(15d D15). 대표 추천 카드 한 권([책
+///          등록하기]), "○○님을 위한 추천 리스트" 3열 표지, 책을 누르면 추천
+///          이유 시트, 다른 책 추천받기·재료 다시 고르기
+/// 근거: 기획 — 11단계 결정 "AI 도서 레시피: 칩 → 단계 표시 → 결과", 15d D15
 class RecipePage extends StatefulWidget {
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-14 04:35 · 박건준
   /// 함수: RecipePage
   /// 목적: 레시피 화면을 만든다.
   /// 인자: uid — 사용자 id
   ///       api — 서버 추천 호출기(테스트에서만 넘긴다)
   ///       loadRecent — 최근 읽은 책 읽기(테스트에서만 넘긴다)
-  const RecipePage({super.key, required this.uid, this.api, this.loadRecent});
+  ///       loadName — 결과 리스트 제목의 이름 읽기(테스트에서만 넘긴다)
+  ///       shelf — 대표 카드 [책 등록하기]의 서재 저장소(테스트에서만)
+  ///       reactions — 추천 반응 저장소(테스트에서만)
+  const RecipePage({super.key, required this.uid, this.api, this.loadRecent, this.loadName, this.shelf,
+    this.reactions});
   final String uid;
   final RecommendationApi? api;
   final Future<List<RecipeRecentBook>> Function(String uid)? loadRecent;
+  final Future<String> Function(String uid)? loadName;
+  final ShelfRepository? shelf;
+  final RecommendationRepository? reactions;
 
   /// 작성: 2026-12-01 15:40 · 박건준
   /// 함수: createState
@@ -138,15 +172,28 @@ class _RecipePageState extends State<RecipePage> {
   /// 오류 문구
   String? _error;
 
+  /// 결과 리스트 제목의 이름(읽기 전에는 "독서 친구")
+  String _name = '독서 친구';
+
+  /// 이번 화면에서 책장에 담은 책 키
+  final _added = <String>{};
+
+  /// 대표 카드 [책 등록하기] 진행 중이면 true
+  bool _registering = false;
+
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-14 04:35 · 박건준
   /// 함수: initState
-  /// 목적: 최근 읽은 책을 읽는다(실패하면 칩 없이 둔다).
+  /// 목적: 최근 읽은 책(실패하면 칩 없이 둔다)과 결과에 쓸 이름을 읽는다.
   @override
   void initState() {
     super.initState();
     (widget.loadRecent ?? loadRecipeRecentBooks)(widget.uid).then((books) {
       if (mounted) setState(() => _recent = books);
     }, onError: (_) { if (mounted) setState(() => _recent = const []); });
+    (widget.loadName ?? loadRecipeName)(widget.uid).then((name) {
+      if (mounted && name.trim().isNotEmpty) setState(() => _name = name.trim());
+    }, onError: (_) {});
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
@@ -190,15 +237,47 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-14 04:35 · 박건준
   /// 함수: _open
-  /// 목적: 결과 책의 추천 이유 시트를 띄우고, 이미 읽었어요·이 책 말고면
-  ///       목록에서 뺀다.
+  /// 목적: 결과 책의 추천 이유 시트를 띄운다. 서재에 담기면 책장 표시를,
+  ///       이미 읽었어요·이 책 말고면 목록에서 뺀다.
   /// 인자: item — 추천 책
   Future<void> _open(RecommendedBook item) async {
     final reaction = await showRecommendationBookSheet(context, uid: widget.uid,
-      recommendationId: _result?.id ?? '', item: item);
-    if (!mounted || reaction == null || reaction == RecommendationReaction.saved) return;
-    setState(() => _hidden.add(item.bookKey));
+      recommendationId: _result?.id ?? '', item: item, initiallyAdded: _added.contains(item.bookKey));
+    if (!mounted || reaction == null) return;
+    setState(() {
+      if (reaction == RecommendationReaction.saved) { _added.add(item.bookKey); } else { _hidden.add(item.bookKey); }
+    });
+  }
+
+  /// 작성: 2026-12-14 04:35 · 박건준
+  /// 함수: _register
+  /// 목적: 대표 추천 카드의 [책 등록하기]: 서재에 등록하고 반응 saved를
+  ///       남긴다(취향 저격과 같다). 반응 기록 실패는 등록을 막지 않는다.
+  /// 인자: item — 대표 추천 책
+  Future<void> _register(RecommendedBook item) async {
+    final result = _result;
+    if (result == null || _registering || _added.contains(item.bookKey)) return;
+    setState(() => _registering = true);
+    try {
+      // → 로직 이동: ShelfRepository.register()
+      await (widget.shelf ?? ShelfRepository()).register(widget.uid, item.book);
+      try {
+        // → 로직 이동: RecommendationRepository.react()
+        await (widget.reactions ?? RecommendationRepository()).react(widget.uid, result.id, item,
+          RecommendationReaction.saved);
+      } catch (_) {
+        // 반응 기록은 다음 추천 참고용이라 실패해도 등록은 그대로 둔다
+      }
+      if (mounted) setState(() => _added.add(item.bookKey));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ReadingApi.error(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _registering = false);
+    }
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
@@ -330,11 +409,18 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-09 19:37 · 박건준
+  /// 수정: 2026-12-14 04:35 · 박건준
   /// 함수: _resultView
-  /// 목적: 결과 화면(책 목록, 다른 책 추천받기·재료 다시 고르기).
+  /// 목적: 결과 화면. 셰프 개굴이·"개굴이 레시피 완성!"과 고른 재료 칩 아래를
+  ///       취향 저격과 같은 구성으로 그린다(15d D15).
+  ///       - 대표 추천 카드: 첫 책(표지·제목·저자·이유·#주제·특별판·전에
+  ///         추천했던 책·[책 등록하기])
+  ///       - "○○님을 위한 추천 리스트": 나머지 책 3열 표지·제목·저자(2권
+  ///         이상일 때만)
+  ///       - 책이 없으면 빈 안내, 맨 아래 다른 책 추천받기·재료 다시 고르기
   Widget _resultView() {
     final books = (_result?.books ?? const <RecommendedBook>[]).where((b) => !_hidden.contains(b.bookKey)).toList();
+    final featured = books.isEmpty ? null : books.first;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
       Row(children: [
         Image.asset('assets/images/recipe_result_chef.png', width: 64, height: 64, fit: BoxFit.contain,
@@ -346,31 +432,29 @@ class _RecipePageState extends State<RecipePage> {
       Wrap(spacing: 6, runSpacing: 6, children: [for (final c in [..._kinds, ..._moods, ..._reasons, _length]) Chip(
         label: Text(c, style: const TextStyle(fontSize: 11)), backgroundColor: AppColors.primarySoft,
         visualDensity: VisualDensity.compact)]),
-      const SizedBox(height: 14),
-      if (books.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(
+      const SizedBox(height: 16),
+      if (featured == null) Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(
         _result?.note ?? '이번 재료로는 딱 맞는 책을 못 골랐어. 다른 책을 추천받아 볼래?', textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 13, height: 1.6, color: AppColors.inkDeep))),
-      for (final b in books) Padding(padding: const EdgeInsets.only(bottom: 12), child: InkWell(
-        key: ValueKey('recipe-book-${b.bookKey}'), onTap: () => _open(b), borderRadius: AppShapes.radiusCard,
-        child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: AppColors.surface,
-          borderRadius: AppShapes.radiusCard, border: Border.all(color: AppColors.line)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            BookCover(title: b.book.title, url: b.book.cover, width: 56),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.inkDeep)),
-              Text(b.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-              const SizedBox(height: 6),
-              Text(b.reason, style: const TextStyle(fontSize: 12, height: 1.5, color: AppColors.inkDeep)),
-              if (b.editionLabel != null) Padding(padding: const EdgeInsets.only(top: 4),
-                child: Text(b.editionLabel!, style: const TextStyle(fontSize: 10, color: AppColors.primary))),
-              if (b.seenBefore) const Padding(padding: EdgeInsets.only(top: 4),
-                child: Text('전에 추천했던 책', style: TextStyle(fontSize: 10, color: AppColors.muted))),
-            ])),
-          ])))),
-      const SizedBox(height: 8),
+        style: const TextStyle(fontSize: 13, height: 1.6, color: AppColors.inkDeep)))
+      else ...[
+        // → 로직 이동: RecommendationFeaturedCard()(취향 저격과 같은 대표 카드)
+        RecommendationFeaturedCard(key: const ValueKey('recipe-featured'), item: featured,
+          registered: _added.contains(featured.bookKey), registering: _registering,
+          onOpen: () => _open(featured), onRegister: () => _register(featured)),
+        if (books.length > 1) ...[
+          const SizedBox(height: 30),
+          Text.rich(key: const ValueKey('recipe-list-title'), TextSpan(children: [
+            TextSpan(text: '$_name님', style: const TextStyle(color: AppColors.primary)),
+            const TextSpan(text: '을 위한 추천 리스트'),
+          ]), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.black)),
+          const SizedBox(height: 16),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+            // → 로직 이동: RecommendationGrid()(취향 저격과 같은 3열 표지)
+            child: RecommendationGrid(items: books.skip(1).toList(), onOpen: _open,
+              registered: (item) => _added.contains(item.bookKey))),
+        ],
+      ],
+      const SizedBox(height: 18),
       OutlinedButton.icon(key: const ValueKey('recipe-more'), onPressed: () => _cook(fresh: true),
         icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('다른 책 추천받기')),
       TextButton(onPressed: () => setState(() { _phase = _RecipePhase.pick; _result = null; }), child: const Text('재료 다시 고르기')),

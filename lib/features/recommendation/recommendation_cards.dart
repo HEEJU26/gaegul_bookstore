@@ -1,0 +1,207 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
+import '../../core/design/app_text.dart';
+import '../library/kakao_book_api.dart';
+import 'recommendation_api.dart';
+
+/// 작성: 2026-12-14 04:30 · 박건준
+/// 변수: recommendationMuted
+/// 목적: 추천 화면 보조 글자 색(취향 저격과 같은 값).
+const recommendationMuted = Color(0xFF98958C);
+
+/// 작성: 기존 개발팀
+/// 수정: 2026-12-14 04:30 · 박건준
+/// 함수: recommendationTag
+/// 목적: 대표 추천 카드의 작은 표시 칩 하나(#주제·특별판·전에 추천했던 책).
+///       15d에 취향 저격 화면에서 꺼내 레시피 결과와 같이 쓴다.
+/// 인자: label — 표시 글
+Widget recommendationTag(String label) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+  decoration: BoxDecoration(color: const Color(0xFFECEFDF), borderRadius: BorderRadius.circular(20)),
+  child: Text(label, style: const TextStyle(fontSize: 10, color: AppColors.primary)));
+
+/// 작성: 기존 개발팀
+/// 수정: 2026-12-14 04:30 · 박건준
+/// 클래스: RecommendationFeaturedCard
+/// 목적: 대표 추천 한 권 카드(흰 카드, 표지·제목·저자·추천 이유·태그 줄·
+///       [책 등록하기]). 태그 줄은 책 주제(#희망) 뒤에 특별판·전에 추천했던
+///       책이고, 다 없으면 줄이 없다. 책이 없으면 `emptyText`를 가운데 쓴다.
+///       15d에 취향 저격 화면에서 꺼내 AI 도서 레시피 결과와 같이 쓴다(D15).
+/// 근거: 기획 — 피그마 수정안 캡처 21 오른쪽, 15d D15
+class RecommendationFeaturedCard extends StatelessWidget {
+  /// 작성: 2026-12-14 04:30 · 박건준
+  /// 함수: RecommendationFeaturedCard
+  /// 목적: 대표 카드를 만든다.
+  /// 인자: item — 대표 추천 책. null이면 `emptyText`
+  ///       emptyText — 책이 없을 때 쓸 안내
+  ///       registered — 이미 책장에 있으면 true(버튼 "✓ 책장에 있어요")
+  ///       registering — 등록하는 중이면 true
+  ///       onOpen — 표지·제목을 누르면(추천 이유 시트)
+  ///       onRegister — [책 등록하기]. null이면 버튼을 막는다
+  const RecommendationFeaturedCard({super.key, required this.item, this.emptyText = '',
+    this.registered = false, this.registering = false, this.onOpen, this.onRegister});
+  final RecommendedBook? item;
+  final String emptyText;
+  final bool registered, registering;
+  final VoidCallback? onOpen, onRegister;
+
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-12-14 04:30 · 박건준
+  /// 함수: build
+  /// 목적: 카드를 그린다.
+  @override
+  Widget build(BuildContext context) {
+    final item = this.item;
+    return Container(key: const ValueKey('recommend-featured'), constraints: const BoxConstraints(minHeight: 150),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.buttonBorder),
+        borderRadius: BorderRadius.circular(15), boxShadow: AppShapes.softShadow),
+      child: item == null ? Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 22),
+        child: Text(emptyText, textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, height: 1.65, color: AppColors.primary))))
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InkWell(onTap: onOpen, child: RecommendationCover(book: item.book, width: 70, height: 104)),
+            const SizedBox(width: 18),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              InkWell(onTap: onOpen, child: Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35, color: AppColors.black))),
+              const SizedBox(height: 3),
+              Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: AppColors.grayLight)),
+              const SizedBox(height: 8),
+              Text(item.reason, maxLines: 3, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, height: 1.45, color: AppColors.grayDeep)),
+              // 태그 줄: 책 주제(#희망) 뒤에 특별판·전에 추천했던 책. 다 없으면 줄이 없다
+              if (item.tags.isNotEmpty || item.editionLabel != null || item.seenBefore) ...[
+                const SizedBox(height: 9),
+                Wrap(key: const ValueKey('recommend-featured-tags'), spacing: 5, runSpacing: 4, children: [
+                  for (final t in item.tags) recommendationTag('#$t'),
+                  if (item.editionLabel != null) recommendationTag(item.editionLabel!),
+                  if (item.seenBefore) recommendationTag('전에 추천했던 책'),
+                ]),
+              ],
+            ])),
+          ]),
+          const SizedBox(height: 16),
+          FilledButton(key: const ValueKey('recommend-featured-register'),
+            onPressed: registered || registering ? null : onRegister,
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white,
+              disabledBackgroundColor: AppColors.primarySoft, disabledForegroundColor: AppColors.primary,
+              minimumSize: const Size.fromHeight(42), shape: const StadiumBorder(),
+              textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 14, fontWeight: FontWeight.w600)),
+            child: Text(registered ? '✓ 책장에 있어요' : registering ? '등록하는 중…' : '책 등록하기')),
+        ]));
+  }
+}
+
+/// 작성: 기존 개발팀
+/// 수정: 2026-12-14 04:30 · 박건준
+/// 클래스: RecommendationGrid
+/// 목적: 추천 책 격자(좁으면 2열, 아니면 3열): 표지·제목·저자와 특별판·전에
+///       추천했던 책·책장에 있음 표시. 누르면 `onOpen`(추천 이유 시트).
+///       15d에 취향 저격 화면에서 꺼내 레시피 결과와 같이 쓴다(D15).
+class RecommendationGrid extends StatelessWidget {
+  /// 작성: 2026-12-14 04:30 · 박건준
+  /// 함수: RecommendationGrid
+  /// 목적: 격자를 만든다.
+  /// 인자: items — 추천 책
+  ///       onOpen — 책을 누르면
+  ///       registered — 책장에 있는 책이면 true를 돌려준다. 없으면 표시 없음
+  const RecommendationGrid({super.key, required this.items, required this.onOpen, this.registered});
+  final List<RecommendedBook> items;
+  final ValueChanged<RecommendedBook> onOpen;
+  final bool Function(RecommendedBook item)? registered;
+
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-12-14 04:30 · 박건준
+  /// 함수: build
+  /// 목적: 너비로 열 수와 표지 크기를 정해 격자를 그린다.
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+    final columns = constraints.maxWidth < 260 ? 2 : 3;
+    final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
+    final coverWidth = math.min(92.0, width);
+    final coverHeight = coverWidth * 1.48;
+    final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+    return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero,
+      itemCount: items.length, gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns, crossAxisSpacing: 16, mainAxisSpacing: 24,
+        mainAxisExtent: coverHeight + 95 * scale),
+      itemBuilder: (_, index) {
+        final item = items[index];
+        return Semantics(button: true, label: '${item.book.title}, ${item.book.author}, 추천 이유 보기',
+          child: InkWell(key: ValueKey('recommend-book-${item.bookKey}'), onTap: () => onOpen(item),
+            borderRadius: BorderRadius.circular(5),
+            child: Align(alignment: Alignment.topCenter, child: SizedBox(width: coverWidth,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                RecommendationCover(book: item.book, width: coverWidth, height: coverHeight),
+                const SizedBox(height: 14),
+                Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.black)),
+                const SizedBox(height: 5),
+                Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, height: 1.3, color: AppColors.grayLight)),
+                if (item.editionLabel != null) Padding(padding: const EdgeInsets.only(top: 5),
+                  child: Text(item.editionLabel!, key: ValueKey('recommend-edition-${item.bookKey}'),
+                    style: const TextStyle(fontSize: 9, color: AppColors.primary))),
+                if (item.seenBefore) const Padding(padding: EdgeInsets.only(top: 5),
+                  child: Text('전에 추천했던 책', style: TextStyle(fontSize: 9, color: recommendationMuted))),
+                if (registered?.call(item) ?? false) const Padding(padding: EdgeInsets.only(top: 5),
+                  child: Text('✓ 책장에 있음', style: TextStyle(fontSize: 9, color: AppColors.primary))),
+              ])))));
+      });
+  });
+}
+
+/// 작성: 기존 개발팀
+/// 수정: 2026-12-14 04:30 · 박건준
+/// 클래스: RecommendationCover
+/// 목적: 추천 화면의 표지. 원본 그림이나 앱 공용 `BookCover`를 바꾸지 않고
+///       같은 틀로 그린다. 표지가 없으면 제목을 쓴 대체 그림을 그린다.
+///       15d에 취향 저격 화면의 `_CoverArt`를 옮겨 공용으로 쓴다.
+class RecommendationCover extends StatelessWidget {
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-12-14 04:30 · 박건준
+  /// 함수: RecommendationCover
+  /// 목적: 표지 위젯을 만든다.
+  /// 인자: book — 책
+  ///       width — 너비
+  ///       height — 높이
+  ///       shadow — 그림자를 그리면 true
+  ///       contain — 잘리지 않게 다 보이면 true(아니면 꽉 채움)
+  const RecommendationCover({super.key, required this.book, required this.width, required this.height,
+    this.shadow = true, this.contain = false});
+  final ShelfBook book;
+  final double width, height;
+  final bool shadow, contain;
+
+  /// 작성: 기존 개발팀
+  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 함수: _placeholder
+  /// 목적: 표지가 없을 때 제목을 쓴 대체 그림.
+  Widget _placeholder() => Container(padding: const EdgeInsets.all(5),
+    decoration: const BoxDecoration(color: Color(0xFFE4E7D9),
+      border: Border(left: BorderSide(color: Color(0xFFB0B99A), width: 3))),
+    child: Center(child: Text(book.title, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+      style: TextStyle(fontSize: width < 50 ? 7 : 10, height: 1.4, color: AppColors.primary))));
+
+  /// 작성: 기존 개발팀
+  /// 함수: build
+  /// 목적: `https` 주소면 표지를 읽어 그리고, 아니면 대체 그림을 그린다.
+  @override Widget build(BuildContext context) {
+    final url = book.cover.trim().replaceFirst('http://', 'https://');
+    final uri = Uri.tryParse(url);
+    final valid = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+    return Semantics(image: true, label: '${book.title} 책 표지', child: Container(width: width, height: height,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), boxShadow: shadow ? const [
+        BoxShadow(color: Color(0x25000000), blurRadius: 3, offset: Offset(1, 3)),
+      ] : null),
+      child: ClipRRect(borderRadius: BorderRadius.circular(3), child: valid
+        ? Image.network(url, width: width, height: height, fit: contain ? BoxFit.contain : BoxFit.cover,
+            excludeFromSemantics: true, loadingBuilder: (_, child, progress) => progress == null ? child : _placeholder(),
+            errorBuilder: (_, _, _) => _placeholder())
+        : _placeholder())));
+  }
+}
