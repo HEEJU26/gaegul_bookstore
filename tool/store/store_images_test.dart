@@ -1,4 +1,5 @@
 // 작성: 2026-12-09 19:59 · 박건준
+// 수정: 2026-12-14 04:50 · 박건준
 // 목적: Play 스토어 등록 그림을 만든다(15단계). 연결된 기기가 없어 위젯을
 //       예시 데이터로 띄우고 PNG로 그린다. 앱 테스트(`flutter test`)에는 들어가지
 //       않고 따로 돌린다.
@@ -235,7 +236,7 @@ void main() {
     final api = RecommendationApi(call: (data, requestId) async => {'id': 'rec1', 'books': [
       {'bookKey': '9788900000001', 'isbn': '9788900000001', 'title': '동백꽃', 'authors': ['김유정'],
         'reason': '「메밀꽃 필 무렵」처럼 시골 마을의 정이 묻어나는 짧은 이야기야. 웃음이 나다가도 마음 한쪽이 따뜻해져.',
-        'source': 'ai', 'thumbnail': '', 'contents': ''},
+        'source': 'ai', 'thumbnail': '', 'contents': '', 'tags': ['시골', '첫사랑']},
       {'bookKey': '9788900000002', 'isbn': '9788900000002', 'title': '봄봄', 'authors': ['김유정'],
         'reason': '감성 재료랑 잘 맞는 짧은 소설이야. 투박한 말투 속에 숨은 마음을 찾아보는 재미가 있어.',
         'source': 'ai', 'thumbnail': '', 'contents': ''},
@@ -244,7 +245,8 @@ void main() {
         'source': 'ai', 'thumbnail': '', 'contents': ''},
     ]});
     await tester.pumpWidget(_app(RecipePage(uid: 'u1', api: api,
-      loadRecent: (_) async => const [RecipeRecentBook('b3', '메밀꽃 필 무렵')])));
+      loadRecent: (_) async => const [RecipeRecentBook('b3', '메밀꽃 필 무렵')],
+      loadName: (_) async => '개굴친구')));
     await tester.pumpAndSettle();
     for (final chip in ['메밀꽃 필 무렵', '소설', '감성']) {
       await tester.ensureVisible(find.byKey(ValueKey('recipe-chip-$chip')));

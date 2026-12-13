@@ -1,6 +1,6 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-14 01:00 · 박건준
-// 목적: 1.0.0+6 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
+// 수정: 2026-12-14 04:50 · 박건준
+// 목적: 1.0.0+8 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
 //       - 크기: 360×840 논리 × 3배 = 1080×2520(예전 폰 캡처와 같은 크기),
@@ -13,9 +13,12 @@
 //       - 앱에서 다른 화면 위로 밀려 들어오는 화면(책 검색·책 화면·개굴이
 //         고르기·하루 카드)은 빈 앞 화면 위에 푸시해 그린다. 그래야 뒤로
 //         가기(<)가 실제처럼 보인다(15b)
+//       - 15d: 취향 분석 중·하루 카드 아래쪽·독서일지 여러 권 시트를 더하고
+//         번호를 흐름 순서대로 다시 매겼다
 // 실행: flutter test tool/store/flow_screens_test.dart
 // 결과: build/flow_screens/{폴더}/{번호}.png
 // ignore_for_file: depend_on_referenced_packages
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -273,6 +276,10 @@ Future<FakeFirebaseFirestore> _seed() async {
       '싱클레어가 두 세계 사이에서 흔들리는 장면을 읽으면서, 나도 밝은 쪽에만 서 있으려고 애썼던 때가 떠올랐다.\n'
         '불편한 마음을 모른 척하지 않고 들여다보는 것도 자라는 일이라는 생각이 들었다. 오늘은 그 마음을 조금 더 오래 붙잡아 보고 싶다.',
       comment: '흔들리는 마음을 그대로 적어 준 게 좋았어. 다음 장에서 데미안이 뭐라고 할지 같이 보자.', frog: 1),
+    '20261208_b3': entry('2026-12-08', 'b3', '나귀와 함께 걷는 밤길이 쓸쓸하고도 따뜻했다',
+      '허생원이 나귀를 데리고 밤길을 걷는 장면이 쓸쓸한데도 이상하게 따뜻했다. 오래 함께한 것들이 주는 위로 같았다.'),
+    '20261208_b5': entry('2026-12-08', 'b5', '방문 너머 가족의 목소리가 멀게만 느껴졌다',
+      '그레고르가 방 안에서 가족의 대화를 엿듣는 장면이 슬펐다. 같은 집에 있어도 멀어질 수 있다는 게 무서웠다.'),
     '20261205_b1': entry('2026-12-05', 'b1', '크로머에게 끌려가던 날의 무거움',
       '작은 거짓말 하나가 점점 커져서 싱클레어를 옭아매는 게 답답했다. 나도 어릴 때 말 못 한 일이 있어서 더 그랬다.',
       comment: '말 못 한 마음이 얼마나 무거운지 알아서 더 답답했구나.'),
@@ -326,15 +333,15 @@ void main() {
     });
 
     /// 가입 화면을 띄운다
-    Future<void> signup(WidgetTester tester, SignupState state, {Future<RecommendationResult> Function()? result})
-        async {
+    Future<void> signup(WidgetTester tester, SignupState state, {Future<RecommendationResult> Function()? result,
+        bool settle = true}) async {
       _phone(tester);
       final db = FakeFirebaseFirestore();
       await tester.pumpWidget(_app(SignupFlow(uid: 'u1', initial: state, onDone: () {}, deps: SignupDeps(
         store: SignupStore(firestore: db), openUrl: (_) async => true,
         recommend: (_, _) => result?.call() ?? Future.error(StateError('예시')),
         onComplete: (_) async {}, openBook: (_, _, _, _) async {}))));
-      await tester.pumpAndSettle();
+      if (settle) await tester.pumpAndSettle();
     }
 
     Map<String, dynamic> agreed(int step, {List<String> emotions = const [], List<String> interests = const [],
@@ -404,7 +411,16 @@ void main() {
       await _shot(tester, '시작', 9);
     });
 
-    testWidgets('10 취향 결과', (tester) async {
+    testWidgets('10 취향 분석 중', (tester) async {
+      await signup(tester, SignupState.fromMap(agreed(SignupStep.result, emotions: ['생각이 많아요'],
+          interests: ['소설'])), result: () => Completer<RecommendationResult>().future, settle: false);
+      // 60초에 90%까지 차는 막대를 20초쯤에서 그린다
+      await tester.pump(const Duration(seconds: 20));
+      await _shot(tester, '시작', 10, settle: false);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('11 취향 결과', (tester) async {
       await signup(tester, SignupState.fromMap(agreed(SignupStep.result, emotions: ['생각이 많아요', '새로운 게 궁금해요'],
           interests: ['소설', '철학'])), result: () async => RecommendationResult(id: 'r1',
         summary: "당신은 '생각을 차분히 정리하고 싶은 마음'을 가지고 있어요.", books: [
@@ -415,15 +431,15 @@ void main() {
         ]));
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      await _shot(tester, '시작', 10);
+      await _shot(tester, '시작', 11);
     });
 
-    testWidgets('11 책 없는 홈', (tester) async {
+    testWidgets('12 책 없는 홈', (tester) async {
       _phone(tester);
       await tester.pumpWidget(_app(_shell(AppTab.home, SafeArea(bottom: false,
           child: FirstBookHome(name: '개굴친구', onRegister: () {}, onRecommend: () {})))));
       await tester.pumpAndSettle();
-      await _shot(tester, '시작', 11);
+      await _shot(tester, '시작', 12);
     });
   });
 
@@ -624,7 +640,17 @@ void main() {
       await _shot(tester, '이야기', 9);
     });
 
-    testWidgets('10 책 카드', (tester) async {
+    testWidgets('10 하루 카드 아래쪽([이야기 수정하기] [이야기 저장하기])', (tester) async {
+      _phone(tester);
+      final db = await _seed();
+      await _pushed(tester, DailyCardPage(uid: 'u1', entryId: '20261208_b1',
+        repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 2));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await _shot(tester, '이야기', 10);
+    });
+
+    testWidgets('11 책 카드', (tester) async {
       _phone(tester);
       const data = {'status': 'ready', 'version': 1, 'materialCount': 9, 'bookTitle': '어린 왕자',
         'author': '앙투안 드 생텍쥐페리', 'title': '길들인다는 건 시간을 쓰는 일이었다',
@@ -658,18 +684,18 @@ void main() {
             Expanded(child: FilledButton(onPressed: () {},
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: const StadiumBorder(),
                 backgroundColor: AppColors.primary),
-              child: const Text('책장에 저장됨'))),
+              child: const Text('책장에 저장'))),
           ])),
         ])))));
       await tester.pumpAndSettle();
-      await _shot(tester, '이야기', 10);
+      await _shot(tester, '이야기', 11);
     });
   });
 
   // ── 독서일지: 월 보기 → 날짜 누르기 ───────────────────────────────────────
 
   group('독서일지', () {
-    testWidgets('1·2 달력과 그날 이야기', (tester) async {
+    testWidgets('1·2·3 달력, 여러 권 읽은 날 시트, 그날 이야기', (tester) async {
       _phone(tester);
       final db = await _seed();
       await tester.pumpWidget(_app(_shell(AppTab.calendar, SafeArea(bottom: false, child: CalendarPage(uid: 'u1',
@@ -680,6 +706,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('calendar-day-2026-12-08')));
       await tester.pumpAndSettle();
       await _shot(tester, '독서일지', 2);
+      await tester.tap(find.byKey(const ValueKey('calendar-sheet-row-20261208_b1')));
+      await tester.pumpAndSettle();
+      await _shot(tester, '독서일지', 3);
     });
   });
 
@@ -779,7 +808,8 @@ void main() {
     testWidgets('5·6·7 오늘의 메뉴(AI 도서 레시피)', (tester) async {
       _phone(tester);
       await tester.pumpWidget(_app(RecipePage(uid: 'u1', api: recApi(wait: const Duration(seconds: 4)),
-        loadRecent: (_) async => const [RecipeRecentBook('b1', '데미안'), RecipeRecentBook('b3', '메밀꽃 필 무렵')])));
+        loadRecent: (_) async => const [RecipeRecentBook('b1', '데미안'), RecipeRecentBook('b3', '메밀꽃 필 무렵')],
+        loadName: (_) async => '개굴친구')));
       await tester.pumpAndSettle();
       for (final chip in ['데미안', '소설', '감성']) {
         await tester.ensureVisible(find.byKey(ValueKey('recipe-chip-$chip')));
