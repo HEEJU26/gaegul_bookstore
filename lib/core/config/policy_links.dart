@@ -28,9 +28,11 @@ abstract final class PolicyLinks {
   static final licenses = Uri.parse('$base/licenses');
 
   /// 작성: 2026-12-09 19:14 · 박건준
+  /// 수정: 2026-12-14 00:45 · 박건준
   /// 변수: contactEmail
-  /// 목적: 문의 메일 주소.
-  static const contactEmail = 'westone251113@gmail.com';
+  /// 목적: 문의 메일 주소(westone 회사 도메인. 받은 메일은 운영 메일로
+  ///       전달된다, 15c).
+  static const contactEmail = 'westone251113@westonehq.com';
 
   /// 작성: 2026-12-09 19:14 · 박건준
   /// 함수: open

@@ -9,7 +9,7 @@ import 'package:gaegulbook/features/profile/contact_mail.dart';
 import 'package:gaegulbook/features/profile/policy_menu.dart';
 
 /// 작성: 2026-12-09 19:16 · 박건준
-/// 수정: 2026-12-09 19:39 · 박건준
+/// 수정: 2026-12-14 00:45 · 박건준
 /// 함수: main
 /// 목적: 마이페이지 정책 메뉴를 확인한다(개인정보처리방침·이용약관·자료
 ///       출처는 웹 문서, 연구 보관 동의 켜기·철회와 확인 창, 옛 버전 동의는
@@ -118,6 +118,7 @@ void main() {
     final uri = contactMailUri(version: '1.0.0 (5)', device: 'samsung SM-S918N', os: 'Android 15 (SDK 35)');
     expect(uri.scheme, 'mailto');
     expect(uri.path, PolicyLinks.contactEmail);
+    expect(uri.path, 'westone251113@westonehq.com'); // 15c: 회사 도메인 주소
     expect(uri.toString(), isNot(contains('+')));
     final query = Uri.splitQueryString(uri.query);
     expect(query['subject'], '[개굴책방 문의]');
