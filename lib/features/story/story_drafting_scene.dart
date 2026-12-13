@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'story_details.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/widgets/loading_progress_scene.dart';
 
 /// 작성: 2026-12-02 00:02 · 박건준
 /// 변수: cardBuildStaleAfter
@@ -52,46 +53,63 @@ class CardBuildWatch {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 11:48 · 박건준
+/// 수정: 2026-12-14 03:10 · 박건준
 /// 클래스: StoryDraftingScene
-/// 목적: 카드를 만드는 동안 보이는 "정리하는 중" 화면(피그마 이야기 9). 위에
-///       두 줄 문구, 가운데 로딩 아이콘 하나만 둔다(12f에서 개굴이 그림과
-///       단계 목록을 없앴다). 화면 읽기에는 서버가 카드 문서에 쓰는 단계
-///       (`buildStage`)를 알린다.
-/// 근거: 기획 — 피그마 수정안 5장 "이야기 9 정리 중"
+/// 목적: 카드를 만드는 동안 보이는 "정리하는 중" 화면(피그마 이야기 9). 15d
+///       부터 막대형 로딩(`LoadingProgressScene`)이다: 가운데 두 줄 제목,
+///       서버 단계(`buildStage`)를 따라 차는 막대(모으기 25% → 엮기 55% →
+///       확인 80% → 저장 95%), 단계 안내. 단계가 바뀌면 화면 읽기에 알린다.
+/// 근거: 기획 — 피그마 수정안 D13, 댓글 #32(캡처 23)
 class StoryDraftingScene extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:48 · 박건준
+  /// 수정: 2026-12-14 03:10 · 박건준
   /// 함수: StoryDraftingScene
   /// 목적: 정리 중 화면을 만든다.
-  /// 인자: stage — 지금 진행 단계(화면 읽기용)
-  ///       title — 위 문구(책 카드는 "다 읽은 이야기를 / 정리하는 중이야")
-  const StoryDraftingScene({super.key, required this.stage,
-    this.title = '오늘 너와 나눈 이야기를\n정리하는 중이야'});
+  /// 인자: stage — 지금 진행 단계
+  ///       title — 가운데 제목(책 카드는 "다 읽은 이야기를 / 정리하는
+  ///       중이에요")
+  const StoryDraftingScene({super.key, required this.stage, this.title = dailyDraftingTitle});
   final StoryDraftStage stage;
   final String title;
 
-  /// 작성: 2026-12-09 11:48 · 박건준
-  /// 함수: _stageLabel
-  /// 목적: 화면 읽기에 알릴 단계 이름.
-  String get _stageLabel => switch (stage) {
-    StoryDraftStage.collecting => '대화에서 네가 한 말 고르는 중',
-    StoryDraftStage.writing => '글로 엮는 중',
-    StoryDraftStage.checking => '네 말 그대로인지 확인하는 중',
-    _ => '저장하는 중',
+  /// 작성: 2026-12-14 03:10 · 박건준
+  /// 변수: dailyDraftingTitle
+  /// 목적: 하루 카드 정리 중 제목(피그마가 존댓말이다).
+  static const dailyDraftingTitle = '오늘 나눈 이야기를\n정리하는 중이에요';
+
+  /// 작성: 2026-12-14 03:10 · 박건준
+  /// 변수: bookDraftingTitle
+  /// 목적: 책 카드 정리 중 제목.
+  static const bookDraftingTitle = '다 읽은 이야기를\n정리하는 중이에요';
+
+  /// 작성: 2026-12-14 03:10 · 박건준
+  /// 함수: progressOf
+  /// 목적: 단계별 막대 채움 값.
+  /// 인자: stage — 진행 단계
+  static double progressOf(StoryDraftStage stage) => switch (stage) {
+    StoryDraftStage.collecting => .25,
+    StoryDraftStage.writing => .55,
+    StoryDraftStage.checking => .80,
+    StoryDraftStage.saving => .95,
+  };
+
+  /// 작성: 2026-12-14 03:10 · 박건준
+  /// 함수: stepLabel
+  /// 목적: 단계 안내(화면 읽기에도 이 글을 알린다).
+  /// 인자: stage — 진행 단계
+  static String stepLabel(StoryDraftStage stage) => switch (stage) {
+    StoryDraftStage.collecting => '대화 내용 모으는 중',
+    StoryDraftStage.writing => '이야기로 엮는 중',
+    StoryDraftStage.checking => '내가 한 말 그대로인지 확인하는 중',
+    StoryDraftStage.saving => '저장하는 중',
   };
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:48 · 박건준
+  /// 수정: 2026-12-14 03:10 · 박건준
   /// 함수: build
-  /// 목적: 위 왼쪽 문구와 가운데 로딩 아이콘을 그린다.
+  /// 목적: 바탕 위 가운데보다 조금 위에 막대형 로딩을 그린다.
   @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(padding: const EdgeInsets.fromLTRB(24, 36, 24, 0),
-        child: Text(title, style: const TextStyle(fontSize: 20, height: 1.45, fontWeight: FontWeight.w600,
-          color: AppColors.black))),
-      Expanded(child: Center(child: Semantics(liveRegion: true, label: _stageLabel,
-        child: const SizedBox(width: 34, height: 34,
-          child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.black))))),
-    ]));
+    child: Center(child: Padding(padding: const EdgeInsets.only(bottom: 80), child: LoadingProgressScene(
+      title: title, value: progressOf(stage), message: '${stepLabel(stage)} · · ·',
+      semanticsLabel: stepLabel(stage)))));
 }

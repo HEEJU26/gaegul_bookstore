@@ -52,21 +52,43 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-01 02:24 · 박건준
-/// 수정: 2026-12-09 19:39 · 박건준
+/// 수정: 2026-12-14 03:10 · 박건준
 /// 함수: main
 /// 목적: 정리 중 화면, 하루 카드 편집 저장, 쓰다 만 글 이어 쓰기, 완독 화면
 ///       수치, 책 카드 섹션 표시를 확인한다.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('정리 중 화면은 두 줄 문구와 로딩 아이콘만 있고 단계는 화면 읽기로만 알린다', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StoryDraftingScene(stage: StoryDraftStage.checking))));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('오늘 너와 나눈 이야기를\n정리하는 중이야'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  testWidgets('정리 중 화면은 두 줄 제목·진행 막대·단계 안내이고 막대는 단계를 따라 찬다', (tester) async {
+    double bar() => tester.widget<LinearProgressIndicator>(find.byKey(const ValueKey('loading-progress-bar'))).value!;
+    Future<void> show(StoryDraftStage stage) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: StoryDraftingScene(stage: stage))));
+      await tester.pumpAndSettle();
+    }
+    await show(StoryDraftStage.collecting);
+    expect(find.text('오늘 나눈 이야기를\n정리하는 중이에요'), findsOneWidget);
     expect(find.byType(Image), findsNothing); // 개굴이 그림 없음
-    expect(find.text('글로 엮기'), findsNothing); // 단계 목록 없음
-    expect(find.bySemanticsLabel('네 말 그대로인지 확인하는 중'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing); // 둥근 로딩 대신 막대
+    expect(bar(), closeTo(.25, .001));
+    expect(find.text('대화 내용 모으는 중 · · ·'), findsOneWidget);
+    expect(find.bySemanticsLabel('대화 내용 모으는 중'), findsOneWidget);
+    await show(StoryDraftStage.writing);
+    expect(bar(), closeTo(.55, .001));
+    expect(find.text('이야기로 엮는 중 · · ·'), findsOneWidget);
+    await show(StoryDraftStage.checking);
+    expect(bar(), closeTo(.80, .001));
+    expect(find.text('내가 한 말 그대로인지 확인하는 중 · · ·'), findsOneWidget);
+    await show(StoryDraftStage.saving);
+    expect(bar(), closeTo(.95, .001));
+    expect(find.text('저장하는 중 · · ·'), findsOneWidget);
+    // 단계 사이는 바로 뛰지 않고 움직인다(저장 → 모으기로 바꾸면 중간 값을 지난다)
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StoryDraftingScene(stage: StoryDraftStage.collecting))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(bar(), inExclusiveRange(.25, .95));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StoryDraftingScene(stage: StoryDraftStage.saving,
+      title: StoryDraftingScene.bookDraftingTitle))));
+    expect(find.text('다 읽은 이야기를\n정리하는 중이에요'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -466,7 +466,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-14 03:10 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다. 만드는
   ///       중으로 멈춘 카드는 실패로 본다(전 판이 있었으면 그 판).
@@ -503,7 +503,7 @@ class _BookCardPageState extends State<BookCardPage> {
           ]),
         body: SafeArea(top: building, child: building
           ? StoryDraftingScene(stage: StoryDraftStage.fromBuildStage(data?['buildStage']),
-              title: '다 읽은 이야기를\n정리하는 중이야')
+              title: StoryDraftingScene.bookDraftingTitle)
           : _notEnough ? _message(_error ?? '조금 더 이야기해 줘.', '더 이야기하기', () => Navigator.pop(context))
           : failed
             ? _message(_error ?? (data == null ? '아직 다 읽은 이야기가 없어.'
