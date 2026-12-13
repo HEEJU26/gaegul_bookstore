@@ -1,7 +1,13 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- 이야기 카드 이미지 저장(gal): Android 10(API 29) 이하에서만 필요 -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
+    <!-- 광고 ID 권한 빼기(15c). Firebase Analytics(play-services-measurement)가
+         넣지만 앱은 광고가 없고 광고 ID를 쓰지 않는다(Play "광고 ID 선언": 아니요) -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
     <application
         android:requestLegacyExternalStorage="true"
         android:label="개굴책방"
@@ -41,6 +47,14 @@
                 <data android:host="oauth" android:scheme="kakao${kakaoNativeAppKey}" />
             </intent-filter>
         </activity>
+        <!-- Analytics: 광고 ID 수집과 광고 맞춤 신호를 끈다(15c). 핵심 이벤트
+             4개(app_events)는 그대로 보낸다 -->
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
