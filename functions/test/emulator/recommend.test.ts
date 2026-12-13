@@ -8,12 +8,13 @@ import { recommend, RecommendDeps, RecommendInput } from '../../src/recommend/se
 import { readDoc, resetFirestore, setUpAdmin } from './helpers';
 
 // 작성: 2026-12-01 15:15 · 박건준
-// 수정: 2026-12-01 19:45 · 박건준
+// 수정: 2026-12-14 00:47 · 박건준
 // 목적: 책 추천(recommend)을 확인한다. 지어낸 책 버림, 책장·읽음·제외·"이 책
 //       말고" 거르기, 3권 미만 재요청, dossier 보완 최대 2권, 카카오 소개가
 //       AI 입력에 없음, 같은 작가 탭 AI 미사용, seenBefore, 같은 requestId,
 //       가입 추천(성향 문장·3권·실패 때 규칙 문장, 성별·연령대가 AI 입력에
-//       없음). 카카오와 AI는 가짜다. 책 정보는 테스트용이다.
+//       없음), 주제 태그(AI 태그·인물 이름 거르기·dossier themes·이력,
+//       15c). 카카오와 AI는 가짜다. 책 정보는 테스트용이다.
 
 const UID = 'user-recommend';
 const BASE_ISBN = '9788936433598';
@@ -50,8 +51,8 @@ function fakeSearch(calls: KakaoSearchInput[] = []) {
   };
 }
 
-/** 가짜 AI. rounds[n]은 n번째 추천 호출이 돌려줄 책(제목·저자), summary는 가입 추천 성향 문장 */
-function fakeAi(rounds: [string, string][][], summary?: string) {
+/** 가짜 AI. rounds[n]은 n번째 추천 호출이 돌려줄 책(제목·저자·태그), summary는 가입 추천 성향 문장 */
+function fakeAi(rounds: [string, string, string[]?][][], summary?: string) {
   const prompts: string[] = [];
   const usage = { promptTokens: 1, outputTokens: 1, totalTokens: 2 };
   let n = 0;
@@ -64,7 +65,8 @@ function fakeAi(rounds: [string, string][][], summary?: string) {
         const ids = [...prompt.matchAll(/"id":"(\d{13})"/gu)].map((m) => m[1]);
         return { text: JSON.stringify({ reasons: ids.map((id) => ({ id, reason: `비슷한 주제의 책이야 ${id}` })) }), sources: [], usage };
       }
-      const books = (rounds[n++] ?? []).map(([title, author]) => ({ title, author, reason: `${title}을(를) 추천해` }));
+      const books = (rounds[n++] ?? []).map(([title, author, tags]) => ({ title, author, reason: `${title}을(를) 추천해`,
+        ...(tags ? { tags } : {}) }));
       return { text: JSON.stringify({ books, ...(summary === undefined ? {} : { summary }) }), sources: [], usage };
     },
   };
@@ -107,7 +109,7 @@ describe('책 추천', () => {
     const history = await readDoc(`users/${UID}/recommendations/${out.id}`);
     expect(history).toMatchObject({ mode: 'taste', status: 'done', input: { baseBookId: 'b_veg', tab: 'similar' } });
     expect(history?.results[0]).toEqual({ bookKey: '9788936456788', title: '아몬드', author: '손원평', reason: '아몬드을(를) 추천해',
-      source: 'ai', seenBefore: false });
+      source: 'ai', seenBefore: false, tags: [] });
     expect(JSON.stringify(history)).not.toContain('KAKAO_CONTENTS'); // 카카오 응답은 저장하지 않는다
   });
 
@@ -198,6 +200,54 @@ describe('책 추천', () => {
     expect(prompts[0]).toContain('"kinds":["소설"]');
     expect(prompts[0]).toContain('"최근 읽은 책":[{"title":"채식주의자","author":"한강"}]');
     expect(prompts[0]).not.toContain('KAKAO_CONTENTS');
+  });
+
+  it('AI 태그를 정리해 붙이고, 기준 책·추천 책 dossier 인물 이름이 든 태그는 버리며 이력에도 같은 값을 둔다(15c)', async () => {
+    const db = getFirestore();
+    await db.doc(`bookDossiers/${BASE_ISBN}`).set({ status: 'ready', confidence: 'high', title: '채식주의자', authors: ['한강'],
+      themes: ['폭력'], moods: [], characters: [{ name: '김영혜', role: '주인공', description: '' }] });
+    await db.doc('bookDossiers/9788936456788').set({ status: 'ready', confidence: 'high', title: '아몬드', authors: ['손원평'],
+      themes: ['공감'], moods: [], characters: [{ name: '선윤재', role: '주인공', description: '' }] });
+    const { ai } = fakeAi([[['아몬드', '손원평', ['#공감', '윤재의 성장', '성장', '감정']],
+      ['파친코', '이민진', ['김영혜', '가족', '이주의 역사']], ['불편한 편의점', '김호연']]]);
+    const id = rid();
+    const out = await recommend(UID, id, taste('similar'), deps(ai));
+    expect(Object.fromEntries(out.books.map((b) => [b.title, b.tags])))
+      .toEqual({ 아몬드: ['공감', '성장', '감정'], 파친코: ['가족', '이주의 역사'], '불편한 편의점': [] });
+    const history = await readDoc(`users/${UID}/recommendations/${out.id}`);
+    expect(history?.results.map((r: { tags: string[] }) => r.tags)).toEqual([['공감', '성장', '감정'], ['가족', '이주의 역사'], []]);
+    const again = await recommend(UID, id, taste('similar'), deps(ai)); // 같은 요청은 이력의 태그
+    expect(again.books.map((b) => b.tags)).toEqual(out.books.map((b) => b.tags));
+  });
+
+  it('dossier 보완 책과 같은 작가 책은 dossier themes 앞쪽을 태그로 쓰고, dossier가 없으면 빈 목록이다(15c)', async () => {
+    const db = getFirestore();
+    await db.doc(`bookDossiers/${BASE_ISBN}`).set({ status: 'ready', confidence: 'high', title: '채식주의자', authors: ['한강'],
+      intro: '소개', themes: ['폭력'], moods: [], embedding: FieldValue.vector(vec(0)) });
+    await db.doc('bookDossiers/9788932473901').set({ status: 'ready', confidence: 'high', title: '파친코', authors: ['이민진'],
+      intro: '파친코 소개', themes: ['가족', '이주민의 삶과 정체성', '생존', '역사', '사랑'], moods: [],
+      characters: [{ name: '선자', role: '주인공', description: '' }], embedding: FieldValue.vector(vec(0.05)) });
+    await db.doc('bookDossiers/9788954651134').set({ status: 'ready', confidence: 'high', title: '흰', authors: ['한강'],
+      themes: ['애도', '흰 것들', '삶과 죽음'], moods: [] });
+    const { ai } = fakeAi([[['아몬드', '손원평'], ['82년생 김지영', '조남주'], ['불편한 편의점', '김호연']]]);
+    const out = await recommend(UID, rid(), taste('similar'), deps(ai));
+    expect(out.books.find((b) => b.source === 'knn')).toMatchObject({ title: '파친코', tags: ['가족', '생존', '역사'] });
+    const noAi: AiClient = { searchText: async () => { throw new Error('안 씀'); }, embed: async () => [],
+      json: async () => { throw new Error('같은 작가 탭은 AI를 부르지 않는다'); } };
+    const same = await recommend(UID, rid(), taste('sameAuthor'), deps(noAi));
+    expect(Object.fromEntries(same.books.map((b) => [b.title, b.tags])))
+      .toEqual({ '소년이 온다': [], 흰: ['애도', '흰 것들', '삶과 죽음'], '작별하지 않는다': [] });
+  });
+
+  it('태그가 없던 옛 이력(15c 전)은 빈 태그로 돌려준다', async () => {
+    const db = getFirestore();
+    const id = rid();
+    await db.doc(`users/${UID}/recommendations/${id}`).set({ mode: 'taste', status: 'done', input: { tab: 'similar' },
+      results: [{ bookKey: '9788936456788', title: '아몬드', author: '손원평', reason: '이유', source: 'ai', seenBefore: false }] });
+    const { ai, calls } = fakeAi([]);
+    const out = await recommend(UID, id, taste('similar'), deps(ai));
+    expect(calls()).toBe(0);
+    expect(out.books[0]).toMatchObject({ title: '아몬드', tags: [] });
   });
 
   it('입력 검사: 방식·탭·책 종류 칩', () => {

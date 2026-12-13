@@ -1,3 +1,5 @@
+import { cleanTags } from '../tags';
+
 /**
  * 작성: 2026-12-01 15:15 · 박건준
  * 목적: 책 추천 프롬프트와 출력 스키마(취향 저격 비슷한 장르, AI 도서 레시피,
@@ -49,10 +51,11 @@ const RECOMMEND_RULES = `너는 독서 앱 개굴책방의 개굴이야. 사용�
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-02 00:09 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 함수: recommendPrompt
  * 목적: 추천 프롬프트를 만든다. 취향 저격은 기준 책과 비슷한 결의 다른 작가
- *       책, 레시피는 고른 재료에 맞는 책을 요청한다.
+ *       책, 레시피는 고른 재료에 맞는 책을 요청한다. 책마다 주제·분위기
+ *       태그(tags) 2~3개도 받는다(15c).
  * 인자: context — 추천 자료
  *       count — 받을 권수 범위(최소·최대)
  * 반환: 프롬프트
@@ -86,9 +89,19 @@ summary는 독서 성향 1~2문장(100자 이내)이야. 첫 문장은 꼭 "당�
     '사용자 취향': context.taste,
     '제외': context.exclude,
   };
-  const output = context.mode === 'signup' ? 'summary, books(title, author, reason)' : 'books(title, author, reason)';
-  return `${RECOMMEND_RULES}\n- ${toneRule(context.mode)}\n\n${ask}\n출력은 ${output} JSON이야.\n\n[자료]\n${JSON.stringify(data)}`;
+  const output = context.mode === 'signup' ? 'summary, books(title, author, reason, tags)'
+    : 'books(title, author, reason, tags)';
+  return `${RECOMMEND_RULES}\n- ${toneRule(context.mode)}\n- ${TAG_RULE}\n\n${ask}\n출력은 ${output} JSON이야.\n\n[자료]\n${JSON.stringify(data)}`;
 }
+
+/**
+ * 작성: 2026-12-14 00:47 · 박건준
+ * 변수: TAG_RULE
+ * 목적: 추천 책 태그 규칙(주제·분위기 낱말만, 줄거리·결말·인물 이름 금지).
+ *       다 읽기 전 책에도 보이는 태그라 스포일러가 없어야 한다.
+ * 근거: 기획 — 15c "취향 저격 대표 카드 태그를 책 주제로"
+ */
+export const TAG_RULE = 'tags는 그 책의 주제·분위기를 나타내는 낱말 2~3개야. 한 낱말이나 두 낱말(8자 이하)로, #은 붙이지 마. 줄거리 사건·결말·인물 이름은 넣지 마.';
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
@@ -109,14 +122,17 @@ export function knnReasonPrompt(context: RecommendContext,
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 변수: RECOMMEND_SCHEMA, SIGNUP_SCHEMA, KNN_REASON_SCHEMA
- * 목적: 추천·가입 추천(성향 문장 포함)·보완 이유 출력 스키마.
+ * 목적: 추천·가입 추천(성향 문장 포함)·보완 이유 출력 스키마. 추천 책에는
+ *       태그(tags, 15c)가 있다.
  */
 export const RECOMMEND_SCHEMA = {
   type: 'object',
   properties: { books: { type: 'array', items: { type: 'object',
-    properties: { title: { type: 'string' }, author: { type: 'string' }, reason: { type: 'string' } },
-    required: ['title', 'author', 'reason'] } } },
+    properties: { title: { type: 'string' }, author: { type: 'string' }, reason: { type: 'string' },
+      tags: { type: 'array', items: { type: 'string' } } },
+    required: ['title', 'author', 'reason', 'tags'] } } },
   required: ['books'],
 };
 export const SIGNUP_SCHEMA = {
@@ -133,20 +149,24 @@ export const KNN_REASON_SCHEMA = {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 클래스: Suggestion
- * 목적: AI가 제안한 책 하나(검증 전).
+ * 목적: AI가 제안한 책 하나(검증 전). tags는 정리한 주제 태그(15c).
  */
 export interface Suggestion {
   title: string;
   author: string;
   reason: string;
+  tags: string[];
 }
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 함수: parseSuggestions
  * 목적: AI 추천 출력을 읽는다. 제목 1~100자, 저자 1~60자, 이유 1~200자가
- *       아닌 항목과 같은 제목은 버리고 최대 max권만 둔다.
+ *       아닌 항목과 같은 제목은 버리고 최대 max권만 둔다. 태그는
+ *       `cleanTags`로 정리한다(틀린 태그만 버리고 책은 남긴다).
  * 인자: raw — AI 응답 글
  *       max — 최대 권수
  * 반환: 제안 목록(형식이 틀리면 빈 목록)
@@ -167,7 +187,8 @@ export function parseSuggestions(raw: string, max: number): Suggestion[] {
       ? v.trim().replace(/\s+/gu, ' ') : '');
     const title = text(o.title, 100), author = text(o.author, 60), reason = text(o.reason, 200);
     if (!title || !author || !reason || out.some((s) => s.title === title)) continue;
-    out.push({ title, author, reason });
+    // 인물 이름을 거른 뒤에도 3개가 남도록 여기서는 6개까지 둔다(`attachTags`가 3개로 자른다)
+    out.push({ title, author, reason, tags: cleanTags(o.tags, [], 6) });
     if (out.length >= max) break;
   }
   return out;

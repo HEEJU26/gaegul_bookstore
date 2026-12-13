@@ -3,11 +3,13 @@ import { isExcludedEdition, isSpecialEdition, sameWork, specialEdition, splitAut
   from '../../src/recommend/edition';
 import { knnReasonPrompt, parseSuggestions, parseSummary, recommendPrompt, ruleSummary } from '../../src/recommend/prompts/recommend';
 import { isbnOf, verifySuggestion } from '../../src/recommend/service';
+import { cleanTags, nameKeys } from '../../src/recommend/tags';
 
 // 작성: 2026-12-01 15:15 · 박건준
-// 수정: 2026-12-09 19:35 · 박건준
+// 수정: 2026-12-14 00:47 · 박건준
 // 목적: 추천 판본 규칙(앱에서 옮긴 것, 13단계 특별판 고르기), AI 출력 읽기,
-//       프롬프트 자료, 가입 추천 성향 문장(AI 문장 검사·규칙 문장)을 확인한다.
+//       프롬프트 자료, 가입 추천 성향 문장(AI 문장 검사·규칙 문장), 주제
+//       태그 정리(15c)를 확인한다.
 
 describe('판본 규칙', () => {
   it('특별판·묶음은 추천하지 않는다(보통 판본·부제는 그대로)', () => {
@@ -108,6 +110,41 @@ describe('AI 출력과 프롬프트', () => {
     expect(prompt).toContain('5~8권');
     expect(prompt).toContain('"제외":[{"title":"아몬드","author":"손원평"}]');
     expect(prompt).toContain('지어낸 제목');
+  });
+});
+
+describe('추천 주제 태그(15c)', () => {
+  it('# 떼기·공백 정리·중복 빼기, 문장부호·8자 넘음·세 낱말 이상·글 아닌 값은 버리고 최대 3개', () => {
+    expect(cleanTags(['#희망', ' 성장 ', '희망', '자기  발견', '상실과 회복의 시간', '성찰!', '첫사랑의 아픔과 치유', 3, '', '용기']))
+      .toEqual(['희망', '성장', '자기 발견']);
+    expect(cleanTags(['가족', '우정', '모험', '용기'])).toHaveLength(3);
+    expect(cleanTags('희망')).toEqual([]);
+    expect(cleanTags(undefined)).toEqual([]);
+    expect(cleanTags(['아주 긴 세 낱말'])).toEqual([]);
+  });
+
+  it('인물 이름(전체·띄어 쓴 부분)이 든 태그는 버린다', () => {
+    expect(nameKeys(['에밀 싱클레어', '데미안', '김'])).toEqual(['에밀싱클레어', '에밀', '싱클레어', '데미안']);
+    expect(nameKeys(['김영혜', '선윤재'])).toEqual(['김영혜', '영혜', '선윤재', '윤재']); // 성을 뺀 이름도
+    expect(cleanTags(['영혜의 고통', '윤재', '고통'], ['김영혜', '선윤재'])).toEqual(['고통']);
+    expect(cleanTags(['싱클레어', '데미안의 성장', '자아', '성장'], ['에밀 싱클레어', '데미안'])).toEqual(['자아', '성장']);
+  });
+
+  it('AI 출력의 tags를 정리해 읽고, tags가 틀려도 책은 남긴다', () => {
+    const raw = JSON.stringify({ books: [
+      { title: '아몬드', author: '손원평', reason: '좋아', tags: ['#공감', '성장', '감정 없는 소년의 이야기'] },
+      { title: '파친코', author: '이민진', reason: 'r', tags: 'x' },
+      { title: '흰', author: '한강', reason: 'r' }] });
+    expect(parseSuggestions(raw, 8).map((s) => [s.title, s.tags])).toEqual([['아몬드', ['공감', '성장']], ['파친코', []], ['흰', []]]);
+  });
+
+  it('추천 프롬프트는 tags를 주제·분위기 낱말로만, 줄거리·결말·인물 이름 없이 쓰라고 한다', () => {
+    for (const mode of ['taste', 'recipe', 'signup'] as const) {
+      const p = recommendPrompt({ mode, taste: { emotions: [], interests: [] }, exclude: [] }, { min: 5, max: 8 });
+      expect(p).toContain('reason, tags)');
+      expect(p).toContain('주제·분위기를 나타내는 낱말 2~3개');
+      expect(p).toContain('줄거리 사건·결말·인물 이름은 넣지 마');
+    }
   });
 });
 

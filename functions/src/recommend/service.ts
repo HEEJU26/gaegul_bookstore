@@ -9,6 +9,7 @@ import { isExcludedEdition, isSpecialEdition, sameWork, specialEdition, splitAut
   workTitleKey } from './edition';
 import { KNN_REASON_SCHEMA, knnReasonPrompt, parseSuggestions, parseSummary, RECOMMEND_SCHEMA, RecommendContext,
   recommendPrompt, ruleSummary, SIGNUP_SCHEMA, Suggestion } from './prompts/recommend';
+import { cleanTags } from './tags';
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
@@ -21,7 +22,8 @@ import { KNN_REASON_SCHEMA, knnReasonPrompt, parseSuggestions, parseSummary, REC
  *         출처만. 카카오 응답은 저장하지 않는다). 같은 requestId로 다시 부르면
  *         AI 없이 이력의 ISBN으로 카카오 표시 값만 다시 찾는다
  *       - 최근 30일 안에 추천했던 책은 `seenBefore`
- *       로그에는 제목·칩 원문 없이 개수·단계·시간·토큰만 남긴다.
+ *       - 책마다 주제 태그 0~3개(`tags`, 15c. `tags.ts`)
+ *       로그에는 제목·칩·태그 원문 없이 개수·단계·시간·토큰만 남긴다.
  * 근거: 기획 — 최종기획서 5장 "추천"·"카카오 사용 원칙", 11단계 결정
  */
 
@@ -63,7 +65,7 @@ export interface RecommendInput {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-09 19:35 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 클래스: RecommendedBook
  * 목적: 앱에 돌려주는 추천 책 하나. 표지·출판사·소개·주소는 카카오 값으로
  *       화면 표시에만 쓴다(저장하지 않고 AI에 넣지 않는다).
@@ -72,6 +74,7 @@ export interface RecommendInput {
  *       - seenBefore: 최근 30일 안에 추천했던 책
  *       - edition·editionLabel: 특별판이면 'special'과 표시 이름(카카오
  *         제목으로 정한다)
+ *       - tags: 그 책의 주제 태그 0~3개(# 없이, 15c)
  */
 export interface RecommendedBook {
   bookKey: string;
@@ -86,6 +89,7 @@ export interface RecommendedBook {
   reason: string;
   source: 'ai' | 'knn' | 'author';
   seenBefore: boolean;
+  tags: string[];
   /** 특별판이면 'special'과 표시 이름(예: 리커버판). 13단계 */
   edition?: 'special';
   editionLabel?: string;
@@ -159,19 +163,20 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-09 19:35 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 함수: toBook
  * 목적: 카카오 책을 추천 책 값으로 바꾼다.
  * 인자: doc — 카카오 책
  *       reason — 추천 이유
  *       source — 출처
+ *       tags — 주제 태그(정리한 값)
  */
-function toBook(doc: KakaoBook, reason: string, source: RecommendedBook['source']): RecommendedBook {
+function toBook(doc: KakaoBook, reason: string, source: RecommendedBook['source'], tags: string[] = []): RecommendedBook {
   const isbn = isbnOf(doc.isbn);
   const special = specialEdition(doc.title);
   return { bookKey: isbn, isbn, title: doc.title.trim(), author: doc.authors.join(', '), authors: doc.authors,
     publisher: doc.publisher, thumbnail: doc.thumbnail, contents: doc.contents, url: doc.url, reason, source,
-    seenBefore: false, ...(special ? { edition: 'special' as const, editionLabel: special.label } : {}) };
+    seenBefore: false, tags, ...(special ? { edition: 'special' as const, editionLabel: special.label } : {}) };
 }
 
 /**
@@ -301,20 +306,68 @@ async function loadUserData(uid: string, now: number, config: RecommendConfig) {
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 함수: dossierInfo
- * 목적: 책 dossier에서 AI에 넣을 소개·주제·분위기와 임베딩을 읽는다(ready만).
+ * 목적: 책 dossier에서 AI에 넣을 소개·주제·분위기와 임베딩, 태그에서 거를
+ *       인물 이름(AI에는 넣지 않는다)을 읽는다(ready만).
  * 인자: isbn — ISBN-13. 없으면 null
- * 반환: 소개·주제·분위기·임베딩. 없으면 null
+ * 반환: 소개·주제·분위기·임베딩·인물 이름. 없으면 null
  */
 async function dossierInfo(isbn: string | null):
-    Promise<{ intro: string; themes: string[]; moods: string[]; embedding: number[] | null } | null> {
+    Promise<{ intro: string; themes: string[]; moods: string[]; embedding: number[] | null; names: string[] } | null> {
   if (!isbn) return null;
   const d = await getFirestore().doc(`bookDossiers/${isbn}`).get();
   if (!d.exists || d.get('status') !== 'ready') return null;
   const words = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 6) : []);
   const vector = d.get('embedding') as { toArray?: () => number[] } | null | undefined;
   return { intro: typeof d.get('intro') === 'string' ? d.get('intro') as string : '', themes: words(d.get('themes')),
-    moods: words(d.get('moods')), embedding: vector?.toArray?.() ?? null };
+    moods: words(d.get('moods')), embedding: vector?.toArray?.() ?? null, names: characterNames(d.get('characters')) };
+}
+
+/**
+ * 작성: 2026-12-14 00:47 · 박건준
+ * 함수: characterNames
+ * 목적: dossier `characters`에서 인물 이름만 꺼낸다(태그 거르기용).
+ * 인자: raw — characters 값
+ */
+const characterNames = (raw: unknown): string[] => (Array.isArray(raw) ? raw : [])
+  .map((c) => (typeof c === 'object' && c !== null ? (c as { name?: unknown }).name : null))
+  .filter((n): n is string => typeof n === 'string' && !!n.trim());
+
+/**
+ * 작성: 2026-12-14 00:47 · 박건준
+ * 함수: attachTags
+ * 목적: 고른 책에 주제 태그를 단다(15c). 책 dossier(ready)를 한 번에 읽어
+ *       AI 제안 책은 AI 태그를, dossier 보완·같은 작가 책은 dossier `themes`
+ *       앞쪽을 `cleanTags`로 정리한다. 기준 책과 그 책 dossier의 인물 이름이
+ *       든 태그는 버린다(다 읽기 전 책에도 보이므로). dossier를 못 읽으면
+ *       인물 거르기 없이 AI 태그만 정리하고 나머지는 빈 목록으로 둔다.
+ * 인자: books — 고른 책
+ *       baseNames — 기준 책 dossier 인물 이름
+ * 반환: 태그를 단 책
+ */
+async function attachTags(books: RecommendedBook[], baseNames: string[]): Promise<RecommendedBook[]> {
+  const info = new Map<string, { themes: unknown; names: string[] }>();
+  try {
+    const isbns = [...new Set(books.map((b) => b.isbn).filter((v) => isIsbn13(v)))];
+    if (isbns.length) {
+      const db = getFirestore();
+      // → 외부 API: Firestore(추천 책 dossier, 읽기만)
+      const snaps = await db.getAll(...isbns.map((isbn) => db.doc(`bookDossiers/${isbn}`)));
+      for (const d of snaps) {
+        if (d.exists && d.get('status') === 'ready') {
+          info.set(d.id, { themes: d.get('themes'), names: characterNames(d.get('characters')) });
+        }
+      }
+    }
+  } catch (error) {
+    logger.warn('추천 태그 dossier 읽기 실패', { error: error instanceof Error ? error.name : 'unknown' });
+  }
+  return books.map((b) => {
+    const dossier = info.get(b.isbn);
+    const names = [...baseNames, ...(dossier?.names ?? [])];
+    return { ...b, tags: cleanTags(b.source === 'ai' ? b.tags : dossier?.themes ?? [], names) };
+  });
 }
 
 /**
@@ -344,17 +397,18 @@ async function claimRequest(uid: string, id: string, mode: string, now: number):
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-01 19:44 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 함수: rehydrate
  * 목적: 끝난 이력으로 결과를 다시 만든다(같은 requestId). AI는 부르지 않고
  *       ISBN으로 카카오 표시 값만 다시 찾는다. 못 찾으면 표시 값 없이 둔다.
+ *       태그는 이력에 저장한 값을 쓴다.
  * 인자: id — 이력 id
  *       data — 이력 문서
  *       deps — 카카오 검색
  */
 async function rehydrate(id: string, data: FirebaseFirestore.DocumentData, deps: RecommendDeps): Promise<RecommendOutput> {
   const rows = (data.results as { bookKey: string; title: string; author: string; reason: string; source: RecommendedBook['source'];
-    seenBefore?: boolean }[] | undefined) ?? [];
+    seenBefore?: boolean; tags?: unknown }[] | undefined) ?? [];
   const books = await Promise.all(rows.map(async (r) => {
     let doc: KakaoBook | undefined;
     try {
@@ -366,7 +420,8 @@ async function rehydrate(id: string, data: FirebaseFirestore.DocumentData, deps:
     }
     return { ...(doc ? toBook(doc, r.reason, r.source) : { bookKey: r.bookKey, isbn: r.bookKey, title: r.title, author: r.author,
       authors: splitAuthors(r.author), publisher: '', thumbnail: '', contents: '', url: '', reason: r.reason, source: r.source,
-      seenBefore: false }), bookKey: r.bookKey, title: r.title, author: r.author, seenBefore: !!r.seenBefore };
+      seenBefore: false, tags: [] }), bookKey: r.bookKey, title: r.title, author: r.author, seenBefore: !!r.seenBefore,
+      tags: cleanTags(r.tags) }; // 15c 전 이력은 태그가 없어 빈 목록
   }));
   return { id, mode: data.mode, tab: data.input?.tab ?? null, base: data.base ?? null, books, note: data.note ?? null,
     ...(typeof data.summary === 'string' ? { summary: data.summary } : {}) };
@@ -410,6 +465,7 @@ async function sameAuthorBooks(base: { title: string; author: string }, ex: Excl
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 함수: knnBooks
  * 목적: dossier 벡터 검색 보완. 기준 dossier 임베딩으로 `bookDossiers`를
  *       COSINE 검색해, ready·확신도 high·medium이고 유사도 임계값 이상이며
@@ -438,7 +494,7 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
     const title = typeof d.get('title') === 'string' ? d.get('title') as string : '';
     const authors = Array.isArray(d.get('authors')) ? (d.get('authors') as unknown[]).filter((a): a is string => typeof a === 'string') : [];
     const probe: RecommendedBook = { bookKey: d.id, isbn: d.id, title, author: authors.join(', '), authors, publisher: '',
-      thumbnail: '', contents: '', url: '', reason: '', source: 'knn', seenBefore: false };
+      thumbnail: '', contents: '', url: '', reason: '', source: 'knn', seenBefore: false, tags: [] };
     if (!title || excluded(probe, ex, chosen)) continue;
     picks.push({ isbn: d.id, title, author: authors.join(', '), intro: typeof d.get('intro') === 'string' ? d.get('intro') as string : '',
       themes: Array.isArray(d.get('themes')) ? d.get('themes') as string[] : [],
@@ -474,7 +530,7 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
 
 /**
  * 작성: 2026-12-01 15:15 · 박건준
- * 수정: 2026-12-08 23:10 · 박건준
+ * 수정: 2026-12-14 00:47 · 박건준
  * 함수: recommend
  * 목적: 추천을 만든다.
  *       1. 이력 문서를 요청 id로 잡는다(끝난 요청이면 다시 찾아 돌려준다)
@@ -485,8 +541,9 @@ async function knnBooks(baseIsbn: string | null, embedding: number[], context: R
  *          없음, 성향 문장이 틀리면 규칙 문장)
  *          그 밖: AI 제안 → 카카오 병렬 검증 → 거르기 → 3권 미만이면 앞 결과를
  *          제외에 더해 한 번 더 → dossier 보완(최대 2권)
- *       4. 최근 30일 안에 추천했던 책은 `seenBefore`
- *       5. 이력에 책 키·제목·저자·이유·출처를 쓴다
+ *       4. 최근 30일 안에 추천했던 책은 `seenBefore`, 주제 태그를 단다
+ *          (`attachTags`)
+ *       5. 이력에 책 키·제목·저자·이유·출처·태그를 쓴다
  * 인자: uid — 사용자 id
  *       id — 요청 id(이력 id)
  *       input — 추천 입력
@@ -528,11 +585,14 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
     let tokens = 0, aiCalls = 0, suggested = 0, verified = 0;
     let note: string | null = null;
     let summary = '';
+    let baseNames: string[] = []; // 기준 책 인물 이름(태그 거르기)
     if (input.mode === 'taste' && input.tab === 'sameAuthor') {
+      baseNames = (await dossierInfo(base?.isbn ?? null))?.names ?? [];
       books = await sameAuthorBooks(base!, ex, deps);
       if (!books.length) note = '같은 작가의 다른 책을 찾지 못했어. 비슷한 장르로 찾아볼까?';
     } else {
       const baseDossier = await dossierInfo(base?.isbn ?? recent[0]?.isbn ?? null);
+      baseNames = baseDossier?.names ?? [];
       const context: RecommendContext = {
         mode: input.mode,
         ...(base ? { base: { title: base.title, author: base.author, ...(baseDossier ? { intro: baseDossier.intro || undefined,
@@ -558,7 +618,7 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
           const doc = docs[i];
           if (!doc) return;
           verified++;
-          const book = toBook(doc, s.reason, 'ai');
+          const book = toBook(doc, s.reason, 'ai', s.tags);
           if (!excluded(book, ex, books, true)) books.push(book);
         });
         // 다음 차례에는 이번에 나온 책을 모두 제외에 넣는다(지어낸 책 포함)
@@ -577,6 +637,7 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
       if (signup && !summary) summary = ruleSummary(input.signup?.emotions ?? [], input.signup?.interests ?? []);
     }
     books = books.slice(0, signup ? config.signupBooks : config.maxResults).map((b) => ({ ...b, seenBefore: user.seen.has(b.bookKey) }));
+    books = await attachTags(books, baseNames);
     const stamp = Timestamp.fromMillis(deps.now());
     await ref.set({ mode: input.mode, status: 'done', startedAt: FieldValue.delete(),
       input: { ...(input.baseBookId ? { baseBookId: input.baseBookId } : {}), ...(input.tab ? { tab: input.tab } : {}),
@@ -584,10 +645,11 @@ export async function recommend(uid: string, id: string, input: RecommendInput, 
         ...(signup && input.signup ? { signup: input.signup } : {}) },
       base: base ? { title: base.title, author: base.author } : null,
       results: books.map((b) => ({ bookKey: b.bookKey, title: b.title, author: b.author, reason: b.reason, source: b.source,
-        seenBefore: b.seenBefore })),
+        seenBefore: b.seenBefore, tags: b.tags })),
       reactions: {}, note, ...(signup ? { summary } : {}), updatedAt: stamp }, { merge: true });
     logger.info('recommend', { uid: uid.slice(0, 6), mode: input.mode, tab: input.tab ?? null, aiCalls, suggested, verified,
-      results: books.length, knn: books.filter((b) => b.source === 'knn').length, tokens, ms: deps.now() - started });
+      results: books.length, knn: books.filter((b) => b.source === 'knn').length,
+      tags: books.reduce((n, b) => n + b.tags.length, 0), tokens, ms: deps.now() - started });
     return { id, mode: input.mode, tab: input.tab ?? null, base: base ? { title: base.title, author: base.author } : null,
       books, note, ...(signup ? { summary } : {}) };
   } catch (error) {
