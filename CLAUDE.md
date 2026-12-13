@@ -328,7 +328,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
   - 문서: `reporterKey`(HMAC-SHA256(`report:`+uid, `RESEARCH_HMAC_KEY`)), `reason`, `note`, `reply`(답 사본), `replyKind`, `answerKind`, `crisis`, `tone`, `model`(그때 대화 모델 값), `mode`, `bookTitle`, `author`, `status`(open), `createdAt`, `expireAt`(3년, TTL). 사용자 말·uid 없음. id = sha256(찾기 키:세션 id:순서) 앞 40자(같은 메시지는 한 번만, 두 번째는 `duplicate: true`)
   - 로그는 경고 한 줄 `AI 답변 신고`(id·사유만). 앱은 규칙으로 `reports`를 읽지도 쓰지도 못한다. 탈퇴하면 `purgeAccount`가 그 사용자 신고의 메모를 비우고 `reporterKey`를 null로(답 사본·사유는 남긴다)
 - 임시 저장(`lib/core/data/draft_store.dart`, 기기 `shared_preferences`만): 키 `draft_{sessionId}`(대화 입력칸), `draft_daily_{entryId}`(하루 카드 글 고치기), `draft_book_{bookKey}`(책 카드 글 고치기). 값은 `{uid, fields, savedAt}` JSON. 입력이 0.5초 멈추면 저장, 보내거나 [고치기 완료]·[취소]·[새 판으로 저장]이면 지운다(책 카드 창을 밖을 눌러 닫으면 남긴다). 카드 글 고치기를 다시 열 때 저장된 글이 지금 글과 다르면 "쓰던 글을 이어서 쓸까?"(`draft_prompt.dart`). 7일 지난 글은 앱 시작(`main`) 때, 그 사용자 글은 로그아웃(`SocialAuth.signOut`)·탈퇴 때 지운다
-- 문의하기: 마이페이지 정책 메뉴 마지막 줄 → `mailto:westone251113@gmail.com`, 제목 "[개굴책방 문의]", 본문 아래에 앱 버전·기기 모델·OS 버전(`device_info_plus`, uid·대화 내용 없음). 메일 앱이 없으면 주소 복사 창. Android `queries`에 `SENDTO mailto`
+- 문의하기: 마이페이지 정책 메뉴 마지막 줄 → `mailto:westone251113@westonehq.com`(15c. 받은 메일은 Cloudflare 이메일 라우팅으로 운영 Gmail에 전달. Firebase·gcloud 로그인 계정은 gmail 그대로), 제목 "[개굴책방 문의]", 본문 아래에 앱 버전·기기 모델·OS 버전(`device_info_plus`, uid·대화 내용 없음). 메일 앱이 없으면 주소 복사 창. Android `queries`에 `SENDTO mailto`
 - 대화 재시도 원인은 Cloud Logging `대화 답 형식 다시 요청`(`reason`)으로 센다(13 보고서 4장)
 
 ### 위기 대응
