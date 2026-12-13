@@ -6,6 +6,7 @@ import '../../core/data/session_repository.dart';
 import '../../core/design/app_text.dart';
 import '../../core/design/story_card_style.dart';
 import '../../core/widgets/book_cover.dart';
+import '../library/library_flow.dart';
 import '../library/shelf_repository.dart';
 import '../story/daily_card_page.dart';
 import '../story/daily_entry_repository.dart';
@@ -93,17 +94,18 @@ Map<String, CalendarDay> calendarMonth(DateTime month, Map<String, Map<String, d
 }
 
 /// 작성: 2026-11-29 15:05 · 박건준
-/// 수정: 2026-12-09 11:54 · 박건준
+/// 수정: 2026-12-14 04:20 · 박건준
 /// 클래스: CalendarPage
 /// 목적: 달력 탭. 월 보기에 기록한 날의 책 표지(여러 권이면 "+N")와 완독일을
-///       표시하고, 날짜를 누르면 그날 하루 카드를 넘겨 보는 화면으로 간다.
+///       표시하고, 날짜를 누르면 그날 하루 카드 화면으로 간다. 그날 카드가
+///       2장 이상이면 먼저 읽은 책 시트(`CalendarDaySheet`)를 연다(15d D12).
 ///       - 그 달 하루 카드(날짜 범위 쿼리)와 서재 책(표지·완독일)을 구독한다
 ///       - 로그인 전이거나 그 달 기록이 없으면 빈 상태 안내를 함께 보여 준다
 ///       피그마에 디자인이 없어 디자인 기초(`core/design`) 값으로 만든다.
 /// 근거: 기획 — 최종기획서 4-4 "달력 탭", 10단계 결정 "달력 탭(피그마 없음)"
 class CalendarPage extends StatefulWidget {
   /// 작성: 2026-11-29 15:05 · 박건준
-  /// 수정: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-14 04:20 · 박건준
   /// 함수: CalendarPage
   /// 목적: 달력 탭 화면을 만든다.
   /// 인자: uid — 로그인 사용자 id. null이면 빈 상태만
@@ -112,12 +114,16 @@ class CalendarPage extends StatefulWidget {
   ///       today — 오늘(테스트에서 정할 때만)
   ///       storyCount — 책 id·날짜로 그날까지의 이야기 수를 센다(테스트에서
   ///       바꿔 넣을 때만. 기본은 `SessionRepository.storyCount`)
-  const CalendarPage({super.key, this.uid, this.entries, this.shelf, this.today, this.storyCount});
+  ///       onAddBook — 시트의 [+ 책 추가하기](테스트에서 바꿔 넣을 때만. 기본은
+  ///       책 검색·등록 화면 `ShelfSearchPage`)
+  const CalendarPage({super.key, this.uid, this.entries, this.shelf, this.today, this.storyCount,
+    this.onAddBook});
   final String? uid;
   final DailyEntryRepository? entries;
   final ShelfRepository? shelf;
   final DateTime? today;
   final Future<int> Function(String bookId, String date)? storyCount;
+  final VoidCallback? onAddBook;
 
   /// 작성: 2026-12-01 14:35 · 박건준
   /// 함수: createState
@@ -171,17 +177,42 @@ class _CalendarPageState extends State<CalendarPage> {
   });
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-14 04:20 · 박건준
   /// 함수: _open
-  /// 목적: 기록이 있는 날을 누르면 그날 화면(`CalendarDayPage`)을 연다.
+  /// 목적: 기록이 있는 날을 누른다.
+  ///       - 하루 카드가 1장 이하: 그날 화면(`CalendarDayPage`)을 바로 연다(D11)
+  ///       - 2장 이상: 읽은 책 시트를 열고, 고른 책의 그날 화면을 연다(D12)
   /// 인자: date — 날짜(YYYY-MM-DD)
   ///       day — 그날 칸 값
-  void _open(String date, CalendarDay day) {
+  Future<void> _open(String date, CalendarDay day) async {
     final uid = widget.uid;
     if (uid == null) return;
+    var shown = day;
+    if (day.entries.length > 1) {
+      // → 로직 이동: showCalendarDaySheet()
+      final pick = await showCalendarDaySheet(context, uid: uid, date: date, day: day,
+          storyCount: widget.storyCount);
+      if (!mounted || pick == null) return;
+      if (pick == calendarAddBook) {
+        _addBook(uid);
+        return;
+      }
+      shown = CalendarDay(entries: [pick], completed: day.completed);
+    }
     // → 로직 이동: CalendarDayPage()
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CalendarDayPage(uid: uid, date: date, day: day,
-        storyCount: widget.storyCount)));
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CalendarDayPage(uid: uid, date: date,
+        day: shown, storyCount: widget.storyCount)));
+  }
+
+  /// 작성: 2026-12-14 04:20 · 박건준
+  /// 함수: _addBook
+  /// 목적: 시트의 [+ 책 추가하기]로 홈과 같은 책 검색·등록 화면을 연다.
+  /// 인자: uid — 사용자 id
+  void _addBook(String uid) {
+    final add = widget.onAddBook;
+    if (add != null) return add();
+    // → 로직 이동: ShelfSearchPage()
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ShelfSearchPage(uid: uid)));
   }
 
   /// 작성: 2026-11-29 15:05 · 박건준
@@ -353,6 +384,152 @@ class CalendarMonthView extends StatelessWidget {
   }
 }
 
+/// 작성: 2026-12-14 04:20 · 박건준
+/// 변수: calendarAddBook
+/// 목적: 읽은 책 시트에서 [+ 책 추가하기]를 눌렀다는 표시 값.
+const calendarAddBook = CalendarEntry(id: '', bookTitle: '');
+
+/// 작성: 2026-12-14 04:20 · 박건준
+/// 함수: calendarDayLabel
+/// 목적: 시트 제목의 날짜("12월 2일 (수)")를 만든다.
+/// 인자: date — 날짜(YYYY-MM-DD)
+String calendarDayLabel(String date) {
+  final day = DateTime.tryParse(date);
+  if (day == null) return date;
+  return '${day.month}월 ${day.day}일 (${'월화수목금토일'[day.weekday - 1]})';
+}
+
+/// 작성: 2026-12-14 04:20 · 박건준
+/// 함수: countCalendarStories
+/// 목적: 그 책 그날까지의 이야기 수를 읽는다. 책 id가 없거나 실패하면 0.
+/// 인자: uid — 사용자 id
+///       entry — 하루 카드
+///       storyCount — 바꿔 넣은 셈(테스트). 없으면 `SessionRepository.storyCount`
+Future<int> countCalendarStories(String uid, CalendarEntry entry,
+    Future<int> Function(String bookId, String date)? storyCount) async {
+  if (entry.bookId.isEmpty) return 0;
+  try {
+    // → 로직 이동: SessionRepository.storyCount()
+    return storyCount != null
+        ? await storyCount(entry.bookId, entry.date)
+        : await SessionRepository().storyCount(uid, entry.bookId, upTo: entry.date);
+  } catch (_) {
+    return 0;
+  }
+}
+
+/// 작성: 2026-12-14 04:20 · 박건준
+/// 함수: showCalendarDaySheet
+/// 목적: 여러 권 읽은 날의 시트를 아래에서 올린다. 높이는 내용만큼, 최대
+///       화면의 80%다.
+/// 인자: context — 시트를 띄울 위치
+///       uid — 사용자 id
+///       date — 날짜(YYYY-MM-DD)
+///       day — 그날 칸 값
+///       storyCount — 이야기 수 셈(테스트에서 바꿔 넣을 때만)
+/// 반환: 고른 하루 카드, [+ 책 추가하기]면 `calendarAddBook`, 닫으면 null
+/// 근거: 기획 — 피그마 "독서일지" 프레임(캡처 22), 댓글 #33, 15d D12
+Future<CalendarEntry?> showCalendarDaySheet(BuildContext context, {required String uid,
+    required String date, required CalendarDay day,
+    Future<int> Function(String bookId, String date)? storyCount}) => showModalBottomSheet<CalendarEntry>(
+  context: context, isScrollControlled: true, showDragHandle: true, useSafeArea: true,
+  backgroundColor: AppColors.background,
+  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
+  builder: (_) => CalendarDaySheet(uid: uid, date: date, day: day, storyCount: storyCount));
+
+/// 작성: 2026-12-14 04:20 · 박건준
+/// 클래스: CalendarDaySheet
+/// 목적: 여러 권 읽은 날의 시트 내용.
+///       - 제목 "12월 2일 (수) · 읽은 책 N권"(권 수 = 그날 카드 수)
+///       - 줄마다 표지·제목·저자·칩 "이야기 N"·그날 한 줄·›, 줄 사이 옅은 선
+///       - 줄을 누르면 그 카드를, 맨 아래 [+ 책 추가하기]는 `calendarAddBook`을
+///         돌려주며 닫는다
+///       줄이 많으면 시트 안에서 스크롤하고, 버튼은 늘 아래에 둔다.
+class CalendarDaySheet extends StatefulWidget {
+  /// 작성: 2026-12-14 04:20 · 박건준
+  /// 함수: CalendarDaySheet
+  /// 목적: 시트 내용을 만든다.
+  /// 인자: uid — 사용자 id
+  ///       date — 날짜(YYYY-MM-DD)
+  ///       day — 그날 칸 값
+  ///       storyCount — 이야기 수 셈(테스트에서 바꿔 넣을 때만)
+  const CalendarDaySheet({super.key, required this.uid, required this.date, required this.day, this.storyCount});
+  final String uid, date;
+  final CalendarDay day;
+  final Future<int> Function(String bookId, String date)? storyCount;
+
+  /// 작성: 2026-12-14 04:20 · 박건준
+  /// 함수: createState
+  /// 목적: 줄별 이야기 수 읽기를 가진 `_CalendarDaySheetState`를 만든다.
+  @override
+  State<CalendarDaySheet> createState() => _CalendarDaySheetState();
+}
+
+/// 작성: 2026-12-14 04:20 · 박건준
+/// 클래스: _CalendarDaySheetState
+/// 목적: 줄별 이야기 수를 한 번만 읽어 둔다.
+class _CalendarDaySheetState extends State<CalendarDaySheet> {
+  /// 하루 카드 id → 그날까지의 이야기 수
+  late final _counts = {for (final e in widget.day.entries)
+    e.id: countCalendarStories(widget.uid, e, widget.storyCount)};
+
+  /// 작성: 2026-12-14 04:20 · 박건준
+  /// 함수: build
+  /// 목적: 제목, 줄 목록(스크롤), [+ 책 추가하기]를 그린다.
+  @override
+  Widget build(BuildContext context) {
+    final entries = widget.day.entries;
+    return Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), child: Column(
+      mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${calendarDayLabel(widget.date)} · 읽은 책 ${entries.length}권', key: const ValueKey('calendar-sheet-title'),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.black)),
+        const SizedBox(height: 8),
+        Flexible(child: ListView.separated(
+          key: const ValueKey('calendar-sheet-list'),
+          shrinkWrap: true,
+          itemCount: entries.length,
+          separatorBuilder: (_, _) => const Divider(height: 1, thickness: 1, color: AppColors.lineGreen),
+          itemBuilder: (context, i) => _row(entries[i]),
+        )),
+        const SizedBox(height: 14),
+        FilledButton(key: const ValueKey('calendar-sheet-add'), style: AppShapes.softButton(),
+            onPressed: () => Navigator.pop(context, calendarAddBook), child: const Text('+ 책 추가하기')),
+      ]));
+  }
+
+  /// 작성: 2026-12-14 04:20 · 박건준
+  /// 함수: _row
+  /// 목적: 책 한 줄: 표지(46×66, 그림자), 제목(굵게)·저자(회색)·칩 "이야기 N"·
+  ///       그날 한 줄(한 줄 말줄임), 오른쪽 ›.
+  /// 인자: entry — 하루 카드
+  Widget _row(CalendarEntry entry) => InkWell(
+    key: ValueKey('calendar-sheet-row-${entry.id}'),
+    onTap: () => Navigator.pop(context, entry),
+    child: Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        BookCover(title: entry.bookTitle, url: entry.cover, width: 46, shadow: AppShapes.bookShadow),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(entry.bookTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black)),
+          if (entry.author.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(entry.author, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.grayLight)),
+          ],
+          FutureBuilder<int>(future: _counts[entry.id], builder: (context, stories) => (stories.data ?? 0) < 1
+              ? const SizedBox(height: 6)
+              : Padding(padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: StoryChip('이야기 ${stories.data}'))),
+          Text(entry.oneLine, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: AppColors.inkGreen)),
+        ])),
+        const Padding(padding: EdgeInsets.only(left: 6, top: 2),
+            child: Icon(Icons.chevron_right, size: 22, color: AppColors.black)),
+      ])),
+  );
+}
+
 /// 작성: 2026-12-01 14:35 · 박건준
 /// 수정: 2026-12-09 11:54 · 박건준
 /// 클래스: CalendarDayPage
@@ -360,7 +537,8 @@ class CalendarMonthView extends StatelessWidget {
 ///       그날 다 읽은 책이 있으면 알린 뒤 그날 하루 카드를 바로 보여 준다(12f,
 ///       "눌러서 나의 이야기 보기" 단계 없음).
 ///       - 카드마다 책 머리말(표지·"N번째 이야기"·제목·저자)과 카드
-///       - 여러 장이면 좌우로 넘기고 페이지 점을 둔다
+///       - 달력은 15d부터 한 장만 넘긴다(여러 권인 날은 시트에서 고른 책).
+///         여러 장을 받으면 좌우로 넘기고 페이지 점을 둔다
 ///       - 카드를 누르면 고치거나 저장하는 나의 이야기 화면(`DailyCardPage`)
 /// 근거: 기획 — 피그마 수정안 캡처 13 "처음부터 이야기카드를 보여주기"
 class CalendarDayPage extends StatefulWidget {
@@ -405,22 +583,13 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
   }
 
   /// 작성: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-14 04:20 · 박건준
   /// 함수: _order
   /// 목적: 카드의 "N번째"를 셀 그 책 그날까지의 이야기 수를 읽는다. 실패하면
   ///       0(칩을 그리지 않는다)
   /// 인자: entry — 하루 카드
-  Future<int> _order(CalendarEntry entry) => _orders[entry.id] ??= () async {
-    if (entry.bookId.isEmpty) return 0;
-    try {
-      final count = widget.storyCount;
-      // → 로직 이동: SessionRepository.storyCount()
-      return count != null
-          ? await count(entry.bookId, entry.date)
-          : await SessionRepository().storyCount(widget.uid, entry.bookId, upTo: entry.date);
-    } catch (_) {
-      return 0;
-    }
-  }();
+  Future<int> _order(CalendarEntry entry) =>
+      _orders[entry.id] ??= countCalendarStories(widget.uid, entry, widget.storyCount);
 
   /// 작성: 2026-12-01 14:35 · 박건준
   /// 수정: 2026-12-10 15:02 · 박건준

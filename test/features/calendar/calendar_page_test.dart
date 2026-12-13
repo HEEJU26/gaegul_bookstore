@@ -20,10 +20,10 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준
-/// 수정: 2026-12-09 11:56 · 박건준
+/// 수정: 2026-12-14 04:20 · 박건준
 /// 함수: main
 /// 목적: 달력 탭의 날짜별 값(표지·+N·완독일), 기록 있는 날·없는 날, 여러 권인
-///       날 넘겨 보기, 달 이동과 빈 상태를 확인한다.
+///       날 시트(15d), 달 이동과 빈 상태를 확인한다.
 void main() {
   /// 작성: 2026-12-01 14:35 · 박건준
   /// 함수: kst
@@ -55,13 +55,17 @@ void main() {
     late FakeFirebaseFirestore db;
     // 몇 번째 이야기를 셀 때 부른 값(책 id/날짜)
     late List<String> counted;
+    // [+ 책 추가하기]를 누른 횟수
+    late int added;
     Widget page() => MaterialApp(home: CalendarPage(uid: 'u1', today: DateTime(2026, 12, 1),
         entries: DailyEntryRepository(firestore: db, auth: _FakeAuth()),
         shelf: ShelfRepository(firestore: db, auth: _FakeAuth()),
-        storyCount: (bookId, date) async { counted.add('$bookId/$date'); return bookId == 'a' ? 2 : 1; }));
+        storyCount: (bookId, date) async { counted.add('$bookId/$date'); return bookId == 'a' ? 2 : 1; },
+        onAddBook: () => added++));
 
     setUp(() async {
       counted = [];
+      added = 0;
       db = FakeFirebaseFirestore();
       final user = db.collection('users').doc('u1');
       await user.collection('books').doc('a').set({'title': '채식주의자', 'author': '한강', 'status': 'reading'});
@@ -88,7 +92,7 @@ void main() {
       expect(find.text('12월 2일의 이야기'), findsNothing);
     });
 
-    testWidgets('날짜를 누르면 책 머리말·날짜 제목·하루 카드를 바로 보여 주고, 여러 권이면 좌우로 넘긴다', (tester) async {
+    testWidgets('여러 권인 날은 시트(제목·줄 수·이야기 N·한 줄)를 열고, 줄을 누르면 그 책 카드를 바로 보여 준다', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -96,23 +100,53 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('calendar-day-2026-12-01')));
       await tester.pumpAndSettle();
+      // 바로 카드 화면으로 가지 않고 시트를 연다
+      expect(find.text('12월 1일의 이야기'), findsNothing);
+      expect(find.text('12월 1일 (화) · 읽은 책 2권'), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-sheet-row-20261201_a')), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-sheet-row-20261201_b')), findsOneWidget);
+      expect(find.byType(InkWell).evaluate().where((e) =>
+          (e.widget.key as ValueKey?)?.value.toString().startsWith('calendar-sheet-row-') ?? false).length, 2);
+      expect(find.text('이야기 2'), findsOneWidget);
+      expect(find.text('이야기 1'), findsOneWidget);
+      expect(find.text('채식주의자 한 줄'), findsOneWidget);
+      expect(find.text('한강'), findsOneWidget);
+      expect(find.text('+ 책 추가하기'), findsOneWidget);
+      // 두 번째 줄을 누르면 시트를 닫고 그 책의 그날 카드만 보여 준다
+      await tester.tap(find.byKey(const ValueKey('calendar-sheet-row-20261201_b')));
+      await tester.pumpAndSettle();
+      expect(find.text('12월 1일 (화) · 읽은 책 2권'), findsNothing);
       expect(find.text('독서 일지'), findsOneWidget);
       expect(find.text('12월 1일의 이야기'), findsOneWidget);
-      // 책 머리말(칩 "N번째 이야기"·저자)과 카드가 바로 보이고, 누르라는 안내 단계는 없다
-      expect(find.text('두 번째 이야기'), findsOneWidget);
-      expect(find.text('한강'), findsWidgets);
-      expect(find.text('채식주의자 한 줄'), findsOneWidget);
-      expect(find.text('본문'), findsOneWidget);
-      expect(find.text('눌러서 나의 이야기 보기 ›'), findsNothing);
-      expect(counted, contains('a/2026-12-01'));
-      expect(find.byKey(const ValueKey('calendar-dot-1')), findsOneWidget);
-      await tester.drag(find.byKey(const ValueKey('calendar-day-pages')), const Offset(-600, 0));
-      await tester.pumpAndSettle();
-      expect(find.text('데미안 한 줄'), findsOneWidget);
       expect(find.text('첫 번째 이야기'), findsOneWidget);
+      expect(find.text('데미안 한 줄'), findsOneWidget);
+      expect(find.text('본문'), findsOneWidget);
+      expect(find.text('채식주의자 한 줄'), findsNothing);
+      expect(find.byKey(const ValueKey('calendar-dot-0')), findsNothing);
+      expect(counted, contains('b/2026-12-01'));
     });
 
-    testWidgets('한 권인 날과 완독일은 페이지 점 없이 보이고, 다 읽은 책을 알린다', (tester) async {
+    testWidgets('시트의 [+ 책 추가하기]는 시트를 닫고 책 등록 화면을 연다', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(page());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('calendar-day-2026-12-01')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('calendar-sheet-add')));
+      await tester.pumpAndSettle();
+      expect(added, 1);
+      expect(find.text('12월 1일 (화) · 읽은 책 2권'), findsNothing);
+      expect(find.text('12월 1일의 이야기'), findsNothing);
+    });
+
+    test('시트 제목 날짜는 요일 한 글자를 붙인다', () {
+      expect(calendarDayLabel('2026-12-02'), '12월 2일 (수)');
+      expect(calendarDayLabel('2026-12-06'), '12월 6일 (일)');
+    });
+
+    testWidgets('한 권인 날은 시트 없이 책 머리말·카드를 바로 보여 주고, 완독을 알린다', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -120,6 +154,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('calendar-day-2026-12-03')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('calendar-sheet-title')), findsNothing);
+      expect(find.text('12월 3일의 이야기'), findsOneWidget);
+      expect(find.text('데미안 한 줄'), findsOneWidget);
+      expect(find.text('본문'), findsOneWidget);
+      expect(find.text('눌러서 나의 이야기 보기 ›'), findsNothing);
       expect(find.text('이날 「데미안」을 다 읽었어'), findsOneWidget);
       expect(find.byKey(const ValueKey('calendar-dot-0')), findsNothing);
     });
