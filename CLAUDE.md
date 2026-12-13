@@ -88,7 +88,7 @@ functions/              Cloud Functions(TypeScript, Node 22, 서울 리전)
   src/cards/            이야기 카드(callables: buildCard, build: 하루 카드·책 카드 만들기, evidence: 근거
                         모으기, validate: 작성 원칙 검증, prompts/card)
   src/recommend/        책 추천(callables: recommend, service: 흐름·카카오 검증·dossier 보완·이력, edition:
-                        판본 규칙, config: 조정값, prompts/recommend)
+                        판본 규칙, tags: 주제 태그 정리, config: 조정값, prompts/recommend)
   src/memory/           개인 기억 RAG(chunker: 청킹, indexer: 색인, triggers: indexMemorySession·
                         indexMemoryDaily·indexMemoryBookCard·purgeMemory, retriever: 검색·리랭킹,
                         rank_config: 조정값)
@@ -136,7 +136,7 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+6`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+7`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
@@ -228,12 +228,13 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 
 - 앱 화면(12f): 홈 '도서 추천' 시트는 두 카드(흰 취향 저격, 연노랑 오늘의 메뉴 = AI 도서 레시피). 베스트셀러는 만들지 않는다. 취향 저격은 위 "○○님이 등록한 책을 기반으로 도서를 추천해 드려요" + 대표 추천 카드([책 등록하기] = 서재 등록 + 반응 saved), 아래 "○○님을 위한 도서 추천 리스트"·기준 책 줄·탭·3열 표지
 - 특별판만 있는 책(13): 카카오에 보통 판본이 없으면 특별판을 고른다(큰글자판 → 기념판 → 그 밖 특별판 → 리커버판, `edition.ts`의 `specialEdition`). 필사집·묶음·오디오북·전자책·덧붙인 묶음(+클래식)·다른 나라 말 판은 그래도 뺀다(`isExcludedEdition`). 결과에 `edition: 'special'`·`editionLabel`(예: 리커버판)을 붙이고 앱은 추천 카드·이유 시트·레시피 결과에 작게 보인다. AI 제안 검증 뒤에만 받고 같은 작가 탭·dossier 보완은 보통 판본만. 확인: `try_recommend.ts --editions`(AI 없이 카카오만, 에뮬레이터 안)
+- 주제 태그(15c): 결과마다 `tags`(0~3개, `#` 없이). AI 제안은 출력의 `tags`를 서버가 정리한다(`tags.ts`의 `cleanTags`: 8자·두 낱말 이하, 문장부호·중복 빼기, 기준 책·그 책 dossier 인물 이름이 든 태그 빼기. 틀려도 다시 요청하지 않는다). dossier 보완(knn)·같은 작가 책은 ready dossier의 `themes`(없으면 빈 목록). 앱은 취향 저격 대표 카드에 `#주제`로 보이고 뒤에 특별판·"전에 추천했던 책"을 둔다(태그가 없으면 줄이 없다. 옛 이력은 빈 목록). 로그에는 태그 개수만
 
 - 입력: `mode`(taste·recipe·signup), taste는 `baseBookId`(서재 책 문서 id) 또는 `base`(검색으로 고른 책의 제목·저자·ISBN)와 `tab`(sameAuthor·similar), recipe는 `chips`(recentBookIds·kinds·moods·reasons·length), signup은 `signup`(emotions·interests), 공통 `excludeKeys`("다른 책 추천받기" 때 이번 화면에서 본 책 키)
 - 가입 추천(signup): 가입 때 고른 요즘 감정·관심 분야로 성향 문장(`summary`)과 4권(`config.ts`의 `signupBooks`, 화면은 대표 1권 + 선반 3권). 흐름은 비슷한 장르와 같고(AI 5~8권 → 카카오 검증 → 거르기 → 모자라면 한 번 더) dossier 보완은 없다. 성향 문장이 "당신은 '…마음'을 가지고 있어요" 꼴이 아니면 규칙 문장(`ruleSummary`, 앱 `signup_taste.dart`와 같은 규칙)을 쓴다. 성별·연령대는 읽지 않는다
 - 같은 작가 탭: AI 없이 카카오 저자 검색(인물). 저자가 정확히 같은 책만, 판본·거를 책 제외, 최대 8권
 - 비슷한 장르 탭·레시피: AI 5~8권 제안(입력: 기준 책 제목·저자 + dossier `intro`·주제·분위기, 가입 취향 `taste.emotions`·`interests`, 칩, 제외 목록) → 카카오 제목 검색으로 병렬 검증(제목·저자 일치, ISBN-13, 판본은 제목 정확히 같은 것 → 표지 → 짧은 제목, 특별판·묶음·오디오북·전자책·필사집·"+클래식"·"○○ 에디션"·다른 나라 말 판 제외(`edition.ts`). 못 찾으면 버린다) → 거르기(책장·"이 책 말고"·이번 화면에서 본 책·같은 작품 판본, 비슷한 장르 탭은 기준 책 작가도) → 3권 미만이면 앞 제안을 제외에 넣어 한 번 더 → dossier 벡터 검색 보완(기준 책·레시피 첫 최근 책의 dossier 임베딩, ready·high·medium, 유사도 임계값 이상, 최대 2권, 이유는 AI가 그 dossier 값으로 쓴다)
-- 이력 `users/{uid}/recommendations/{requestId}`: `mode`, `input`(기준 책 id·탭·칩), `base`(제목·저자), `results[{bookKey, title, author, reason, source(ai·knn·author), seenBefore}]`, `reactions`, `note`, `summary`(가입 추천), `status`, `createdAt`. 서버가 쓰고 카카오 응답은 저장하지 않는다. 최근 30일 이력에 있던 책은 `seenBefore`("전에 추천했던 책")
+- 이력 `users/{uid}/recommendations/{requestId}`: `mode`, `input`(기준 책 id·탭·칩), `base`(제목·저자), `results[{bookKey, title, author, reason, source(ai·knn·author), seenBefore, tags}]`, `reactions`, `note`, `summary`(가입 추천), `status`, `createdAt`. 서버가 쓰고 카카오 응답은 저장하지 않는다. 최근 30일 이력에 있던 책은 `seenBefore`("전에 추천했던 책")
 - 중복 요청: `guardedCall`의 결과 보관(`requests`) 대신 이력 문서로 처리한다(같은 requestId면 AI 없이 이력의 ISBN으로 카카오 표시 값만 다시 찾는다. 결과에 카카오 값이 있어 `requests`에 저장하지 않으려고)
 - 반응: 앱이 이력의 `reactions.{bookKey}`(saved·alreadyRead·notThis)만 고친다(규칙). "이 책 말고"는 `users/{uid}/recommendationBlocks/{ISBN}`(제목·저자·만든 시각)에도 남겨 다음 추천에서 뺀다. 시트 버튼: 서재에 담기(등록) / 이미 읽었어요("다 읽은 책으로 등록할까?" → 등록 + 다 읽음) / 이 책 말고
 - 조정값: `functions/src/recommend/config.ts`(AI 권수, 재요청 기준 3권, 카카오 시간 제한 8초, dossier 보완 최대 2권·유사도 0.8, 재노출 30일, 같은 작가 3쪽·8권). 바꾸면 `scripts/try_recommend.ts`로 다시 확인한다
