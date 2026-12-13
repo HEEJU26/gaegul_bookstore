@@ -20,8 +20,9 @@ import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 /// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 약관 "보기"는 웹
 ///       문서, 연구 보관 동의 기본 꺼짐, 닉네임 다음 환영, 성별·연령대
 ///       건너뛰기, 중간에 닫은 뒤 이어서, 옛 단계 번호 변환, 관심 분야
-///       3칸씩 4줄(폭 360·393·412), 취향 결과 4권·2권·0권 표시와 가입
-///       완료, 약관 버전이 바뀌면 다시 동의). 저장소는 가짜 Firestore,
+///       3칸씩 4줄(폭 360·393·412), 취향 분석 중 막대, 취향 결과 4권·2권·
+///       0권 표시와 대표책 주제 태그, 가입 완료, 약관 버전이 바뀌면 다시
+///       동의). 저장소는 가짜 Firestore,
 ///       서버 추천·화면 이동은 가짜다.
 void main() {
   const uid = 'user-signup';
@@ -215,7 +216,7 @@ void main() {
     for (final t in ['나나', '다다다', '라라라라']) {
       expect(find.text(t), findsWidgets);
     }
-    expect(find.text('에세이'), findsOneWidget); // 대표책 태그(고른 관심 분야)
+    expect(find.text('에세이'), findsOneWidget); // 대표책 태그(책 태그가 없어 고른 관심 분야)
     expect(find.textContaining('나중에 홈에서 추천받기'), findsNothing);
     expect(find.text('서재에 담기'), findsNothing);
 
@@ -253,6 +254,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('signup-result-waiting')), findsNothing);
     expect(find.text('가 이유'), findsOneWidget);
+  });
+
+  testWidgets('대표책에 주제 태그가 있으면 고른 분야 대신 그 책의 태그를 보인다', (tester) async {
+    final lead = RecommendedBook(bookKey: '9780000000001', reason: '가 이유', tags: const ['힐링', '감성', '일상', '넷째'],
+      book: const ShelfBook(id: '9780000000001', title: '가', author: '작가', cover: '', publisher: ''));
+    await pump(tester, SignupState.fromMap(agreedUser(SignupStep.result)), deps(recommend: () async =>
+      RecommendationResult(id: 'r1', summary: "당신은 '쉬어 가고 싶은 마음'을 가지고 있어요.", books: [lead, book('나나')])));
+    final tags = find.byKey(const ValueKey('signup-lead-tags'));
+    expect(tester.widgetList<Text>(find.descendant(of: tags, matching: find.byType(Text))).map((t) => t.data),
+      ['힐링', '감성', '일상']); // 최대 3개, #은 붙이지 않는다
+    expect(find.descendant(of: tags, matching: find.text('에세이')), findsNothing);
   });
 
   testWidgets('추천 2권이면 대표책 1권과 선반 1권만 보인다', (tester) async {

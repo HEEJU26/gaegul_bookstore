@@ -629,13 +629,16 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
-  /// 함수: _tags
-  /// 목적: 대표책 카드 태그. 이번에 고른 관심 분야, 모자라면 요즘 감정에서
-  ///       최대 3개를 쓴다(추천의 근거가 된 취향).
-  /// 근거: 미정 — 피그마 대표책 카드의 태그. 서버가 책별 태그를 주지 않아
-  ///       가입 때 고른 취향으로 대신한다. 책별 태그는 다음 단계에서 정한다
-  List<String> get _tags => [..._ordered(_interests, signupInterests), ..._ordered(_emotions, signupEmotions)]
-      .take(3).toList();
+  /// 수정: 2026-12-14 03:30 · 박건준
+  /// 함수: _tagsFor
+  /// 목적: 대표책 카드 태그. 그 책의 주제 태그(서버 `tags`, 15c)를 쓰고,
+  ///       비었으면 이번에 고른 관심 분야, 모자라면 요즘 감정에서 최대 3개로
+  ///       대신한다(추천의 근거가 된 취향).
+  /// 인자: item — 대표책
+  /// 근거: 기획 — 피그마 취향 결과 대표책 태그("힐링 · 감성 · 일상", 캡처
+  ///       24 오른쪽)
+  List<String> _tagsFor(RecommendedBook item) => item.tags.isNotEmpty ? item.tags.take(3).toList()
+      : [..._ordered(_interests, signupInterests), ..._ordered(_emotions, signupEmotions)].take(3).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
   /// 수정: 2026-12-14 03:20 · 박건준
@@ -703,6 +706,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 03:30 · 박건준
   /// 함수: _leadBook
   /// 목적: "이런 책을 추천해 드려요" 대표책 카드. 누르면 추천 이유 시트.
   /// 인자: item — 대표책(추천 첫 권)
@@ -729,8 +733,8 @@ class _SignupFlowState extends State<SignupFlow> {
           const SizedBox(height: 8),
           Text(item.reason, maxLines: 4, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.black)),
-          if (_tags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Wrap(spacing: 6, runSpacing: 6,
-            children: [for (final tag in _tags) DecoratedBox(decoration: BoxDecoration(
+          if (_tagsFor(item).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Wrap(spacing: 6,
+            runSpacing: 6, key: const ValueKey('signup-lead-tags'), children: [for (final tag in _tagsFor(item)) DecoratedBox(decoration: BoxDecoration(
                 color: AppColors.background, borderRadius: AppShapes.r50, border: Border.all(color: AppColors.buttonBorder)),
               child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 child: Text(tag, style: const TextStyle(fontSize: 10, color: AppColors.black))))])),
