@@ -11,7 +11,7 @@ import { parseSuggestions } from '../src/recommend/prompts/recommend';
 import { recommend, RecommendDeps, RecommendInput, verifySuggestion } from '../src/recommend/service';
 
 // 작성: 2026-12-01 19:05 · 박건준
-// 수정: 2026-12-09 19:37 · 박건준
+// 수정: 2026-12-14 00:47 · 박건준
 // 목적: 책 추천(recommend)을 실제 모델·실제 카카오로 돌려 결과 표를 남긴다.
 //       --signup이면 가입 추천(감정·관심 분야 3조합의 성향 문장·4권)만,
 //       --taste면 채식주의자 dossier 하나로 비슷한 장르 1번만,
@@ -22,6 +22,7 @@ import { recommend, RecommendDeps, RecommendInput, verifySuggestion } from '../s
 //         실제 AI로 만들어 dossier 보완(KNN)을 본다
 //       - 취향 저격(비슷한 장르 3권 + 같은 작가 1번), 레시피 칩 3조합
 //       - AI 제안을 따로 받아 카카오로 다시 확인해 지어낸 책 비율을 센다
+//       - 책마다 주제 태그(15c)를 결과 표에 남긴다
 //       - 카카오 키는 환경 변수 KAKAO_REST_API_KEY로만 받고 출력하지 않는다
 // 실행: functions 폴더에서 KAKAO_REST_API_KEY를 환경 변수로 넣고
 //       firebase emulators:exec --only firestore --project demo-gaegulbook
@@ -93,7 +94,7 @@ async function runCase(name: string, input: RecommendInput, deps: RecommendDeps,
     suggested: suggestions.length, notFound: verified.filter((v) => !v).length,
     notFoundTitles: suggestions.filter((_, i) => !verified[i]).map((s) => `${s.title} / ${s.author}`),
     note: out.note, summary: out.summary, books: out.books.map((b) => ({ title: b.title, author: b.author, reason: b.reason, source: b.source,
-      verified: !!b.isbn, cover: !!b.thumbnail, seenBefore: b.seenBefore, editionLabel: b.editionLabel ?? null })) };
+      verified: !!b.isbn, cover: !!b.thumbnail, seenBefore: b.seenBefore, editionLabel: b.editionLabel ?? null, tags: b.tags })) };
 }
 
 /** 실제 추천을 돌리고 결과를 남긴다 */
@@ -150,7 +151,7 @@ async function main(): Promise<void> {
     // dossier(기준 책 + 후보). 후보는 서재에 넣지 않으므로 서재 값 없이 만든다
     const pool: { isbn: string; title: string; author: string }[] = [];
     for (const p of tasteOnly ? [] : POOL) {
-      const found = await verifySuggestion({ ...p, reason: '' }, deps);
+      const found = await verifySuggestion({ ...p, reason: '', tags: [] }, deps);
       const isbn = found?.isbn.split(/\s+/u).find((v) => /^\d{13}$/u.test(v));
       if (isbn) pool.push({ ...p, isbn });
     }
