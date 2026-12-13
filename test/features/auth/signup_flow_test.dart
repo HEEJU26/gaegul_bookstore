@@ -15,7 +15,7 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-10 14:57 · 박건준
+/// 수정: 2026-12-14 03:20 · 박건준
 /// 함수: main
 /// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 약관 "보기"는 웹
 ///       문서, 연구 보관 동의 기본 꺼짐, 닉네임 다음 환영, 성별·연령대
@@ -224,20 +224,35 @@ void main() {
     expect(openedBooks, ['가']);
   });
 
-  testWidgets('취향 결과를 기다리는 동안 "1분쯤 걸려요" 안내를 보인다', (tester) async {
+  testWidgets('취향 분석 중: 막대가 천천히 차오르다 결과가 오면 끝까지 채우고 결과로 넘어간다', (tester) async {
     tester.view.physicalSize = const Size(900, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final waiting = Completer<RecommendationResult>();
+    double bar() => tester.widget<LinearProgressIndicator>(find.byKey(const ValueKey('loading-progress-bar'))).value!;
     await tester.pumpWidget(MaterialApp(home: SignupFlow(uid: uid,
         initial: SignupState.fromMap(agreedUser(SignupStep.result)),
         deps: deps(recommend: () => waiting.future), onDone: () {})));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('개굴이가 취향을 살펴보고 있어요… 1분쯤 걸려요'), findsOneWidget);
+    expect(find.text('개굴이가 취향을\n살펴보고 있어요'), findsOneWidget);
+    expect(find.text('잠시만 기다려 주세요 · · ·'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+    final early = bar();
+    expect(early, inExclusiveRange(0, .9));
+    await tester.pump(const Duration(seconds: 50));
+    expect(bar(), closeTo(.9, .001)); // 60초에 90%에서 멈춘다
+    expect((bar() - early) / 50, lessThan(early / 10)); // 뒤로 갈수록 느리다(초당 차는 양)
     waiting.complete(await books(['가'])());
+    await tester.pump(); // 결과를 받아 막대 목표를 100%로
+    await tester.pump(); // 움직임 시작
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(bar(), inExclusiveRange(.9, 1)); // 끝까지 채우는 중
+    expect(find.text('가 이유'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('signup-result-waiting')), findsNothing);
+    expect(find.text('가 이유'), findsOneWidget);
   });
 
   testWidgets('추천 2권이면 대표책 1권과 선반 1권만 보인다', (tester) async {

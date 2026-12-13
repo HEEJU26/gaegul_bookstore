@@ -9,6 +9,7 @@ import '../../core/design/app_text.dart';
 import '../../core/widgets/app_artwork.dart';
 import '../../core/server/server_api.dart';
 import '../../core/widgets/book_cover.dart';
+import '../../core/widgets/loading_progress_scene.dart';
 import '../recommendation/book_recommendation_page.dart';
 import '../recommendation/recommendation_api.dart';
 import 'signup_store.dart';
@@ -102,7 +103,7 @@ class SignupFlow extends StatefulWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-08 23:50 · 박건준
+/// 수정: 2026-12-14 03:20 · 박건준
 /// 클래스: _SignupFlowState
 /// 목적: 단계, 입력·선택 값, 추천 결과, 저장 중 여부를 관리한다.
 class _SignupFlowState extends State<SignupFlow> {
@@ -140,8 +141,10 @@ class _SignupFlowState extends State<SignupFlow> {
   /// 화면에 보일 성향 문장
   String _summary = '';
 
-  /// `_loadingResult`: 추천을 부르는 중. `_resultFailed`: 추천을 받지 못했다
-  bool _loadingResult = false, _resultFailed = false;
+  /// `_loadingResult`: 추천을 부르는 중(결과가 와도 막대를 끝까지 채울
+  /// 때까지). `_resultFailed`: 추천을 받지 못했다. `_resultArrived`: 결과가
+  /// 와서 막대를 끝까지 채우는 중
+  bool _loadingResult = false, _resultFailed = false, _resultArrived = false;
 
   /// `_busy`: 저장 중. `_error`: 마지막 오류 문구
   bool _busy = false;
@@ -272,13 +275,16 @@ class _SignupFlowState extends State<SignupFlow> {
   List<String> _ordered(Set<String> picked, List<String> options) => options.where(picked.contains).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
+  /// 수정: 2026-12-14 03:20 · 박건준
   /// 함수: _loadResult
   /// 목적: 서버 가입 추천을 부른다. 감정·관심 분야를 하나도 고르지 않았거나
   ///       실패하면 규칙 문장을 보이고 추천 칸은 "나중에 홈에서 추천받기"로
   ///       둔다. 성향 문장은 `taste.summary`에 저장한다(실패해도 넘어간다).
+  ///       결과가 오면 취향 분석 중 막대를 끝까지 채운 뒤(`_finishLoading`)
+  ///       결과 화면으로 넘어간다(15d).
   Future<void> _loadResult() async {
     final emotions = _ordered(_emotions, signupEmotions), interests = _ordered(_interests, signupInterests);
-    setState(() { _loadingResult = true; _resultFailed = false; _summary = ''; });
+    setState(() { _loadingResult = true; _resultArrived = false; _resultFailed = false; _summary = ''; });
     RecommendationResult? result;
     if (emotions.isNotEmpty || interests.isNotEmpty) {
       try {
@@ -294,13 +300,23 @@ class _SignupFlowState extends State<SignupFlow> {
       _result = result;
       _summary = summary;
       _resultFailed = result == null || result.books.isEmpty;
-      _loadingResult = false;
+      _resultArrived = true; // 막대가 끝까지 차면 _finishLoading이 결과를 보인다
     });
     try {
       await _deps.store.save(widget.uid, SignupStep.result, {'taste': {'summary': summary}});
     } catch (_) {
       // 성향 문장 저장은 화면 진행과 따로라 실패해도 넘어간다
     }
+  }
+
+  /// 작성: 2026-12-14 03:20 · 박건준
+  /// 함수: _finishLoading
+  /// 목적: 결과가 온 뒤 막대가 끝까지 차면 취향 분석 중을 닫고 결과를
+  ///       보인다. 결과가 오기 전(천천히 차오르는 중)에 끝난 움직임은
+  ///       무시한다.
+  void _finishLoading() {
+    if (!mounted || !_resultArrived || !_loadingResult) return;
+    setState(() { _loadingResult = false; _resultArrived = false; });
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
@@ -622,21 +638,26 @@ class _SignupFlowState extends State<SignupFlow> {
       .take(3).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 12:03 · 박건준
+  /// 수정: 2026-12-14 03:20 · 박건준
   /// 함수: _resultContent
   /// 목적: 취향 결과. 위 성향 카드(성향 문장 + 개굴이), 대표책 1권 카드(표지·
   ///       제목·저자·이유·태그), "○○님을 위한 추천 리스트" 선반(나머지 최대
   ///       3권). 4권 미만이면 있는 만큼, 0권이면 "나중에 홈에서 추천받기"
-  ///       안내. 추천을 부르는 중에는 취향 분석 중 화면(글씨 검정, "1분쯤
-  ///       걸려요" 안내)을 보인다.
+  ///       안내. 추천을 부르는 중에는 취향 분석 중 막대형 로딩
+  ///       (`LoadingProgressScene`, 15d)을 보인다.
   /// 인자: name — 닉네임
-  /// 근거: 기획 — 피그마 수정안 D4, 3장 "취향 분석 중"·"취향 결과"(캡처 08)
+  /// 근거: 기획 — 피그마 수정안 D4·D13, 3장 "취향 분석 중"·"취향 결과"(캡처
+  ///       08·24)
   List<Widget> _resultContent(String name) {
     if (_loadingResult) {
-      return [const SizedBox(height: 150), const Center(child: CircularProgressIndicator(color: AppColors.black,
-          strokeWidth: 2.4)), const SizedBox(height: 28),
-        const Text('개굴이가 취향을 살펴보고 있어요… 1분쯤 걸려요', key: ValueKey('signup-result-waiting'),
-          textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.black))];
+      // 진행 단계가 없어 60초 동안 90%까지 느려지며 차오르고, 결과가 오면
+      // 0.4초에 끝까지 채운 뒤 결과로 넘긴다
+      return [const SizedBox(height: 150), LoadingProgressScene(key: const ValueKey('signup-result-waiting'),
+        title: '개굴이가 취향을\n살펴보고 있어요', message: '잠시만 기다려 주세요 · · ·',
+        value: _resultArrived ? 1 : .9,
+        duration: _resultArrived ? const Duration(milliseconds: 400) : const Duration(seconds: 60),
+        curve: _resultArrived ? Curves.easeOut : Curves.easeOutCubic,
+        onEnd: _finishLoading)];
     }
     final books = _resultFailed ? const <RecommendedBook>[]
         : (_result?.books ?? const <RecommendedBook>[]).take(4).toList();
