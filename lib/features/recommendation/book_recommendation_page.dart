@@ -284,7 +284,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:37 · 박건준
+  /// 수정: 2026-12-14 00:55 · 박건준
   /// 함수: _featured
   /// 목적: 맨 위 안내("○○님이 등록한 책을 기반으로 도서를 추천해 드려요")와
   ///       개굴이, 대표 추천(첫 번째 책) 카드를 그린다. 카드에는 표지·제목·
@@ -328,12 +328,15 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
                 const SizedBox(height: 8),
                 Text(item.reason, maxLines: 3, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, height: 1.45, color: AppColors.grayDeep)),
-                const SizedBox(height: 9),
-                Wrap(spacing: 5, runSpacing: 4, children: [
-                  _tag('#${_kind.label}'),
-                  if (item.editionLabel != null) _tag(item.editionLabel!),
-                  if (item.seenBefore) _tag('전에 추천했던 책'),
-                ]),
+                // 태그 줄: 책 주제(#희망) 뒤에 특별판·전에 추천했던 책. 다 없으면 줄이 없다
+                if (item.tags.isNotEmpty || item.editionLabel != null || item.seenBefore) ...[
+                  const SizedBox(height: 9),
+                  Wrap(key: const ValueKey('recommend-featured-tags'), spacing: 5, runSpacing: 4, children: [
+                    for (final t in item.tags) _tag('#$t'),
+                    if (item.editionLabel != null) _tag(item.editionLabel!),
+                    if (item.seenBefore) _tag('전에 추천했던 책'),
+                  ]),
+                ],
               ])),
             ]),
             const SizedBox(height: 16),

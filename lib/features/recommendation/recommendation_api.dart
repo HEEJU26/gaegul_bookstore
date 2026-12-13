@@ -9,7 +9,7 @@ import '../library/shelf_repository.dart';
 import 'reference_recommendation_data.dart';
 
 /// 작성: 2026-12-01 15:30 · 박건준
-/// 수정: 2026-12-09 19:37 · 박건준
+/// 수정: 2026-12-14 00:55 · 박건준
 /// 클래스: RecommendedBook
 /// 목적: 서버 추천 책 하나. 표지·출판사·소개는 카카오 값으로 화면에만 쓴다.
 ///       - bookKey: ISBN-13(반응·"이 책 말고" 키)
@@ -17,9 +17,11 @@ import 'reference_recommendation_data.dart';
 ///       - seenBefore: 최근 30일 안에 추천했던 책("전에 추천했던 책")
 ///       - editionLabel: 보통 판본이 없어 고른 특별판의 표시 이름(예:
 ///         리커버판, 13단계). 보통 판본이면 null
+///       - tags: 그 책의 주제 낱말 0~3개(#은 붙지 않은 값, 15c). 옛 이력이나
+///         태그가 없으면 빈 목록
 class RecommendedBook {
   /// 작성: 2026-12-01 15:30 · 박건준
-  /// 수정: 2026-12-09 19:37 · 박건준
+  /// 수정: 2026-12-14 00:55 · 박건준
   /// 함수: RecommendedBook
   /// 목적: 추천 책 값을 만든다.
   /// 인자: book — 책 정보(표지·소개 포함)
@@ -28,15 +30,17 @@ class RecommendedBook {
   ///       source — 출처
   ///       seenBefore — 전에 추천했던 책이면 true
   ///       editionLabel — 특별판 표시 이름. 보통 판본이면 null
+  ///       tags — 주제 낱말(#은 붙이지 않는다). 없으면 빈 목록
   const RecommendedBook({required this.book, required this.bookKey, required this.reason, this.source = 'ai',
-    this.seenBefore = false, this.editionLabel});
+    this.seenBefore = false, this.editionLabel, this.tags = const []});
   final ShelfBook book;
   final String bookKey, reason, source;
   final bool seenBefore;
   final String? editionLabel;
+  final List<String> tags;
 
   /// 작성: 2026-12-01 15:30 · 박건준
-  /// 수정: 2026-12-09 19:37 · 박건준
+  /// 수정: 2026-12-14 00:55 · 박건준
   /// 함수: RecommendedBook.fromJson
   /// 목적: 서버 응답의 책 하나를 읽는다.
   /// 인자: data — 응답 항목
@@ -47,7 +51,13 @@ class RecommendedBook {
       'url': text('url')});
     return RecommendedBook(book: book, bookKey: text('bookKey'), reason: text('reason'),
       source: text('source').isEmpty ? 'ai' : text('source'), seenBefore: data['seenBefore'] == true,
-      editionLabel: data['edition'] == 'special' && text('editionLabel').isNotEmpty ? text('editionLabel') : null);
+      editionLabel: data['edition'] == 'special' && text('editionLabel').isNotEmpty ? text('editionLabel') : null,
+      // 태그는 서버가 정리해 준다. 옛 이력처럼 없거나 글이 아닌 값은 뺀다
+      tags: [
+        if (data['tags'] is List)
+          for (final t in data['tags'] as List)
+            if (t is String && t.trim().isNotEmpty) t.trim(),
+      ]);
   }
 }
 
