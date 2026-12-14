@@ -5,6 +5,7 @@ import 'previous_conversation.dart';
 import '../../core/data/draft_store.dart';
 import '../../core/data/session_repository.dart';
 import '../../core/server/server_api.dart';
+import '../../core/widgets/loading_progress_scene.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -96,6 +97,9 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
 
   /// `_busy`: 요청 중. `_allowPop`: 뒤로 가기를 허락했다
   bool _busy = false, _allowPop = false;
+
+  /// 대화 준비 중 막대를 끝까지 채웠으면 true(그 뒤에 대화 화면을 보인다, 15e)
+  bool _prepared = false;
 
   /// 마지막 오류 문구
   String? _error;
@@ -349,7 +353,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 09:50 · 박건준
   /// 함수: _draft
   /// 목적: 카드 화면으로 가서 서버가 카드를 만들게 한다. 감상이 없거나 입력 중인
   ///       글이 있으면 안내만 한다.
@@ -358,11 +362,11 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   Future<void> _draft() async {
     if (_busy || _pending != null || _doc == null) return;
     if (!hasConversationReply((_doc!['messages'] as List).cast<Map>())) {
-      setState(() => _error = '생각이나 느낌을 먼저 들려주면, 그 대화로 이야기를 만들어 줄게.');
+      setState(() => _error = '생각이나 느낌을 먼저 들려주세요. 그 대화로 이야기를 만들어 드려요.');
       return;
     }
     if (_answer.text.trim().isNotEmpty) {
-      setState(() => _error = '입력 중인 답을 먼저 보내거나 지운 뒤에 정리해 줘.');
+      setState(() => _error = '입력 중인 답을 먼저 보내거나 지운 뒤에 정리해 주세요.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -419,10 +423,12 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-14 09:50 · 박건준
   /// 함수: build
   /// 목적: 앱 바(뒤로, 제목 "이야기")와 대화 화면을 그린다. ⋮ 메뉴는 없다
-  ///       (D9). 뒤로 가기는 `_leave`로 확인한다.
+  ///       (D9). 뒤로 가기는 `_leave`로 확인한다. 세션을 읽는 동안은 막대형
+  ///       "개굴이와 이야기를 준비하고 있어요"(15e)를 보이고, 읽으면 막대를
+  ///       끝까지 채운 뒤 대화로 넘긴다. 처음 읽기에 실패하면 다시 불러오기.
   @override
   Widget build(BuildContext context) {
     final blocked = _busy || _pending != null;
@@ -436,12 +442,13 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
               toolbarHeight: 54,
               title: Text(_completion ? '다 읽은 이야기' : '이야기',
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black))),
-          // 세션을 읽기 전: 준비 중 또는 다시 불러오기
-          body: _doc == null
-              ? Center(child: _error == null ? Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('책과 대화를 준비하고 있어…', style: TextStyle(color: AppColors.inkBrown)),
-            const SizedBox(height: 16), const CircularProgressIndicator(color: AppColors.sage),
-          ]) : Column(mainAxisSize: MainAxisSize.min, children: [
+          // 세션을 읽기 전: 준비 중(막대형) 또는 다시 불러오기
+          body: _doc == null || !_prepared
+              ? Center(child: _doc != null || _error == null ? Padding(padding: const EdgeInsets.only(bottom: 80),
+            child: LoadingProgressScene.waiting(key: const ValueKey('conversation-preparing'),
+              title: '개굴이와 이야기를\n준비하고 있어요', message: '책 정보를 살펴보는 중 · · ·',
+              done: _doc != null, onFinished: () { if (mounted) setState(() => _prepared = true); }))
+              : Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: const TextStyle(color: AppColors.inkBrown))),
             TextButton(onPressed: _load, child: const Text('다시 불러오기'))]))
               : SafeArea(top: false, child: LayoutBuilder(builder: (context, bounds) => Column(children: [
@@ -584,12 +591,12 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 09:50 · 박건준
   /// 함수: _continueConversation
   /// 목적: 이야기 제안 뒤 "조금 더 이야기하고 싶어"를 보낸다.
   Future<void> _continueConversation() async {
     if (_answer.text.trim().isNotEmpty) {
-      setState(() => _error = '입력 중인 답변을 먼저 보내 줘.');
+      setState(() => _error = '입력 중인 답변을 먼저 보내 주세요.');
       return;
     }
     await _send({'message': conversationContinueRequest});

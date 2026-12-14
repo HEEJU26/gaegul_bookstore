@@ -274,7 +274,7 @@ class _ConversationChatState extends State<ConversationChat> {
     if (choice.kind == 'compose') { _focus.requestFocus(); return; }
     if (widget.controller.text.trim().isNotEmpty) {
       _focus.requestFocus();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('입력 중인 답변을 먼저 보내 줘.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('입력 중인 답변을 먼저 보내 주세요.')));
       return;
     }
     _follow = true; _focus.unfocus(); widget.onChoice?.call(index); _bottom();
@@ -684,7 +684,7 @@ class _InlineConversationReply extends StatelessWidget {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:28 · 박건준
+  /// 수정: 2026-12-14 09:50 · 박건준
   /// 함수: build
   /// 목적: 보여 주는 중이면 누르면 전체를 보이는 겹친 글, 아니면 보통 글로
   ///       그린다. 줄바꿈이 있는 답은 문단·목록 모양(`_formatted`)으로 그린다.
@@ -697,7 +697,7 @@ class _InlineConversationReply extends StatelessWidget {
     if (controller == null) return done();
     return AnimatedBuilder(animation: controller, builder: (context, _) {
       if (!controller.isRevealing) return done();
-      return Semantics(label: text, hint: '누르면 답변 전체를 바로 볼 수 있어', onTap: controller.finish,
+      return Semantics(label: text, hint: '누르면 답변 전체를 바로 볼 수 있어요', onTap: controller.finish,
         child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: controller.finish,
           child: ExcludeSemantics(child: lines ? _formatted(controller.visibleText.length) : Stack(children: [
             Text(text, style: style.copyWith(color: Colors.transparent)),
