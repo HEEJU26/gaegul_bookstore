@@ -30,7 +30,7 @@ class FirstBookHome extends StatelessWidget {
   final VoidCallback onRegister, onRecommend;
 
   /// 작성: 기존 개발팀
-  /// 수정: None · 박건준
+  /// 수정: 2026-12-15 01:37 · 박건준
   /// 함수: build
   /// 목적: 로고·인사말, 빈 책장, 첫 책 카드, 추천 링크를 그린다. 가로 폭은
   ///       400까지만 쓴다.

@@ -75,7 +75,7 @@ class HomeDashboard extends StatelessWidget {
   final ValueChanged<String> onBook;
 
   /// 작성: 2026-12-02 01:16 · 박건준
-  /// 수정: None · 박건준
+  /// 수정: 2026-12-15 08:17 · 박건준
   /// 함수: build
   /// 목적: 네 덩어리를 세로로 놓고, 화면보다 길면 바깥 스크롤 하나로 감싼다.
   ///       카드는 화면 왼쪽 15, 글은 21에서 시작하고 덩어리 사이 간격은 피그마
@@ -101,7 +101,7 @@ class HomeDashboard extends StatelessWidget {
           const SizedBox(height: 31),
           // 2. 지금 읽는 책(개굴이 머리 그림은 카드 위로 인사말 옆에 걸친다)
           HomeCurrentBook(book: current, stories: stories, onOpen: onTalk, onRegister: onRegister),
-          const SizedBox(height: 40),
+          const SizedBox(height: 33),
           // 3. 내 책장(오른쪽은 화살표만)
           Row(children: [
             const SizedBox(width: 16),
@@ -111,36 +111,39 @@ class HomeDashboard extends StatelessWidget {
               tooltip: '내 책장 전체 보기', icon: const Icon(Icons.chevron_right, color: AppColors.black),
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40), padding: EdgeInsets.zero,
               style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
+            // 화살표 가운데를 피그마 x 363에 맞춘다
+            const SizedBox(width: 2.5),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           _shelf(recent),
-          const SizedBox(height: 36),
+          const SizedBox(height: 38),
           // 4. 도서 추천(카드보다 양옆 6 안쪽)
           Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: _recommendButton()),
         ]))));
   }
 
   /// 작성: 2026-12-02 01:16 · 박건준
-  /// 수정: 2026-12-15 01:34 · 박건준
+  /// 수정: 2026-12-15 08:16 · 박건준
   /// 함수: _shelf
-  /// 목적: 최근 읽은 책 3권 표지를 같은 너비로 가로에 놓는다(가로 스크롤 없음).
+  /// 목적: 최근 읽은 책 3권 표지를 가로에 놓는다(가로 스크롤 없음). 표지는
+  ///       화면 x 36·156.5·276.5(간격 120.5)에 고정 간격으로 둔다(15h S4).
   ///       표지가 없으면 색 표지에 제목을 쓰고, 책이 1~2권이면 빈 칸은
   ///       "+ 책 꽂기"다.
   /// 인자: recent — 최근 읽은 책(최대 3권)
   /// 근거: 기획 — 피그마 배치값 표 "메인페이지"(표지 90×132 반경 5 그림자
   ///       1·3·8·20%, 빈 칸 89×131 반경 4.5 테두리 #BAB1A2, 15g)
   Widget _shelf(List<QueryDocumentSnapshot<Map<String, dynamic>>> recent) => LayoutBuilder(builder: (context, bounds) {
-    // 표지 사이 30.5(피그마 표지 90×132, 간격 120.5)
-    const gap = 30.5;
-    final slot = (bounds.maxWidth - gap * 2) / 3;
-    // 표지 너비는 칸 너비와 90 중 작은 값(높이는 너비의 1.467배)
-    final width = math.min(slot, 90.0);
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    // 홈 안쪽 여백 15에서 21 더 들어가 화면 x 36부터, 표지 사이 30.5
+    const left = 21.0, gap = 30.5;
+    // 표지 너비는 90(좁으면 남은 폭을 셋으로 나눈 값, 높이는 너비의 1.467배)
+    final width = math.min(90.0, (bounds.maxWidth - left - gap * 2) / 3);
+    return Padding(padding: const EdgeInsets.only(left: left), child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (var i = 0; i < 3; i++) ...[
         if (i > 0) const SizedBox(width: gap),
-        SizedBox(width: slot, child: Center(child: i < recent.length ? _cover(recent[i], width) : _addSlot(width, i))),
+        i < recent.length ? _cover(recent[i], width) : _addSlot(width, i),
       ],
-    ]);
+    ]));
   });
 
   /// 작성: 2026-12-02 01:16 · 박건준
@@ -174,20 +177,20 @@ class HomeDashboard extends StatelessWidget {
           color: AppColors.primary))))))));
 
   /// 작성: 2026-12-02 01:16 · 박건준
-  /// 수정: 2026-12-15 01:34 · 박건준
+  /// 수정: 2026-12-15 08:16 · 박건준
   /// 함수: _recommendButton
   /// 목적: 도서 추천 버튼 한 줄(작은 개굴이 + "도서 추천 · 취향 저격 · 오늘의
   ///       메뉴" + ›). 테두리 없이 그림자로 띄운다.
   /// 근거: 기획 — 피그마 수정안 4장 "도서 추천 버튼은 테두리 대신 그림자",
   ///       피그마 배치값 표(361×66, 반경 18, 바탕 #FEFBF7, 그림자 0·2·4·20%,
-  ///       개굴이 37×39, 15g)
+  ///       개굴이 37×39, 15g. 그림은 home_recommend_frog, 15h S8)
   Widget _recommendButton() => Semantics(button: true, label: '도서 추천 열기, 취향 저격과 오늘의 메뉴',
     child: DecoratedBox(decoration: const BoxDecoration(borderRadius: _recommendRadius,
         boxShadow: AppShapes.chipShadow),
       child: Material(color: AppColors.surface, borderRadius: _recommendRadius, clipBehavior: Clip.antiAlias,
       child: InkWell(key: const ValueKey('home-recommend-button'), onTap: onRecommend, child: ExcludeSemantics(
         child: Padding(padding: const EdgeInsets.fromLTRB(28, 13.5, 10, 13.5), child: Row(children: [
-          Image.asset('assets/images/best.png', width: 37, height: 39, fit: BoxFit.contain,
+          Image.asset(AppArtwork.homeRecommendFrog, width: 37, height: 39, fit: BoxFit.contain,
             filterQuality: FilterQuality.medium,
             errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: AppColors.primary)),
           const SizedBox(width: 19),

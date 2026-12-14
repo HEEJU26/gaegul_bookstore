@@ -3,7 +3,7 @@ import '../design/app_colors.dart';
 import '../design/app_shapes.dart';
 
 /// 작성: 2026-12-14 09:15 · 박건준
-/// 수정: None · 박건준
+/// 수정: 2026-12-15 01:30 · 박건준
 /// 클래스: PickChip
 /// 목적: 고르기 칩 하나(반경 50, 테두리 `#A6A6A6`, 글씨 검정 14 regular).
 ///       고르면 선택된 칸 모양(연초록 `#46AF52` 7% 바탕 + 주색 1px 테두리)에
