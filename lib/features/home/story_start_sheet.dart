@@ -184,10 +184,11 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
   void initState() { super.initState(); _read(); }
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 08:18 · 박건준
   /// 함수: _read
-  /// 목적: 선택지 조건을 읽고 처음 고를 칸을 정한다. 실패하면 새 이야기만
-  ///       고를 수 있게 하고 안내를 띄운다.
+  /// 목적: 선택지 조건을 읽는다. 처음 고른 칸은 늘 "새 이야기"다(15h S5,
+  ///       시작 버튼이 바로 켜져 있다). 실패하면 새 이야기만 고를 수 있게 하고
+  ///       안내를 띄운다.
   Future<void> _read() async {
     setState(() { _options = null; _error = null; });
     try {
@@ -195,8 +196,7 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
       if (!mounted) return;
       setState(() {
         _options = options;
-        _choice = options.hasToday ? StoryStartChoice.today
-            : options.previousId != null ? StoryStartChoice.previous : StoryStartChoice.fresh;
+        _choice = StoryStartChoice.fresh;
       });
     } catch (_) {
       if (mounted) {
@@ -227,10 +227,11 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
       previousId: _choice == StoryStartChoice.previous ? _options?.previousId : null, stories: _options?.stories));
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-15 01:41 · 박건준
+  /// 수정: 2026-12-15 08:19 · 박건준
   /// 함수: build
   /// 목적: 손잡이, 제목, 책 정보(표지·제목·저자·이야기 수 칩), 선, 선택지
-  ///       칸, 시작 버튼을 그린다.
+  ///       칸, 시작 버튼을 그린다. 세로 간격은 피그마 배치값 표 "이야기 1"
+  ///       (손잡이 아래 제목 25, 표지 위 끝에서 책 제목 13.5, 칩 x 126, 15h).
   @override
   Widget build(BuildContext context) {
     final options = _options;
@@ -242,24 +243,27 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
           // 손잡이 70×4 `#AFAFAF`(바텀시트 테마와 같은 값)
           Center(child: Container(width: 70, height: 4, decoration: BoxDecoration(color: AppColors.sheetHandle,
               borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 36),
+          const SizedBox(height: 21),
           const Text('오늘은 어떤 이야기를 할까요?',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.black)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20.5),
           // 책 정보(사각형 없이 표지·제목·저자·이야기 수 칩)
-          Row(children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(padding: const EdgeInsets.only(left: 7),
                 child: BookCover(title: _text('title'), url: _text('cover'), width: 76)),
             const SizedBox(width: 22),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(height: 8),
               Text(_text('title'), maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.black)),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text(_text('author'), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: AppColors.grayAuthor)),
-              const SizedBox(height: 15),
-              StoryChip(HomeCurrentBook.status(widget.book, options?.stories), icon: null,
-                  shadow: AppShapes.chipShadow, minWidth: 120, key: const ValueKey('story-start-count')),
+              const SizedBox(height: 27),
+              // 칩은 글보다 6 왼쪽에서 시작한다(피그마 칩 x 126, 글 x 132)
+              Transform.translate(offset: const Offset(-6, 0), child: StoryChip(
+                  HomeCurrentBook.status(widget.book, options?.stories), icon: null,
+                  shadow: AppShapes.chipShadow, minWidth: 120, key: const ValueKey('story-start-count'))),
             ])),
           ]),
           const SizedBox(height: 17),

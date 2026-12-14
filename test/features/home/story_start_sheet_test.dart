@@ -4,7 +4,7 @@ import 'package:gaegulbook/features/conversation/previous_conversation.dart';
 import 'package:gaegulbook/features/home/story_start_sheet.dart';
 
 /// 작성: 2026-12-01 14:30 · 박건준
-/// 수정: 2026-12-09 11:45 · 박건준
+/// 수정: 2026-12-15 08:18 · 박건준
 /// 함수: main
 /// 목적: "오늘은 어떤 이야기를 할까요?" 시트의 선택지 표시 조건(기본 두 칸,
 ///       조건부 칸), 이야기 수 칩, 고른 결과, 책 화면(개굴이 고르기 → 시작 →
@@ -89,7 +89,7 @@ void main() {
       expect(tiles(), findsNWidgets(4));
     });
 
-    testWidgets('오늘 대화가 있으면 오늘 기록 이어서 하기를 먼저 고르고, 고른 것을 돌려준다', (tester) async {
+    testWidgets('오늘 대화가 있어도 새 이야기를 먼저 고르고(버튼 켜짐), 고른 것을 돌려준다', (tester) async {
       StoryStartPick? picked;
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) => TextButton(
         onPressed: () async {
@@ -104,6 +104,15 @@ void main() {
       expect(find.text('어제 이야기 이어서'), findsOneWidget);
       expect(find.text('11월 28일 · "어제 생각"'), findsOneWidget);
       expect(find.text('오늘 기록 이어서 하기'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const ValueKey('story-start-button'))).onPressed, isNotNull);
+      await tester.tap(find.byKey(const ValueKey('story-start-button')));
+      await tester.pumpAndSettle();
+      expect(picked?.choice, StoryStartChoice.fresh);
+      // 오늘 기록 이어서 하기를 고르면 그 칸을 돌려준다
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('story-start-today')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('story-start-button')));
       await tester.pumpAndSettle();
       expect(picked?.choice, StoryStartChoice.today);
