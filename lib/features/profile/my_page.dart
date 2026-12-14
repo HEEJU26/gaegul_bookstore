@@ -9,6 +9,15 @@ import 'profile_edit_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/widgets/app_artwork.dart';
+import '../../core/design/app_text.dart';
+
+/// 작성: 2026-12-15 00:35 · 박건준
+/// 변수: _levelEmphasis, _withdrawRed
+/// 목적: 마이페이지에서만 쓰는 글자 모양(피그마 글자값 표 "마이페이지-1", 15g).
+///       - _levelEmphasis: 안내 말풍선의 권수·다음 단계 이름(11 semibold 주색)
+///       - _withdrawRed: "회원탈퇴" 글씨 `#FF0000`
+const _levelEmphasis = TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary);
+const _withdrawRed = Color(0xFFFF0000);
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-09 19:14 · 박건준
@@ -158,7 +167,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 00:35 · 박건준
   /// 함수: _relationshipCard
   /// 목적: 친밀도 카드(프로필 사진, 단계 이름, 닉네임 수정 단추, 단계 막대,
   ///       다음 단계까지 남은 권수 안내)를 그린다.
@@ -184,11 +193,11 @@ class _MyPageState extends State<MyPage> {
               fallback: _frog(56))),
           const SizedBox(width: 16),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('개굴이와 나는', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('개굴이와 나는', style: TextStyle(fontSize: 9, color: AppColors.grayLight)),
             const SizedBox(height: 6),
             Semantics(liveRegion: true, child: Text(label, key: const ValueKey('friendship-label'),
               style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600,
-                color: AppColors.black))),
+                color: AppColors.primary))),
             const SizedBox(height: 3),
             // 닉네임을 누르면 내 정보 수정으로 간다
             Semantics(button: user != null, label: user == null ? name : '닉네임 수정',
@@ -197,7 +206,7 @@ class _MyPageState extends State<MyPage> {
                 child: Padding(padding: const EdgeInsets.symmetric(vertical: 7),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink))),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.black))),
                     if (user != null) ...[
                       const SizedBox(width: 5), const Icon(Icons.edit_outlined, size: 14, color: AppColors.muted),
                     ],
@@ -216,19 +225,19 @@ class _MyPageState extends State<MyPage> {
                 ? '책 기록을 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.'
                 : '개굴이와 함께 읽은 책을 확인하고 있어.')]
             : level.nextThreshold == null
-              ? const [TextSpan(text: '우리는 이제 베프! ', style: TextStyle(fontWeight: FontWeight.w700)),
+              ? const [TextSpan(text: '우리는 이제 베프! ', style: _levelEmphasis),
                   TextSpan(text: '앞으로도 개굴이와 많은 이야기를 나눠 줘.')]
               : [const TextSpan(text: '책 '),
-                  TextSpan(text: '${level.nextThreshold! - level.count}권', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: '${level.nextThreshold! - level.count}권', style: _levelEmphasis),
                   const TextSpan(text: ' 더 읽으면 '),
-                  TextSpan(text: level.nextLabel!, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: level.nextLabel!, style: _levelEmphasis),
                   TextSpan(text: '${level.nextLabel == '절친' ? '이' : '가'} 돼! 개굴이가 너를 더 잘 알게 될 거야.')]),
-            style: const TextStyle(fontSize: 12, height: 1.55, color: AppColors.black))),
+            style: const TextStyle(fontSize: 11, height: 1.55, color: AppColors.black))),
       ]));
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:35 · 박건준
   /// 함수: _relationshipTrack
   /// 목적: 다섯 단계를 점과 막대로 그리고 지금 단계를 크게 표시한다. 글자가
   ///       커서 좁으면 가로로 스크롤한다.
@@ -268,16 +277,16 @@ class _MyPageState extends State<MyPage> {
               message: '${FriendshipLevel.names[i]} · ${FriendshipLevel.thresholds[i]}권부터',
               child: Semantics(label: '${FriendshipLevel.names[i]}, 완독 ${FriendshipLevel.thresholds[i]}권부터',
                 selected: index == i, child: Text(labels[i], textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 10, height: 1.4,
-                    fontWeight: index == i ? FontWeight.w700 : FontWeight.normal,
-                    color: index == i ? AppColors.primary : AppColors.muted))))),
+                  style: TextStyle(fontSize: 9, height: 1.4,
+                    fontWeight: index == i ? FontWeight.w600 : FontWeight.w500,
+                    color: index == i ? AppColors.primary : AppColors.grayLight))))),
           ]),
         ])));
     });
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:35 · 박건준
   /// 함수: _stat
   /// 목적: 통계 한 칸(숫자·단위·이름)을 그린다.
   /// 인자: value — 숫자. 모르면 "—"
@@ -288,11 +297,11 @@ class _MyPageState extends State<MyPage> {
     final content = Padding(padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text.rich(TextSpan(children: [TextSpan(text: value == null ? '—' : '$value',
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-          if (value != null) TextSpan(text: unit, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))]),
-          textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink)),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          if (value != null) TextSpan(text: unit, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))]),
+          textAlign: TextAlign.center, style: const TextStyle(color: AppColors.black)),
         const SizedBox(height: 4),
-        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: AppColors.black)),
       ]));
     return onTap == null ? content : InkWell(onTap: onTap,
       borderRadius: BorderRadius.circular(10), child: content);
@@ -325,7 +334,7 @@ class _MyPageState extends State<MyPage> {
     }));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:35 · 박건준
   /// 함수: _setting
   /// 목적: 설정 메뉴 한 줄을 그린다.
   /// 인자: title — 메뉴 이름
@@ -335,13 +344,13 @@ class _MyPageState extends State<MyPage> {
   ///       arrow — 다른 화면으로 가면 true(뒤에 화살표)
   Widget _setting(String title, IconData icon, VoidCallback? action, {bool danger = false, bool arrow = false}) =>
     ListTile(contentPadding: EdgeInsets.zero, minLeadingWidth: 18, horizontalTitleGap: 10,
-      leading: Icon(icon, size: 19, color: danger ? AppColors.danger : AppColors.ink),
-      title: Text(title, style: TextStyle(fontSize: 13, color: danger ? AppColors.danger : AppColors.ink)),
+      leading: Icon(icon, size: 19, color: danger ? AppColors.danger : AppColors.black),
+      title: Text(title, style: TextStyle(fontSize: 12, color: danger ? _withdrawRed : AppColors.black)),
       trailing: arrow ? const Icon(Icons.chevron_right, size: 16, color: AppColors.muted) : null,
       onTap: action);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 09:55 · 박건준
+  /// 수정: 2026-12-15 00:35 · 박건준
   /// 함수: build
   /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
   ///       정책 메뉴(`PolicyMenu`)는 로그인하지 않아도 보인다.
@@ -353,15 +362,14 @@ class _MyPageState extends State<MyPage> {
         final storedName = user?.displayName?.trim() ?? '';
         final name = user == null ? '방문자' : storedName.isEmpty ? '독서 친구' : storedName;
         return Column(children: [
-          const SizedBox(height: 64, child: Center(child: Text('마이페이지',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)))),
+          const SizedBox(height: 64, child: Center(child: Text('마이페이지', style: AppText.appBarTitle))),
           Expanded(child: ListView(primary: false,
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
               _relationshipCard(user, name),
               const SizedBox(height: 12),
               _stats(user),
               const SizedBox(height: 20),
-              const Text('설정', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              const Text('설정', style: TextStyle(fontSize: 10, color: AppColors.black)),
               const SizedBox(height: 4),
               // 설정 메뉴: 로그아웃 상태면 로그인, 로그인 상태면 수정·정책·로그아웃·탈퇴
               if (user == null) ...[

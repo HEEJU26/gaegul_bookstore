@@ -154,6 +154,7 @@ class _PolicyMenuState extends State<PolicyMenu> {
   }
 
   /// 작성: 2026-12-09 19:14 · 박건준
+  /// 수정: 2026-12-15 00:35 · 박건준
   /// 함수: _row
   /// 목적: 메뉴 한 줄을 그린다(마이페이지 설정 줄과 같은 모양).
   /// 인자: title — 메뉴 이름
@@ -162,8 +163,8 @@ class _PolicyMenuState extends State<PolicyMenu> {
   ///       trailing — 오른쪽 위젯. 없으면 화살표
   Widget _row(String title, IconData icon, VoidCallback? onTap, {Widget? trailing, Key? key}) => ListTile(
     key: key, contentPadding: EdgeInsets.zero, minLeadingWidth: 18, horizontalTitleGap: 10,
-    leading: Icon(icon, size: 19, color: AppColors.ink),
-    title: Text(title, style: const TextStyle(fontSize: 13, color: AppColors.ink)),
+    leading: Icon(icon, size: 19, color: AppColors.black),
+    title: Text(title, style: const TextStyle(fontSize: 12, color: AppColors.black)),
     trailing: trailing ?? const Icon(Icons.chevron_right, size: 16, color: AppColors.muted),
     onTap: onTap);
 
