@@ -16,6 +16,19 @@ import '../recommendation/recommendation_api.dart';
 import 'signup_store.dart';
 import 'signup_taste.dart';
 
+/// 작성: 2026-12-14 23:30 · 박건준
+/// 변수: _welcomeNote, _pickNote, _stepCount, _resultInk
+/// 목적: 가입 화면에서만 쓰는 글자 색(피그마 글자값 표, 15g).
+///       - _welcomeNote: 환영 아래 안내 `#666666`
+///       - _pickNote: "최대 3개까지 골라 주세요." `#424242`
+///       - _stepCount: 취향 분석 "1/2" `#3E3E3E`
+///       - _resultInk: 취향 결과 성향 문장 `#454545`
+/// 근거: 기획 — 피그마 글자값 표 "시작-1"·"취향 분석 1·3"·"취향분석 - 책 추천"
+const _welcomeNote = Color(0xFF666666);
+const _pickNote = Color(0xFF424242);
+const _stepCount = Color(0xFF3E3E3E);
+const _resultInk = Color(0xFF454545);
+
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-01 19:54 · 박건준
 /// 함수: signupError
@@ -350,24 +363,28 @@ class _SignupFlowState extends State<SignupFlow> {
     errorBuilder: (_, _, _) => Icon(Icons.auto_stories_outlined, size: height * .7, color: AppColors.sage));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _title
-  /// 목적: 단계 제목 글(검정, semibold 21).
+  /// 목적: 단계 제목 글(검정, medium 25. 피그마 글자값 표 15g).
   /// 인자: text — 제목
   ///       align — 정렬. 기본은 왼쪽
   Widget _title(String text, {TextAlign align = TextAlign.start}) => Text(text, textAlign: align,
-    style: const TextStyle(fontSize: 21, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.black));
+    style: const TextStyle(fontSize: 25, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _note
-  /// 목적: 단계 설명 글(회색 12).
+  /// 목적: 단계 설명 글(기본 회색 `#666666` 12 medium, 피그마 글자값 표 15g).
   /// 인자: text — 설명
-  ///       color — 글자 색. 기본은 `AppColors.gray`
+  ///       color — 글자 색. 기본은 `_welcomeNote`
   ///       align — 정렬. 기본은 왼쪽
-  Widget _note(String text, {Color color = AppColors.gray, TextAlign align = TextAlign.start}) => Padding(
+  ///       size — 글자 크기. 기본 12
+  ///       weight — 굵기. 기본 medium
+  Widget _note(String text, {Color color = _welcomeNote, TextAlign align = TextAlign.start, double size = 12,
+      FontWeight weight = FontWeight.w500}) => Padding(
     padding: const EdgeInsets.only(top: 10),
-    child: Text(text, textAlign: align, style: TextStyle(fontSize: 12, height: 1.6, color: color)));
+    child: Text(text, textAlign: align, style: TextStyle(fontSize: size, height: 1.6, fontWeight: weight,
+      color: color)));
 
   /// 작성: 2026-12-08 23:50 · 박건준
   /// 함수: _check
@@ -394,6 +411,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _checkRow
   /// 목적: 동그라미 체크 한 줄(누르면 켜고 끈다).
   /// 인자: label — 문구
@@ -405,8 +423,8 @@ class _SignupFlowState extends State<SignupFlow> {
     Semantics(checked: on, child: InkWell(onTap: _busy ? null : onTap, borderRadius: AppShapes.r10,
       child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Row(children: [
         _check(on), const SizedBox(width: 12),
-        Expanded(child: Text(label, style: TextStyle(fontSize: 13,
-          fontWeight: bold ? FontWeight.w600 : FontWeight.w400, color: AppColors.black))),
+        Expanded(child: Text(label, style: TextStyle(fontSize: bold ? 16 : 14,
+          fontWeight: FontWeight.w500, color: AppColors.black))),
         ?trailing,
       ]))));
 
@@ -439,7 +457,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ]);
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-09 19:14 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _consentRow
   /// 목적: 필수 동의 한 줄(동그라미 체크·문구·보기).
   /// 인자: key — 동의 항목(terms·privacy·age14)
@@ -449,12 +467,12 @@ class _SignupFlowState extends State<SignupFlow> {
     () => setState(() => _agreed.contains(key) ? _agreed.remove(key) : _agreed.add(key)),
     trailing: document == null ? null : TextButton(key: ValueKey('consent-view-$key'),
       onPressed: () => _openDocument(document),
-      style: TextButton.styleFrom(foregroundColor: AppColors.gray, minimumSize: const Size(40, 32),
-        textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 12)),
+      style: TextButton.styleFrom(foregroundColor: AppColors.primary, minimumSize: const Size(40, 32),
+        textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 13, fontWeight: FontWeight.w600)),
       child: const Text('보기')));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _content
   /// 목적: 단계별 내용(피그마 수정안 3장 표와 캡처 02~08).
   List<Widget> _content() {
@@ -488,8 +506,8 @@ class _SignupFlowState extends State<SignupFlow> {
             _research, () => setState(() => _research = !_research),
             trailing: TextButton(key: const ValueKey('consent-view-research'),
               onPressed: () => _openDocument(PolicyLinks.privacy),
-              style: TextButton.styleFrom(foregroundColor: AppColors.gray, minimumSize: const Size(40, 32),
-                textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 12)),
+              style: TextButton.styleFrom(foregroundColor: AppColors.primary, minimumSize: const Size(40, 32),
+                textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 13, fontWeight: FontWeight.w600)),
               child: const Text('보기')))),
         ];
       case SignupStep.nickname:
@@ -505,12 +523,13 @@ class _SignupFlowState extends State<SignupFlow> {
           const SizedBox(height: 40),
           TextField(controller: _name, maxLength: 12, enabled: !_busy, textInputAction: TextInputAction.done,
             onChanged: (_) => setState(() {}), onSubmitted: (_) => _next(),
-            style: const TextStyle(fontSize: 14, color: AppColors.black),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.black),
             decoration: InputDecoration(hintText: '닉네임을 입력해 주세요.', counterText: '',
-              hintStyle: const TextStyle(fontSize: 13, color: AppColors.graySoft),
+              hintStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
               filled: true, fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-              suffixText: '$length/12', suffixStyle: const TextStyle(fontSize: 12, color: AppColors.gray),
+              suffixText: '$length/12', suffixStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500,
+                color: AppColors.grayLight),
               enabledBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
                 borderSide: BorderSide(color: AppColors.chipBorder)),
               focusedBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
@@ -518,15 +537,15 @@ class _SignupFlowState extends State<SignupFlow> {
               disabledBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
                 borderSide: BorderSide(color: AppColors.buttonBorder)))),
           const Padding(padding: EdgeInsets.fromLTRB(8, 8, 8, 0), child: Text('2자 이상, 12자 이내로 입력할 수 있어요.',
-            style: TextStyle(fontSize: 11, color: AppColors.gray))),
+            style: TextStyle(fontSize: 10, color: AppColors.grayNote))),
         ];
       case SignupStep.welcome:
         return [
           const SizedBox(height: 120),
-          Text.rich(TextSpan(style: const TextStyle(fontSize: 24, height: 1.45, fontWeight: FontWeight.w600,
+          Text.rich(TextSpan(style: const TextStyle(fontSize: 25, height: 1.45, fontWeight: FontWeight.w500,
               color: AppColors.black), children: [
             TextSpan(text: '$name님,\n'),
-            const TextSpan(text: '개굴책방', style: TextStyle(color: AppColors.primary)),
+            const TextSpan(text: '개굴책방', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
             const TextSpan(text: '에 오신 걸\n환영합니다.'),
           ])),
           _note('나만의 개굴이와 함께 독서하고 기록하며\n독서 습관을 만들어 가요.'),
@@ -540,18 +559,21 @@ class _SignupFlowState extends State<SignupFlow> {
                 borderRadius: AppShapes.r20, border: Border.all(color: AppColors.bubbleBorder)),
               child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), child: Text(
                 '최근 $name님에게\n어떤 감정이 드나요?', textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.black, fontWeight: FontWeight.w500))))),
+                style: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.charcoal, fontWeight: FontWeight.w500))))),
           ]),
           Padding(padding: const EdgeInsets.only(left: 74),
-            child: _note('최대 $signupPickLimit개까지 골라 주세요.')),
+            child: _note('최대 $signupPickLimit개까지 골라 주세요.', color: _pickNote, size: 13,
+              weight: FontWeight.w400)),
           const SizedBox(height: 26),
           _chips(signupEmotions, picked: _emotions),
         ];
       case SignupStep.interests:
         return [
           const SizedBox(height: 22),
-          _title('관심 분야를 선택해주세요.', align: TextAlign.center),
-          _note('최대 $signupPickLimit개까지 골라 주세요.', align: TextAlign.center),
+          const Text('관심 분야를 선택해주세요.', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 26, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.black)),
+          _note('최대 $signupPickLimit개까지 골라 주세요.', align: TextAlign.center, color: _pickNote, size: 13,
+            weight: FontWeight.w400),
           const SizedBox(height: 22),
           // 늘 3칸씩 4줄. 좁은 폰(360dp)에서도 칸을 줄여 3칸을 맞춘다(15b)
           LayoutBuilder(builder: (context, box) {
@@ -565,12 +587,13 @@ class _SignupFlowState extends State<SignupFlow> {
       case SignupStep.profile:
         return [
           const SizedBox(height: 24),
-          Text.rich(const TextSpan(style: TextStyle(fontSize: 21, height: 1.4, fontWeight: FontWeight.w600,
+          Text.rich(const TextSpan(style: TextStyle(fontSize: 25, height: 1.4, fontWeight: FontWeight.w400,
               color: AppColors.black), children: [
             TextSpan(text: '성별과 연령대를\n알려 주세요.'),
-            TextSpan(text: '(선택)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400)),
+            TextSpan(text: '(선택)', style: TextStyle(fontSize: 20)),
           ])),
-          _note('통계와 추천 참고용이에요. 개굴이와의 대화와 이야기 카드에는 쓰지 않아요.'),
+          _note('통계와 추천 참고용이에요. 개굴이와의 대화와 이야기 카드에는 쓰지 않아요.',
+            color: AppColors.grayLight, size: 11, weight: FontWeight.w400),
           const SizedBox(height: 28),
           const Text('성별', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.black)),
           const SizedBox(height: 10),
@@ -586,7 +609,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-10 14:57 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _gridChip
   /// 목적: 관심 분야 칸 하나(기본 103×86, 반경 10, 누르면 고르기·풀기).
   ///       칸이 좁으면 높이·글씨를 폭에 맞춰 같은 비율로 줄인다.
@@ -606,21 +629,22 @@ class _SignupFlowState extends State<SignupFlow> {
           return;
         }
         setState(() => on ? _interests.remove(label) : _interests.add(label));
-      }, child: Center(child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 13 * scale,
-          fontWeight: FontWeight.w400, color: AppColors.black)))))));
+      }, child: Center(child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 16 * scale,
+          fontWeight: on ? FontWeight.w500 : FontWeight.w400, color: on ? AppColors.primary : AppColors.black)))))));
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _summaryText
   /// 목적: 성향 문장을 그린다. 작은따옴표로 감싼 마음 부분('…마음')은 굵게.
   /// 인자: text — 성향 문장
   Widget _summaryText(String text) {
     final match = RegExp(r"'[^']+'").firstMatch(text); // 굵게 쓸 부분. 없으면 null
-    const base = TextStyle(fontSize: 13, height: 1.6, color: AppColors.black);
+    const base = TextStyle(fontSize: 15, height: 1.6, fontWeight: FontWeight.w500, color: _resultInk);
     if (match == null) return Text(text, style: base);
     return Text.rich(TextSpan(style: base, children: [
       TextSpan(text: text.substring(0, match.start)),
-      TextSpan(text: match.group(0), style: const TextStyle(fontWeight: FontWeight.w700)),
+      TextSpan(text: match.group(0), style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.black)),
       TextSpan(text: text.substring(match.end)),
     ]));
   }
@@ -638,7 +662,7 @@ class _SignupFlowState extends State<SignupFlow> {
       : [..._ordered(_interests, signupInterests), ..._ordered(_emotions, signupEmotions)].take(3).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-14 09:15 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _resultContent
   /// 목적: 취향 결과. 위 성향 카드(성향 문장 + 개굴이), 대표책 1권 카드(표지·
   ///       제목·저자·이유·태그), "○○님을 위한 추천 리스트" 선반(나머지 최대
@@ -667,9 +691,12 @@ class _SignupFlowState extends State<SignupFlow> {
         child: Padding(padding: const EdgeInsets.fromLTRB(18, 16, 10, 16), child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _summaryText(_summary),
-            if (interests.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(
-              '${interests.join(' · ')} 분야를 추천해 드려요.',
-              style: const TextStyle(fontSize: 11, color: AppColors.black))),
+            if (interests.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text.rich(TextSpan(
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: _resultInk), children: [
+                TextSpan(text: interests.join(' · '),
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.black)),
+                const TextSpan(text: ' 분야를 추천해 드려요.'),
+              ]))),
           ])),
           const SizedBox(width: 8),
           _frog('frog_recommendation', 70),
@@ -685,22 +712,22 @@ class _SignupFlowState extends State<SignupFlow> {
         _leadBook(books.first),
         if (books.length > 1) ...[
           const SizedBox(height: 26),
-          Text.rich(TextSpan(style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
+          Text.rich(TextSpan(style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
               color: AppColors.black), children: [
-            TextSpan(text: name, style: const TextStyle(color: AppColors.primary)),
+            TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
             const TextSpan(text: ' 님을 위한 추천 리스트'),
           ])),
           const SizedBox(height: 16),
           _shelf(books.skip(1).toList()),
         ],
         const SizedBox(height: 14),
-        const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 10, color: AppColors.gray)),
+        const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 9, color: AppColors.grayLight)),
       ],
     ];
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
-  /// 수정: 2026-12-14 03:30 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _leadBook
   /// 목적: "이런 책을 추천해 드려요" 대표책 카드. 누르면 추천 이유 시트.
   /// 인자: item — 대표책(추천 첫 권)
@@ -711,7 +738,7 @@ class _SignupFlowState extends State<SignupFlow> {
       crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Row(children: [
         Icon(Icons.menu_book_rounded, size: 18, color: AppColors.primary), SizedBox(width: 6),
-        Text('이런 책을 추천해 드려요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
+        Text('이런 책을 추천해 드려요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500,
           color: AppColors.black)),
       ]),
       const SizedBox(height: 14),
@@ -719,24 +746,25 @@ class _SignupFlowState extends State<SignupFlow> {
         BookCover(title: item.book.title, url: item.book.cover, width: 64, shadow: AppShapes.bookShadow),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14,
-            fontWeight: FontWeight.w600, color: AppColors.black)),
+          Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13,
+            fontWeight: FontWeight.w500, color: AppColors.black)),
           const SizedBox(height: 2),
           Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: AppColors.gray)),
+            style: const TextStyle(fontSize: 9, color: AppColors.grayAuthor)),
           const SizedBox(height: 8),
           Text(item.reason, maxLines: 4, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.black)),
+            style: const TextStyle(fontSize: 9, height: 1.5, color: AppColors.black)),
           if (_tagsFor(item).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Wrap(spacing: 6,
             runSpacing: 6, key: const ValueKey('signup-lead-tags'), children: [for (final tag in _tagsFor(item)) DecoratedBox(decoration: BoxDecoration(
                 color: AppColors.background, borderRadius: AppShapes.r50, border: Border.all(color: AppColors.buttonBorder)),
               child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                child: Text(tag, style: const TextStyle(fontSize: 10, color: AppColors.black))))])),
+                child: Text(tag, style: const TextStyle(fontSize: 8, color: AppColors.black))))])),
         ])),
       ]),
     ]))));
 
   /// 작성: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _shelf
   /// 목적: 흰 선반 위 책 표지(최대 3권)와 그 아래 제목. 책을 누르면 추천
   ///       이유 시트.
@@ -758,7 +786,7 @@ class _SignupFlowState extends State<SignupFlow> {
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final item in items.take(3)) Expanded(child: Text(item.book.title, maxLines: 2,
         overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 11, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.black))),
+        style: const TextStyle(fontSize: 12, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.black))),
       for (var i = items.length; i < 3; i++) const Expanded(child: SizedBox()),
     ]),
   ]);
@@ -773,6 +801,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: _progress
   /// 목적: 취향 분석 진행선(굵은 `#2F2F2F` 선 + "○○님의 취향 분석에 필요해요."
   ///       + 1/2·2/2).
@@ -785,14 +814,14 @@ class _SignupFlowState extends State<SignupFlow> {
         backgroundColor: AppColors.buttonBorder),
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: Text('$name님의 취향 분석에 필요해요.', style: const TextStyle(fontSize: 11,
-          color: AppColors.gray))),
-        Text('$index/2', style: const TextStyle(fontSize: 11, color: AppColors.black)),
+        Expanded(child: Text('$name님의 취향 분석에 필요해요.', style: const TextStyle(fontSize: 13,
+          color: AppColors.skip))),
+        Text('$index/2', style: const TextStyle(fontSize: 14, color: _stepCount)),
       ]),
     ]));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:30 · 박건준
   /// 함수: build
   /// 목적: 위 막대(뒤로·'개굴책방'·건너뛰기·닫기), 진행선, 단계 내용, 아래 주
   ///       버튼(반경 15, `#98AB78`)을 그린다. 뒤로 가기는 앞 단계로 돌아간다.
@@ -810,7 +839,7 @@ class _SignupFlowState extends State<SignupFlow> {
           automaticallyImplyLeading: false,
           leading: canGoBack ? IconButton(onPressed: _busy ? null : _back, tooltip: '뒤로',
               icon: const Icon(Icons.chevron_left, color: AppColors.black)) : null,
-          title: const Text('개굴책방', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
+          title: const Text('개굴책방', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600,
             color: AppColors.primary)),
           actions: [
             if (canSkip) TextButton(onPressed: _busy ? null : _skip,
@@ -834,7 +863,7 @@ class _SignupFlowState extends State<SignupFlow> {
                 disabledBackgroundColor: AppColors.softButton.withValues(alpha: .5),
                 disabledForegroundColor: Colors.white, minimumSize: const Size.fromHeight(50),
                 shape: const RoundedRectangleBorder(borderRadius: AppShapes.r15),
-                textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 15,
+                textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 16,
                   fontWeight: FontWeight.w500)),
               child: Text(_buttonLabel)))),
         ]))));

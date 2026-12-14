@@ -71,18 +71,20 @@ class LoadingProgressScene extends StatelessWidget {
   final bool compact;
 
   /// 작성: 2026-12-14 03:05 · 박건준
-  /// 수정: 2026-12-14 09:10 · 박건준
+  /// 수정: 2026-12-14 23:35 · 박건준
   /// 함수: build
   /// 목적: 제목·막대·안내를 가운데 정렬로 그린다. 안내는 바뀔 때마다 화면
   ///       읽기에 알린다(`liveRegion`). compact면 위아래 여백을 두고 제목
-  ///       (있으면 15)과 막대 사이를 좁힌다.
+  ///       (있으면 15)과 막대 사이를 좁힌다. 글자 값은 피그마 글자값 표
+  ///       "취향분석 로딩중"·"이야기 9"(제목 24 medium 검정, 안내 14 medium
+  ///       `#737373`, 15g)다.
   @override
   Widget build(BuildContext context) => Padding(padding: compact
       ? const EdgeInsets.symmetric(horizontal: 8, vertical: 32) : const EdgeInsets.symmetric(horizontal: 32),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       if (title.isNotEmpty) ...[
-        Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? 15 : 20, height: 1.45,
-          fontWeight: FontWeight.w600, color: AppColors.black)),
+        Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? 15 : 24, height: 1.45,
+          fontWeight: FontWeight.w500, color: AppColors.black)),
         SizedBox(height: compact ? 18 : 72),
       ],
       Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: TweenAnimationBuilder<double>(
@@ -93,6 +95,6 @@ class LoadingProgressScene extends StatelessWidget {
       const SizedBox(height: 16),
       Semantics(liveRegion: true, label: semanticsLabel ?? message, child: ExcludeSemantics(
         child: Text(message, key: const ValueKey('loading-progress-message'), textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: AppColors.gray)))),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.grayLoading)))),
     ]));
 }

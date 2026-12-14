@@ -3,9 +3,11 @@ import '../design/app_colors.dart';
 import '../design/app_shapes.dart';
 
 /// 작성: 2026-12-14 09:15 · 박건준
+/// 수정: 2026-12-14 23:35 · 박건준
 /// 클래스: PickChip
-/// 목적: 고르기 칩 하나(반경 50, 테두리 `#A6A6A6`, 글씨 regular). 고르면
-///       선택된 칸 모양(연초록 `#46AF52` 7% 바탕 + 주색 1px 테두리)이다.
+/// 목적: 고르기 칩 하나(반경 50, 테두리 `#A6A6A6`, 글씨 검정 14 regular).
+///       고르면 선택된 칸 모양(연초록 `#46AF52` 7% 바탕 + 주색 1px 테두리)에
+///       글씨는 주색 medium이다(피그마 글자값 표 "취향 분석 1", 15g).
 ///       가입 요즘 감정·성별·연령대와 오늘의 메뉴 재료가 같이 쓴다(15e).
 ///       `onTap`이 없으면 읽기 전용(오늘의 메뉴 결과의 고른 재료)이다.
 /// 근거: 기획 — 피그마 수정안 2장 "선택된 칸", 3장 "취향 분석 1", D16
@@ -23,6 +25,7 @@ class PickChip extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// 작성: 2026-12-14 09:15 · 박건준
+  /// 수정: 2026-12-14 23:35 · 박건준
   /// 함수: build
   /// 목적: 둥근 테두리 칩을 그린다. 글이 길면 한 줄로 줄인다.
   @override
@@ -33,6 +36,7 @@ class PickChip extends StatelessWidget {
     child: InkWell(borderRadius: AppShapes.r50, onTap: onTap,
       child: Padding(padding: small ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
           : const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: small ? 12 : 13,
-          fontWeight: FontWeight.w400, color: AppColors.black))))));
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: small ? 12 : 14,
+          fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+          color: selected ? AppColors.primary : AppColors.black))))));
 }

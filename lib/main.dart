@@ -233,12 +233,12 @@ class _AuthPageState extends State<AuthPage> {
     } finally { if (mounted) setState(() => _busy = null); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:45 · 박건준
+  /// 수정: 2026-12-14 23:25 · 박건준
   /// 함수: build
   /// 목적: 로그인 화면을 그린다. 위 '개굴책방', 제목, 아래쪽 버튼 두 개와 안내.
   ///       화면이 작으면 세로로 스크롤된다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: const Text('개굴책방', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
+    appBar: AppBar(title: const Text('개굴책방', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600,
         color: AppColors.primary)), centerTitle: true, automaticallyImplyLeading: false,
       backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent),
     // 작은 화면에서도 버튼까지 내려갈 수 있게 스크롤로 감싼다
@@ -247,7 +247,7 @@ class _AuthPageState extends State<AuthPage> {
         child: Padding(padding: const EdgeInsets.fromLTRB(28, 0, 28, 24), child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 72),
-          const Text('간편로그인 후\n이용이\n가능합니다.', style: TextStyle(fontSize: 30, height: 1.4,
+          const Text('간편로그인 후\n이용이\n가능합니다.', style: TextStyle(fontSize: 32, height: 1.4,
             fontWeight: FontWeight.w500, color: AppColors.charcoal)),
           // 제목과 버튼 사이를 남은 높이만큼 벌린다(작은 화면은 최소 48)
           SizedBox(height: (bounds.maxHeight - 410).clamp(48.0, 420.0)),
@@ -401,7 +401,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:45 · 박건준
+  /// 수정: 2026-12-14 23:25 · 박건준
   /// 함수: build
   /// 목적: 시작 화면을 그린다. 위에서부터 개구리 두 얼굴, '개굴책방'(Gaegu,
   ///       주색), 소개 문구, 방 그림. 낮은 화면에서는 통째로 줄인다.
@@ -432,11 +432,11 @@ class _SplashScreenState extends State<SplashScreen> {
                         filterQuality: FilterQuality.medium),
                       const SizedBox(height: 6),
                       const Text('개굴책방', style: TextStyle(fontFamily: AppText.logoFontFamily,
-                        fontSize: 54, height: 1.1, fontWeight: FontWeight.w700,
+                        fontSize: 65, height: 1.1, fontWeight: FontWeight.w700,
                         color: AppColors.primary)),
                       const SizedBox(height: 10),
-                      const Text('책이 있는, 더 특별한 하루', style: TextStyle(fontSize: 12,
-                        color: AppColors.grayDeep)),
+                      const Text('책이 있는, 더 특별한 하루', style: TextStyle(fontSize: 14,
+                        fontWeight: FontWeight.w500, color: AppColors.grayLight)),
                       const SizedBox(height: 36),
                       // 방 그림(배경을 비운 3배 그림 600×531을 200dp 폭으로)
                       Image.asset(AppArtwork.splashIllustration, width: 200,
