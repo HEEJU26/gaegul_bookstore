@@ -89,7 +89,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 09:55 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _accountAction
   /// 목적: 로그아웃 또는 회원탈퇴를 확인 창을 거쳐 실행한다. 탈퇴는 끝날
   ///       때까지 닫을 수 없는 진행 창을 띄운다. 탈퇴는 서버가 하고, 끝나면
@@ -129,10 +129,10 @@ class _MyPageState extends State<MyPage> {
     } on AccountDeletionException catch (e) {
       _message(e.message);
     } on FirebaseAuthException catch (e) {
-      _message(e.code == 'requires-recent-login' ? '다시 로그인한 뒤에 해 줘.'
-        : '처리하지 못했어. 잠시 뒤에 다시 해 줘.');
+      _message(e.code == 'requires-recent-login' ? '다시 로그인한 뒤에 해 주세요.'
+        : '처리하지 못했어요. 잠시 뒤에 다시 해 주세요.');
     } catch (_) {
-      _message('처리하지 못했어. 연결을 확인해 줘.');
+      _message('처리하지 못했어요. 연결을 확인해 주세요.');
     } finally {
       if (progress != null && navigator.mounted && progress.isActive) {
         navigator.removeRoute(progress);
@@ -158,7 +158,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _relationshipCard
   /// 목적: 친밀도 카드(프로필 사진, 단계 이름, 닉네임 수정 단추, 단계 막대,
   ///       다음 단계까지 남은 권수 안내)를 그린다.
@@ -213,7 +213,7 @@ class _MyPageState extends State<MyPage> {
           child: Text.rich(TextSpan(children: user == null
             ? const [TextSpan(text: '로그인하고 개굴이와 첫 독서를 시작해 봐!')]
             : !ready ? [TextSpan(text: widget.recordsError != null
-                ? '책 기록을 불러오지 못했어. 연결을 확인하고 다시 열어 줘.'
+                ? '책 기록을 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.'
                 : '개굴이와 함께 읽은 책을 확인하고 있어.')]
             : level.nextThreshold == null
               ? const [TextSpan(text: '우리는 이제 베프! ', style: TextStyle(fontWeight: FontWeight.w700)),
