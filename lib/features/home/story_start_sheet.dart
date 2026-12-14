@@ -177,6 +177,7 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
   void initState() { super.initState(); _read(); }
 
   /// 작성: 2026-12-01 14:30 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _read
   /// 목적: 선택지 조건을 읽고 처음 고를 칸을 정한다. 실패하면 새 이야기만
   ///       고를 수 있게 하고 안내를 띄운다.
@@ -194,7 +195,7 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
       if (mounted) {
         setState(() {
           _options = const StoryStartOptions();
-          _error = '지난 대화를 불러오지 못했어. 새 이야기로 시작할 수 있어.';
+          _error = '지난 대화를 불러오지 못했어요. 새 이야기로 시작할 수 있어요.';
         });
       }
     }
