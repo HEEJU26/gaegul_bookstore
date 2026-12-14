@@ -1,0 +1,194 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gaegulbook/app/app_bottom_bar.dart';
+import 'package:gaegulbook/app/app_tab.dart';
+import 'package:gaegulbook/core/design/app_colors.dart';
+import 'package:gaegulbook/core/design/app_text.dart';
+import 'package:gaegulbook/core/design/app_theme.dart';
+import 'package:gaegulbook/core/widgets/loading_progress_scene.dart';
+import 'package:gaegulbook/core/widgets/pick_chip.dart';
+import 'package:gaegulbook/features/calendar/calendar_page.dart';
+import 'package:gaegulbook/features/conversation/conversation_chat.dart';
+import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
+import 'package:gaegulbook/features/conversation/reply_reveal.dart';
+import 'package:gaegulbook/features/home/first_book_home.dart';
+import 'package:gaegulbook/features/home/home_dashboard.dart';
+import 'package:gaegulbook/features/home/home_recommendation_cards.dart';
+import 'package:gaegulbook/features/recommendation/recommendation_cards.dart';
+import 'package:gaegulbook/features/story/story_book_header.dart';
+import 'package:gaegulbook/features/story/story_card.dart';
+
+/// 작성: 2026-12-15 00:55 · 박건준
+/// 함수: _paragraphStyle
+/// 목적: 화면에 그려진 글의 최종 글자 모양(테마·버튼 글자 모양을 합친 값)을
+///       읽는다.
+/// 인자: tester — 위젯 테스터
+///       text — 찾을 글. 여러 번 나오면 마지막 것(표지 안 제목 뒤의 머리말 글)
+/// 반환: 그 글 문단의 맨 바깥 글자 모양
+TextStyle _paragraphStyle(WidgetTester tester, String text) =>
+    (tester.renderObject<RenderParagraph>(find.text(text).last).text as TextSpan).style!;
+
+/// 작성: 2026-12-15 00:55 · 박건준
+/// 함수: _spanStyle
+/// 목적: `Text.rich` 안 한 조각의 글자 모양을 바깥 모양과 합쳐 읽는다.
+/// 인자: tester — 위젯 테스터
+///       whole — 문단 전체 글(`find.text`로 찾는다)
+///       piece — 찾을 조각 글
+/// 반환: 그 조각의 최종 글자 모양
+TextStyle _spanStyle(WidgetTester tester, String whole, String piece) {
+  final root = tester.renderObject<RenderParagraph>(find.text(whole)).text as TextSpan;
+  TextStyle? found;
+  // 조각을 찾을 때까지 위에서부터 모양을 합쳐 내려간다
+  void walk(InlineSpan span, TextStyle inherited) {
+    if (found != null || span is! TextSpan) return;
+    final style = inherited.merge(span.style);
+    if (span.text == piece) {
+      found = style;
+      return;
+    }
+    for (final child in span.children ?? const <InlineSpan>[]) {
+      walk(child, style);
+    }
+  }
+  walk(root, const TextStyle());
+  return found!;
+}
+
+/// 작성: 2026-12-15 00:55 · 박건준
+/// 함수: _expectValue
+/// 목적: 글자 크기·굵기·색이 피그마 글자값 표 값인지 본다.
+/// 인자: style — 확인할 글자 모양
+///       size — 크기
+///       weight — 굵기
+///       color — 색
+///       reason — 실패할 때 보일 글
+void _expectValue(TextStyle style, double size, FontWeight weight, Color color, String reason) {
+  expect(style.fontSize, size, reason: '$reason 크기');
+  expect(style.fontWeight ?? FontWeight.w400, weight, reason: '$reason 굵기');
+  expect(style.color, color, reason: '$reason 색');
+}
+
+/// 작성: 2026-12-15 00:55 · 박건준
+/// 함수: main
+/// 목적: 대표 글(하단 탭·화면 제목·홈·시트·대화·이야기 머리말·로딩·칩·추천
+///       머리말)의 크기·굵기·색이 피그마 글자값 표(`docs/design/피그마_글자값_
+///       2026-12.md`, 15g) 값인지 확인한다. 화면은 피그마 프레임과 같은 폭
+///       402다.
+void main() {
+  /// 화면을 피그마 프레임 크기(402×874)로 둔다
+  void figmaFrame(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1206, 2622);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+  }
+
+  test('색 이름과 앱 바 제목·카드 글자 배율이 표 값이다', () {
+    expect(AppColors.tabText, const Color(0xFF968A78));
+    expect(AppColors.tabIcon, const Color(0xFFA38A6B));
+    expect(AppColors.grayAuthor, const Color(0xFF787878));
+    expect(AppColors.graySegment, const Color(0xFF515151));
+    expect(AppColors.surface, const Color(0xFFFEFBF7));
+    _expectValue(AppText.appBarTitle, 15, FontWeight.w500, AppColors.primary, '앱 바 제목');
+    expect(AppTheme.light().appBarTheme.titleTextStyle, AppText.appBarTitle);
+    // 이야기 카드 글자는 화면 폭 402에서 표 값이 된다
+    expect(storyFigmaSize(12, storyLayoutScale(402)), closeTo(12, 1e-9));
+  });
+
+  testWidgets('하단 탭: 이름 10, 고른 탭 주색 medium, 나머지 #968A78 regular', (tester) async {
+    figmaFrame(tester);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(
+      bottomNavigationBar: AppBottomBar(selected: AppTab.home, onSelected: (_) {}))));
+    _expectValue(_paragraphStyle(tester, '홈'), 10, FontWeight.w500, AppColors.primary, '고른 탭');
+    _expectValue(_paragraphStyle(tester, '독서일지'), 10, FontWeight.w400, AppColors.tabText, '나머지 탭');
+  });
+
+  testWidgets('홈: 로고·인사말·내 책장·책 꽂기·도서 추천 시트', (tester) async {
+    figmaFrame(tester);
+    final db = FakeFirebaseFirestore();
+    await db.doc('users/u1/books/b1').set({'title': '모순', 'author': '양귀자', 'status': 'reading'});
+    final docs = (await db.collection('users/u1/books').get()).docs;
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: Builder(
+      builder: (context) => HomeDashboard(name: '테스터', current: docs.first, books: docs, talks: const {},
+        onTalk: () {}, onRegister: () {}, onBook: (_) {}, onArchive: () {},
+        onRecommend: () => showHomeRecommendationSheet(context, onTaste: () {}, onRecipe: () {}))))));
+    await tester.pumpAndSettle();
+    _expectValue(_paragraphStyle(tester, '개굴책방'), 20, FontWeight.w600, AppColors.primary, '로고');
+    const greeting = '테스터님,\n오늘도 함께 독서해요';
+    _expectValue(_spanStyle(tester, greeting, '테스터'), 20, FontWeight.w700, AppColors.black, '닉네임');
+    _expectValue(_spanStyle(tester, greeting, '님,\n오늘도 함께 독서해요'), 18, FontWeight.w500, AppColors.black,
+      '인사말');
+    _expectValue(_paragraphStyle(tester, '내 책장'), 18, FontWeight.w500, AppColors.black, '내 책장');
+    expect(find.text('+ 책 꽂기'), findsNWidgets(2));
+    final add = (tester.renderObject<RenderParagraph>(find.text('+ 책 꽂기').first).text as TextSpan).style!;
+    _expectValue(add, 11, FontWeight.w500, AppColors.primary, '책 꽂기');
+    await tester.tap(find.byKey(const ValueKey('home-recommend-button')));
+    await tester.pumpAndSettle();
+    _expectValue(_paragraphStyle(tester, '도서 추천'), 20, FontWeight.w500, AppColors.black, '시트 제목');
+    _expectValue(_paragraphStyle(tester, '취향 저격'), 18, FontWeight.w500, AppColors.black, '시트 카드 제목');
+  });
+
+  testWidgets('책 없는 홈: 첫 책 카드 제목 20 semibold 흰색, 등록 15 semibold', (tester) async {
+    figmaFrame(tester);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: FirstBookHome(name: '테스터',
+      onRegister: () {}, onRecommend: () {}))));
+    _expectValue(_paragraphStyle(tester, '첫 칸에 꽂을 책은 뭔가요?'), 20, FontWeight.w600, Colors.white, '카드 제목');
+    _expectValue(_paragraphStyle(tester, '+ 책 등록하기'), 15, FontWeight.w600, AppColors.black, '등록 버튼');
+  });
+
+  testWidgets('대화: "N번째 이야기" 칩 9 medium #212121, 이전 대화 버튼 11 #766B5A, 날짜 11 #AAA08F',
+      (tester) async {
+    figmaFrame(tester);
+    final input = TextEditingController();
+    final reveal = ReplyRevealController();
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: ConversationChat(
+      messages: const [{'role': 'assistant', 'content': '오늘 읽은 부분 어땠어?'}], controller: input, reveal: reveal,
+      poses: FrogPoseController(), blocked: false, thinking: false, bookTitle: '당신 인생의 이야기', author: '테드 창',
+      storyLabel: '두 번째 이야기', todayLabel: '오늘 · 12월 9일의 이야기', onHistory: () {},
+      onSend: () {}, onTopic: () {}, onDraft: () {}))));
+    await tester.pumpAndSettle();
+    _expectValue(_paragraphStyle(tester, '두 번째 이야기'), 9, FontWeight.w500, AppColors.chipInk, '칩');
+    _expectValue(_paragraphStyle(tester, '당신 인생의 이야기'), 18, FontWeight.w600, AppColors.black, '책 제목');
+    _expectValue(_paragraphStyle(tester, '테드 창'), 12, FontWeight.w400, AppColors.grayAuthor, '저자');
+    _expectValue(_paragraphStyle(tester, '이전 대화 처음부터 보기'), 11, FontWeight.w400, const Color(0xFF766B5A),
+      '이전 대화 버튼');
+    _expectValue(_paragraphStyle(tester, '오늘 · 12월 9일의 이야기'), 11, FontWeight.w400, const Color(0xFFAAA08F),
+      '날짜 구분선');
+    await tester.pumpWidget(const SizedBox());
+    input.dispose();
+    reveal.dispose();
+  });
+
+  testWidgets('이야기 카드 머리말: 제목 20 semibold, 저자 11 #7B7B7B', (tester) async {
+    figmaFrame(tester);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StoryBookHeader(title: '모순', author: '양귀자',
+      coverUrl: '', chip: '두 번째 이야기', chipOnTop: true))));
+    _expectValue(_paragraphStyle(tester, '모순'), 20, FontWeight.w600, AppColors.black, '카드 책 제목');
+    _expectValue(_paragraphStyle(tester, '양귀자'), 11, FontWeight.w400, AppColors.grayCaption, '카드 저자');
+  });
+
+  testWidgets('독서일지 머리말·막대형 로딩·고르기 칩·이야기 칩·추천 머리말', (tester) async {
+    figmaFrame(tester);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: ListView(children: [
+      const CalendarHeading(),
+      const LoadingProgressScene(title: '개굴이가 취향을\n살펴보고 있어요', message: '잠시만 기다려 주세요 · · ·', value: .5),
+      const PickChip(label: '조금 지쳤어요', selected: true),
+      const PickChip(label: '행복해요'),
+      const StoryChip('읽는 중 · 이야기 1', icon: null),
+      const RecommendationHeading(name: '테스터', text: '을 위한 추천 리스트', art: SizedBox()),
+    ]))));
+    _expectValue(_paragraphStyle(tester, '독서 일지'), 15, FontWeight.w500, AppColors.primary, '독서 일지');
+    _expectValue(_paragraphStyle(tester, '개굴이가 취향을\n살펴보고 있어요'), 24, FontWeight.w500, AppColors.black,
+      '로딩 제목');
+    _expectValue(_paragraphStyle(tester, '잠시만 기다려 주세요 · · ·'), 14, FontWeight.w500, AppColors.grayLoading,
+      '로딩 안내');
+    _expectValue(_paragraphStyle(tester, '조금 지쳤어요'), 14, FontWeight.w500, AppColors.primary, '고른 칩');
+    _expectValue(_paragraphStyle(tester, '행복해요'), 14, FontWeight.w400, AppColors.black, '고르지 않은 칩');
+    _expectValue(_paragraphStyle(tester, '읽는 중 · 이야기 1'), 11, FontWeight.w400, AppColors.black, '이야기 칩');
+    const heading = '테스터님을 위한 추천 리스트';
+    _expectValue(_spanStyle(tester, heading, '테스터님'), 15, FontWeight.w600, AppColors.primary, '추천 이름');
+    _expectValue(_spanStyle(tester, heading, '을 위한 추천 리스트'), 15, FontWeight.w500, AppColors.black,
+      '추천 머리말');
+  });
+}
