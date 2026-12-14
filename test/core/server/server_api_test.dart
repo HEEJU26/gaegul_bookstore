@@ -14,14 +14,14 @@ void main() {
   test('서버가 보낸 한국어 문구는 그대로 쓴다(kill switch, 호출 제한)', () {
     expect(ServerApi.describe('unavailable', '개굴이가 잠깐 쉬는 중이야. 조금 뒤에 다시 와 줘.').message,
         '개굴이가 잠깐 쉬는 중이야. 조금 뒤에 다시 와 줘.');
-    expect(ServerApi.describe('resource-exhausted', '조금 천천히! 잠시 뒤에 다시 해 줘.').message,
-        '조금 천천히! 잠시 뒤에 다시 해 줘.');
+    expect(ServerApi.describe('resource-exhausted', '조금 천천히! 잠시 뒤에 다시 해 주세요.').message,
+        '조금 천천히! 잠시 뒤에 다시 해 주세요.');
   });
 
   test('영어 문구나 빈 문구는 코드별 기본 문구로 바꾼다', () {
-    expect(ServerApi.describe('resource-exhausted', 'RESOURCE_EXHAUSTED').message, '조금 천천히! 잠시 뒤에 다시 해 줘.');
+    expect(ServerApi.describe('resource-exhausted', 'RESOURCE_EXHAUSTED').message, '조금 천천히! 잠시 뒤에 다시 해 주세요.');
     expect(ServerApi.describe('unavailable', 'UNAVAILABLE').message, contains('인터넷 연결'));
-    expect(ServerApi.describe('internal', null).message, '개굴이가 잠깐 헤맸어. 잠시 뒤에 다시 해 줘.');
+    expect(ServerApi.describe('internal', null).message, '개굴이가 잠깐 헤맸어요. 잠시 뒤에 다시 해 주세요.');
     expect(ServerApi.describe('data-loss', null).message, ServerApi.fallbackMessage);
   });
 
