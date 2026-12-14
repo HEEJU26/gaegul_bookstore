@@ -30,17 +30,18 @@ class FirstBookHome extends StatelessWidget {
   final VoidCallback onRegister, onRecommend;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-08 23:55 · 박건준
+  /// 수정: 2026-12-14 23:40 · 박건준
   /// 함수: build
   /// 목적: 로고·인사말, 빈 책장, 첫 책 카드, 추천 링크를 그린다. 가로 폭은
   ///       400까지만 쓴다.
-  /// 식: 책장 칸 높이 = clamp((화면 높이 − 나머지 약 435) ÷ 3 − 18, 34, 62)
+  /// 식: 책장 칸 높이 = clamp((화면 높이 − 나머지 약 460) ÷ 3 − 18, 34, 62).
+  ///     나머지는 15g에서 글자를 피그마 값으로 키워 435에서 460으로 늘렸다
   @override
   Widget build(BuildContext context) {
     final nickname = name.trim().isEmpty ? '독서 친구' : name.trim();
     return ColoredBox(color: AppColors.background, child: LayoutBuilder(
       builder: (context, bounds) {
-        final row = ((bounds.maxHeight - 435) / 3 - 18).clamp(34.0, 62.0);
+        final row = ((bounds.maxHeight - 460) / 3 - 18).clamp(34.0, 62.0);
         return SingleChildScrollView(
           key: const ValueKey('first-book-scroll'),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
@@ -50,8 +51,11 @@ class FirstBookHome extends StatelessWidget {
               const Text('개굴책방', style: TextStyle(fontSize: 20, height: 1.4,
                 fontWeight: FontWeight.w600, color: AppColors.primary)),
               const SizedBox(height: 14),
-              Text('$nickname님,\n첫 책을 등록해 주세요!',
-                style: const TextStyle(fontSize: 17, height: 1.45,
+              // 닉네임만 20 굵게, 나머지는 18 medium(피그마 글자값 표 "첫 책 꽂기")
+              Text.rich(TextSpan(children: [
+                TextSpan(text: nickname, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const TextSpan(text: '님,\n첫 책을 등록해 주세요!'),
+              ]), style: const TextStyle(fontSize: 18, height: 1.45,
                   fontWeight: FontWeight.w500, color: AppColors.black)),
               const SizedBox(height: 10),
               // 빈 나무 책장(기록 보관소와 같은 틀)
@@ -68,10 +72,10 @@ class FirstBookHome extends StatelessWidget {
                   boxShadow: const [BoxShadow(color: Color(0x22566B3F), blurRadius: 16, offset: Offset(0, 8))]),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('첫 칸에 꽂을 책은 뭔가요?',
-                    style: TextStyle(fontSize: 18, height: 1.3, fontWeight: FontWeight.w700, color: Colors.white)),
+                    style: TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
                   const SizedBox(height: 6),
                   const Text('읽다 만 책이어도 괜찮아요!\n읽은 데까지만 이야기해요.',
-                    style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xE6FFFFFF))),
+                    style: TextStyle(fontSize: 11, height: 1.5, color: Colors.white)),
                   const SizedBox(height: 14),
                   SizedBox(width: double.infinity, child: FilledButton(
                     key: const ValueKey('first-book-register'), onPressed: onRegister,
@@ -81,7 +85,7 @@ class FirstBookHome extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       shape: const StadiumBorder()),
                     child: const Text('+ 책 등록하기', textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   )),
                 ]),
               ),
@@ -89,10 +93,10 @@ class FirstBookHome extends StatelessWidget {
               // 아래 링크: 도서 추천 시트
               Center(child: TextButton(
                 key: const ValueKey('first-book-recommend'), onPressed: onRecommend,
-                style: TextButton.styleFrom(foregroundColor: AppColors.charcoal,
+                style: TextButton.styleFrom(foregroundColor: AppColors.black,
                   minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 4)),
                 child: const Text('읽고 있는 책이 없나요? 추천해드릴게요 ›', textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, height: 1.5)))),
+                  style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w500)))),
             ]),
           )),
         );

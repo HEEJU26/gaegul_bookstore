@@ -17,6 +17,18 @@ import '../archive/archive_records.dart';
 ///       k — 필드 이름
 String _s(Map<String, dynamic> d, String k) => d[k] is String ? d[k] as String : '';
 
+/// 작성: 2026-12-14 23:45 · 박건준
+/// 변수: _menuGray, _cardAuthor, _talkInk, _changeInk
+/// 목적: 홈에서만 쓰는 글자 색(피그마 글자값 표 "메인페이지", 15g).
+///       - _menuGray: 도서 추천 버튼 부제 `#858585`
+///       - _cardAuthor: 읽는 중 카드 저자 `#B8B8B8`
+///       - _talkInk: "개굴이와 이야기하기" 글씨 `#3D3D3D`
+///       - _changeInk: 읽는 중 카드 "책 등록" 작은 버튼 `#F5F5F5`
+const _menuGray = Color(0xFF858585);
+const _cardAuthor = Color(0xFFB8B8B8);
+const _talkInk = Color(0xFF3D3D3D);
+const _changeInk = Color(0xFFF5F5F5);
+
 /// 작성: 2026-12-02 01:16 · 박건준
 /// 수정: 2026-12-08 23:50 · 박건준
 /// 클래스: HomeDashboard
@@ -58,7 +70,7 @@ class HomeDashboard extends StatelessWidget {
   final ValueChanged<String> onBook;
 
   /// 작성: 2026-12-02 01:16 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:45 · 박건준
   /// 함수: build
   /// 목적: 네 덩어리를 세로로 놓고, 화면보다 길면 바깥 스크롤 하나로 감싼다.
   @override
@@ -74,18 +86,19 @@ class HomeDashboard extends StatelessWidget {
           const Text('개굴책방', style: TextStyle(fontSize: 20, height: 1.4,
             fontWeight: FontWeight.w600, color: AppColors.primary)),
           const SizedBox(height: 18),
+          // 닉네임만 20 굵게, 나머지는 18 medium(피그마 글자값 표 "메인페이지")
           Text.rich(TextSpan(children: [
-            TextSpan(text: '$nickname님,', style: const TextStyle(fontWeight: FontWeight.w700)),
-            const TextSpan(text: '\n오늘도 함께 독서해요'),
-          ]), style: const TextStyle(fontSize: 17, height: 1.45, color: AppColors.black)),
+            TextSpan(text: nickname, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const TextSpan(text: '님,\n오늘도 함께 독서해요'),
+          ]), style: const TextStyle(fontSize: 18, height: 1.45, fontWeight: FontWeight.w500, color: AppColors.black)),
           const SizedBox(height: 22),
           // 2. 지금 읽는 책(개굴이 머리 그림은 카드 위로 인사말 옆에 걸친다)
           HomeCurrentBook(book: current, stories: stories, onOpen: onTalk, onRegister: onRegister),
           const SizedBox(height: 22),
           // 3. 내 책장(오른쪽은 화살표만)
           Row(children: [
-            const Expanded(child: Text('내 책장', style: TextStyle(fontSize: 17,
-              fontWeight: FontWeight.w600, color: AppColors.black))),
+            const Expanded(child: Text('내 책장', style: TextStyle(fontSize: 18,
+              fontWeight: FontWeight.w500, color: AppColors.black))),
             IconButton(key: const ValueKey('home-shelf-all'), onPressed: onArchive,
               tooltip: '내 책장 전체 보기', icon: const Icon(Icons.chevron_right, color: AppColors.black),
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40), padding: EdgeInsets.zero,
@@ -135,7 +148,7 @@ class HomeDashboard extends StatelessWidget {
   }
 
   /// 작성: 2026-12-02 01:16 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:45 · 박건준
   /// 함수: _addSlot
   /// 목적: 빈 칸("+ 책 꽂기", 흰 바탕·회색 테두리). 누르면 책 등록으로 간다.
   /// 인자: width — 표지 너비
@@ -146,10 +159,11 @@ class HomeDashboard extends StatelessWidget {
       side: const BorderSide(color: AppColors.cardBorder)),
     child: InkWell(onTap: onRegister, borderRadius: BorderRadius.circular(4), child: ExcludeSemantics(
       child: SizedBox(width: width, height: width * 1.43, child: const Center(child: Text('+ 책 꽂기',
-        textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.gray))))))));
+        textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500,
+          color: AppColors.primary))))))));
 
   /// 작성: 2026-12-02 01:16 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 23:45 · 박건준
   /// 함수: _recommendButton
   /// 목적: 도서 추천 버튼 한 줄(작은 개굴이 + "도서 추천 · 취향 저격 · 오늘의
   ///       메뉴" + ›). 테두리 없이 그림자로 띄운다.
@@ -164,8 +178,9 @@ class HomeDashboard extends StatelessWidget {
             errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: AppColors.primary)),
           const SizedBox(width: 12),
           const Expanded(child: Text.rich(TextSpan(children: [
-            TextSpan(text: '도서 추천', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.black)),
-            TextSpan(text: '  취향 저격 · 오늘의 메뉴', style: TextStyle(fontSize: 11, color: AppColors.gray)),
+            TextSpan(text: '도서 추천', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.black)),
+            TextSpan(text: '  취향 저격 · 오늘의 메뉴', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500,
+              color: _menuGray)),
           ]), style: TextStyle(fontSize: 15), maxLines: 2)),
           const Icon(Icons.chevron_right, color: AppColors.black),
         ])))))));
@@ -206,7 +221,7 @@ class HomeCurrentBook extends StatelessWidget {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:35 · 박건준
+  /// 수정: 2026-12-14 23:45 · 박건준
   /// 함수: build
   /// 목적: 초록 카드(반경 20)를 그리고 개굴이 그림을 카드 뒤에 두어 머리만
   ///       카드 위로 보이게 한다.
@@ -242,21 +257,23 @@ class HomeCurrentBook extends StatelessWidget {
                                   fontWeight: FontWeight.w600, color: Colors.white))))),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(onPressed: onRegister,
-                      style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFAF7E5),
+                      style: OutlinedButton.styleFrom(foregroundColor: _changeInk,
                           side: const BorderSide(color: Color(0xFFB8C3A4), width: 0.8),
                           minimumSize: const Size(0, 28),
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           shape: const StadiumBorder()),
                       icon: const Icon(Icons.add, size: 12),
-                      label: const Text('책 등록', style: TextStyle(fontSize: 10, height: 1.2))),
+                      label: const Text('책 등록', style: TextStyle(fontSize: 8, height: 1.2,
+                          fontWeight: FontWeight.w500))),
                 ]),
                 const SizedBox(height: 8),
                 Text(_s(data, 'title'), maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w700, color: Colors.white)),
+                    style: const TextStyle(fontSize: 18, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
                 const SizedBox(height: 4),
                 Text(_s(data, 'author'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFFE8EDD8), fontSize: 11, height: 1.3)),
+                    style: const TextStyle(color: _cardAuthor, fontSize: 10, height: 1.3,
+                        fontWeight: FontWeight.w500)),
               ])),
             ]),
             const SizedBox(height: 14),
@@ -264,7 +281,7 @@ class HomeCurrentBook extends StatelessWidget {
             SizedBox(width: double.infinity, child: FilledButton(
               key: const ValueKey('home-talk'), onPressed: onOpen,
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFAF7E5),
-                  foregroundColor: AppColors.black, elevation: 0, minimumSize: const Size(0, 44),
+                  foregroundColor: _talkInk, elevation: 0, minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: const StadiumBorder(), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               child: const Row(children: [
@@ -272,7 +289,7 @@ class HomeCurrentBook extends StatelessWidget {
                 Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(Icons.chat_bubble_outline, size: 15), SizedBox(width: 7),
                   Flexible(child: Text('개굴이와 이야기하기', textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
                 ])),
                 Icon(Icons.chevron_right, size: 18),
               ]),

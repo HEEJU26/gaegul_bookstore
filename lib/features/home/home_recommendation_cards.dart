@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
 
 /// 작성: 2026-12-02 01:16 · 박건준
-/// 수정: 2026-12-09 11:57 · 박건준
+/// 수정: 2026-12-14 23:45 · 박건준
 /// 함수: showHomeRecommendationSheet
 /// 목적: 홈 "도서 추천" 버튼의 아래 시트. "도서 추천"과 설명 두 줄, 추천 카드
 ///       두 장(취향 저격·오늘의 메뉴)을 두고, 카드를 누르면 시트를 닫은 뒤 그
@@ -19,10 +19,10 @@ Future<void> showHomeRecommendationSheet(BuildContext context, {required VoidCal
   constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .65),
   builder: (sheet) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('도서 추천', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.black)),
+      const Text('도서 추천', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: AppColors.black)),
       const SizedBox(height: 6),
       const Text('읽은 책을 기반으로 추천받거나\n오늘 기분에 맞는 책을 골라 보세요.',
-          style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.grayLight)),
+          style: TextStyle(fontSize: 10, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grayLight)),
       const SizedBox(height: 18),
       HomeRecommendationCards(
         onTaste: () { Navigator.pop(sheet); onTaste(); },
@@ -89,7 +89,7 @@ class _RecommendationCard extends StatelessWidget {
   final VoidCallback onTap;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:57 · 박건준
+  /// 수정: 2026-12-14 23:45 · 박건준
   /// 함수: build
   /// 목적: 눌리는 둥근 카드를 그린다. 화면 읽기에는 제목과 부제를 함께 알린다.
   @override Widget build(BuildContext context) => Semantics(button: true,
@@ -99,9 +99,10 @@ class _RecommendationCard extends StatelessWidget {
       child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
         child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 120),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 17, height: 1.25,
-              fontWeight: FontWeight.w700, color: AppColors.black)),
+            Text(title, style: const TextStyle(fontSize: 18, height: 1.25,
+              fontWeight: FontWeight.w500, color: AppColors.black)),
             const SizedBox(height: 8),
-            Text(subtitle, style: const TextStyle(fontSize: 11.5, height: 1.45, color: AppColors.grayDeep)),
+            Text(subtitle, style: const TextStyle(fontSize: 10, height: 1.45, fontWeight: FontWeight.w500,
+              color: AppColors.grayLight)),
           ]))))));
 }
