@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'firestore_paths.dart';
 
 /// 작성: 2026-11-29 16:20 · 박건준
@@ -11,12 +12,21 @@ import 'firestore_paths.dart';
 ///       필드". 두 문서의 필드 이름은 겹치지 않아 묶음 없이 그대로 합쳤다
 class UserRepository {
   /// 작성: 2026-11-29 16:20 · 박건준
+  /// 수정: 2026-12-15 01:59 · 박건준
   /// 함수: UserRepository
   /// 목적: 저장소를 만든다.
-  /// 인자: firestore — Firestore. 테스트에서 바꿔 넣을 때만 넘긴다
+  /// 인자: firestore — Firestore. 테스트에서 바꿔 넣을 때만 넘긴다. 없으면
+  ///       `testFirestore`, 그것도 없으면 앱 Firestore
   UserRepository({FirebaseFirestore? firestore})
-      : _db = firestore ?? FirebaseFirestore.instance;
+      : _db = firestore ?? testFirestore ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
+
+  /// 작성: 2026-12-15 01:59 · 박건준
+  /// 변수: testFirestore
+  /// 목적: 화면 모음·반응형 테스트에서 저장소를 직접 만드는 위젯(프로필
+  ///       사진·정책 메뉴)이 가짜 Firestore를 쓰게 한다(15g). 앱에서는 늘 null
+  @visibleForTesting
+  static FirebaseFirestore? testFirestore;
 
   /// 작성: 2026-11-29 16:20 · 박건준
   /// 함수: user

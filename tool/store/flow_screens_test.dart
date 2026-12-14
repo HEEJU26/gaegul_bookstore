@@ -1,5 +1,5 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-15 01:27 · 박건준
+// 수정: 2026-12-15 02:01 · 박건준
 // 목적: 1.0.0+11 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
@@ -17,7 +17,12 @@
 //         번호를 흐름 순서대로 다시 매겼다
 //       - 15e: 대화 준비 중·취향 저격 불러오는 중·오늘의 메뉴 결과 아래쪽을
 //         더하고 번호를 다시 매겼다
+//       - 15g: 화면 크기·글자 배율·결과 폴더를 `FlowConfig`로 받는다.
+//         반응형 테스트(`test/design/responsive_test.dart`)가 같은 화면을
+//         여러 크기로 띄워 넘침을 확인하고, `FLOW_WIDTH`·`FLOW_HEIGHT`·
+//         `FLOW_OUT` 실행 값으로 다른 폭의 화면 모음을 그린다
 // 실행: flutter test tool/store/flow_screens_test.dart
+//       (다른 폭: --dart-define=FLOW_WIDTH=430 --dart-define=FLOW_OUT=build/w430)
 // 결과: build/flow_screens/{폴더}/{번호}.png
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:async';
@@ -34,6 +39,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' as flutter_test show testWidgets;
 import 'package:gaegulbook/app/app_bottom_bar.dart';
 import 'package:gaegulbook/app/app_tab.dart';
 import 'package:gaegulbook/core/design/app_colors.dart';
@@ -69,6 +75,7 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/library/library_flow.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 import 'package:gaegulbook/main.dart';
+import 'package:gaegulbook/core/data/user_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ── 가짜 로그인(FirebaseAuth.instance를 쓰는 화면용) ──────────────────────
@@ -127,7 +134,21 @@ class _Auth implements FirebaseAuth {
 // ── 그리기 도구 ────────────────────────────────────────────────────────────
 
 const _shotKey = ValueKey('flow-shot');
-const _outRoot = 'build/flow_screens';
+
+/// 화면 모음 설정(15g). size는 논리 크기, textScale은 시스템 글자 배율,
+/// outRoot가 null이면 그림을 쓰지 않고 넘침만 확인한다. only가 있으면 그
+/// 이름의 장면만 돈다
+class FlowConfig {
+  const FlowConfig({this.size = const Size(360, 840), this.textScale = 1,
+      this.outRoot = 'build/flow_screens', this.only});
+  final Size size;
+  final double textScale;
+  final String? outRoot;
+  final Set<String>? only;
+}
+
+/// 지금 도는 장면의 설정(장면마다 처음에 정한다)
+var _config = const FlowConfig();
 
 /// 앱 글꼴(Pretendard·Gaegu)과 Material 아이콘 글꼴을 읽는다
 Future<void> _loadFonts() async {
@@ -150,13 +171,16 @@ Future<void> _loadFonts() async {
   await loader.load();
 }
 
-/// 화면 크기(논리 360×840, 3배)와 상태 표시줄·제스처 막대 자리를 정한다
+/// 화면 크기(기본 논리 360×840, 3배)·글자 배율과 상태 표시줄·제스처 막대
+/// 자리를 정한다
 void _phone(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2520);
+  tester.view.physicalSize = _config.size * 3;
   tester.view.devicePixelRatio = 3;
   tester.view.padding = const FakeViewPadding(top: 72, bottom: 60);
   tester.view.viewPadding = const FakeViewPadding(top: 72, bottom: 60);
+  tester.platformDispatcher.textScaleFactorTestValue = _config.textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
 /// 상태 표시줄 그림(시각·신호·배터리)
@@ -223,14 +247,21 @@ Future<void> _settleImages(WidgetTester tester, {bool settle = true}) async {
   }
 }
 
-/// 그린 영역을 PNG로 쓴다(`folder/n.png`)
+/// 그린 영역을 PNG로 쓴다(`folder/n.png`). 넓은 화면(폭 600 이상)이면
+/// 앱 내용 폭이 480 이하인지 확인한다(15g)
 Future<void> _shot(WidgetTester tester, String folder, int n, {bool settle = true}) async {
   await _settleImages(tester, settle: settle);
+  if (_config.size.width >= DesignScale.wideWidth) {
+    final inner = MediaQuery.sizeOf(tester.element(find.byType(Navigator).first));
+    expect(inner.width, lessThanOrEqualTo(DesignScale.contentMaxWidth), reason: '$folder $n 넓은 화면 내용 폭');
+  }
+  final out = _config.outRoot;
+  if (out == null) return;
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_shotKey));
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 3);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('$_outRoot/$folder/$n.png')
+    File('$out/$folder/$n.png')
       ..createSync(recursive: true)
       ..writeAsBytesSync(bytes!.buffer.asUint8List());
   });
@@ -306,12 +337,32 @@ Future<FakeFirebaseFirestore> _seed() async {
 RecommendedBook _rec(String isbn, String title, String author, String reason) => RecommendedBook(bookKey: isbn,
     reason: reason, book: ShelfBook(id: isbn, title: title, author: author, cover: '', publisher: '예시출판'));
 
+/// 실행 값(`FLOW_WIDTH`·`FLOW_HEIGHT`·`FLOW_OUT`)이 있으면 그 크기로 그린다
 void main() {
+  const width = int.fromEnvironment('FLOW_WIDTH', defaultValue: 360);
+  const height = int.fromEnvironment('FLOW_HEIGHT', defaultValue: 840);
+  const out = String.fromEnvironment('FLOW_OUT', defaultValue: 'build/flow_screens');
+  registerFlowScreens(FlowConfig(size: Size(width.toDouble(), height.toDouble()), outRoot: out));
+}
+
+/// 설정대로 화면 모음 장면을 등록한다(15g, 반응형 테스트가 같이 쓴다)
+void registerFlowScreens(FlowConfig config) {
+  // 장면 하나: 설정을 정하고 돈다. only에 없으면 등록하지 않는다
+  void testWidgets(String name, WidgetTesterCallback body) {
+    if (config.only != null && !config.only!.contains(name)) return;
+    flutter_test.testWidgets(name, (tester) async {
+      _config = config;
+      await body(tester);
+    });
+  }
+
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     setupFirebaseCoreMocks();
     await Firebase.initializeApp();
     FirebaseAuthPlatform.instance = _FakeAuthPlatform();
+    // ignore: invalid_use_of_visible_for_testing_member
+    UserRepository.testFirestore = FakeFirebaseFirestore();
     await _loadFonts();
   });
 

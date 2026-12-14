@@ -364,12 +364,13 @@ class _MyPageState extends State<MyPage> {
       onTap: action);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:54 · 박건준
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: build
   /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
-  ///       정책 메뉴(`PolicyMenu`)는 로그인하지 않아도 보인다.
+  ///       정책 메뉴(`PolicyMenu`)는 로그인하지 않아도 보인다. 바탕은
+  ///       Material로 칠해 설정 줄을 누를 때 물결이 보이게 한다(15g).
   @override
-  Widget build(BuildContext context) => ColoredBox(color: AppColors.background, child: SafeArea(bottom: false,
+  Widget build(BuildContext context) => Material(color: AppColors.background, child: SafeArea(bottom: false,
     child: StreamBuilder<User?>(stream: _users, initialData: FirebaseAuth.instance.currentUser,
       builder: (context, snapshot) {
         final user = snapshot.data;

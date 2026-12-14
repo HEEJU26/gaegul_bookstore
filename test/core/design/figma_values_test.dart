@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegulbook/app/app_bottom_bar.dart';
 import 'package:gaegulbook/app/app_tab.dart';
 import 'package:gaegulbook/core/design/app_colors.dart';
+import 'package:gaegulbook/core/design/app_shapes.dart';
+import 'package:gaegulbook/core/design/design_scale.dart';
 import 'package:gaegulbook/core/design/app_text.dart';
 import 'package:gaegulbook/core/design/app_theme.dart';
 import 'package:gaegulbook/core/widgets/loading_progress_scene.dart';
 import 'package:gaegulbook/core/widgets/pick_chip.dart';
 import 'package:gaegulbook/features/calendar/calendar_page.dart';
 import 'package:gaegulbook/features/conversation/conversation_chat.dart';
+import 'package:gaegulbook/features/conversation/previous_conversation.dart';
 import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 import 'package:gaegulbook/features/home/first_book_home.dart';
@@ -71,11 +74,13 @@ void _expectValue(TextStyle style, double size, FontWeight weight, Color color, 
 }
 
 /// 작성: 2026-12-15 00:55 · 박건준
+/// 수정: 2026-12-15 02:07 · 박건준
 /// 함수: main
 /// 목적: 대표 글(하단 탭·화면 제목·홈·시트·대화·이야기 머리말·로딩·칩·추천
 ///       머리말)의 크기·굵기·색이 피그마 글자값 표(`docs/design/피그마_글자값_
-///       2026-12.md`, 15g) 값인지 확인한다. 화면은 피그마 프레임과 같은 폭
-///       402다.
+///       2026-12.md`, 15g) 값인지, 대표 도형(반경·크기·채움)이 피그마 배치값
+///       표(`docs/design/피그마_배치값_2026-12.md`) 값인지 확인한다. 화면은
+///       피그마 프레임과 같은 폭 402다.
 void main() {
   /// 화면을 피그마 프레임 크기(402×874)로 둔다
   void figmaFrame(WidgetTester tester) {
@@ -190,5 +195,43 @@ void main() {
     _expectValue(_spanStyle(tester, heading, '테스터님'), 15, FontWeight.w600, AppColors.primary, '추천 이름');
     _expectValue(_spanStyle(tester, heading, '을 위한 추천 리스트'), 15, FontWeight.w500, AppColors.black,
       '추천 머리말');
+  });
+
+  test('도형 이름: 반경·버튼 높이·그림자·반응형 기준이 표 값이다', () {
+    expect(AppShapes.mainButtonHeight, 56);
+    expect(AppShapes.tileRadius, BorderRadius.circular(14.5));
+    expect(AppShapes.panelRadius, BorderRadius.circular(19.5));
+    expect(AppShapes.loginRadius, BorderRadius.circular(9.5));
+    expect(AppShapes.coverRadius, BorderRadius.circular(3));
+    expect(AppShapes.chipShadow.single.offset, const Offset(0, 2));
+    expect(AppShapes.liftShadow.single.blurRadius, 5);
+    expect(AppColors.tileBorder, const Color(0xFFC7C7C7));
+    expect(AppColors.sand, const Color(0xFFE6E0D0));
+    expect(AppColors.shelfLine, const Color(0xFFBAB1A2));
+    expect(DesignScale.figmaWidth, 402);
+    expect(DesignScale.contentMaxWidth, 480);
+  });
+
+  testWidgets('도형: 이야기 칩 120×22, 고르기 칩 104×43, 로딩 막대 265×13, 태그 42×17, 날짜 선', (tester) async {
+    figmaFrame(tester);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(body: ListView(children: [
+      Center(child: StoryChip('읽는 중', icon: null, shadow: AppShapes.chipShadow, minWidth: 120,
+        key: const ValueKey('chip'))),
+      const Center(child: PickChip(label: '행복', key: ValueKey('pick'))),
+      const LoadingProgressScene(title: '정리 중', message: '모으는 중', value: .3),
+      Center(child: KeyedSubtree(key: const ValueKey('tag'), child: recommendationTag('#성장'))),
+      const ConversationDateDivider(label: '오늘'),
+    ]))));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('chip'))), const Size(120, 22));
+    final pick = tester.getSize(find.byKey(const ValueKey('pick')));
+    expect(pick.width, greaterThanOrEqualTo(104));
+    expect(pick.height, 43);
+    expect(tester.getSize(find.byKey(const ValueKey('loading-progress-bar'))), const Size(265, 13));
+    final tag = tester.getSize(find.byKey(const ValueKey('tag')));
+    expect(tag.width, greaterThanOrEqualTo(42));
+    expect(tag.height, greaterThanOrEqualTo(17));
+    final line = tester.widget<Divider>(find.byType(Divider).first);
+    expect(line.color, const Color(0xFFCABFAF));
   });
 }
