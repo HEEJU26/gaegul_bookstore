@@ -144,7 +144,7 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+9`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+10`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
@@ -213,6 +213,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
   - 오늘 기록 이어서 하기(`todayResume`): 오늘 같은 책 daily 세션 중 가장 최근 것을 다시 연다(`status: active`, `resumedAt`). 다음 `endSession`이 하루 카드를 갱신한다. 오늘 대화가 없으면 새 세션
   - 완독(옛 '다 읽었어'): 앱이 책을 다 읽음으로 바꾸고 완독 화면으로 간다(서버 호출 없음)
   - 세션은 책 화면의 [이야기 시작하기]를 누를 때 만든다(책 화면에서 뒤로 가면 세션이 생기지 않는다)
+- 대화 턴 실패(15f): 보낸 말 아래에 오류 안내와 [다시 보내기]. 안내는 서버 문구 그대로, 앱 쪽은 "답이 늦어서 잠깐 멈췄어요."·"대화를 저장하지 못했어요."·"연결이 잠깐 끊겼어요." 뒤에 "잠시 뒤에 다시 보내 주세요."(옛 "네 말은 이 화면에 그대로 있어" 덧붙임은 뺐다. 쓴 말이 남는 동작은 그대로)
 - 대화 준비(15e): 세션을 읽는 동안 막대형 "개굴이와 이야기를 / 준비하고 있어요"("책 정보를 살펴보는 중 · · ·")를 보이고, 읽으면 막대를 끝까지 채운 뒤 대화로 넘긴다. 처음 읽기에 실패하면 다시 불러오기
 - 대화 화면(12f): 오른쪽 위 메뉴(⋮) 없음. 머리에 큰 표지·제목·저자와 칩 "N번째 이야기"(그 세션 날짜까지 센 이야기 수, 첫 번째 … 열 번째, 11부터 "11번째", 마무리 대화는 "다 읽은 이야기"), 그 아래 "이전 대화 처음부터 보기"(이 책의 지난 대화를 날짜별로 시트에, `carryOver` 없어도 된다). 키보드가 올라오면 머리는 접힌다(12c). 대화 위 띠 "○ 개굴이와 이야기 중 · 바꾸기 ›"로 성격을 바꾼다. `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
 - 성격 이름(12f): 개굴이(basic) · F 개굴이(soft, 옛 말랑개굴) · T 개굴이(fact, 옛 팩트개굴). 저장 값(`tone`)은 그대로이고 화면·서버 이름표(`prompts/chat.ts`)만 바꿨다
@@ -250,7 +251,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 - 실제 확인: `functions` 폴더에서 카카오 키를 환경 변수로만 넣고(`KAKAO_REST_API_KEY="$(firebase functions:secrets:access KAKAO_REST_API_KEY --project gaegulbook-app --account westone251113@gmail.com)"`, 출력하지 않는다) `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_recommend.ts --out <결과.json>"`(ADC 필요, dossier 7권을 실제로 만든다). 가입 추천만 보려면 `--signup`(감정·관심 분야 3조합, dossier 없음)
 - 시간 제한: `recommend` 함수 120초(앱 130초, 12e에서 90초→130초)
 - 말투(12b): 가입 결과(signup)의 성향 문장·이유는 존댓말, 취향 저격·레시피·보완 이유는 개굴이 반말(`toneRule`)
-- 로딩(15e): 취향 저격 목록 불러오는 중은 작은 막대(`LoadingProgressScene.waiting(compact: true)`, "개굴이가 책을 고르고 있어요 · · ·"), 레시피 만드는 중은 전체 막대("개굴이가 책을 / 고르고 있어요", 안내 "후보 책 찾는 중" → "재료와 맞춰 보는 중" → "추천 이유 쓰는 중"). 결과는 막대를 끝까지 채운 뒤 보인다
+- 로딩(15e): 취향 저격 목록 불러오는 중은 작은 막대(그동안 대표 카드 자리는 글 없는 옅은 자리 표시 `placeholder`, 15f)(`LoadingProgressScene.waiting(compact: true)`, "개굴이가 책을 고르고 있어요 · · ·"), 레시피 만드는 중은 전체 막대("개굴이가 책을 / 고르고 있어요", 안내 "후보 책 찾는 중" → "재료와 맞춰 보는 중" → "추천 이유 쓰는 중"). 결과는 막대를 끝까지 채운 뒤 보인다
 - 로그에는 제목·칩 원문 없이 개수·단계·시간·토큰만 남긴다
 
 ### 이야기 카드(하루 카드·책 카드)
@@ -404,7 +405,7 @@ dart run tool/check_comment_rules.dart       # 80자, 해요체·영어, TODO �
 ## 지켜야 할 원칙
 
 - 이야기 카드에는 사용자가 실제로 한 말만 쓴다. 개굴이의 말이나 사용자가 고르지 않은 선택지를 사용자의 생각으로 쓰지 않는다.
-- 말투(15e, D17): 화면 글(제목·머리말·묶음 제목·회색 안내·버튼·빈 화면·로딩 글·확인 창·스낵바)은 존댓말(해요체)로 쓴다. 개굴이 목소리(대화 말풍선·첫 인사·추천 이유·카드의 개굴이 한마디·"개굴이가 생각 중이야…"·위기 안내는 서버)는 반말 그대로다. 아직 반말인 화면 글은 `docs/dev/reports/15e_결과.md` 5장 표에 있다(대표가 정한 뒤 고친다).
+- 말투(15e, D17): 화면 글(제목·머리말·묶음 제목·회색 안내·버튼·빈 화면·로딩 글·확인 창·스낵바)은 존댓말(해요체)로 쓴다. 개굴이 목소리(대화 말풍선·첫 인사·추천 이유·카드의 개굴이 한마디·"개굴이가 생각 중이야…" 같은 대화 중 표시·위기 안내는 서버)는 반말 그대로다. 오류·시스템 안내는 어느 화면에서 보이든 존댓말이다(15f, `ServerApi.messages`·`ReadingApi.error`·`conversationError` 포함). 일부러 반말로 둔 개굴이 말 7줄(서재 담기 축하 2·마이페이지 친밀도 3·이야기 읽기 2)은 `docs/dev/reports/15f_결과.md` 3장에 있다. 서버가 보내는 한국어 오류 문구(kill switch 등)는 서버 쪽이라 아직 반말이다
 - 짧게 지나가는 동그라미 로딩은 `AppColors.primary`로 쓴다. 기다림이 긴 화면(대화 준비·추천·레시피·취향 분석·이야기 정리)은 막대형 `LoadingProgressScene`이다.
 - 키·비밀값은 저장소에 넣지 않는다. 실행 값은 `config/dev.json`(gitignore 대상)에 둔다.
 - 이미지 에셋은 지우지 않는다. 지금 쓰지 않는 이미지도 보존한다.
