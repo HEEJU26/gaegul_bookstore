@@ -65,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('독서 일지'), findsOneWidget);
-    expect(find.text('아직 쌓인 기록이 없어'), findsOneWidget);
+    expect(find.text('아직 쌓인 기록이 없어요'), findsOneWidget);
     expect(find.text('오늘 읽은 책을 개굴이와 이야기하면 여기에 기록이 쌓여.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

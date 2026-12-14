@@ -216,7 +216,7 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   /// 작성: 2026-11-29 15:05 · 박건준
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: build
   /// 목적: 제목, 달 이동, 월 보기를 그린다. 로그인 전이면 빈 달력과 안내를
   ///       그린다.
@@ -228,7 +228,7 @@ class _CalendarPageState extends State<CalendarPage> {
         : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _books, builder: (context, books) =>
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _entries, builder: (context, entries) {
               if (books.hasError || entries.hasError) {
-                return _body(const {}, error: '기록을 불러오지 못했어. 잠시 뒤에 다시 열어 줘.');
+                return _body(const {}, error: '기록을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.');
               }
               if (!books.hasData || !entries.hasData) {
                 return const Center(child: CircularProgressIndicator(color: AppColors.primary));
@@ -239,7 +239,7 @@ class _CalendarPageState extends State<CalendarPage> {
   );
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _body
   /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
   ///       제목 "독서 일지"는 가운데 작은 글씨다(캡처 13).
@@ -269,7 +269,7 @@ class _CalendarPageState extends State<CalendarPage> {
             excludeFromSemantics: true,
             errorBuilder: (_, _, _) => const Icon(Icons.pets_outlined, size: 64, color: AppColors.sage)),
         const SizedBox(height: 14),
-        Text('아직 쌓인 기록이 없어', textAlign: TextAlign.center,
+        Text('아직 쌓인 기록이 없어요', textAlign: TextAlign.center,
             style: AppText.subtitle.copyWith(color: AppColors.ink)),
         const SizedBox(height: 8),
         Text('오늘 읽은 책을 개굴이와 이야기하면 여기에 기록이 쌓여.', textAlign: TextAlign.center,
@@ -592,7 +592,7 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
       _orders[entry.id] ??= countCalendarStories(widget.uid, entry, widget.storyCount);
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: build
   /// 목적: 머리말, 날짜 제목, 완독 알림, 하루 카드 넘겨 보기, 페이지 점을
   ///       그린다.
@@ -610,10 +610,10 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
           child: Row(children: [
             const Icon(Icons.flag, size: 16, color: AppColors.sage),
             const SizedBox(width: 6),
-            Expanded(child: Text('이날 「$title」을 다 읽었어', style: AppText.small.copyWith(color: AppColors.primary))),
+            Expanded(child: Text('이날 「$title」을 다 읽었어요', style: AppText.small.copyWith(color: AppColors.primary))),
           ])),
         if (entries.isEmpty)
-          Expanded(child: Center(child: Text('이날 남긴 이야기는 없어', style: AppText.body.copyWith(color: AppColors.muted))))
+          Expanded(child: Center(child: Text('이날 남긴 이야기는 없어요', style: AppText.body.copyWith(color: AppColors.muted))))
         else ...[
           Expanded(child: PageView.builder(
             key: const ValueKey('calendar-day-pages'),

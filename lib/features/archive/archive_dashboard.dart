@@ -196,7 +196,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-10 15:12 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: build
   /// 목적: 제목·검색 버튼, 두 탭 전환(위에 붙음), 검색창, 지금 탭 내용을 바깥
   ///       스크롤(`CustomScrollView`) 하나에 그린다. 안쪽에 따로 스크롤되는
@@ -207,7 +207,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   /// 근거: 기획 — 12c 결정 "기록 보관소: 화면 전체가 한 번에 스크롤"
   @override Widget build(BuildContext context) {
     if (_auth.currentUser?.uid != widget.uid) {
-      return const Center(child: Text('로그인하면 기록을 볼 수 있어.'));
+      return const Center(child: Text('로그인하면 기록을 볼 수 있어요.'));
     }
     final scale = (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1.0, 2.0).toDouble();
     return ColoredBox(color: AppColors.background, child: CustomScrollView(

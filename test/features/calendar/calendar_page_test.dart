@@ -85,7 +85,7 @@ void main() {
       expect(find.byKey(const ValueKey('calendar-cover-2026-12-01')), findsOneWidget);
       expect(find.text('+1'), findsOneWidget);
       expect(find.byKey(const ValueKey('calendar-done-2026-12-03')), findsOneWidget);
-      expect(find.text('아직 쌓인 기록이 없어'), findsNothing);
+      expect(find.text('아직 쌓인 기록이 없어요'), findsNothing);
       // 기록 없는 날은 눌러도 아무 화면도 열지 않는다
       await tester.tap(find.byKey(const ValueKey('calendar-day-2026-12-02')));
       await tester.pumpAndSettle();
@@ -159,7 +159,7 @@ void main() {
       expect(find.text('데미안 한 줄'), findsOneWidget);
       expect(find.text('본문'), findsOneWidget);
       expect(find.text('눌러서 나의 이야기 보기 ›'), findsNothing);
-      expect(find.text('이날 「데미안」을 다 읽었어'), findsOneWidget);
+      expect(find.text('이날 「데미안」을 다 읽었어요'), findsOneWidget);
       expect(find.byKey(const ValueKey('calendar-dot-0')), findsNothing);
     });
 
@@ -173,7 +173,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2027년 1월'), findsOneWidget);
       expect(find.text('+1'), findsNothing);
-      expect(find.text('아직 쌓인 기록이 없어'), findsOneWidget);
+      expect(find.text('아직 쌓인 기록이 없어요'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('calendar-prev')));
       await tester.pumpAndSettle();
       expect(find.text('+1'), findsOneWidget);
