@@ -570,15 +570,16 @@ class _RecommendationBookSheetState extends State<RecommendationBookSheet> {
   }
 
   /// 작성: 2026-12-01 15:35 · 박건준
+  /// 수정: 2026-12-14 20:25 · 박건준
   /// 함수: _alreadyRead
   /// 목적: "다 읽은 책으로 등록할까?"를 묻고, 등록하면 서재에 넣고 다 읽음으로
   ///       바꾼다. 등록하지 않아도 반응(alreadyRead)은 남긴다.
   Future<void> _alreadyRead() async {
     final register = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-      title: const Text('다 읽은 책으로 등록할까?'),
+      title: const Text('다 읽은 책으로 등록할까요?'),
       content: const Text('책장에 다 읽은 책으로 넣어 두면 다음 추천에서도 빠져.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('기록만 할게')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('기록만 할게요')),
         TextButton(key: const ValueKey('already-read-register'), onPressed: () => Navigator.pop(c, true),
             child: const Text('등록하기')),
       ]));

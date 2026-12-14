@@ -105,7 +105,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _search
   /// 목적: 카카오에서 책을 검색한다. 더 보기는 같은 검색어의 다음 쪽을 붙인다.
   ///       그사이 다른 검색을 시작했으면 지난 결과를 버린다.
@@ -113,7 +113,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
   Future<void> _search({bool more = false}) async {
     _debounce?.cancel();
     final query = _query.text.trim();
-    if (!_owner) { setState(() => _error = '다시 로그인한 뒤에 책을 골라 줘.'); return; }
+    if (!_owner) { setState(() => _error = '다시 로그인한 뒤에 책을 골라 주세요.'); return; }
     if (query.isEmpty) return;
     if (more && (_busy || _isEnd || query != _submitted)) return;
     final request = ++_request;
@@ -131,7 +131,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
     } catch (error) {
       if (mounted && request == _request) {
         setState(() => _error = error is BookSearchException
-        ? error.message : '책을 검색하지 못했어. 다시 해 줘.');
+        ? error.message : '책을 검색하지 못했어요. 다시 해 주세요.');
       }
     } finally {
       if (mounted && request == _request) setState(() => _busy = false);
@@ -168,7 +168,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: build
   /// 목적: 손잡이·제목, 탭, 검색창, 오류·빈 안내, 책 격자, 더 보기, 아래 고르기
   ///       버튼을 그린다. 키보드가 올라오면 그만큼 위로 올린다.
@@ -186,7 +186,7 @@ class _ReferencePickerState extends State<_ReferencePicker> {
                 Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(
                   color: const Color(0xFFD5D1C7), borderRadius: BorderRadius.circular(4)))),
                 const SizedBox(height: 12),
-                Row(children: [const Expanded(child: Text('어떤 책으로 추천받을까?',
+                Row(children: [const Expanded(child: Text('어떤 책으로 추천받을까요?',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.ink))),
                   IconButton(tooltip: '닫기', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20))]),
                 const Text('예전에 읽은 책도, 아직 안 읽은 책도 괜찮아.', style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF8A877D))),
@@ -214,8 +214,8 @@ class _ReferencePickerState extends State<_ReferencePicker> {
                 TextButton(onPressed: () => _search(more: _page > 0 && _results.isNotEmpty), child: const Text('다시 검색'))]))),
             if (books.isEmpty && !_busy && _error == null) SliverToBoxAdapter(child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 35), child: Text(_searchTab
-                ? _submitted.isEmpty ? '기준으로 삼고 싶은 책을 찾아봐.' : '검색한 책을 찾지 못했어. 다른 제목으로 찾아볼까?'
-                : '아직 책장이 비어 있어. 책 검색에서 기준 책을 골라줘.',
+                ? _submitted.isEmpty ? '기준으로 삼고 싶은 책을 찾아봐.' : '검색한 책을 찾지 못했어요. 다른 제목으로 찾아볼까요?'
+                : '아직 책장이 비어 있어요. 책 검색에서 기준 책을 골라 주세요.',
                 textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink, height: 1.7)))),
             // 책 격자
             SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverGrid(

@@ -120,7 +120,7 @@ void main() {
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('sheet-already-read')));
       await tester.pumpAndSettle();
-      expect(find.text('다 읽은 책으로 등록할까?'), findsOneWidget);
+      expect(find.text('다 읽은 책으로 등록할까요?'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('already-read-register')));
       await tester.pumpAndSettle();
       expect(picked, RecommendationReaction.alreadyRead);
@@ -132,7 +132,7 @@ void main() {
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('sheet-already-read')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('기록만 할게'));
+      await tester.tap(find.text('기록만 할게요'));
       await tester.pumpAndSettle();
       expect(picked, RecommendationReaction.alreadyRead);
       expect((await db.doc('users/u1/books/${item().book.documentId}').get()).exists, isFalse);
