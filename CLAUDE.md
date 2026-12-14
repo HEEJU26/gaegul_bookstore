@@ -11,7 +11,7 @@
 | 주석·커밋 규칙 | `docs/dev/주석_규칙.md` |
 | 단계별 프롬프트 | `docs/dev/NN_단계이름.md` |
 | 단계별 결과 보고서 | `docs/dev/reports/NN_결과.md` |
-| 디자인 기준(피그마 수정안) | `docs/design/피그마_수정안_2026-12.md`, 캡처 `docs/design/figma_2026-12/` |
+| 디자인 기준(피그마 수정안) | `docs/design/피그마_수정안_2026-12.md`, 캡처 `docs/design/figma_2026-12/`, 값 표(15g, 캡처보다 먼저) `docs/design/피그마_글자값_2026-12.md`·`docs/design/피그마_배치값_2026-12.md` |
 | 출시 준비(사람이 할 일) | `docs/dev/출시_준비_목록.md`, 출시 직전 순서 `docs/dev/출시_최종_점검표.md`(15) |
 | 스토어 등록 자료 | `docs/store/` |
 | 정책 사이트(개인정보처리방침·이용약관·계정 삭제) | `hosting/public/`, https://gaegulbook-app.web.app |
@@ -36,8 +36,9 @@ lib/
                         저장(draft_store: 기기에만, 13)
     server/             서버 함수 호출(server_api: 모든 서버 호출이 거친다)
     design/             디자인 기초: 색(app_colors), 글자(app_text: 본문 Pretendard·로고 Gaegu, 글꼴
-                        라이선스 경로), 반경·그림자·주 버튼(app_shapes), 테마(app_theme), 이야기 카드
-                        보기 설정·배경 색(story_card_style)
+                        라이선스 경로, 앱 바 제목 appBarTitle), 반경·그림자·주 버튼(app_shapes), 테마
+                        (app_theme), 이야기 카드 보기 설정·배경 색(story_card_style), 반응형 틀
+                        (design_scale: DesignScale·DesignScaleFrame, 15g)
     widgets/            공용 위젯(app_artwork, book_cover, 앱 바 뒤로 가기 < app_back_button: 밀려 들어오는
                         화면의 AppBar `leading`에 쓴다. 테마 기본 뒤로 가기 그림도 <, 막대형 로딩 화면
                         loading_progress_scene: 두 줄 제목·진행 막대·회색 안내, 15d. 결과를 기다리는 꼴
@@ -130,6 +131,7 @@ assets/fonts/           Pretendard(400·500·600·700)·Gaegu(400·700) TTF와 �
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
 - Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`, `RecommendationRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다. 회원탈퇴는 서버 `deleteAccount`만 한다(앱은 `users/{uid}` 문서·세션·추천 이력을 지우지 못한다).
 - `lib/` 안에서는 상대 경로 import를 쓴다.
+- 반응형 기준(15g, D19): 화면은 피그마 폭 402 값 그대로 쓴다. `MaterialApp.builder`의 `DesignScaleFrame` 하나가 배율 s = (폭 ÷ 402, 0.88~1.10)로 화면 전체를 줄이고 늘린다(폰 폭 354~442는 안쪽 폭이 늘 402). 시스템 글자 배율은 1.3까지, 폭 600 이상은 내용 폭 480을 가운데 둔다. 화면마다 따로 배율을 계산하지 않는다. 자기 `MaterialApp`으로 화면을 띄우는 테스트는 `builder: (context, child) => DesignScaleFrame(child: child)`를 붙여 앱과 같게 한다. 값은 `AppColors`·`AppShapes` 이름으로 쓴다(15g 이름: 색 `tileBorder`·`inputBorder`·`shelfLine`·`bubbleLine`·`sheetHandle`·`sand`·`avatarFill`·`avatarLine`·`chipGray`·`searchFill`·`tabText`·`grayAuthor` 등, 반경 `coverRadius` 3·`shelfCoverRadius` 5·`loginRadius` 9.5·`tileRadius` 14.5·`panelRadius` 19.5, 주 버튼 높이 `mainButtonHeight` 56, 그림자 `chipShadow`·`liftShadow`·`coverShadow`·`shelfCoverShadow`·`readingCardShadow`·`talkButtonShadow`·`toneCardShadow`·`storyCardShadow`). 이야기 카드 글자는 `storyFigmaSize`(폭 402에서 피그마 값). 확인은 `test/design/responsive_test.dart`(주요 13장면 × 폭 360·393·402·412·430 × 높이 640·874 + 폭 800, 글자 1.0·1.3)와 `test/core/design/figma_values_test.dart`
 - 화면 높이(키보드)에 따라 감싸는 위젯을 바꾸지 않는다(`maxHeight >= minimum ? content : SingleChildScrollView(...)` 꼴 금지). 바뀌면 입력칸이 새로 만들어져 키보드가 닫힌다(12c). 스크롤은 바깥 하나로 두고 높이에 따라 내용만 줄인다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
@@ -144,7 +146,7 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+10`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+11`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
@@ -161,7 +163,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 - gradle을 직접 돌릴 때는 JDK 21(`C:\Users\User\.jdks\jbr-21.0.11`)을 `JAVA_HOME`으로 쓴다(Android Studio jbr 25는 Gradle 8.14에서 실패)
 - AAB 빌드 끝에 "failed to strip debug symbols"가 나오는 것은 SDK cmdline-tools가 없어서다. AAB 안의 라이브러리는 줄어 있고 디버그 기호는 `BUNDLE-METADATA`에 들어 있다(15 보고서)
 - 결과는 바탕화면 `개굴책방_출시준비/`에 `개굴책방_{버전}.aab`, `개굴책방_{버전}_테스트.apk`로 복사한다. 기기 확인 목록은 `docs/dev/1차_기기테스트_목록.md`(Word 사본도 같은 폴더)
-- 스토어 자료: `docs/store/`(등록정보·데이터 보안·콘텐츠 등급·AI 정책 점검, 그래픽·스크린샷). 그림은 `flutter test tool/store/store_images_test.dart`로 다시 그린다(예시 데이터, 1080×1920). 사용 흐름 화면 모음(시작·책_선택·이야기·독서일지·기록보관소·마이페이지·책_추천, 1080×2520)은 `flutter test tool/store/flow_screens_test.dart` → `build/flow_screens/`, 바탕화면 `개굴책방_출시준비/screenshot/`에 복사한다(완독·책 상세·보관소 이야기 읽기는 Firestore를 직접 읽어 빠진다)
+- 스토어 자료: `docs/store/`(등록정보·데이터 보안·콘텐츠 등급·AI 정책 점검, 그래픽·스크린샷). 그림은 `flutter test tool/store/store_images_test.dart`로 다시 그린다(예시 데이터, 1080×1920). 사용 흐름 화면 모음(시작·책_선택·이야기·독서일지·기록보관소·마이페이지·책_추천, 1080×2520)은 `flutter test tool/store/flow_screens_test.dart` → `build/flow_screens/`, 바탕화면 `개굴책방_출시준비/screenshot/`에 복사한다(완독·책 상세·보관소 이야기 읽기는 Firestore를 직접 읽어 빠진다). 다른 폭은 `--dart-define=FLOW_WIDTH=430 --dart-define=FLOW_HEIGHT=932 --dart-define=FLOW_OUT=build/responsive/w430`(15g zip의 `반응형/` 폴더: 홈·대화·하루 카드·기록 보관소·취향 저격 × 폭 360·430·800). 장면 등록은 `registerFlowScreens(FlowConfig)`라 반응형 테스트가 같이 쓴다. 프로필 사진·정책 메뉴는 테스트 전용 `UserRepository.testFirestore`로 가짜 Firestore를 쓴다
 
 ## Firebase
 
