@@ -22,18 +22,21 @@ class AppBottomBar extends StatelessWidget {
   final ValueChanged<AppTab> onSelected;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:55 · 박건준
+  /// 수정: 2026-12-15 01:55 · 박건준
   /// 함수: build
   /// 목적: `AppTab` 목록의 탭을 같은 너비로 그린다. 아이콘 칸은 모두 28×28이다.
   ///       선택 그림이 없는 탭(독서일지·기록 보관소)은 선택되면 기본 선
   ///       아이콘을 주색(#6D824B)으로 칠한다. 그림 파일이 없으면 같은 크기의
   ///       기본 아이콘이나 직접 그린 개굴이 얼굴(`_FrogIcon`)로 대신한다.
   ///       탭 이름은 10이고 고른 탭은 주색 medium, 나머지는 `#968A78`
-  ///       regular다(피그마 글자값 표 "하단 탭", 15g).
+  ///       regular다(피그마 글자값 표 "하단 탭", 15g). 바탕·위쪽 선·위 여백은
+  ///       피그마 배치값 표(바탕 `#FEFBF7`, 안쪽 그림자 아래 1·검정 20%)를
+  ///       따른다.
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(color: AppColors.background,
-      border: Border(top: BorderSide(color: Color(0xFFE5DDCF)))),
+    // 바탕 #FEFBF7, 위쪽 안쪽 그림자(아래 1·흐림 0·검정 20%)는 1 굵기 선으로
+    decoration: const BoxDecoration(color: AppColors.surface,
+      border: Border(top: BorderSide(color: Color(0x33000000)))),
     child: Material(color: Colors.transparent,
       child: SafeArea(top: false, child: Row(
         // 탭마다 아이콘·이름 한 칸
@@ -57,7 +60,7 @@ class AppBottomBar extends StatelessWidget {
               key: ValueKey('main-tab-${tab.name}'),
               // → 로직 이동: AppShell._select()
               onTap: () => onSelected(tab),
-              child: Padding(padding: const EdgeInsets.fromLTRB(4, 9, 4, 9),
+              child: Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 9),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   OptionalArtwork(
                     paths: [
