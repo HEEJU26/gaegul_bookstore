@@ -40,7 +40,9 @@ lib/
                         보기 설정·배경 색(story_card_style)
     widgets/            공용 위젯(app_artwork, book_cover, 앱 바 뒤로 가기 < app_back_button: 밀려 들어오는
                         화면의 AppBar `leading`에 쓴다. 테마 기본 뒤로 가기 그림도 <, 막대형 로딩 화면
-                        loading_progress_scene: 두 줄 제목·진행 막대·회색 안내, 15d)
+                        loading_progress_scene: 두 줄 제목·진행 막대·회색 안내, 15d. 결과를 기다리는 꼴
+                        `.waiting`(60초에 90%, 결과가 오면 끝까지 채우고 `onFinished`)·제목 없는 작은 꼴
+                        `compact`, 15e. 고르기 칩 pick_chip: 가입 감정·관심 분야와 오늘의 메뉴, 15e)
   features/
     auth/               Google·카카오 로그인(social_auth, 버튼·공식 카카오 심볼 login_brand), 가입
                         8단계(signup_flow, 저장·옛 번호 변환 signup_store, 선택지·규칙 문장
@@ -64,9 +66,12 @@ lib/
                         기준(archive_records: archiveSortRecentRead, 홈 내 책장과 같이 쓴다)
     recommendation/     취향 저격(book_recommendation_page: 화면·추천 이유 시트, recommendation_api: 서버
                         recommend 호출·반응 저장, book_reference_picker: 기준 책 고르기,
-                        recommendation_cards: 대표 추천 카드·3열 격자·표지. 레시피 결과와 같이 쓴다)
-    recipe/             AI 도서 레시피(recipe_page: 칩 선택 → 만드는 중 단계 → 결과. 결과는 취향 저격과
-                        같은 대표 카드 + "○○님을 위한 추천 리스트" 3열, 15d)
+                        recommendation_cards: 대표 추천 카드·3열 격자·표지·머리말 RecommendationHeading
+                        "○○님…" + 개굴이 그림. 레시피 결과와 같이 쓴다)
+    recipe/             오늘의 메뉴 = AI 도서 레시피(recipe_page, 15e: 고르기 "○○님의 오늘 기분에 맞는 책을
+                        골라 드려요" + 요리사 개굴이·PickChip·[책 추천받기] → 막대형 로딩 "개굴이가 책을
+                        고르고 있어요" → 결과 "○○님의 오늘 메뉴로 고른 책이에요"·재료 작은 칩·대표 카드 +
+                        "○○님을 위한 도서 추천 리스트" 3열·[다른 책 추천받기]·[재료 다시 고르기])
     calendar/           독서일지 탭(calendar_page: 달력 월 보기·표지·완독일, 날짜를 누르면 하루 카드를
                         바로 넘겨 보기. 코드 이름은 calendar)
     profile/            마이페이지·프로필 수정(닉네임은 가입 정보와 표시 이름을 함께 저장)·친밀도,
@@ -139,7 +144,7 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+8`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+9`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
@@ -208,6 +213,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
   - 오늘 기록 이어서 하기(`todayResume`): 오늘 같은 책 daily 세션 중 가장 최근 것을 다시 연다(`status: active`, `resumedAt`). 다음 `endSession`이 하루 카드를 갱신한다. 오늘 대화가 없으면 새 세션
   - 완독(옛 '다 읽었어'): 앱이 책을 다 읽음으로 바꾸고 완독 화면으로 간다(서버 호출 없음)
   - 세션은 책 화면의 [이야기 시작하기]를 누를 때 만든다(책 화면에서 뒤로 가면 세션이 생기지 않는다)
+- 대화 준비(15e): 세션을 읽는 동안 막대형 "개굴이와 이야기를 / 준비하고 있어요"("책 정보를 살펴보는 중 · · ·")를 보이고, 읽으면 막대를 끝까지 채운 뒤 대화로 넘긴다. 처음 읽기에 실패하면 다시 불러오기
 - 대화 화면(12f): 오른쪽 위 메뉴(⋮) 없음. 머리에 큰 표지·제목·저자와 칩 "N번째 이야기"(그 세션 날짜까지 센 이야기 수, 첫 번째 … 열 번째, 11부터 "11번째", 마무리 대화는 "다 읽은 이야기"), 그 아래 "이전 대화 처음부터 보기"(이 책의 지난 대화를 날짜별로 시트에, `carryOver` 없어도 된다). 키보드가 올라오면 머리는 접힌다(12c). 대화 위 띠 "○ 개굴이와 이야기 중 · 바꾸기 ›"로 성격을 바꾼다. `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
 - 성격 이름(12f): 개굴이(basic) · F 개굴이(soft, 옛 말랑개굴) · T 개굴이(fact, 옛 팩트개굴). 저장 값(`tone`)은 그대로이고 화면·서버 이름표(`prompts/chat.ts`)만 바꿨다
 - 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고 지운다. 앱은 읽기만 한다(규칙)
@@ -244,6 +250,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 - 실제 확인: `functions` 폴더에서 카카오 키를 환경 변수로만 넣고(`KAKAO_REST_API_KEY="$(firebase functions:secrets:access KAKAO_REST_API_KEY --project gaegulbook-app --account westone251113@gmail.com)"`, 출력하지 않는다) `firebase emulators:exec --only firestore --project demo-gaegulbook "npx tsx scripts/try_recommend.ts --out <결과.json>"`(ADC 필요, dossier 7권을 실제로 만든다). 가입 추천만 보려면 `--signup`(감정·관심 분야 3조합, dossier 없음)
 - 시간 제한: `recommend` 함수 120초(앱 130초, 12e에서 90초→130초)
 - 말투(12b): 가입 결과(signup)의 성향 문장·이유는 존댓말, 취향 저격·레시피·보완 이유는 개굴이 반말(`toneRule`)
+- 로딩(15e): 취향 저격 목록 불러오는 중은 작은 막대(`LoadingProgressScene.waiting(compact: true)`, "개굴이가 책을 고르고 있어요 · · ·"), 레시피 만드는 중은 전체 막대("개굴이가 책을 / 고르고 있어요", 안내 "후보 책 찾는 중" → "재료와 맞춰 보는 중" → "추천 이유 쓰는 중"). 결과는 막대를 끝까지 채운 뒤 보인다
 - 로그에는 제목·칩 원문 없이 개수·단계·시간·토큰만 남긴다
 
 ### 이야기 카드(하루 카드·책 카드)
@@ -397,6 +404,8 @@ dart run tool/check_comment_rules.dart       # 80자, 해요체·영어, TODO �
 ## 지켜야 할 원칙
 
 - 이야기 카드에는 사용자가 실제로 한 말만 쓴다. 개굴이의 말이나 사용자가 고르지 않은 선택지를 사용자의 생각으로 쓰지 않는다.
+- 말투(15e, D17): 화면 글(제목·머리말·묶음 제목·회색 안내·버튼·빈 화면·로딩 글·확인 창·스낵바)은 존댓말(해요체)로 쓴다. 개굴이 목소리(대화 말풍선·첫 인사·추천 이유·카드의 개굴이 한마디·"개굴이가 생각 중이야…"·위기 안내는 서버)는 반말 그대로다. 아직 반말인 화면 글은 `docs/dev/reports/15e_결과.md` 5장 표에 있다(대표가 정한 뒤 고친다).
+- 짧게 지나가는 동그라미 로딩은 `AppColors.primary`로 쓴다. 기다림이 긴 화면(대화 준비·추천·레시피·취향 분석·이야기 정리)은 막대형 `LoadingProgressScene`이다.
 - 키·비밀값은 저장소에 넣지 않는다. 실행 값은 `config/dev.json`(gitignore 대상)에 둔다.
 - 이미지 에셋은 지우지 않는다. 지금 쓰지 않는 이미지도 보존한다.
 - `archive/original` 브랜치는 넘겨받은 원본 보관용이다. 수정하지 않는다.
