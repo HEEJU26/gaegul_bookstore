@@ -10,6 +10,7 @@ import '../../core/widgets/app_artwork.dart';
 import '../../core/server/server_api.dart';
 import '../../core/widgets/book_cover.dart';
 import '../../core/widgets/loading_progress_scene.dart';
+import '../../core/widgets/pick_chip.dart';
 import '../recommendation/book_recommendation_page.dart';
 import '../recommendation/recommendation_api.dart';
 import 'signup_store.dart';
@@ -410,10 +411,11 @@ class _SignupFlowState extends State<SignupFlow> {
       ]))));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-08 23:50 · 박건준
+  /// 수정: 2026-12-14 09:15 · 박건준
   /// 함수: _chips
-  /// 목적: 고르기 칩 묶음(반경 50, 테두리 `#A6A6A6`, 고르면 연초록 바탕에
-  ///       주색 테두리). 이미 최대 개수를 골랐으면 안내만 띄운다.
+  /// 목적: 고르기 칩 묶음(공용 `PickChip`: 반경 50, 테두리 `#A6A6A6`, 고르면
+  ///       연초록 바탕에 주색 테두리). 이미 최대 개수를 골랐으면 안내만
+  ///       띄운다.
   /// 인자: options — 선택지
   ///       picked — 고른 항목(바꾼다). null이면 하나만 고르는 칩
   ///       single — 하나만 고를 때 지금 값
@@ -423,21 +425,16 @@ class _SignupFlowState extends State<SignupFlow> {
     Wrap(spacing: 8, runSpacing: 10, children: [
       for (final label in options) Builder(builder: (context) {
         final on = picked?.contains(label) ?? single == label;
-        return Semantics(selected: on, button: true, child: Material(
-          color: on ? AppColors.selectedFill : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: AppShapes.r50,
-            side: BorderSide(color: on ? AppColors.primary : AppColors.chipBorder)),
-          child: InkWell(borderRadius: AppShapes.r50, onTap: _busy ? null : () {
-            if (picked == null) { onSingle?.call(on ? null : label); return; }
-            if (!on && picked.length >= signupPickLimit) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('최대 $signupPickLimit개까지 고를 수 있어요.')));
-              return;
-            }
-            setState(() => on ? picked.remove(label) : picked.add(label));
-          }, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400,
-              color: AppColors.black))))));
+        // → 로직 이동: PickChip()(오늘의 메뉴와 같은 칩)
+        return PickChip(label: label, selected: on, onTap: _busy ? null : () {
+          if (picked == null) { onSingle?.call(on ? null : label); return; }
+          if (!on && picked.length >= signupPickLimit) {
+            ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('최대 $signupPickLimit개까지 고를 수 있어요.')));
+            return;
+          }
+          setState(() => on ? picked.remove(label) : picked.add(label));
+        });
       }),
     ]);
 
@@ -641,7 +638,7 @@ class _SignupFlowState extends State<SignupFlow> {
       : [..._ordered(_interests, signupInterests), ..._ordered(_emotions, signupEmotions)].take(3).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-14 03:20 · 박건준
+  /// 수정: 2026-12-14 09:15 · 박건준
   /// 함수: _resultContent
   /// 목적: 취향 결과. 위 성향 카드(성향 문장 + 개굴이), 대표책 1권 카드(표지·
   ///       제목·저자·이유·태그), "○○님을 위한 추천 리스트" 선반(나머지 최대
@@ -655,12 +652,9 @@ class _SignupFlowState extends State<SignupFlow> {
     if (_loadingResult) {
       // 진행 단계가 없어 60초 동안 90%까지 느려지며 차오르고, 결과가 오면
       // 0.4초에 끝까지 채운 뒤 결과로 넘긴다
-      return [const SizedBox(height: 150), LoadingProgressScene(key: const ValueKey('signup-result-waiting'),
+      return [const SizedBox(height: 150), LoadingProgressScene.waiting(key: const ValueKey('signup-result-waiting'),
         title: '개굴이가 취향을\n살펴보고 있어요', message: '잠시만 기다려 주세요 · · ·',
-        value: _resultArrived ? 1 : .9,
-        duration: _resultArrived ? const Duration(milliseconds: 400) : const Duration(seconds: 60),
-        curve: _resultArrived ? Curves.easeOut : Curves.easeOutCubic,
-        onEnd: _finishLoading)];
+        done: _resultArrived, onFinished: _finishLoading)];
     }
     final books = _resultFailed ? const <RecommendedBook>[]
         : (_result?.books ?? const <RecommendedBook>[]).take(4).toList();
