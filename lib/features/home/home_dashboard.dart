@@ -126,9 +126,9 @@ class HomeDashboard extends StatelessWidget {
   /// 목적: 최근 읽은 책 3권 표지를 같은 너비로 가로에 놓는다(가로 스크롤 없음).
   ///       표지가 없으면 색 표지에 제목을 쓰고, 책이 1~2권이면 빈 칸은
   ///       "+ 책 꽂기"다.
+  /// 인자: recent — 최근 읽은 책(최대 3권)
   /// 근거: 기획 — 피그마 배치값 표 "메인페이지"(표지 90×132 반경 5 그림자
   ///       1·3·8·20%, 빈 칸 89×131 반경 4.5 테두리 #BAB1A2, 15g)
-  /// 인자: recent — 최근 읽은 책(최대 3권)
   Widget _shelf(List<QueryDocumentSnapshot<Map<String, dynamic>>> recent) => LayoutBuilder(builder: (context, bounds) {
     // 표지 사이 30.5(피그마 표지 90×132, 간격 120.5)
     const gap = 30.5;
