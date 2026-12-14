@@ -1,8 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
+
+/// 작성: 2026-12-15 03:30 · 박건준
+/// 변수: _tasteFill, _recipeFill, _cardShadow
+/// 목적: 도서 추천 시트 카드 바탕(취향 저격 `#FEFDF8`, 오늘의 메뉴 `#F8F1D1`)과
+///       그림자(0·2·5·20%).
+/// 근거: 기획 — 피그마 배치값 표 "책 추천"(15g)
+const _tasteFill = Color(0xFFFEFDF8); // 취향 저격 카드
+const _recipeFill = Color(0xFFF8F1D1); // 오늘의 메뉴 카드
+// 카드 그림자
+const _cardShadow = [BoxShadow(color: Color(0x33000000), offset: Offset(0, 2), blurRadius: 5)];
 
 /// 작성: 2026-12-02 01:16 · 박건준
-/// 수정: 2026-12-14 23:45 · 박건준
+/// 수정: 2026-12-15 03:30 · 박건준
 /// 함수: showHomeRecommendationSheet
 /// 목적: 홈 "도서 추천" 버튼의 아래 시트. "도서 추천"과 설명 두 줄, 추천 카드
 ///       두 장(취향 저격·오늘의 메뉴)을 두고, 카드를 누르면 시트를 닫은 뒤 그
@@ -17,13 +28,15 @@ Future<void> showHomeRecommendationSheet(BuildContext context, {required VoidCal
   context: context, isScrollControlled: true, showDragHandle: true, useSafeArea: true,
   backgroundColor: AppColors.background,
   constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .65),
-  builder: (sheet) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+  // 카드는 시트 왼쪽 21, 글은 32(피그마 배치값 표 "책 추천", 15g)
+  builder: (sheet) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(21, 0, 21, 20),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('도서 추천', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: AppColors.black)),
-      const SizedBox(height: 6),
-      const Text('읽은 책을 기반으로 추천받거나\n오늘 기분에 맞는 책을 골라 보세요.',
-          style: TextStyle(fontSize: 10, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grayLight)),
-      const SizedBox(height: 18),
+      const Padding(padding: EdgeInsets.only(left: 11), child: Text('도서 추천', style: TextStyle(fontSize: 20,
+        fontWeight: FontWeight.w500, color: AppColors.black))),
+      const SizedBox(height: 12),
+      const Padding(padding: EdgeInsets.only(left: 10), child: Text('읽은 책을 기반으로 추천받거나\n오늘 기분에 맞는 책을 골라 보세요.',
+          style: TextStyle(fontSize: 10, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grayLight))),
+      const SizedBox(height: 32),
       HomeRecommendationCards(
         onTaste: () { Navigator.pop(sheet); onTaste(); },
         onRecipe: () { Navigator.pop(sheet); onRecipe(); }),
@@ -45,16 +58,14 @@ class HomeRecommendationCards extends StatelessWidget {
   final VoidCallback onTaste, onRecipe;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:57 · 박건준
+  /// 수정: 2026-12-15 03:30 · 박건준
   /// 함수: build
   /// 목적: 두 카드를 만들고 너비에 따라 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {
     final taste = _RecommendationCard(key: const ValueKey('recommend-card-taste'), title: '취향 저격',
-      subtitle: '내가 등록한 책을\n기반으로 한 추천', background: Colors.white,
-      border: AppColors.buttonBorder, onTap: onTaste);
+      subtitle: '내가 등록한 책을\n기반으로 한 추천', background: _tasteFill, onTap: onTaste);
     final recipe = _RecommendationCard(key: const ValueKey('recommend-card-recipe'), title: '오늘의 메뉴',
-      subtitle: '기분·분위기로 고르는\nAI 도서 레시피', background: const Color(0xFFF8F0C8),
-      border: const Color(0xFFEDE2B0), onTap: onRecipe);
+      subtitle: '기분·분위기로 고르는\nAI 도서 레시피', background: _recipeFill, onTap: onRecipe);
     // 글자 크기를 반영한 너비가 240보다 좁으면 세로로 쌓는다
     return LayoutBuilder(builder: (context, bounds) {
       if (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 240) {
@@ -62,7 +73,7 @@ class HomeRecommendationCards extends StatelessWidget {
           children: [taste, const SizedBox(height: 12), recipe]);
       }
       return IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [Expanded(child: taste), const SizedBox(width: 10), Expanded(child: recipe)]));
+        children: [Expanded(child: taste), const SizedBox(width: 9), Expanded(child: recipe)]));
     });
   }
 }
@@ -74,35 +85,37 @@ class HomeRecommendationCards extends StatelessWidget {
 ///       (캡처 21. 그림 파일은 지우지 않는다).
 class _RecommendationCard extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:57 · 박건준
+  /// 수정: 2026-12-15 03:30 · 박건준
   /// 함수: _RecommendationCard
   /// 목적: 카드를 만든다.
   /// 인자: title — 카드 제목
   ///       subtitle — 부제
   ///       background — 바탕색
-  ///       border — 테두리 색
   ///       onTap — 누르면 할 일
   const _RecommendationCard({super.key, required this.title, required this.subtitle,
-    required this.background, required this.border, required this.onTap});
+    required this.background, required this.onTap});
   final String title, subtitle;
-  final Color background, border;
+  final Color background;
   final VoidCallback onTap;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:45 · 박건준
+  /// 수정: 2026-12-15 03:30 · 박건준
   /// 함수: build
   /// 목적: 눌리는 둥근 카드를 그린다. 화면 읽기에는 제목과 부제를 함께 알린다.
+  ///       피그마 배치값 표대로 174×170, 반경 15, 테두리 없이 그림자
+  ///       (0·2·5·20%)로 띄운다(15g).
   @override Widget build(BuildContext context) => Semantics(button: true,
-    label: '$title, ${subtitle.replaceAll('\n', ' ')}', excludeSemantics: true, child: Material(color: background,
-      shape: RoundedRectangleBorder(borderRadius: const BorderRadius.all(Radius.circular(15)),
-        side: BorderSide(color: border)), clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.fromLTRB(16, 18, 14, 18),
-        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 120),
+    label: '$title, ${subtitle.replaceAll('\n', ' ')}', excludeSemantics: true, child: DecoratedBox(
+      decoration: const BoxDecoration(borderRadius: AppShapes.r15, boxShadow: _cardShadow),
+      child: Material(color: background,
+      shape: const RoundedRectangleBorder(borderRadius: AppShapes.r15), clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.fromLTRB(15, 21, 14, 18),
+        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 131),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: const TextStyle(fontSize: 18, height: 1.25,
               fontWeight: FontWeight.w500, color: AppColors.black)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(subtitle, style: const TextStyle(fontSize: 10, height: 1.45, fontWeight: FontWeight.w500,
               color: AppColors.grayLight)),
-          ]))))));
+          ])))))));
 }

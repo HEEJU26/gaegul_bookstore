@@ -43,19 +43,23 @@ Color archiveBookColor({required String bookId, String reviewId = ''}) =>
 ///       칠한 대체 표지를 그린다.
 class ArchiveBookCover extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 01:16 · 박건준
+  /// 수정: 2026-12-15 03:25 · 박건준
   /// 함수: ArchiveBookCover
   /// 목적: 표지 위젯을 만든다.
   /// 인자: title — 책 제목(화면 읽기 문구)
   ///       color — 대체 표지 색
   ///       url — 표지 주소
-  ///       width — 너비. 높이는 너비의 1.43배
+  ///       width — 너비. 높이는 너비의 `aspect`배
   ///       showTitle — 대체 표지에 제목 글자를 쓰면 true(홈 내 책장·표지 보기)
+  ///       aspect — 높이 ÷ 너비. 기본 1.43(홈 책장은 피그마 90×132로 1.467, 15g)
+  ///       radius — 모서리 반경. 기본 3(홈 책장은 피그마 5)
+  ///       shadow — 그림자. 없으면 기본(2·3·5·14%)
   const ArchiveBookCover({super.key, required this.title, required this.color,
-    this.url = '', this.width = 60, this.showTitle = false});
+    this.url = '', this.width = 60, this.showTitle = false, this.aspect = 1.43, this.radius = 3, this.shadow});
   final String title, url;
   final Color color;
-  final double width;
+  final double width, aspect, radius;
+  final List<BoxShadow>? shadow;
   final bool showTitle;
 
   /// 작성: 기존 개발팀
@@ -72,15 +76,17 @@ class ArchiveBookCover extends StatelessWidget {
           color: color.computeLuminance() < .24 ? const Color(0xFFFFFCF0) : const Color(0xFF413B30)))))));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-15 03:25 · 박건준
   /// 함수: build
   /// 목적: `https` 주소면 표지를 읽어 그리고, 아니면 대체 표지를 그린다.
   @override Widget build(BuildContext context) {
     final safeUrl = url.trim().replaceFirst('http://', 'https://');
     final uri = Uri.tryParse(safeUrl);
     final valid = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
-    return Semantics(label: '$title 책 표지', image: true, child: Container(width: width, height: width * 1.43,
-      decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x23000000), blurRadius: 5, offset: Offset(2, 3))]),
-      child: ClipRRect(borderRadius: BorderRadius.circular(3), child: valid
+    return Semantics(label: '$title 책 표지', image: true, child: Container(width: width, height: width * aspect,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius),
+        boxShadow: shadow ?? const [BoxShadow(color: Color(0x23000000), blurRadius: 5, offset: Offset(2, 3))]),
+      child: ClipRRect(borderRadius: BorderRadius.circular(radius), child: valid
         ? Image.network(safeUrl, fit: BoxFit.cover, excludeFromSemantics: true,
           loadingBuilder: (_, child, progress) => progress == null ? child : _colored(),
           errorBuilder: (_, _, _) => _colored()) : _colored())));

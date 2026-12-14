@@ -37,7 +37,8 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 72); // 상태 표시줄 24dp
     addTearDown(tester.view.reset);
     final opened = <String>[];
-    await tester.pumpWidget(MaterialApp(
+    // 앱과 같이 반응형 틀(15g)로 감싼다. 폭 360이면 안쪽은 402 × 826
+    await tester.pumpWidget(MaterialApp(builder: (context, child) => DesignScaleFrame(child: child),
       routes: {'/taste': (_) => const Scaffold(body: Text('취향 저격 화면'))},
       home: MediaQuery.withClampedTextScaling(minScaleFactor: textScale, maxScaleFactor: textScale,
         child: Scaffold(

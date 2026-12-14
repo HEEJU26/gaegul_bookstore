@@ -30,7 +30,7 @@ class FirstBookHome extends StatelessWidget {
   final VoidCallback onRegister, onRecommend;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:05 · 박건준
+  /// 수정: None · 박건준
   /// 함수: build
   /// 목적: 로고·인사말, 빈 책장, 첫 책 카드, 추천 링크를 그린다. 가로 폭은
   ///       400까지만 쓴다.
@@ -44,7 +44,7 @@ class FirstBookHome extends StatelessWidget {
         final row = ((bounds.maxHeight - 540) / 3 - 18).clamp(34.0, 62.0);
         return SingleChildScrollView(
           key: const ValueKey('first-book-scroll'),
-          padding: const EdgeInsets.fromLTRB(15, 12, 15, 14),
+          padding: const EdgeInsets.fromLTRB(15, 4, 15, 14),
           child: Center(child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
