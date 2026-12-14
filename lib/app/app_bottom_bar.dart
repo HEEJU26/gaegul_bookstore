@@ -22,12 +22,14 @@ class AppBottomBar extends StatelessWidget {
   final ValueChanged<AppTab> onSelected;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:35 · 박건준
+  /// 수정: 2026-12-14 23:55 · 박건준
   /// 함수: build
   /// 목적: `AppTab` 목록의 탭을 같은 너비로 그린다. 아이콘 칸은 모두 28×28이다.
   ///       선택 그림이 없는 탭(독서일지·기록 보관소)은 선택되면 기본 선
   ///       아이콘을 주색(#6D824B)으로 칠한다. 그림 파일이 없으면 같은 크기의
   ///       기본 아이콘이나 직접 그린 개굴이 얼굴(`_FrogIcon`)로 대신한다.
+  ///       탭 이름은 10이고 고른 탭은 주색 medium, 나머지는 `#968A78`
+  ///       regular다(피그마 글자값 표 "하단 탭", 15g).
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(color: AppColors.background,
@@ -37,8 +39,10 @@ class AppBottomBar extends StatelessWidget {
         // 탭마다 아이콘·이름 한 칸
         children: AppTab.values.map((tab) {
           final selected = tab == this.selected;
-          // 글씨색: 선택은 주색, 아니면 선 아이콘과 같은 갈색(피그마)
-          final color = selected ? const Color(0xFF6D824B) : const Color(0xFFA38A6B);
+          // 아이콘색: 선택은 진한 초록, 아니면 나무색 선 아이콘(피그마 도형 색)
+          final color = selected ? AppColors.tabActive : AppColors.tabIcon;
+          // 글씨색: 선택은 주색, 아니면 탭 글씨 갈색(피그마 글자값 표)
+          final textColor = selected ? AppColors.primary : AppColors.tabText;
           final tint = selected && tab.activeArtwork == null;
           // 그림을 못 읽을 때만 쓰는 기본 아이콘. 그림 칸(28)과 같은 크기다
           final fallback = tab.icon == null
@@ -64,8 +68,8 @@ class AppBottomBar extends StatelessWidget {
                     color: tint ? color : null, fallback: fallback),
                   const SizedBox(height: 5),
                   Text(tab.label, textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, height: 1.25, color: color,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+                    style: TextStyle(fontSize: 10, height: 1.25, color: textColor,
+                      fontWeight: selected ? FontWeight.w500 : FontWeight.w400)),
                 ])),
             )),
           ));

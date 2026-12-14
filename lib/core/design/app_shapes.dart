@@ -83,9 +83,11 @@ abstract final class AppShapes {
     elevation: 0);
 
   /// 작성: 2026-12-09 11:39 · 박건준
+  /// 수정: 2026-12-14 23:55 · 박건준
   /// 함수: softButton
   /// 목적: 가입·이야기 화면의 연한 주색 버튼 모양(높이 50, 반경 15, 흰 글씨
-  ///       15 medium). 막힌 상태는 바탕을 반투명으로 둔다.
+  ///       16 medium. 15g에서 피그마 글자값 표대로 15→16). 막힌 상태는 바탕을
+  ///       반투명으로 둔다.
   /// 반환: `FilledButton.style` 등에 넣을 모양
   /// 근거: 기획 — 피그마 수정안 2장, 캡처 15·16 "개굴이랑 이야기하기"
   static ButtonStyle softButton() => FilledButton.styleFrom(
@@ -93,5 +95,5 @@ abstract final class AppShapes {
     disabledBackgroundColor: AppColors.softButton.withValues(alpha: .5),
     disabledForegroundColor: Colors.white, minimumSize: const Size.fromHeight(50),
     shape: const RoundedRectangleBorder(borderRadius: r15), elevation: 0,
-    textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 15, fontWeight: FontWeight.w500));
+    textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 16, fontWeight: FontWeight.w500));
 }
