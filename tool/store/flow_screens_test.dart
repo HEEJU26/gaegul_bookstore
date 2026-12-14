@@ -1,6 +1,6 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-15 02:01 · 박건준
-// 목적: 1.0.0+11 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
+// 수정: 2026-12-15 04:01 · 박건준
+// 목적: 1.0.0+12 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
 //       - 크기: 360×840 논리 × 3배 = 1080×2520(예전 폰 캡처와 같은 크기),
@@ -21,12 +21,17 @@
 //         반응형 테스트(`test/design/responsive_test.dart`)가 같은 화면을
 //         여러 크기로 띄워 넘침을 확인하고, `FLOW_WIDTH`·`FLOW_HEIGHT`·
 //         `FLOW_OUT` 실행 값으로 다른 폭의 화면 모음을 그린다
+//       - 15h: `FLOW_SET=figma`면 피그마 프레임과 같은 논리 402×874(배율 1,
+//         1206×2622)로 `build/flow_screens_402/`에 그린다(피그마 비교 세트).
+//         상태 표시줄 54·아래 34는 피그마 프레임(iPhone 402×874) 값이다
 // 실행: flutter test tool/store/flow_screens_test.dart
 //       (다른 폭: --dart-define=FLOW_WIDTH=430 --dart-define=FLOW_OUT=build/w430)
+//       (피그마 비교: --dart-define=FLOW_SET=figma)
 // 결과: build/flow_screens/{폴더}/{번호}.png
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -137,14 +142,17 @@ const _shotKey = ValueKey('flow-shot');
 
 /// 화면 모음 설정(15g). size는 논리 크기, textScale은 시스템 글자 배율,
 /// outRoot가 null이면 그림을 쓰지 않고 넘침만 확인한다. only가 있으면 그
-/// 이름의 장면만 돈다
+/// 이름의 장면만 돈다. topInset·bottomInset은 상태 표시줄·제스처 막대
+/// 높이(논리)다(15h: 피그마 비교 세트는 54·34)
 class FlowConfig {
   const FlowConfig({this.size = const Size(360, 840), this.textScale = 1,
-      this.outRoot = 'build/flow_screens', this.only});
+      this.outRoot = 'build/flow_screens', this.only, this.topInset = 24, this.bottomInset = 20});
   final Size size;
   final double textScale;
   final String? outRoot;
   final Set<String>? only;
+  final double topInset;
+  final double bottomInset;
 }
 
 /// 지금 도는 장면의 설정(장면마다 처음에 정한다)
@@ -176,8 +184,9 @@ Future<void> _loadFonts() async {
 void _phone(WidgetTester tester) {
   tester.view.physicalSize = _config.size * 3;
   tester.view.devicePixelRatio = 3;
-  tester.view.padding = const FakeViewPadding(top: 72, bottom: 60);
-  tester.view.viewPadding = const FakeViewPadding(top: 72, bottom: 60);
+  final inset = FakeViewPadding(top: _config.topInset * 3, bottom: _config.bottomInset * 3);
+  tester.view.padding = inset;
+  tester.view.viewPadding = inset;
   tester.platformDispatcher.textScaleFactorTestValue = _config.textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -202,7 +211,9 @@ Widget _app(Widget home, {List<NavigatorObserver> observers = const []}) => Repa
     // 앱과 같은 반응형 틀(15g): 논리 폭 360을 피그마 폭 402로 그린다
     Positioned.fill(child: MaterialApp(debugShowCheckedModeBanner: false, theme: AppTheme.light(), home: home,
         builder: (context, child) => DesignScaleFrame(child: child), navigatorObservers: observers)),
-    Positioned(top: 0, left: 0, right: 0, height: 24, child: IgnorePointer(child: _statusBar())),
+    // 상태 표시줄 그림: 피그마 비교 세트(위 54)는 피그마처럼 가운데가 23
+    Positioned(top: 0, left: 0, right: 0, height: math.min(_config.topInset, 46),
+        child: IgnorePointer(child: _statusBar())),
     Positioned(bottom: 7, left: 0, right: 0, child: IgnorePointer(child: Center(child: Container(width: 108,
         height: 4, decoration: BoxDecoration(color: AppColors.black.withValues(alpha: .55),
             borderRadius: BorderRadius.circular(2)))))),
@@ -337,12 +348,15 @@ Future<FakeFirebaseFirestore> _seed() async {
 RecommendedBook _rec(String isbn, String title, String author, String reason) => RecommendedBook(bookKey: isbn,
     reason: reason, book: ShelfBook(id: isbn, title: title, author: author, cover: '', publisher: '예시출판'));
 
-/// 실행 값(`FLOW_WIDTH`·`FLOW_HEIGHT`·`FLOW_OUT`)이 있으면 그 크기로 그린다
+/// 실행 값(`FLOW_WIDTH`·`FLOW_HEIGHT`·`FLOW_OUT`)이 있으면 그 크기로 그린다.
+/// `FLOW_SET=figma`면 피그마 비교 세트(402×874, `build/flow_screens_402`)다
 void main() {
-  const width = int.fromEnvironment('FLOW_WIDTH', defaultValue: 360);
-  const height = int.fromEnvironment('FLOW_HEIGHT', defaultValue: 840);
-  const out = String.fromEnvironment('FLOW_OUT', defaultValue: 'build/flow_screens');
-  registerFlowScreens(FlowConfig(size: Size(width.toDouble(), height.toDouble()), outRoot: out));
+  const figma = String.fromEnvironment('FLOW_SET') == 'figma'; // 피그마 비교 세트(15h)
+  const width = int.fromEnvironment('FLOW_WIDTH', defaultValue: figma ? 402 : 360);
+  const height = int.fromEnvironment('FLOW_HEIGHT', defaultValue: figma ? 874 : 840);
+  const out = String.fromEnvironment('FLOW_OUT', defaultValue: figma ? 'build/flow_screens_402' : 'build/flow_screens');
+  registerFlowScreens(FlowConfig(size: Size(width.toDouble(), height.toDouble()), outRoot: out,
+      topInset: figma ? 54 : 24, bottomInset: figma ? 34 : 20));
 }
 
 /// 설정대로 화면 모음 장면을 등록한다(15g, 반응형 테스트가 같이 쓴다)
