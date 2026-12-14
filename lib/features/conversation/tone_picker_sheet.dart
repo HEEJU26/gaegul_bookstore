@@ -200,10 +200,11 @@ class _TonePickerPageState extends State<TonePickerPage> {
   }
 
   /// 작성: 2026-12-09 11:40 · 박건준
-  /// 수정: 2026-12-15 01:43 · 박건준
+  /// 수정: 2026-12-15 08:46 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 제목·안내, 세 카드, [선택 완료]를 그린다. 바깥
-  ///       스크롤 하나로 두고 버튼은 아래에 붙인다.
+  ///       스크롤 하나로 두고 버튼은 아래에 붙인다. 카드는 피그마 y 405.5에
+  ///       오도록 안내 아래 간격을 고정한다(15h).
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
@@ -214,22 +215,24 @@ class _TonePickerPageState extends State<TonePickerPage> {
     body: SafeArea(top: false, child: CustomScrollView(slivers: [
       SliverFillRemaining(hasScrollBody: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(22.5, 60, 22.5, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // 위 묶음(제목·안내·카드)과 아래 버튼. 버튼은 늘 아래에 붙는다
+        child: Column(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Padding(padding: EdgeInsets.only(left: 2.5), child: Text('오늘은 어떤 개굴이와\n이야기 나눌까요?',
-              style: TextStyle(fontSize: 25, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black))),
-          const SizedBox(height: 6),
+              style: TextStyle(fontSize: 25, height: 1.2, fontWeight: FontWeight.w500, color: AppColors.black))),
+          const SizedBox(height: 17.5),
           const Padding(padding: EdgeInsets.only(left: 2.5), child: Text('원하는 개굴이를 선택해 주세요\n이야기하며 언제든 다시 바꿀 수 있어요',
-              style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grayDeep))),
-          // 위아래 빈 곳은 피그마 115:204 비율로 나눈다
-          const Spacer(flex: 4),
-          const SizedBox(height: 28),
+              style: TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w500, color: AppColors.grayDeep))),
+          // 카드 위 간격 130.5. 화면이 낮으면 이 간격만 줄인다(고유 높이 0이라
+          // 낮은 화면에서 버튼을 밀어내지 않는다)
+          Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 130.5),
+              child: const SizedBox.expand())),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final t in GaegulTone.all) ...[
               if (t != GaegulTone.all.first) const SizedBox(width: 11),
               Expanded(child: _card(t)),
             ],
           ]),
-          const Spacer(flex: 7),
+        ])),
           const SizedBox(height: 28),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 4.5), child: SizedBox(width: double.infinity,
             child: FilledButton(
@@ -241,11 +244,12 @@ class _TonePickerPageState extends State<TonePickerPage> {
   );
 
   /// 작성: 2026-12-09 11:40 · 박건준
-  /// 수정: 2026-12-15 01:43 · 박건준
+  /// 수정: 2026-12-15 08:34 · 박건준
   /// 함수: _card
   /// 목적: 성격 카드 하나(위 캐릭터 그림, 아래 이름·소개)를 그린다. 고른
   ///       카드는 2장 선택 값이다. 카드는 112×212 r14.5 `#FEFBF7`, 테두리
-  ///       `#B9AC99`, 그림 82×80(피그마 배치값 표 "이야기 6", 15g).
+  ///       `#B9AC99`, 그림 82×80(피그마 배치값 표 "이야기 6", 15g). 이름은
+  ///       카드 위에서 156, 소개는 낱말 단위로 줄을 바꾼다(15h).
   /// 인자: t — 성격
   Widget _card(GaegulTone t) {
     final on = t.id == _sel.id;
@@ -265,10 +269,12 @@ class _TonePickerPageState extends State<TonePickerPage> {
         child: ExcludeSemantics(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(child: Image.asset(t.image, width: 82, height: 80, fit: BoxFit.contain,
               filterQuality: FilterQuality.medium)),
-          const SizedBox(height: 35),
+          const SizedBox(height: 19),
           Text(t.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.black)),
-          const SizedBox(height: 6),
-          Text(t.desc, style: const TextStyle(fontSize: 8, height: 1.4, fontWeight: FontWeight.w500,
+          const SizedBox(height: 9),
+          // 낱말 안 글자 사이에 줄바꿈 막기(U+2060)를 넣어 띄어쓰기에서만 줄을 바꾼다
+          Text(t.desc.split(' ').map((w) => w.characters.join('\u2060')).join(' '),
+            style: const TextStyle(fontSize: 8, height: 1.4, fontWeight: FontWeight.w500,
             color: AppColors.grayLight)),
         ])),
       ),

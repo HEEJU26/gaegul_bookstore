@@ -239,7 +239,7 @@ class _CalendarPageState extends State<CalendarPage> {
   );
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-15 01:50 · 박건준
+  /// 수정: 2026-12-15 08:39 · 박건준
   /// 함수: _body
   /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
   ///       제목 "독서 일지"는 가운데 작은 글씨다(캡처 13).
@@ -251,16 +251,17 @@ class _CalendarPageState extends State<CalendarPage> {
     children: [
       const CalendarHeading(),
       const SizedBox(height: 14),
-      // 달 이동
-      Row(children: [
+      // 달 이동: 화살표 가운데 x 43·359(피그마 독서일지)
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Row(children: [
         IconButton(key: const ValueKey('calendar-prev'), tooltip: '이전 달', onPressed: () => _move(-1),
             icon: const Icon(Icons.chevron_left)),
         Expanded(child: Text('${_month.year}년 ${_month.month}월', textAlign: TextAlign.center,
             style: AppText.subtitle.copyWith(color: AppColors.black, fontWeight: FontWeight.w600))),
         IconButton(key: const ValueKey('calendar-next'), tooltip: '다음 달', onPressed: () => _move(1),
             icon: const Icon(Icons.chevron_right)),
-      ]),
-      const SizedBox(height: 6),
+      ])),
+      // 달 제목과 요일 글 기준선 차이 48(피그마 글자값 표 "독서일지", 15h)
+      const SizedBox(height: 14),
       CalendarMonthView(month: _month, today: _today, days: days, onDay: _open),
       if (error != null) Padding(padding: const EdgeInsets.only(top: 12),
           child: Text(error, style: AppText.small.copyWith(color: AppColors.dangerText))),
@@ -320,7 +321,7 @@ class CalendarMonthView extends StatelessWidget {
   final void Function(String date, CalendarDay day) onDay;
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-15 01:50 · 박건준
+  /// 수정: 2026-12-15 08:39 · 박건준
   /// 함수: build
   /// 목적: 요일 줄과 날짜 칸(주 단위 줄)을 그린다.
   @override
@@ -336,7 +337,7 @@ class CalendarMonthView extends StatelessWidget {
     return Column(children: [
       // 요일 줄
       Row(children: [for (final w in weekdays) Expanded(child: Center(child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: 9),
           child: Text(w, style: AppText.caption.copyWith(color: AppColors.tabText)))))]),
       for (var row = 0; row < cells.length ~/ 7; row++)
         Row(children: [for (var col = 0; col < 7; col++) Expanded(child: _cell(cells[row * 7 + col]))]),
@@ -434,6 +435,7 @@ Future<int> countCalendarStories(String uid, CalendarEntry entry,
 }
 
 /// 작성: 2026-12-14 04:20 · 박건준
+/// 수정: 2026-12-15 08:40 · 박건준
 /// 함수: showCalendarDaySheet
 /// 목적: 여러 권 읽은 날의 시트를 아래에서 올린다. 높이는 내용만큼, 최대
 ///       화면의 80%다.
@@ -447,7 +449,8 @@ Future<int> countCalendarStories(String uid, CalendarEntry entry,
 Future<CalendarEntry?> showCalendarDaySheet(BuildContext context, {required String uid,
     required String date, required CalendarDay day,
     Future<int> Function(String bookId, String date)? storyCount}) => showModalBottomSheet<CalendarEntry>(
-  context: context, isScrollControlled: true, showDragHandle: true, useSafeArea: true,
+  // 손잡이는 시트가 직접 그린다(기본 손잡이 칸 48이 제목을 너무 내린다)
+  context: context, isScrollControlled: true, useSafeArea: true,
   backgroundColor: AppColors.background,
   constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
   builder: (_) => CalendarDaySheet(uid: uid, date: date, day: day, storyCount: storyCount));
@@ -489,15 +492,20 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
     e.id: countCalendarStories(widget.uid, e, widget.storyCount)};
 
   /// 작성: 2026-12-14 04:20 · 박건준
-  /// 수정: 2026-12-15 01:50 · 박건준
+  /// 수정: 2026-12-15 08:40 · 박건준
   /// 함수: build
   /// 목적: 제목, 줄 목록(스크롤), [+ 책 추가하기]를 그린다.
   @override
   Widget build(BuildContext context) {
     final entries = widget.day.entries;
     // 선 좌우 18, 제목 26·표지 23·버튼 27(피그마 배치값 표 "독서일지-1", 15g)
-    return Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 20), child: Column(
+    // 버튼 아래 끝은 탭 위 13(피그마 버튼 y 705~761, 탭 y 773)
+    return Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 12), child: Column(
       mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // 손잡이 70×4 r2 `#AFAFAF`, 아래 제목까지 피그마 "독서일지-1" 간격(15h)
+        Center(child: Container(key: const ValueKey('calendar-sheet-handle'), width: 70, height: 4,
+            decoration: BoxDecoration(color: AppColors.sheetHandle, borderRadius: BorderRadius.circular(2)))),
+        const SizedBox(height: 18),
         Padding(padding: const EdgeInsets.only(left: 8), child: Text(
             '${calendarDayLabel(widget.date)} · 읽은 책 ${entries.length}권', key: const ValueKey('calendar-sheet-title'),
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.black))),
@@ -517,7 +525,7 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
   }
 
   /// 작성: 2026-12-14 04:20 · 박건준
-  /// 수정: 2026-12-15 01:50 · 박건준
+  /// 수정: 2026-12-15 08:40 · 박건준
   /// 함수: _row
   /// 목적: 책 한 줄: 표지(60×90 r5, 그림자 0·3·5·20%), 제목(굵게)·저자
   ///       (회색)·칩 "이야기 N"(71×19)·그날 한 줄(한 줄 말줄임), 오른쪽 ›.
@@ -530,8 +538,13 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
         BookCover(title: entry.bookTitle, url: entry.cover, width: 60, radius: 5, shadow: AppShapes.liftShadow),
         const SizedBox(width: 18),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(entry.bookTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.black)),
+          // ›는 제목 줄 높이에 맞춘다(15h)
+          Row(children: [
+            Expanded(child: Text(entry.bookTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.black))),
+            const Padding(padding: EdgeInsets.only(left: 6),
+                child: Icon(Icons.chevron_right, size: 22, color: AppColors.black)),
+          ]),
           if (entry.author.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(entry.author, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -540,13 +553,13 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
           FutureBuilder<int>(future: _counts[entry.id], builder: (context, stories) => (stories.data ?? 0) < 1
               ? const SizedBox(height: 6)
               : Padding(padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: StoryChip('이야기 ${stories.data}', minWidth: 71, height: 19, style: const TextStyle(
+                  // 칩 아이콘은 선 아이콘(15h)
+                  child: StoryChip('이야기 ${stories.data}', icon: Icons.book_outlined, minWidth: 71, height: 19,
+                    style: const TextStyle(
                     fontSize: 8, fontWeight: FontWeight.w500, color: AppColors.black)))),
           Text(entry.oneLine, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: AppColors.black)),
         ])),
-        const Padding(padding: EdgeInsets.only(left: 6, top: 2),
-            child: Icon(Icons.chevron_right, size: 22, color: AppColors.black)),
       ])),
   );
 }

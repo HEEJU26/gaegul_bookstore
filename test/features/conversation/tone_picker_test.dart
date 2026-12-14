@@ -6,7 +6,7 @@ import 'package:gaegulbook/features/story/story_book_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 작성: 2026-12-09 11:46 · 박건준
-/// 수정: 2026-12-10 15:02 · 박건준
+/// 수정: 2026-12-15 08:46 · 박건준
 /// 함수: main
 /// 목적: 개굴이 고르기 전체 화면이 처음 한 번만 뜨는지, 바꾸기 창의 문구·
 ///       저장, "N번째 이야기" 서수 표기를 확인한다.
@@ -23,9 +23,9 @@ void main() {
     expect(find.text('원하는 개굴이를 선택해 주세요\n이야기하며 언제든 다시 바꿀 수 있어요'), findsOneWidget);
     for (final tone in GaegulTone.all) {
       expect(find.text(tone.name), findsOneWidget);
-      expect(find.text(tone.desc), findsOneWidget);
+      expect(_desc(tone.desc), findsOneWidget);
     }
-    expect(find.text('따뜻한 공감과 다정한 위로를 건네는 개굴이'), findsOneWidget);
+    expect(_desc('따뜻한 공감과 다정한 위로를 건네는 개굴이'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('tone-page-fact')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('tone-page-done')));
@@ -80,3 +80,11 @@ void main() {
     expect(storyOrdinal(23), '23번째');
   });
 }
+
+/// 작성: 2026-12-15 08:46 · 박건준
+/// 함수: _desc
+/// 목적: 성격 소개 글을 찾는다. 화면은 낱말 안 줄바꿈을 막으려고 글자 사이에
+///       U+2060을 넣으므로 그것을 빼고 견준다(15h).
+/// 인자: text — 소개 글
+Finder _desc(String text) =>
+    find.byWidgetPredicate((w) => w is Text && w.data?.replaceAll('\u2060', '') == text);

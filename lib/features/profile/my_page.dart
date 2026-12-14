@@ -248,7 +248,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:54 · 박건준
+  /// 수정: 2026-12-15 08:43 · 박건준
   /// 함수: _relationshipTrack
   /// 목적: 다섯 단계를 점과 막대로 그리고 지금 단계를 크게 표시한다. 글자가
   ///       커서 좁으면 가로로 스크롤한다. 점은 지름 18 `#E6E0D0`, 지금 단계는
@@ -256,7 +256,8 @@ class _MyPageState extends State<MyPage> {
   /// 인자: level — 지금 친밀도 단계
   ///       ready — 책 수를 불러왔으면 true(아니면 단계를 표시하지 않는다)
   Widget _relationshipTrack(FriendshipLevel level, {required bool ready}) {
-    const labels = ['첫 만남', '알아가는', '친한 사이', '절친', '베프'];
+    // 단계 이름은 피그마 그대로 붙여 쓴다("친한사이", 15h)
+    const labels = ['첫 만남', '알아가는', '친한사이', '절친', '베프'];
     return LayoutBuilder(builder: (context, bounds) {
       final width = math.max(bounds.maxWidth, MediaQuery.textScalerOf(context).scale(10) * 26);
       final cell = width / 5;

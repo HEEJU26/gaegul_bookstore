@@ -400,7 +400,7 @@ class _StoryBookPageState extends State<StoryBookPage> {
   }
 
   /// 작성: 2026-12-09 11:41 · 박건준
-  /// 수정: 2026-12-15 01:41 · 박건준
+  /// 수정: 2026-12-15 08:46 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 가운데 표지·제목·저자·칩, 아래 오류 문구와
   ///       버튼을 그린다. 바깥 스크롤 하나로 두고 버튼은 아래에 붙인다.
@@ -414,21 +414,26 @@ class _StoryBookPageState extends State<StoryBookPage> {
     body: SafeArea(top: false, child: CustomScrollView(slivers: [
       SliverFillRemaining(hasScrollBody: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(27, 12, 27, 14),
-        child: Column(children: [
-          const Spacer(),
+        // 위 묶음(표지·제목·저자·칩)과 아래 버튼. 버튼은 늘 아래에 붙는다
+        child: Column(children: [Expanded(child: Column(children: [
+          // 표지 위 끝은 피그마 y 241(앱 바 아래 131). 화면이 낮으면 이 간격만
+          // 줄인다(고유 높이 0이라 낮은 화면에서 버튼을 밀어내지 않는다)
+          Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 119),
+              child: const SizedBox.expand())),
           // 표지 170×254, 그림자 3·6·8·20%(피그마 배치값 표 "이야기 2")
           BookCover(title: _text('title'), url: _text('cover'), width: 170,
               shadow: const [BoxShadow(color: Color(0x33000000), offset: Offset(3, 6), blurRadius: 8)]),
-          const SizedBox(height: 30),
+          const SizedBox(height: 37.5),
           Text(_text('title'), textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: AppColors.black)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(_text('author'), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 15, color: AppColors.grayAuthor)),
-          const SizedBox(height: 14),
+          const SizedBox(height: 28.5),
+          // 칩은 그림자 없이 #EAEAEA 바탕만(15h)
           StoryChip(HomeCurrentBook.status(widget.book, widget.stories), icon: null,
-              shadow: AppShapes.chipShadow, minWidth: 120, key: const ValueKey('story-book-count')),
-          const Spacer(),
+              fill: AppColors.chipGray, shadow: const [], minWidth: 120, key: const ValueKey('story-book-count')),
+          ])),
           const SizedBox(height: 24),
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
               child: Semantics(liveRegion: true, child: Text(_error!, textAlign: TextAlign.center,

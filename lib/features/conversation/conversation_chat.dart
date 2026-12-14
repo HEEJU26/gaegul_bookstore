@@ -493,17 +493,18 @@ class _ConversationChatState extends State<ConversationChat> {
   static const _messageStyle = TextStyle(fontSize: 11, height: 1.6, color: AppColors.black);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:45 · 박건준
+  /// 수정: 2026-12-15 08:38 · 박건준
   /// 함수: _bookHeading
   /// 목적: 대화 위 책 머리말. 카드 칸 없이 큰 표지 + 제목·저자 + "N번째
   ///       이야기" 칩, 그 아래 "이전 대화 처음부터 보기" 버튼(피그마 이야기 3).
   /// 근거: 기획 — 피그마 수정안 D8·D9
-  Widget _bookHeading() => Padding(padding: const EdgeInsets.fromLTRB(29, 23, 20, 4),
+  Widget _bookHeading() => Padding(padding: const EdgeInsets.fromLTRB(29, 30, 20, 4),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       StoryBookHeader(title: widget.bookTitle, coverUrl: widget.coverUrl, chip: widget.storyLabel, coverWidth: 85,
         author: [widget.author, widget.publisher].where((s) => s.trim().isNotEmpty).join(' · ')),
       if (widget.onHistory != null) ...[
-        const SizedBox(height: 32),
+        // 버튼 위 끝 피그마 y 327.25(누르는 자리 48이라 보이는 간격은 더 크다)
+        const SizedBox(height: 19),
         // 164.5×29.5 흰 알약, 테두리 `#B9AC99` 0.5(피그마 배치값 표 "이야기 3")
         OutlinedButton.icon(key: const ValueKey('conversation-history'), onPressed: widget.onHistory,
           style: OutlinedButton.styleFrom(foregroundColor: _historyInk, backgroundColor: Colors.white,
@@ -536,7 +537,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:10 · 박건준
+  /// 수정: 2026-12-15 08:38 · 박건준
   /// 함수: _assistant
   /// 목적: 개굴이 말풍선(왼쪽)을 그린다. 반대편이면 "🔄 반대편 개굴이" 표시와
   ///       다른 색을 쓴다.
@@ -546,14 +547,15 @@ class _ConversationChatState extends State<ConversationChat> {
   ///       opposite — 반대편 개굴이 답이면 true
   Widget _assistant(int index, double width, Widget child, {bool opposite = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _avatar(index), const SizedBox(width: 9),
+      // 동그라미 가운데 x 43, 말풍선 글 시작 x 103(피그마 이야기 3)
+      _avatar(index), const SizedBox(width: 19),
       // 긴 설명 답이 넓은 화면(펼친 폴더블)에서 한 줄이 너무 길지 않게 560으로 막는다
       Flexible(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: math.min(width * .86, 560)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (opposite) Container(margin: const EdgeInsets.only(bottom: 5), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(color: const Color(0xFFF0E4CD), borderRadius: BorderRadius.circular(10)),
             child: const Text('🔄 반대편 개굴이', style: TextStyle(fontSize: 11, color: Color(0xFF8D7345)))),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(color: opposite ? AppColors.background : Colors.white,
               border: Border.all(color: opposite ? const Color(0xFFDFCAA5) : _bubbleLine),
               borderRadius: const BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(18),

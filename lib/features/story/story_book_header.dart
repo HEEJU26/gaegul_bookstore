@@ -95,7 +95,7 @@ class StoryBookHeader extends StatelessWidget {
   final bool chipOnTop;
 
   /// 작성: 2026-12-09 11:39 · 박건준
-  /// 수정: 2026-12-15 08:05 · 박건준
+  /// 수정: 2026-12-15 08:39 · 박건준
   /// 함수: build
   /// 목적: 표지와 글(제목·저자·칩)을 가로로 그린다. 간격은 피그마 배치값 표
   ///       "이야기 3"·"이야기 8"(표지와 글 사이 25·27, 저자와 칩 사이 17, 칩과
@@ -125,6 +125,9 @@ class StoryBookHeader extends StatelessWidget {
                 color: chipOnTop ? AppColors.grayCaption : AppColors.grayAuthor)),
         ],
         if (!chipOnTop && chipWidget != null) ...[SizedBox(height: small ? 4 : 17), chipWidget],
+        // 대화 머리말 글 묶음은 표지 가운데보다 9 위(피그마 제목 위 끝이 표지 위
+        // 15, 칩 아래 끝이 표지 아래 22)
+        if (!chipOnTop && !small) const SizedBox(height: 18),
       ])),
     ]);
   }

@@ -231,7 +231,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:55 · 박건준
+  /// 수정: 2026-12-15 08:43 · 박건준
   /// 함수: build
   /// 목적: 사진 미리보기, 사진 고르기 버튼과 설명, 닉네임 입력(2~12자, 가입과
   ///       같은 규칙), 아래쪽 저장하기·취소 버튼을 그린다. 처리 중에는 뒤로
@@ -250,7 +250,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         SliverFillRemaining(hasScrollBody: false, child: Padding(
           // 사진 110, 입력칸 338×52 r26 `#7F7F7F`, 버튼 349×56(피그마 배치값 표
           // "내 정보 수정", 15g)
-          padding: const EdgeInsets.fromLTRB(27, 0, 27, 16),
+          padding: const EdgeInsets.fromLTRB(27, 0, 27, 21.5),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 100),
             // 고른 사진이 있으면 미리보기, 없으면 저장된 프로필 사진
@@ -267,16 +267,16 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               label: const Text('앨범에서 사진 선택', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)))),
             const Text('내 프로필에 표시될 사진이에요.', textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight)),
-            const SizedBox(height: 34),
-            // 닉네임(2~12자, 가입 때와 같은 규칙 `nicknameError`)
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 5.5), child: TextFormField(
+            const SizedBox(height: 45),
+            // 닉네임(2~12자, 가입 때와 같은 규칙 `nicknameError`). 338×52 @x 32.5(15h)
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: TextFormField(
               key: const ValueKey('profile-name'), controller: _name, enabled: !_busy,
               maxLength: 12, onChanged: (_) => setState(() {}),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.black),
               decoration: InputDecoration(hintText: '변경할 닉네임을 입력해 주세요.', counterText: '',
                 hintStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
                 filled: true, fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17.5),
                 suffixText: '${_name.text.characters.length}/12',
                 suffixStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
                 enabledBorder: const OutlineInputBorder(borderRadius: _inputRadius,
@@ -290,7 +290,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 focusedErrorBorder: const OutlineInputBorder(borderRadius: _inputRadius,
                   borderSide: BorderSide(color: AppColors.danger))),
               validator: (value) => nicknameError(value ?? ''))),
-            const Padding(padding: EdgeInsets.fromLTRB(10, 14, 8, 0), child: Text('2자 이상, 12자 이내로 입력할 수 있어요.',
+            const Padding(padding: EdgeInsets.fromLTRB(10, 8, 8, 0), child: Text('2자 이상, 12자 이내로 입력할 수 있어요.',
               style: TextStyle(fontSize: 10, color: AppColors.grayNote))),
             if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
               child: Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.dangerText))),
@@ -303,7 +303,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 shape: const RoundedRectangleBorder(borderRadius: AppShapes.r15)),
               child: Text(_busy ? '처리 중…' : '저장하기',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
-            const SizedBox(height: 4),
+            const SizedBox(height: 10.5),
             TextButton(onPressed: _busy ? null : () => Navigator.pop(context),
               style: TextButton.styleFrom(foregroundColor: AppColors.black, minimumSize: const Size.fromHeight(44)),
               child: const Text('취소', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
