@@ -44,8 +44,8 @@ const _inputLine = Color(0xFFA6A6A6); // 입력칸 테두리
 /// 목적: 개굴이 대화 화면. 책 머리말("N번째 이야기", 이전 대화 처음부터
 ///       보기), 대화 기록(개굴이 첫 인사 연출, 말풍선, 반대편 표시, 인용
 ///       강조, 위기 안내, 개굴이 말을 길게 누르면 신고·복사), 선택지 칩,
-///       다른 질문·이야기 만들기 버튼, 입력창을 그린다. 위기 안내로 잠기면 입력 대신 "대화
-///       마치기"만 보인다. 이어서 연 대화라도 "이전 대화 처음부터 보기"가
+///       "다른 질문 받기" 칩, "이야기 만들기" 알약, 입력창을 그린다. 위기
+///       안내로 잠기면 입력 대신 "대화 마치기"만 보인다. 이어서 연 대화라도 "이전 대화 처음부터 보기"가
 ///       있으면 이전 대화 영역(`earlier`)은 그리지 않고 날짜 구분선만 둔다
 ///       (이전 대화 버튼은 하나, 15b). 데이터 저장은 부르는 쪽
 ///       (`ConversationWorkspace`)이 맡는다.
@@ -61,7 +61,7 @@ class ConversationChat extends StatefulWidget {
   ///       blocked — 요청 처리 중이면 true(입력·버튼을 막는다)
   ///       thinking — 개굴이 답을 기다리는 중이면 true
   ///       onSend — 보내기를 누르면 부른다
-  ///       onTopic — "다른 질문"을 누르면 부른다
+  ///       onTopic — "다른 질문 받기"를 누르면 부른다
   ///       onDraft — "이야기 만들기"를 누르면 부른다
   ///       onChoice — 선택지 칩을 누르면 그 순번으로 부른다
   ///       onContinue — 이야기 제안 뒤 "조금 더 이야기할래"를 누르면 부른다
@@ -300,12 +300,14 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:45 · 박건준
+  /// 수정: 2026-12-15 08:12 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
   ///       키보드가 올라왔거나 화면이 낮으면 책 머리말만 접고, 대화 기록은
   ///       `Expanded` 안의 스크롤 하나로 줄어든다. 입력칸은 늘 키보드 바로 위다.
+  ///       아래쪽은 피그마 이야기 3·10: 오른쪽 "이야기 만들기" 알약, 선택지 칩과
+  ///       "다른 질문 받기" 한 줄, 348×50 입력칸(15h S3).
   /// 근거: 기획 — 12c 대표 기기 테스트 "입력칸을 누르면 키보드가 바로 닫힌다"
   @override Widget build(BuildContext context) {
     final lastAi = widget.messages.lastIndexWhere((m) => m['role'] == 'assistant');
@@ -334,11 +336,11 @@ class _ConversationChatState extends State<ConversationChat> {
           }, child: LayoutBuilder(builder: (context, transcript) => SingleChildScrollView(
             key: const ValueKey('conversation-transcript-scroll'),
             controller: _scroll, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(23, 14, 27, 8),
+            padding: const EdgeInsets.fromLTRB(23, 14, 27, 23),
             // 최소 높이만 정한다. 줄바꿈된 칩과 SelectableText는 실제 높이로 그려야
             // 하며 sliver의 높이 추정에 맡기지 않는다.
             child: ConstrainedBox(constraints: BoxConstraints(
-              minHeight: math.max(0.0, transcript.maxHeight - 22)),
+              minHeight: math.max(0.0, transcript.maxHeight - 37)),
               child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 // 이전 대화 버튼은 하나만: 처음부터 보기가 있으면 이어보기는 없다
@@ -372,19 +374,30 @@ class _ConversationChatState extends State<ConversationChat> {
                   child: Semantics(liveRegion: true, child: Text(_slower ? '자세히 생각하느라 조금 오래 걸려. 곧 답할게…'
                     : _slow ? '조금만 기다려 줘. 네 말을 천천히 읽고 있어…' : '개굴이가 생각 중이야…',
                     style: const TextStyle(fontSize: 12, color: AppColors.accentGreen, height: 1.5)))),
-                // 선택지 칩
-                if (choices.isNotEmpty && widget.onChoice != null && !recommend && _openingReady &&
-                    widget.pendingText == null && !widget.locked)
-                  Align(alignment: Alignment.centerRight, child: Wrap(alignment: WrapAlignment.end, spacing: 5, runSpacing: 7,
-                    children: [for (var i = 0; i < choices.length; i++) OutlinedButton(
-                      key: ValueKey('conversation-choice-$i'),
-                      onPressed: chipsReady ? () => _choose(i, choices[i]) : null,
-                      style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.black,
-                        side: const BorderSide(color: _bubbleLine),
-                        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
-                        minimumSize: const Size(0, 39), shape: const StadiumBorder()),
-                      child: Text(choices[i].label, textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11, height: 1.35, fontWeight: FontWeight.w400))),
+                // 이야기를 권할 때의 표시
+                if (recommend && !widget.thinking && !widget.failed && !widget.locked)
+                  const Align(key: ValueKey('conversation-recommend-slot'), alignment: Alignment.centerRight,
+                    child: Padding(padding: EdgeInsets.only(bottom: 4),
+                      child: Text('🐸 개굴이 추천', key: ValueKey('conversation-story-recommendation'),
+                        style: TextStyle(fontSize: 11, color: AppColors.accentGreen, fontWeight: FontWeight.w600)))),
+                // 이야기 만들기 작은 알약: 선택지 줄 위 오른쪽(오른쪽 여백 27)
+                if (!widget.locked) Align(alignment: Alignment.centerRight,
+                  child: _makeStory(recommend: recommend, enabled: canDraft, materials: materials)),
+                // 선택지 칩과 "다른 질문 받기"를 한 줄에(x 27.5부터, 마지막 칩)
+                if (!widget.locked && _openingReady && widget.pendingText == null && !widget.thinking)
+                  Padding(key: const ValueKey('conversation-chips-slot'),
+                    padding: const EdgeInsets.only(left: 4.5, top: 9.5),
+                    child: Wrap(spacing: 5, runSpacing: 7, children: [
+                      if (choices.isNotEmpty && widget.onChoice != null && !recommend)
+                        for (var i = 0; i < choices.length; i++) _chip(ValueKey('conversation-choice-$i'),
+                          choices[i].label, chipsReady ? () => _choose(i, choices[i]) : null),
+                      _chip(const ValueKey('conversation-other-question'),
+                        recommend && widget.onContinue != null ? '조금 더 이야기할래' : '다른 질문 받기',
+                        icon: recommend && widget.onContinue != null ? null : Icons.sync,
+                        widget.blocked ? null : () {
+                          _follow = true;
+                          if (recommend && widget.onContinue != null) { widget.onContinue!(); } else { widget.onTopic(); }
+                        }),
                     ])),
               ]))))),
         )),
@@ -394,45 +407,9 @@ class _ConversationChatState extends State<ConversationChat> {
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(46), shape: const StadiumBorder()),
             child: const Text('대화 마치기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)))),
-        // 이야기 만들기를 권할 때의 표시
-        if (recommend && !widget.thinking && !widget.failed) const Align(key: ValueKey('conversation-recommend-slot'),
-          alignment: Alignment.centerRight,
-          child: Padding(padding: EdgeInsets.only(right: 26, top: 4),
-            child: Text('🐸 개굴이 추천', key: ValueKey('conversation-story-recommendation'),
-              style: TextStyle(fontSize: 11, color: AppColors.accentGreen, fontWeight: FontWeight.w600)))),
-        // 아래 버튼: 다른 질문(또는 조금 더 이야기), 이야기 만들기
-        if (!widget.locked) Padding(key: const ValueKey('conversation-buttons-slot'),
-          padding: const EdgeInsets.fromLTRB(27, 8, 27, 7), child: Row(children: [
-          Expanded(flex: 2, child: OutlinedButton(
-            onPressed: widget.blocked || !_openingReady ? null : () {
-              _follow = true;
-              if (recommend && widget.onContinue != null) { widget.onContinue!(); } else { widget.onTopic(); }
-            },
-            style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.black,
-              side: const BorderSide(color: _bubbleLine), minimumSize: const Size.fromHeight(40),
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9), shape: const StadiumBorder()),
-            child: Text(recommend ? '조금 더 이야기할래' : '↻ 다른 질문', textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w400)))),
-          const SizedBox(width: 8),
-          Expanded(flex: 3, child: AnimatedContainer(duration: const Duration(milliseconds: 250),
-            padding: EdgeInsets.all(recommend ? 3 : 0),
-            decoration: BoxDecoration(color: recommend ? const Color(0xFFDCE6C8) : Colors.transparent,
-              borderRadius: BorderRadius.circular(28)),
-            child: FilledButton(key: const ValueKey('conversation-make-story'),
-              onPressed: canDraft ? widget.onDraft : null,
-              style: FilledButton.styleFrom(backgroundColor: recommend ? AppColors.primary : _makeFill,
-                foregroundColor: recommend ? Colors.white : _materialInk,
-                disabledBackgroundColor: _makeFill, disabledForegroundColor: _materialInk,
-                minimumSize: const Size.fromHeight(40), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-                shape: const StadiumBorder()),
-              child: Text(recommend ? '📝 한 장으로 남기기' : materials == 0 ? '📝 ${widget.draftLabel}'
-                : '📝 ${widget.draftLabel} · 재료 ${materials.clamp(0, conversationRecommendedTurns)}/$conversationRecommendedTurns', textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, height: 1.3,
-                  fontWeight: recommend ? FontWeight.w500 : FontWeight.w400))))),
-        ])),
         // 입력창과 보내기 버튼
         if (!widget.locked) Padding(key: const ValueKey('conversation-input-slot'),
-          padding: const EdgeInsets.fromLTRB(27.5, 8, 27, 16), child: Container(
+          padding: const EdgeInsets.fromLTRB(27.5, 0, 26.5, 16), child: Container(
           constraints: const BoxConstraints(minHeight: 50),
           padding: const EdgeInsets.fromLTRB(26.5, 3, 3, 3),
           decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _inputLine),
@@ -442,7 +419,7 @@ class _ConversationChatState extends State<ConversationChat> {
               enabled: !widget.blocked, minLines: 1, maxLines: compact ? 2 : 4, maxLength: 1500,
               keyboardType: TextInputType.multiline, textInputAction: TextInputAction.newline,
               style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.black),
-              decoration: InputDecoration(hintText: '답변을 입력해 주세요',
+              decoration: InputDecoration(hintText: '답변을 입력해 주세요.',
                 hintStyle: const TextStyle(fontSize: 11, color: AppColors.grayLight), counterText: '', isDense: true,
                 filled: false, border: InputBorder.none, enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none, disabledBorder: InputBorder.none,
@@ -459,6 +436,55 @@ class _ConversationChatState extends State<ConversationChat> {
       ]);
     }));
   }
+
+  /// 작성: 2026-12-15 08:11 · 박건준
+  /// 함수: _makeStory
+  /// 목적: "이야기 만들기 · 재료 n/5" 작은 알약(137×40, r20, `#ECEBE6`, 글
+  ///       11/400 `#747474`). 이야기를 권하면 초록으로 바꾸고 테두리를 두른다.
+  /// 인자: recommend — 개굴이가 이야기 만들기를 권했으면 true
+  ///       enabled — 실제 감상이 있고 막히지 않았으면 true
+  ///       materials — 지금까지 모인 실제 감상 수
+  /// 근거: 기획 — 15h S3(피그마 이야기 3·10)
+  Widget _makeStory({required bool recommend, required bool enabled, required int materials}) {
+    const goal = conversationRecommendedTurns;
+    final label = recommend ? '📝 한 장으로 남기기' : materials == 0 ? widget.draftLabel
+      : '${widget.draftLabel} · 재료 ${materials.clamp(0, goal)}/$goal';
+    return AnimatedContainer(duration: const Duration(milliseconds: 250),
+      padding: EdgeInsets.all(recommend ? 3 : 0),
+      decoration: BoxDecoration(color: recommend ? const Color(0xFFDCE6C8) : Colors.transparent,
+        borderRadius: BorderRadius.circular(23)),
+      child: FilledButton(key: const ValueKey('conversation-make-story'),
+        onPressed: enabled ? widget.onDraft : null,
+        style: FilledButton.styleFrom(backgroundColor: recommend ? AppColors.primary : _makeFill,
+          foregroundColor: recommend ? Colors.white : _materialInk,
+          disabledBackgroundColor: _makeFill, disabledForegroundColor: _materialInk,
+          minimumSize: const Size(137, 40), padding: const EdgeInsets.symmetric(horizontal: 14),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap, shape: const StadiumBorder()),
+        child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, height: 1.3,
+          fontWeight: recommend ? FontWeight.w500 : FontWeight.w400))));
+  }
+
+  /// 작성: 2026-12-15 08:11 · 박건준
+  /// 함수: _chip
+  /// 목적: 대화 아래 칩 하나(높이 39, r19.5, 흰 바탕, 테두리 `#B9AC99`, 글
+  ///       11/400 검정). 선택지와 "다른 질문 받기"가 같이 쓴다.
+  /// 인자: key — 칩 열쇠
+  ///       label — 칩 글
+  ///       onPressed — 누르면 부른다(null이면 꺼짐)
+  ///       icon — 글 뒤 작은 그림("다른 질문 받기"의 ⟳. 글꼴에 ⟳가 없어 그림으로)
+  /// 근거: 기획 — 15h S3(피그마 이야기 3)
+  Widget _chip(Key key, String label, VoidCallback? onPressed, {IconData? icon}) => OutlinedButton(key: key,
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.black,
+      side: const BorderSide(color: _bubbleLine),
+      // 그림이 붙은 칩은 피그마 폭 123에 맞춰 옆 여백을 줄인다
+      padding: EdgeInsets.symmetric(horizontal: icon == null ? 26 : 17, vertical: 8),
+      minimumSize: const Size(0, 39), tapTargetSize: MaterialTapTargetSize.shrinkWrap, shape: const StadiumBorder()),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Text(label, textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 11, height: 1.35, fontWeight: FontWeight.w400))),
+      if (icon != null) ...[const SizedBox(width: 6), Icon(icon, size: 13)],
+    ]));
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-15 00:10 · 박건준
