@@ -55,24 +55,25 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-02 00:05 · 박건준
+/// 수정: 2026-12-14 20:35 · 박건준
 /// 함수: main
-/// 목적: AI·네트워크 실패 경로에서 빈 화면·무한 로딩·영문 오류 없이 반말
-///       안내와 다시 하기가 나오는지 확인한다(대화 턴, 이야기 카드, 추천,
-///       호출 제한).
+/// 목적: AI·네트워크 실패 경로에서 빈 화면·무한 로딩·영문 오류 없이
+///       존댓말 안내와 다시 하기가 나오는지 확인한다(대화 턴, 이야기 카드,
+///       추천, 호출 제한).
 void main() {
-  const limited = ServerException('resource-exhausted', '조금 천천히! 잠시 뒤에 다시 해 줘.');
+  const limited = ServerException('resource-exhausted', '조금 천천히! 잠시 뒤에 다시 해 주세요.');
 
-  test('대화 턴 실패: 다시 보내면 될 오류는 쓴 말이 남아 있다고 알리고 다시 보낼 수 있다', () {
-    expect(ReadingApi.conversationError(limited), '조금 천천히! 잠시 뒤에 다시 해 줘. 네 말은 이 화면에 그대로 있어.');
+  test('대화 턴 실패: 서버 안내만 그대로 보이고(쓴 말이 남는다는 덧붙임 없음) 다시 보낼 수 있다', () {
+    expect(ReadingApi.conversationError(limited), '조금 천천히! 잠시 뒤에 다시 해 주세요.');
     expect(ReadingApi.canRetry(limited), isTrue);
     final ai = ServerApi.describe('unavailable', '개굴이가 답을 정리하지 못했어. 한 번만 다시 보내 줘.');
     expect(ReadingApi.conversationError(ai), contains('한 번만 다시 보내 줘'));
     expect(ReadingApi.canRetry(ai), isTrue);
-    // 영어 오류(시간 초과·서버 오류)는 반말 기본 문구로 바뀐다
+    // 영어 오류(시간 초과·서버 오류)는 존댓말 기본 문구로 바뀐다
     for (final code in ['deadline-exceeded', 'internal']) {
       final error = ServerApi.describe(code, 'DEADLINE_EXCEEDED');
       expect(error.message, isNot(contains(RegExp('[A-Za-z]'))));
-      expect(error.message, isNot(contains('요.')));
+      expect(error.message, contains('요.'));
       expect(ReadingApi.canRetry(error), isTrue);
     }
     // 다시 보내도 같은 오류는 버튼 대신 안내만
@@ -94,7 +95,8 @@ void main() {
       onSend: () {}, onTopic: () {}, onDraft: () {}, onChoice: (_) {}))));
     await tester.pumpAndSettle();
     expect(find.text('영혜가 안쓰러웠어'), findsOneWidget);
-    expect(find.textContaining('네 말은 이 화면에 그대로 있어'), findsOneWidget);
+    expect(find.text('조금 천천히! 잠시 뒤에 다시 해 주세요.'), findsOneWidget);
+    expect(find.textContaining('네 말은'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('conversation-retry')));
     expect(retried, 1);
     await tester.pumpWidget(const SizedBox());
@@ -123,7 +125,7 @@ void main() {
     testWidgets('만들기에 실패한 카드는 안내와 다시 만들기를 보인다', (tester) async {
       await repository.entry('u1', id).set({'status': 'failed', 'buildError': 'invalid', 'bookTitle': '채식주의자'});
       await open(tester);
-      expect(find.text('이야기를 정리하지 못했어.'), findsOneWidget);
+      expect(find.text('이야기를 정리하지 못했어요.'), findsOneWidget);
       expect(find.byKey(const ValueKey('daily-card-retry')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
@@ -134,7 +136,7 @@ void main() {
         'buildStartedAt': Timestamp.fromDate(old), 'bookTitle': '채식주의자'});
       await open(tester);
       expect(find.byType(StoryDraftingScene), findsNothing);
-      expect(find.text('이야기를 쓰는 데 너무 오래 걸렸어. 다시 만들어 볼까?'), findsOneWidget);
+      expect(find.text('이야기를 쓰는 데 너무 오래 걸렸어요. 다시 만들어 볼까요?'), findsOneWidget);
       expect(find.byKey(const ValueKey('daily-card-retry')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
@@ -166,7 +168,7 @@ void main() {
     });
   });
 
-  testWidgets('추천 실패(호출 제한): 레시피는 반말 안내를 보이고 재료 고르기로 돌아와 다시 할 수 있다', (tester) async {
+  testWidgets('추천 실패(호출 제한): 레시피는 안내를 보이고 재료 고르기로 돌아와 다시 할 수 있다', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -183,7 +185,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(calls, 1);
-    expect(find.text('조금 천천히! 잠시 뒤에 다시 해 줘.'), findsOneWidget);
+    expect(find.text('조금 천천히! 잠시 뒤에 다시 해 주세요.'), findsOneWidget);
     expect(find.byKey(const ValueKey('recipe-waiting')), findsNothing);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('recipe-next'))).onPressed, isNotNull);
     await tester.pumpWidget(const SizedBox());

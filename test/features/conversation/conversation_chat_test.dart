@@ -229,7 +229,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('report-submit')));
     await tester.pumpAndSettle();
     expect(reports, ['2/incorrect/책 내용과 달라']);
-    expect(find.text('알려 줘서 고마워. 더 조심할게.'), findsOneWidget);
+    expect(find.text('알려 주셔서 고마워요. 더 조심할게요.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     input.dispose(); reveal.dispose();
   });

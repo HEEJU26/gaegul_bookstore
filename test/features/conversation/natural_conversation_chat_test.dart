@@ -107,7 +107,7 @@ void main() {
       retry: () => retries++);
     await tester.pumpAndSettle();
     expect(find.text('다시 보내기'), findsOneWidget);
-    expect(find.text('앗, 연결이 잠깐 끊겼어. 네 말은 이 화면에 그대로 있어.'), findsOneWidget);
+    expect(find.text('연결이 잠깐 끊겼어요. 잠시 뒤에 다시 보내 주세요.'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('conversation-retry')));
     await tester.tap(find.byKey(const ValueKey('conversation-retry')));
     expect(retries, 1);

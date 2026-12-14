@@ -72,7 +72,7 @@ class _PreviousConversationState extends State<PreviousConversation> {
   }
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-14 09:55 · 박건준
+  /// 수정: 2026-12-14 20:25 · 박건준
   /// 함수: build
   /// 목적: 접혔으면 "이전 대화 이어보기" 버튼, 폈으면 이전 날짜 구분선과
   ///       메시지를 그리고, 끝에 오늘 구분선을 둔다.
@@ -89,7 +89,7 @@ class _PreviousConversationState extends State<PreviousConversation> {
       FutureBuilder<List<Map<String, dynamic>>>(future: _messages, builder: (context, snap) {
         if (snap.hasError) {
           return TextButton(onPressed: () => setState(() { _messages = widget.load(); }),
-              child: const Text('이전 대화를 불러오지 못했어. 다시 불러오기'));
+              child: const Text('이전 대화를 불러오지 못했어요. 다시 불러오기'));
         }
         if (!snap.hasData) {
           return const Padding(padding: EdgeInsets.all(12),
@@ -149,7 +149,7 @@ class ConversationDay {
 }
 
 /// 작성: 2026-12-09 11:44 · 박건준
-/// 수정: 2026-12-14 09:55 · 박건준
+/// 수정: 2026-12-14 20:20 · 박건준
 /// 함수: showConversationHistory
 /// 목적: 이 책으로 나눈 대화를 처음부터 아래 창으로 보여 준다(날짜 구분선과
 ///       흐린 말풍선). 대화 화면 "이전 대화 처음부터 보기"에서 부른다.
@@ -164,7 +164,7 @@ Future<void> showConversationHistory(BuildContext context, {required Future<List
           height: MediaQuery.sizeOf(sheet).height * .7,
           child: FutureBuilder<List<ConversationDay>>(future: load(), builder: (context, snap) {
             if (snap.hasError) {
-              return const Center(child: Text('이전 대화를 불러오지 못했어. 잠시 뒤 다시 열어 줘.',
+              return const Center(child: Text('이전 대화를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.',
                   style: TextStyle(fontSize: 13, color: AppColors.mutedGreen)));
             }
             if (!snap.hasData) {

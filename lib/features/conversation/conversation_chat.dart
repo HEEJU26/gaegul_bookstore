@@ -281,7 +281,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-10 15:00 · 박건준
+  /// 수정: 2026-12-14 20:30 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -343,7 +343,7 @@ class _ConversationChatState extends State<ConversationChat> {
                   if (widget.failed) _assistant(widget.messages.length, transcript.maxWidth - 32,
                     Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Text(widget.failureText.isNotEmpty ? widget.failureText
-                        : '앗, 연결이 잠깐 끊겼어. 네 말은 이 화면에 그대로 있어.', style: _messageStyle),
+                        : '연결이 잠깐 끊겼어요. 잠시 뒤에 다시 보내 주세요.', style: _messageStyle),
                       TextButton(key: const ValueKey('conversation-retry'),
                         onPressed: widget.thinking ? null : widget.onRetry,
                         child: const Text('다시 보내기', style: TextStyle(color: AppColors.accentGreen))),

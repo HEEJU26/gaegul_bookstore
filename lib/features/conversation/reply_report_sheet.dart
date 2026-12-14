@@ -16,9 +16,10 @@ const replyReportReasons = <(String, String)>[
 ];
 
 /// 작성: 2026-12-09 19:28 · 박건준
+/// 수정: 2026-12-14 20:25 · 박건준
 /// 변수: replyReportThanks
 /// 목적: 신고를 마친 뒤 보이는 안내.
-const replyReportThanks = '알려 줘서 고마워. 더 조심할게.';
+const replyReportThanks = '알려 주셔서 고마워요. 더 조심할게요.';
 
 /// 작성: 2026-12-09 19:28 · 박건준
 /// 클래스: ReplyReportSubmit
@@ -26,6 +27,7 @@ const replyReportThanks = '알려 줘서 고마워. 더 조심할게.';
 typedef ReplyReportSubmit = Future<void> Function(String reason, String note);
 
 /// 작성: 2026-12-09 19:28 · 박건준
+/// 수정: 2026-12-14 20:20 · 박건준
 /// 함수: showReplyActions
 /// 목적: 개굴이 말풍선을 길게 누르면 [신고하기] [복사하기] 메뉴를 띄운다.
 ///       복사하기는 답 전체를 복사하고, 신고하기는 신고 시트를 연다. 신고를
@@ -49,7 +51,7 @@ Future<void> showReplyActions(BuildContext context, {required String text, Reply
   if (action == 'copy') {
     // → 외부 API: 기기 클립보드
     await Clipboard.setData(ClipboardData(text: text));
-    messenger.showSnackBar(const SnackBar(content: Text('개굴이 말을 복사했어.')));
+    messenger.showSnackBar(const SnackBar(content: Text('개굴이 말을 복사했어요.')));
   } else if (action == 'report' && submit != null && context.mounted) {
     final done = await showModalBottomSheet<bool>(context: context, isScrollControlled: true,
       backgroundColor: AppColors.background, showDragHandle: true,
@@ -101,6 +103,7 @@ class _ReplyReportSheetState extends State<ReplyReportSheet> {
   void dispose() { _note.dispose(); super.dispose(); }
 
   /// 작성: 2026-12-09 19:28 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _send
   /// 목적: 신고를 보낸다. 성공하면 시트를 true로 닫는다.
   Future<void> _send() async {
@@ -112,11 +115,12 @@ class _ReplyReportSheetState extends State<ReplyReportSheet> {
       await widget.submit(reason, _note.text.trim());
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted) setState(() { _busy = false; _error = '신고를 보내지 못했어. 연결을 확인하고 다시 해 줘.'; });
+      if (mounted) setState(() { _busy = false; _error = '신고를 보내지 못했어요. 연결을 확인하고 다시 해 주세요.'; });
     }
   }
 
   /// 작성: 2026-12-09 19:28 · 박건준
+  /// 수정: 2026-12-14 20:25 · 박건준
   /// 함수: build
   /// 목적: 제목, 사유 네 줄, 메모 칸, 보내기 버튼을 그린다. 키보드가 올라오면
   ///       그만큼 위로 올린다.
@@ -127,7 +131,7 @@ class _ReplyReportSheetState extends State<ReplyReportSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('개굴이 말 신고하기', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
       const SizedBox(height: 6),
-      const Text('어떤 점이 문제였는지 골라 줘. 이 답과 고른 이유만 보내고, 네가 한 말은 보내지 않아.',
+      const Text('어떤 점이 문제였는지 골라 주세요. 이 답과 고른 이유만 보내고, 직접 쓴 말은 보내지 않아요.',
         style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.muted)),
       const SizedBox(height: 8),
       RadioGroup<String>(groupValue: _reason, onChanged: (v) { if (!_busy) setState(() => _reason = v); },
@@ -139,7 +143,7 @@ class _ReplyReportSheetState extends State<ReplyReportSheet> {
         ])),
       TextField(key: const ValueKey('report-note'), controller: _note, enabled: !_busy, maxLength: 200,
         maxLines: 3, minLines: 2,
-        decoration: InputDecoration(hintText: '더 적고 싶은 내용이 있으면 적어 줘(선택)', filled: true,
+        decoration: InputDecoration(hintText: '더 적고 싶은 내용이 있으면 적어 주세요(선택)', filled: true,
           fillColor: Colors.white, hintStyle: const TextStyle(fontSize: 13, color: AppColors.muted),
           border: OutlineInputBorder(borderRadius: AppShapes.r10, borderSide: const BorderSide(color: AppColors.line)))),
       if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8),

@@ -656,7 +656,7 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 20:25 · 박건준
   /// 함수: _page
   /// 목적: 독서 기록으로 마이페이지 값을 계산한다.
   ///       - 남긴 이야기: 다 만든 하루 카드 수
@@ -665,8 +665,8 @@ class _ReadingMyPageState extends State<ReadingMyPage> {
   ///       state — 독서 기록 읽기 상태
   Widget _page(BuildContext context, ReadingHistoryState state) {
     final saved = state.history.saved;
-    final error = state.reviewsError != null ? '이야기 목록을 불러오지 못했어. ${ReadingApi.error(state.reviewsError!)}'
-        : state.booksError != null ? '책 표지를 불러오지 못했어. ${ReadingApi.error(state.booksError!)}' : null;
+    final error = state.reviewsError != null ? '이야기 목록을 불러오지 못했어요. ${ReadingApi.error(state.reviewsError!)}'
+        : state.booksError != null ? '책 표지를 불러오지 못했어요. ${ReadingApi.error(state.booksError!)}' : null;
     // → 로직 이동: MyPage()
     return MyPage(onLogin: widget.onLogin, onLogout: widget.onLogout,
       onAllStories: widget.onAllStories,
