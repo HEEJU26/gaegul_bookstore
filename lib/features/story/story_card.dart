@@ -52,8 +52,8 @@ double storyFigmaSize(double size, double scale) => size * scale * storyDesignWi
 /// 변수: _thoughtTitle, _thoughtLabel
 /// 목적: 카드 "대화하면서 달라진 생각" 제목 `#444D39`과 칸 이름 `#7C7C7C`
 ///       (피그마 글자값 표 "이야기 8").
-const _thoughtTitle = Color(0xFF444D39);
-const _thoughtLabel = Color(0xFF7C7C7C);
+const _thoughtTitle = Color(0xFF444D39); // 달라진 생각 제목
+const _thoughtLabel = Color(0xFF7C7C7C); // 달라진 생각 칸 이름
 
 /// 작성: 기존 개발팀
 /// 함수: storyBodySpans

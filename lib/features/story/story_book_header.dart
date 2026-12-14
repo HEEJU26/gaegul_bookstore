@@ -39,7 +39,9 @@ class StoryChip extends StatelessWidget {
   ///       `#212121`)다.
   /// 근거: 기획 — 피그마 글자값 표 "이야기 1·2"(11/400 검정), "이야기 3·8"
   ///       (9/500 #212121)
+  // 시작 시트·책 화면
   static const defaultStyle = TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.black);
+  // 책 머리말
   static const headerStyle = TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: AppColors.chipInk);
 
   /// 작성: 2026-12-09 11:39 · 박건준

@@ -24,10 +24,10 @@ import 'signup_taste.dart';
 ///       - _stepCount: 취향 분석 "1/2" `#3E3E3E`
 ///       - _resultInk: 취향 결과 성향 문장 `#454545`
 /// 근거: 기획 — 피그마 글자값 표 "시작-1"·"취향 분석 1·3"·"취향분석 - 책 추천"
-const _welcomeNote = Color(0xFF666666);
-const _pickNote = Color(0xFF424242);
-const _stepCount = Color(0xFF3E3E3E);
-const _resultInk = Color(0xFF454545);
+const _welcomeNote = Color(0xFF666666); // 환영 아래 안내
+const _pickNote = Color(0xFF424242); // 고르기 안내
+const _stepCount = Color(0xFF3E3E3E); // 취향 분석 단계 수
+const _resultInk = Color(0xFF454545); // 취향 결과 성향 문장
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-01 19:54 · 박건준

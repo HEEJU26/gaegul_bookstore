@@ -25,9 +25,9 @@ bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversation
 ///       - _historyInk: "이전 대화 처음부터 보기" 글씨 `#766B5A`
 ///       - _materialInk: "이야기 만들기 · 재료 N/5" 글씨 `#747474`
 ///       - _bubbleLine: 개굴이 말풍선·선택지 칩 테두리 `#B9AC99`(부록 도형 색)
-const _historyInk = Color(0xFF766B5A);
-const _materialInk = Color(0xFF747474);
-const _bubbleLine = Color(0xFFB9AC99);
+const _historyInk = Color(0xFF766B5A); // 이전 대화 버튼
+const _materialInk = Color(0xFF747474); // 이야기 만들기 버튼
+const _bubbleLine = Color(0xFFB9AC99); // 말풍선·칩 테두리
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-10 15:00 · 박건준

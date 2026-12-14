@@ -16,8 +16,9 @@ import '../../core/design/app_text.dart';
 /// 목적: 마이페이지에서만 쓰는 글자 모양(피그마 글자값 표 "마이페이지-1", 15g).
 ///       - _levelEmphasis: 안내 말풍선의 권수·다음 단계 이름(11 semibold 주색)
 ///       - _withdrawRed: "회원탈퇴" 글씨 `#FF0000`
+// 말풍선 강조
 const _levelEmphasis = TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary);
-const _withdrawRed = Color(0xFFFF0000);
+const _withdrawRed = Color(0xFFFF0000); // 회원탈퇴
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-09 19:14 · 박건준

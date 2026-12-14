@@ -24,10 +24,10 @@ String _s(Map<String, dynamic> d, String k) => d[k] is String ? d[k] as String :
 ///       - _cardAuthor: 읽는 중 카드 저자 `#B8B8B8`
 ///       - _talkInk: "개굴이와 이야기하기" 글씨 `#3D3D3D`
 ///       - _changeInk: 읽는 중 카드 "책 등록" 작은 버튼 `#F5F5F5`
-const _menuGray = Color(0xFF858585);
-const _cardAuthor = Color(0xFFB8B8B8);
-const _talkInk = Color(0xFF3D3D3D);
-const _changeInk = Color(0xFFF5F5F5);
+const _menuGray = Color(0xFF858585); // 도서 추천 부제
+const _cardAuthor = Color(0xFFB8B8B8); // 읽는 중 카드 저자
+const _talkInk = Color(0xFF3D3D3D); // 이야기하기 버튼 글씨
+const _changeInk = Color(0xFFF5F5F5); // 책 등록 작은 버튼
 
 /// 작성: 2026-12-02 01:16 · 박건준
 /// 수정: 2026-12-08 23:50 · 박건준
