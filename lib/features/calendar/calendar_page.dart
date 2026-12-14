@@ -239,7 +239,7 @@ class _CalendarPageState extends State<CalendarPage> {
   );
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 00:25 · 박건준
   /// 함수: _body
   /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
   ///       제목 "독서 일지"는 가운데 작은 글씨다(캡처 13).
@@ -255,7 +255,7 @@ class _CalendarPageState extends State<CalendarPage> {
         IconButton(key: const ValueKey('calendar-prev'), tooltip: '이전 달', onPressed: () => _move(-1),
             icon: const Icon(Icons.chevron_left)),
         Expanded(child: Text('${_month.year}년 ${_month.month}월', textAlign: TextAlign.center,
-            style: AppText.subtitle.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700))),
+            style: AppText.subtitle.copyWith(color: AppColors.black, fontWeight: FontWeight.w600))),
         IconButton(key: const ValueKey('calendar-next'), tooltip: '다음 달', onPressed: () => _move(1),
             icon: const Icon(Icons.chevron_right)),
       ]),
@@ -280,8 +280,10 @@ class _CalendarPageState extends State<CalendarPage> {
 }
 
 /// 작성: 2026-12-09 11:54 · 박건준
+/// 수정: 2026-12-15 00:25 · 박건준
 /// 클래스: CalendarHeading
-/// 목적: 독서일지 탭과 날짜 화면의 머리말 "독서 일지"(가운데, 15 굵게).
+/// 목적: 독서일지 탭과 날짜 화면의 머리말 "독서 일지"(가운데, 15 medium 주색.
+///       피그마 글자값 표 "독서일지", 15g).
 /// 근거: 기획 — 피그마 수정안 캡처 13 "상단 '독서 일지' 글씨 위치와 디자인"
 class CalendarHeading extends StatelessWidget {
   /// 작성: 2026-12-09 11:54 · 박건준
@@ -290,11 +292,12 @@ class CalendarHeading extends StatelessWidget {
   const CalendarHeading({super.key});
 
   /// 작성: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-15 00:25 · 박건준
   /// 함수: build
   /// 목적: 가운데 제목 글을 그린다.
   @override
-  Widget build(BuildContext context) => Center(child: Semantics(header: true, child: Text('독서 일지',
-      style: AppText.subtitle.copyWith(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600))));
+  Widget build(BuildContext context) => Center(child: Semantics(header: true, child: const Text('독서 일지',
+      style: AppText.appBarTitle)));
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준
@@ -316,6 +319,7 @@ class CalendarMonthView extends StatelessWidget {
   final void Function(String date, CalendarDay day) onDay;
 
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-15 00:25 · 박건준
   /// 함수: build
   /// 목적: 요일 줄과 날짜 칸(주 단위 줄)을 그린다.
   @override
@@ -332,13 +336,14 @@ class CalendarMonthView extends StatelessWidget {
       // 요일 줄
       Row(children: [for (final w in weekdays) Expanded(child: Center(child: Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text(w, style: AppText.caption.copyWith(color: AppColors.muted)))))]),
+          child: Text(w, style: AppText.caption.copyWith(color: AppColors.tabText)))))]),
       for (var row = 0; row < cells.length ~/ 7; row++)
         Row(children: [for (var col = 0; col < 7; col++) Expanded(child: _cell(cells[row * 7 + col]))]),
     ]);
   }
 
   /// 작성: 2026-12-01 14:35 · 박건준
+  /// 수정: 2026-12-15 00:25 · 박건준
   /// 함수: _cell
   /// 목적: 날짜 칸 하나를 그린다.
   /// 인자: day — 날짜 숫자. 달 밖 칸이면 null
@@ -363,7 +368,7 @@ class CalendarMonthView extends StatelessWidget {
         Container(width: 24, height: 24, alignment: Alignment.center,
             decoration: isToday ? const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle) : null,
             child: Text('$day', style: AppText.caption.copyWith(
-                color: isToday ? Colors.white : AppColors.ink, fontWeight: isToday ? FontWeight.w700 : null))),
+                color: isToday ? Colors.white : AppColors.black, fontWeight: isToday ? FontWeight.w700 : null))),
         const SizedBox(height: 3),
         // 첫 표지와 "+N", 완독 표시
         // TODO(박건준, 2026-12-01): 달력 디자인·에셋 교체(완독 깃발·칸 모양, 피그마가 나오면)
@@ -474,6 +479,7 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
     e.id: countCalendarStories(widget.uid, e, widget.storyCount)};
 
   /// 작성: 2026-12-14 04:20 · 박건준
+  /// 수정: 2026-12-15 00:25 · 박건준
   /// 함수: build
   /// 목적: 제목, 줄 목록(스크롤), [+ 책 추가하기]를 그린다.
   @override
@@ -482,7 +488,7 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
     return Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), child: Column(
       mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${calendarDayLabel(widget.date)} · 읽은 책 ${entries.length}권', key: const ValueKey('calendar-sheet-title'),
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.black)),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.black)),
         const SizedBox(height: 8),
         Flexible(child: ListView.separated(
           key: const ValueKey('calendar-sheet-list'),
@@ -498,6 +504,7 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
   }
 
   /// 작성: 2026-12-14 04:20 · 박건준
+  /// 수정: 2026-12-15 00:25 · 박건준
   /// 함수: _row
   /// 목적: 책 한 줄: 표지(46×66, 그림자), 제목(굵게)·저자(회색)·칩 "이야기 N"·
   ///       그날 한 줄(한 줄 말줄임), 오른쪽 ›.
@@ -511,18 +518,19 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(entry.bookTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black)),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.black)),
           if (entry.author.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(entry.author, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: AppColors.grayLight)),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight)),
           ],
           FutureBuilder<int>(future: _counts[entry.id], builder: (context, stories) => (stories.data ?? 0) < 1
               ? const SizedBox(height: 6)
               : Padding(padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: StoryChip('이야기 ${stories.data}'))),
+                  child: StoryChip('이야기 ${stories.data}', style: const TextStyle(fontSize: 8,
+                    fontWeight: FontWeight.w500, color: AppColors.black)))),
           Text(entry.oneLine, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppColors.inkGreen)),
+              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: AppColors.black)),
         ])),
         const Padding(padding: EdgeInsets.only(left: 6, top: 2),
             child: Icon(Icons.chevron_right, size: 22, color: AppColors.black)),
@@ -592,7 +600,7 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
       _orders[entry.id] ??= countCalendarStories(widget.uid, entry, widget.storyCount);
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 00:25 · 박건준
   /// 함수: build
   /// 목적: 머리말, 날짜 제목, 완독 알림, 하루 카드 넘겨 보기, 페이지 점을
   ///       그린다.
@@ -605,7 +613,8 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
           centerTitle: true, leading: appBackButton(context), title: const CalendarHeading()),
       body: SafeArea(top: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
-            child: Text(_title, style: AppText.body.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600))),
+            child: Text(_title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
+              color: AppColors.black))),
         for (final title in widget.day.completed) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Row(children: [
             const Icon(Icons.flag, size: 16, color: AppColors.sage),
