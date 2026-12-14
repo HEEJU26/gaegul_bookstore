@@ -73,7 +73,7 @@ class _PreviousConversationState extends State<PreviousConversation> {
   }
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-15 00:10 · 박건준
+  /// 수정: 2026-12-15 01:00 · 박건준
   /// 함수: build
   /// 목적: 접혔으면 "이전 대화 이어보기" 버튼, 폈으면 이전 날짜 구분선과
   ///       메시지를 그리고, 끝에 오늘 구분선을 둔다.
@@ -85,7 +85,7 @@ class _PreviousConversationState extends State<PreviousConversation> {
           style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF766B5A),
               side: const BorderSide(color: AppColors.lineGreen), shape: const StadiumBorder()),
           icon: const Icon(Icons.keyboard_arrow_up, size: 16),
-          label: const Text('이전 대화 이어보기', style: TextStyle(fontSize: 11))))
+          label: const Text('이전 대화 이어보기', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400))))
     else
       FutureBuilder<List<Map<String, dynamic>>>(future: _messages, builder: (context, snap) {
         if (snap.hasError) {

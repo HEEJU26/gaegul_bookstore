@@ -291,7 +291,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:10 · 박건준
+  /// 수정: 2026-12-15 01:00 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -375,7 +375,7 @@ class _ConversationChatState extends State<ConversationChat> {
                         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                         minimumSize: const Size(0, 40), shape: const StadiumBorder()),
                       child: Text(choices[i].label, textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11, height: 1.35))),
+                        style: const TextStyle(fontSize: 11, height: 1.35, fontWeight: FontWeight.w400))),
                     ])),
               ]))))),
         )),
@@ -403,7 +403,7 @@ class _ConversationChatState extends State<ConversationChat> {
               side: const BorderSide(color: _bubbleLine), minimumSize: const Size.fromHeight(42),
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9), shape: const StadiumBorder()),
             child: Text(recommend ? '조금 더 이야기할래' : '↻ 다른 질문', textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, height: 1.3)))),
+              style: const TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w400)))),
           const SizedBox(width: 8),
           Expanded(flex: 3, child: AnimatedContainer(duration: const Duration(milliseconds: 250),
             padding: EdgeInsets.all(recommend ? 3 : 0),
@@ -456,7 +456,7 @@ class _ConversationChatState extends State<ConversationChat> {
   static const _messageStyle = TextStyle(fontSize: 11, height: 1.6, color: AppColors.black);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:10 · 박건준
+  /// 수정: 2026-12-15 01:00 · 박건준
   /// 함수: _bookHeading
   /// 목적: 대화 위 책 머리말. 카드 칸 없이 큰 표지 + 제목·저자 + "N번째
   ///       이야기" 칩, 그 아래 "이전 대화 처음부터 보기" 버튼(피그마 이야기 3).
@@ -473,7 +473,7 @@ class _ConversationChatState extends State<ConversationChat> {
             minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 14),
             tapTargetSize: MaterialTapTargetSize.padded),
           icon: const Icon(Icons.keyboard_arrow_up, size: 16),
-          label: const Text('이전 대화 처음부터 보기', style: TextStyle(fontSize: 11))),
+          label: const Text('이전 대화 처음부터 보기', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400))),
       ],
     ]));
 
