@@ -15,6 +15,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'core/design/app_colors.dart';
 import 'core/design/app_text.dart';
 import 'core/design/app_theme.dart';
+import 'core/design/design_scale.dart';
 import 'core/widgets/app_artwork.dart';
 import 'core/config/remote_settings.dart';
 import 'core/data/draft_store.dart';
@@ -115,9 +116,10 @@ class BookApp extends StatelessWidget {
   const BookApp({super.key});
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:54 · 박건준
+  /// 수정: 2026-12-15 01:45 · 박건준
   /// 함수: build
-  /// 목적: 테마를 적용한 `MaterialApp`을 만든다.
+  /// 목적: 테마와 반응형 틀(`DesignScaleFrame`)을 적용한 `MaterialApp`을
+  ///       만든다.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -125,6 +127,8 @@ class BookApp extends StatelessWidget {
       title: '개굴책방',
       // → 로직 이동: AppTheme.light()
       theme: AppTheme.light(),
+      // 반응형 기준: 화면 폭에 맞춰 앱 전체를 피그마 비율로 그린다(15g)
+      builder: (context, child) => DesignScaleFrame(child: child),
 
       // → 로직 이동: SplashScreen()
       home: const SplashScreen(),

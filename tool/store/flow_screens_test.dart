@@ -1,5 +1,5 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-15 01:10 · 박건준
+// 수정: 2026-12-15 02:50 · 박건준
 // 목적: 1.0.0+11 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
@@ -38,6 +38,7 @@ import 'package:gaegulbook/app/app_bottom_bar.dart';
 import 'package:gaegulbook/app/app_tab.dart';
 import 'package:gaegulbook/core/design/app_colors.dart';
 import 'package:gaegulbook/core/design/app_theme.dart';
+import 'package:gaegulbook/core/design/design_scale.dart';
 import 'package:gaegulbook/core/widgets/app_artwork.dart';
 import 'package:gaegulbook/core/widgets/loading_progress_scene.dart';
 import 'package:gaegulbook/features/archive/archive_dashboard.dart';
@@ -174,8 +175,9 @@ Widget _statusBar() => const Padding(padding: EdgeInsets.symmetric(horizontal: 1
 /// 앱 테마로 감싸고 상태 표시줄·제스처 막대를 얹어 그릴 영역을 표시한다
 Widget _app(Widget home, {List<NavigatorObserver> observers = const []}) => RepaintBoundary(key: _shotKey,
   child: Directionality(textDirection: TextDirection.ltr, child: Stack(children: [
+    // 앱과 같은 반응형 틀(15g): 논리 폭 360을 피그마 폭 402로 그린다
     Positioned.fill(child: MaterialApp(debugShowCheckedModeBanner: false, theme: AppTheme.light(), home: home,
-        navigatorObservers: observers)),
+        builder: (context, child) => DesignScaleFrame(child: child), navigatorObservers: observers)),
     Positioned(top: 0, left: 0, right: 0, height: 24, child: IgnorePointer(child: _statusBar())),
     Positioned(bottom: 7, left: 0, right: 0, child: IgnorePointer(child: Center(child: Container(width: 108,
         height: 4, decoration: BoxDecoration(color: AppColors.black.withValues(alpha: .55),

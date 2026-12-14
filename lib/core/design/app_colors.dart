@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// 작성: 2026-11-29 15:00 · 박건준
-/// 수정: 2026-12-14 23:20 · 박건준
+/// 수정: 2026-12-15 02:20 · 박건준
 /// 클래스: AppColors
 /// 목적: 앱 전체 색을 역할 이름으로 모은 곳. 화면 파일은 색 값을 직접 쓰지
 ///       않고 여기 이름을 쓴다.
@@ -105,4 +105,24 @@ abstract final class AppColors {
   static const grayLoading = Color(0xFF737373); // 막대형 로딩 안내
   static const grayCaption = Color(0xFF7B7B7B); // 이야기 카드 머리말 저자·칸 이름
   static const chipInk = Color(0xFF212121); // "N번째 이야기" 칩·보조 버튼 글씨
+
+  /// 작성: 2026-12-15 02:20 · 박건준
+  /// 변수: tileBorder, inputBorder, shelfLine, bubbleLine, sheetHandle
+  /// 목적: 피그마 배치값 표에 여러 화면으로 나오는 테두리·손잡이 색(15g).
+  /// 근거: 기획 — 피그마 배치값 표(`docs/design/피그마_배치값_2026-12.md`)
+  static const tileBorder = Color(0xFFC7C7C7); // 약관 상자·시작 시트 칸·성격 바꾸기 칸
+  static const inputBorder = Color(0xFF7F7F7F); // 닉네임·정보 수정 입력칸
+  static const shelfLine = Color(0xFFBAB1A2); // 빈 책 칸·마이페이지 카드 테두리
+  static const bubbleLine = Color(0xFFB9AC99); // 개굴이 말풍선·선택지·고르기 카드
+  static const sheetHandle = Color(0xFFAFAFAF); // 아래 시트 손잡이
+
+  /// 작성: 2026-12-15 02:20 · 박건준
+  /// 변수: sand, avatarFill, avatarLine, chipGray, searchFill
+  /// 목적: 피그마 배치값 표에 여러 화면으로 나오는 바탕 색(15g).
+  /// 근거: 기획 — 피그마 배치값 표(`docs/design/피그마_배치값_2026-12.md`)
+  static const sand = Color(0xFFE6E0D0); // 막대 바탕·보관소 탭 바탕·친밀도 선
+  static const avatarFill = Color(0xFFE8DFCC); // 개굴이 동그라미 바탕
+  static const avatarLine = Color(0xFF7E6B64); // 개굴이 동그라미 테두리
+  static const chipGray = Color(0xFFEAEAEA); // "N번째 이야기" 칩 바탕
+  static const searchFill = Color(0xFFECECEC); // 책 검색칸 바탕
 }
