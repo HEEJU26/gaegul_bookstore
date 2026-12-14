@@ -8,6 +8,7 @@ import '../conversation/reading_pages.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/design/app_text.dart';
 import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 기존 개발팀
@@ -239,7 +240,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:25 · 박건준
+  /// 수정: 2026-12-14 23:40 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다(글씨는 검정 12). 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   ///       결과가 없으면 안내 아래에 "직접 등록하기" 링크를 둔다.
@@ -280,10 +281,10 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
             child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               _cover(book.cover, width: 46), const SizedBox(width: 16),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(book.title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
+                Text(book.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
                   color: AppColors.black)),
                 const SizedBox(height: 5),
-                Text(details, style: const TextStyle(fontSize: 12, color: AppColors.black)),
+                Text(details, style: const TextStyle(fontSize: 11, color: AppColors.grayAuthor)),
               ])),
             ]))),
         ));
@@ -291,13 +292,14 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-14 23:40 · 박건준
   /// 함수: build
   /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 출처, 등록하기 버튼을
   ///       그린다.
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 16, color: AppColors.sage)),
+    appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
+        color: AppColors.primary)),
       centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
       leading: appBackButton(context)),
     body: SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
@@ -321,11 +323,12 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
           '검색 결과 $_total권', style: const TextStyle(fontSize: 11, color: AppColors.black)))),
       Expanded(child: _results()),
       // 카카오 책 검색 출처 표시
-      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 10, color: AppColors.grayLight)),
+      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 9, color: AppColors.grayLight)),
       const SizedBox(height: 8),
       if (_searched) SizedBox(width: double.infinity, child: FilledButton(
         onPressed: _selected == null || _busy ? null : () => _confirmBook(_selected!),
-        style: FilledButton.styleFrom(backgroundColor: AppColors.sage, minimumSize: const Size.fromHeight(48),
+        style: FilledButton.styleFrom(backgroundColor: AppColors.softButton, minimumSize: const Size.fromHeight(48),
+          textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 16, fontWeight: FontWeight.w500),
           shape: RoundedRectangleBorder(borderRadius: AppShapes.radiusSmall)), child: const Text('등록하기'))),
     ]))),
   );
@@ -409,14 +412,15 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-14 23:40 · 박건준
   /// 함수: build
   /// 목적: 개굴이 말풍선(진행·결과), 책 표지·정보, 다시 고르기·서재로 가기
   ///       버튼을 그린다. 등록 중에는 뒤로 가기를 막는다.
   @override Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: Scaffold(backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, color: AppColors.sage)),
+      appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
+          color: AppColors.primary)),
         centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
         automaticallyImplyLeading: !_busy, leading: _busy ? null : appBackButton(context)),
       body: ListView(padding: const EdgeInsets.fromLTRB(26, 48, 26, 24), children: [
