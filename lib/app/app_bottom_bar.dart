@@ -22,7 +22,7 @@ class AppBottomBar extends StatelessWidget {
   final ValueChanged<AppTab> onSelected;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:55 · 박건준
+  /// 수정: 2026-12-15 01:21 · 박건준
   /// 함수: build
   /// 목적: `AppTab` 목록의 탭을 같은 너비로 그린다. 아이콘 칸은 모두 28×28이다.
   ///       선택 그림이 없는 탭(독서일지·기록 보관소)은 선택되면 기본 선

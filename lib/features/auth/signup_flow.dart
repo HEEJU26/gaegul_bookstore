@@ -30,7 +30,7 @@ const _pickNote = Color(0xFF424242); // 고르기 안내
 const _stepCount = Color(0xFF3E3E3E); // 취향 분석 단계 수
 const _resultInk = Color(0xFF454545); // 취향 결과 성향 문장
 
-/// 작성: 2026-12-15 02:30 · 박건준
+/// 작성: 2026-12-15 01:24 · 박건준
 /// 변수: _progressTrack
 /// 목적: 취향 분석 진행선 바탕 `#D9D9D9`(피그마 배치값 표 "취향 분석 1", 15g).
 const _progressTrack = Color(0xFFD9D9D9);
@@ -378,7 +378,7 @@ class _SignupFlowState extends State<SignupFlow> {
     style: const TextStyle(fontSize: 25, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _note
   /// 목적: 단계 설명 글(기본 회색 `#666666` 12 medium, 피그마 글자값 표 15g).
   /// 인자: text — 설명
@@ -418,7 +418,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _checkRow
   /// 목적: 동그라미 체크 한 줄(누르면 켜고 끈다).
   /// 인자: label — 문구
@@ -437,7 +437,7 @@ class _SignupFlowState extends State<SignupFlow> {
       ]))));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _chips
   /// 목적: 고르기 칩 묶음(공용 `PickChip`: 반경 50, 테두리 `#A6A6A6`, 고르면
   ///       연초록 바탕에 주색 테두리). 이미 최대 개수를 골랐으면 안내만
@@ -482,7 +482,7 @@ class _SignupFlowState extends State<SignupFlow> {
       child: const Text('보기')));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _content
   /// 목적: 단계별 내용(피그마 수정안 3장 표와 캡처 02~08).
   List<Widget> _content() {
@@ -627,7 +627,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _gridChip
   /// 목적: 관심 분야 칸 하나(기본 102×85, 반경 9.5, 누르면 고르기·풀기).
   ///       칸이 좁으면 높이·글씨를 폭에 맞춰 같은 비율로 줄인다.
@@ -680,7 +680,7 @@ class _SignupFlowState extends State<SignupFlow> {
       : [..._ordered(_interests, signupInterests), ..._ordered(_emotions, signupEmotions)].take(3).toList();
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _resultContent
   /// 목적: 취향 결과. 위 성향 카드(성향 문장 + 개굴이), 대표책 1권 카드(표지·
   ///       제목·저자·이유·태그), "○○님을 위한 추천 리스트" 선반(나머지 최대
@@ -788,7 +788,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ])))));
 
   /// 작성: 2026-12-08 23:50 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _shelf
   /// 목적: 흰 선반 위 책 표지(최대 3권)와 그 아래 제목. 책을 누르면 추천
   ///       이유 시트.
@@ -825,7 +825,7 @@ class _SignupFlowState extends State<SignupFlow> {
   }
 
   /// 작성: 2026-12-08 23:50 · 박건준
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: _progress
   /// 목적: 취향 분석 진행선(굵은 `#2F2F2F` 선 + "○○님의 취향 분석에 필요해요."
   ///       + 1/2·2/2).
@@ -846,7 +846,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ]));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:30 · 박건준
+  /// 수정: 2026-12-15 01:24 · 박건준
   /// 함수: build
   /// 목적: 위 막대(뒤로·'개굴책방'·건너뛰기·닫기), 진행선, 단계 내용, 아래 주
   ///       버튼(반경 15, `#98AB78`)을 그린다. 뒤로 가기는 앞 단계로 돌아간다.

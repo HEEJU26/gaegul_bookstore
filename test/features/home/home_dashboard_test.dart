@@ -11,7 +11,7 @@ import 'package:gaegulbook/features/home/home_dashboard.dart';
 import 'package:gaegulbook/features/home/home_recommendation_cards.dart';
 
 /// 작성: 2026-12-02 01:16 · 박건준
-/// 수정: 2026-12-15 03:10 · 박건준
+/// 수정: 2026-12-15 01:34 · 박건준
 /// 함수: main
 /// 목적: 홈(로고·인사말·지금 읽는 책과 이야기 수·내 책장 표지 3권·도서 추천
 ///       시트), 책이 없을 때의 홈, "최근 읽은 책" 기준을 확인한다. 기준 화면은

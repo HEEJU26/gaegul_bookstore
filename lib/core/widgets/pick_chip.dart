@@ -15,7 +15,7 @@ import '../design/app_shapes.dart';
 /// 근거: 기획 — 피그마 수정안 2장 "선택된 칸", 3장 "취향 분석 1", D16
 class PickChip extends StatelessWidget {
   /// 작성: 2026-12-14 09:15 · 박건준
-  /// 수정: 2026-12-15 02:15 · 박건준
+  /// 수정: 2026-12-15 01:22 · 박건준
   /// 함수: PickChip
   /// 목적: 칩을 만든다.
   /// 인자: label — 칩 글
@@ -32,7 +32,7 @@ class PickChip extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// 작성: 2026-12-14 09:15 · 박건준
-  /// 수정: 2026-12-15 02:15 · 박건준
+  /// 수정: 2026-12-15 01:22 · 박건준
   /// 함수: build
   /// 목적: 둥근 테두리 칩을 그린다. 글이 길면 한 줄로 줄인다.
   @override

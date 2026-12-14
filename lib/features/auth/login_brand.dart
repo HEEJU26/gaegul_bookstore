@@ -102,7 +102,7 @@ class SocialLoginButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   /// 작성: 2026-12-08 23:40 · 박건준
-  /// 수정: 2026-12-15 02:05 · 박건준
+  /// 수정: 2026-12-15 01:22 · 박건준
   /// 함수: build
   /// 목적: 높이 53·반경 9.5 버튼을 그린다(피그마 배치값 표 "간편 로그인",
   ///       15g). 꺼지면 흐리게 보인다.

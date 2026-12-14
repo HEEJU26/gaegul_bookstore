@@ -54,14 +54,14 @@ abstract final class AppShapes {
     BoxShadow(color: Color(0x33000000), offset: Offset(0, 7), blurRadius: 5),
   ];
 
-  /// 작성: 2026-12-15 02:00 · 박건준
+  /// 작성: 2026-12-15 01:21 · 박건준
   /// 변수: mainButtonHeight
   /// 목적: 피그마 주 버튼(349×56, 반경 15, `#98AB78`) 높이. 가입·책 등록·
   ///       이야기·정보 수정의 아래 버튼이 모두 이 모양이다.
   /// 근거: 기획 — 피그마 배치값 표 "Rectangle 931"·"Rectangle 3"(15g)
   static const mainButtonHeight = 56.0;
 
-  /// 작성: 2026-12-15 02:00 · 박건준
+  /// 작성: 2026-12-15 01:21 · 박건준
   /// 변수: coverRadius, shelfCoverRadius, loginRadius, tileRadius, panelRadius
   /// 목적: 피그마 배치값 표에 자주 나오는 반경(15g). 숫자가 피그마 값이다.
   /// 근거: 기획 — 피그마 배치값 표(`docs/design/피그마_배치값_2026-12.md`)
@@ -75,7 +75,7 @@ abstract final class AppShapes {
   // 마이페이지 카드·입력칸
   static const panelRadius = BorderRadius.all(Radius.circular(19.5));
 
-  /// 작성: 2026-12-15 02:00 · 박건준
+  /// 작성: 2026-12-15 01:21 · 박건준
   /// 변수: readingCardShadow, talkButtonShadow, coverShadow, shelfCoverShadow
   /// 목적: 피그마 배치값 표의 그림자 중 홈·표지 것(X·Y·흐림·검정 불투명도, 15g).
   /// 근거: 기획 — 피그마 배치값 표의 "그림자 영역" 줄
@@ -96,7 +96,7 @@ abstract final class AppShapes {
     BoxShadow(color: Color(0x33000000), offset: Offset(1, 3), blurRadius: 8),
   ];
 
-  /// 작성: 2026-12-15 02:00 · 박건준
+  /// 작성: 2026-12-15 01:21 · 박건준
   /// 변수: liftShadow, chipShadow, toneCardShadow, storyCardShadow
   /// 목적: 피그마 배치값 표의 그림자 중 상자·칩·카드 것(15g).
   /// 근거: 기획 — 피그마 배치값 표의 "그림자 영역" 줄
@@ -146,7 +146,7 @@ abstract final class AppShapes {
     elevation: 0);
 
   /// 작성: 2026-12-09 11:39 · 박건준
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:21 · 박건준
   /// 함수: softButton
   /// 목적: 가입·이야기 화면의 연한 주색 버튼 모양(높이 56, 반경 15, 흰 글씨
   ///       16 medium. 15g에서 피그마 값 표대로 글씨 15→16, 높이 50→56). 막힌

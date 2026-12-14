@@ -43,7 +43,7 @@ Color archiveBookColor({required String bookId, String reviewId = ''}) =>
 ///       칠한 대체 표지를 그린다.
 class ArchiveBookCover extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:25 · 박건준
+  /// 수정: 2026-12-15 01:35 · 박건준
   /// 함수: ArchiveBookCover
   /// 목적: 표지 위젯을 만든다.
   /// 인자: title — 책 제목(화면 읽기 문구)
@@ -76,7 +76,7 @@ class ArchiveBookCover extends StatelessWidget {
           color: color.computeLuminance() < .24 ? const Color(0xFFFFFCF0) : const Color(0xFF413B30)))))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:25 · 박건준
+  /// 수정: 2026-12-15 01:35 · 박건준
   /// 함수: build
   /// 목적: `https` 주소면 표지를 읽어 그리고, 아니면 대체 표지를 그린다.
   @override Widget build(BuildContext context) {

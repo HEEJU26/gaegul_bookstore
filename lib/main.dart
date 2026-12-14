@@ -116,7 +116,7 @@ class BookApp extends StatelessWidget {
   const BookApp({super.key});
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:45 · 박건준
+  /// 수정: 2026-12-15 01:20 · 박건준
   /// 함수: build
   /// 목적: 테마와 반응형 틀(`DesignScaleFrame`)을 적용한 `MaterialApp`을
   ///       만든다.
@@ -237,7 +237,7 @@ class _AuthPageState extends State<AuthPage> {
     } finally { if (mounted) setState(() => _busy = null); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:05 · 박건준
+  /// 수정: 2026-12-15 01:22 · 박건준
   /// 함수: build
   /// 목적: 로그인 화면을 그린다. 위 '개굴책방', 제목, 아래쪽 버튼 두 개와 안내.
   ///       화면이 작으면 세로로 스크롤된다. 여백·간격은 피그마 배치값 표
@@ -406,7 +406,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:05 · 박건준
+  /// 수정: 2026-12-15 01:22 · 박건준
   /// 함수: build
   /// 목적: 시작 화면을 그린다. 위에서부터 개구리 두 얼굴, '개굴책방'(Gaegu,
   ///       주색), 소개 문구, 방 그림. 낮은 화면에서는 통째로 줄인다.

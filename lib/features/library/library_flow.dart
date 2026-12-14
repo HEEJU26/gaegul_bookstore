@@ -27,7 +27,7 @@ Widget _art(String name, {BoxFit fit = BoxFit.contain}) => Image.asset('assets/i
     ? const Icon(Icons.pets_outlined, size: 72, color: AppColors.sage) : const SizedBox.shrink());
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-15 03:00 · 박건준
+/// 수정: 2026-12-15 01:31 · 박건준
 /// 함수: _cover
 /// 목적: 책 표지를 그린다. 주소가 없거나 읽지 못하면 책 아이콘으로 대신한다.
 /// 인자: url — 표지 주소
@@ -239,7 +239,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:00 · 박건준
+  /// 수정: 2026-12-15 01:31 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다(글씨는 검정 12). 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   ///       결과가 없으면 안내 아래에 "직접 등록하기" 링크를 둔다.
@@ -292,7 +292,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:00 · 박건준
+  /// 수정: 2026-12-15 01:31 · 박건준
   /// 함수: build
   /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 등록하기 버튼, 출처를
   ///       그린다. 크기·간격은 피그마 배치값 표 "책 검색"·"책 검색 선택 화면"

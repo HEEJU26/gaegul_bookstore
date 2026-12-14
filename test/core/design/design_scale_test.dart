@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegulbook/core/design/design_scale.dart';
 
-/// 작성: 2026-12-15 01:50 · 박건준
+/// 작성: 2026-12-15 01:20 · 박건준
 /// 함수: main
 /// 목적: 반응형 틀(`DesignScaleFrame`)이 폭에 맞춘 배율로 그리고, 글자 배율을
 ///       1.3으로 묶고, 넓은 화면에서 내용을 480으로 두는지 확인한다(15g).

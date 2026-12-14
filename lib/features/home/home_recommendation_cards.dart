@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 
-/// 작성: 2026-12-15 03:30 · 박건준
+/// 작성: 2026-12-15 01:35 · 박건준
 /// 변수: _tasteFill, _recipeFill, _cardShadow
 /// 목적: 도서 추천 시트 카드 바탕(취향 저격 `#FEFDF8`, 오늘의 메뉴 `#F8F1D1`)과
 ///       그림자(0·2·5·20%).
@@ -13,7 +13,7 @@ const _recipeFill = Color(0xFFF8F1D1); // 오늘의 메뉴 카드
 const _cardShadow = [BoxShadow(color: Color(0x33000000), offset: Offset(0, 2), blurRadius: 5)];
 
 /// 작성: 2026-12-02 01:16 · 박건준
-/// 수정: 2026-12-15 03:30 · 박건준
+/// 수정: 2026-12-15 01:35 · 박건준
 /// 함수: showHomeRecommendationSheet
 /// 목적: 홈 "도서 추천" 버튼의 아래 시트. "도서 추천"과 설명 두 줄, 추천 카드
 ///       두 장(취향 저격·오늘의 메뉴)을 두고, 카드를 누르면 시트를 닫은 뒤 그
@@ -58,7 +58,7 @@ class HomeRecommendationCards extends StatelessWidget {
   final VoidCallback onTaste, onRecipe;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:30 · 박건준
+  /// 수정: 2026-12-15 01:35 · 박건준
   /// 함수: build
   /// 목적: 두 카드를 만들고 너비에 따라 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {
@@ -85,7 +85,7 @@ class HomeRecommendationCards extends StatelessWidget {
 ///       (캡처 21. 그림 파일은 지우지 않는다).
 class _RecommendationCard extends StatelessWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:30 · 박건준
+  /// 수정: 2026-12-15 01:35 · 박건준
   /// 함수: _RecommendationCard
   /// 목적: 카드를 만든다.
   /// 인자: title — 카드 제목
@@ -99,7 +99,7 @@ class _RecommendationCard extends StatelessWidget {
   final VoidCallback onTap;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 03:30 · 박건준
+  /// 수정: 2026-12-15 01:35 · 박건준
   /// 함수: build
   /// 목적: 눌리는 둥근 카드를 그린다. 화면 읽기에는 제목과 부제를 함께 알린다.
   ///       피그마 배치값 표대로 174×170, 반경 15, 테두리 없이 그림자

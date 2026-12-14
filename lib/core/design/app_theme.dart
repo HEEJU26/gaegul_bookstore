@@ -9,7 +9,7 @@ import 'app_text.dart';
 ///       `main.dart`의 `BookApp`이 쓴다.
 abstract final class AppTheme {
   /// 작성: 2026-11-29 15:00 · 박건준
-  /// 수정: 2026-12-15 03:30 · 박건준
+  /// 수정: 2026-12-15 01:35 · 박건준
   /// 함수: light
   /// 목적: 밝은 테마를 만든다.
   ///       - 바탕: `AppColors.background`
