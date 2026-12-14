@@ -72,7 +72,9 @@ abstract final class AppColors {
   static const nicknameText = Color(0xFF374E33); // 닉네임 안내 글
 
   /// 작성: 2026-12-08 23:22 · 박건준
-  /// 변수: chipBorder, bubbleBorder, cardBorder, buttonBorder, selectedFill,
+  /// 수정: 2026-12-15 08:27 · 박건준
+  /// 변수: chipBorder, bubbleBorder, cardBorder, buttonBorder,
+  ///       selectedFill, pickFill
   ///       softButton, resultCard
   /// 목적: 2026-12 수정안의 칸·테두리 색. 고른 칸은 `selectedFill` 바탕에
   ///       `primary` 1px 테두리다.
@@ -82,6 +84,7 @@ abstract final class AppColors {
   static const cardBorder = Color(0xFFCACACA); // 취향 결과 성향 카드 테두리
   static const buttonBorder = Color(0xFFDCDCDC); // 로그인 버튼·흰 칸 테두리
   static const selectedFill = Color(0x1246AF52); // 고른 칸 바탕(#46AF52 7%)
+  static const pickFill = Color(0x0F46AF52); // 고른 고르기 칩·분야 칸 바탕(6%, 15h)
   static const softButton = Color(0xFF98AB78); // 가입 주 버튼(연한 주색)
   static const resultCard = Color(0xFFEBEFDE); // 취향 결과 성향 카드 바탕
 

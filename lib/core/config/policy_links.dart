@@ -19,11 +19,14 @@ abstract final class PolicyLinks {
   static const base = 'https://gaegulbook-app.web.app';
 
   /// 작성: 2026-12-09 19:14 · 박건준
-  /// 변수: home, privacy, terms, accountDeletion, licenses
+  /// 수정: 2026-12-15 08:27 · 박건준
+  /// 변수: home, privacy, terms, termsAge, accountDeletion, licenses
   /// 목적: 문서 주소(홈·개인정보처리방침·이용약관·계정 삭제 안내·자료 출처).
   static final home = Uri.parse(base);
   static final privacy = Uri.parse('$base/privacy');
   static final terms = Uri.parse('$base/terms');
+  // 이용약관 제3조 이용 자격(만 14세). 가입 약관의 14세 줄 "보기"(15h)
+  static final termsAge = Uri.parse('$base/terms#age');
   static final accountDeletion = Uri.parse('$base/account-deletion');
   static final licenses = Uri.parse('$base/licenses');
 

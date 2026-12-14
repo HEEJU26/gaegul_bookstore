@@ -16,7 +16,7 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-15 01:26 · 박건준
+/// 수정: 2026-12-15 08:28 · 박건준
 /// 함수: main
 /// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 약관 "보기"는 웹
 ///       문서, 연구 보관 동의 기본 꺼짐, 닉네임 다음 환영, 성별·연령대
@@ -114,15 +114,16 @@ void main() {
     expect((await saved())['createdAt'], isA<Timestamp>());
   });
 
-  testWidgets('약관 "보기"는 정책 사이트의 이용약관·개인정보처리방침을 연다', (tester) async {
+  testWidgets('약관 "보기"는 정책 사이트의 이용약관·개인정보처리방침·14세 조항을 연다', (tester) async {
     opened.clear();
     await pump(tester, const SignupState(savedStep: SignupStep.terms), deps());
     await tester.tap(find.byKey(const ValueKey('consent-view-terms')));
     await tester.tap(find.byKey(const ValueKey('consent-view-privacy')));
+    await tester.tap(find.byKey(const ValueKey('consent-view-age14')));
     await tester.pumpAndSettle();
-    expect(opened, [PolicyLinks.terms, PolicyLinks.privacy]);
+    expect(opened, [PolicyLinks.terms, PolicyLinks.privacy, PolicyLinks.termsAge]);
     expect(PolicyLinks.privacy.toString(), 'https://gaegulbook-app.web.app/privacy');
-    expect(find.byKey(const ValueKey('consent-view-age14')), findsNothing);
+    expect(PolicyLinks.termsAge.toString(), 'https://gaegulbook-app.web.app/terms#age');
   });
 
   testWidgets('연구 보관 동의는 기본으로 꺼져 있고, 그대로 넘어가면 동의하지 않음으로 저장한다', (tester) async {

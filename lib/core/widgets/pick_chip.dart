@@ -15,7 +15,7 @@ import '../design/app_shapes.dart';
 /// 근거: 기획 — 피그마 수정안 2장 "선택된 칸", 3장 "취향 분석 1", D16
 class PickChip extends StatelessWidget {
   /// 작성: 2026-12-14 09:15 · 박건준
-  /// 수정: 2026-12-15 01:22 · 박건준
+  /// 수정: 2026-12-15 08:27 · 박건준
   /// 함수: PickChip
   /// 목적: 칩을 만든다.
   /// 인자: label — 칩 글
@@ -24,28 +24,36 @@ class PickChip extends StatelessWidget {
   ///       small — 작은 칩(글씨 12, 안쪽 여백을 줄인다)이면 true
   ///       height — 칩 높이(기본 43, small이면 쓰지 않는다)
   ///       minWidth — 칩 최소 폭(기본 104, small이면 쓰지 않는다)
+  ///       fixedWidth — true면 폭을 `minWidth`로 고정하고 글이 크면 글을
+  ///         줄인다(가입 감정·성별·연령대의 피그마 줄 배치, 15h)
   const PickChip({super.key, required this.label, this.selected = false, this.onTap, this.small = false,
-    this.height = 43, this.minWidth = 104});
+    this.height = 43, this.minWidth = 104, this.fixedWidth = false});
   final String label;
-  final bool selected, small;
+  final bool selected, small, fixedWidth;
   final double height, minWidth;
   final VoidCallback? onTap;
 
   /// 작성: 2026-12-14 09:15 · 박건준
-  /// 수정: 2026-12-15 01:22 · 박건준
+  /// 수정: 2026-12-15 08:27 · 박건준
   /// 함수: build
-  /// 목적: 둥근 테두리 칩을 그린다. 글이 길면 한 줄로 줄인다.
+  /// 목적: 둥근 테두리 칩을 그린다. 글이 길면 한 줄로 줄인다. 고른 칩 바탕은
+  ///       `#46AF52` 6%(피그마 "취향 분석 1", 15h)다.
   @override
-  Widget build(BuildContext context) => Semantics(selected: selected, button: onTap != null, child: Material(
-    color: selected ? AppColors.selectedFill : Colors.white,
+  Widget build(BuildContext context) {
+    final text = Text(label, maxLines: 1, overflow: fixedWidth ? TextOverflow.visible : TextOverflow.ellipsis,
+      style: TextStyle(fontSize: small ? 12 : 14, fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+        color: selected ? AppColors.primary : AppColors.black));
+    final chip = Semantics(selected: selected, button: onTap != null, child: Material(
+    color: selected ? AppColors.pickFill : Colors.white,
     shape: RoundedRectangleBorder(borderRadius: AppShapes.r50,
       side: BorderSide(color: selected ? AppColors.primary : AppColors.chipBorder)),
     child: InkWell(borderRadius: AppShapes.r50, onTap: onTap,
       child: ConstrainedBox(constraints: small ? const BoxConstraints()
           : BoxConstraints(minHeight: height, minWidth: minWidth),
         child: Padding(padding: small ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
-          : const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-        child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: small ? 12 : 14,
-          fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-          color: selected ? AppColors.primary : AppColors.black))))))));
+          : EdgeInsets.symmetric(horizontal: fixedWidth ? 10 : 18, vertical: 6),
+        child: Center(widthFactor: 1, heightFactor: 1,
+          child: fixedWidth ? FittedBox(fit: BoxFit.scaleDown, child: text) : text))))));
+    return fixedWidth && !small ? SizedBox(width: minWidth, child: chip) : chip;
+  }
 }
