@@ -219,11 +219,14 @@ Widget _app(Widget home, {List<NavigatorObserver> observers = const []}) => Repa
             borderRadius: BorderRadius.circular(2)))))),
   ])));
 
-/// 앞 화면(빈 바탕)을 띄우고 그 위에 page를 푸시한다. settle이 false면
+/// 앞 화면(빈 바탕)을 띄우고 그 위에 page를 푸시한다. tab이 있으면 앱
+/// 셸처럼 하단 탭 위 안쪽 Navigator에 푸시한다(15h, D20). settle이 false면
 /// 끝없는 움직임이 있는 화면이라 넘어가는 시간만 흘린다
-Future<void> _pushed(WidgetTester tester, Widget page, {bool settle = true}) async {
-  await tester.pumpWidget(_app(const Scaffold(backgroundColor: AppColors.background)));
-  tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => page));
+Future<void> _pushed(WidgetTester tester, Widget page, {bool settle = true, AppTab? tab = AppTab.home}) async {
+  const blank = Scaffold(backgroundColor: AppColors.background);
+  await tester.pumpWidget(_app(tab == null ? blank : _shell(tab, blank)));
+  final navigator = tab == null ? tester.state<NavigatorState>(find.byType(Navigator).first) : _inner.currentState!;
+  navigator.push(MaterialPageRoute<void>(builder: (_) => page));
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -232,10 +235,17 @@ Future<void> _pushed(WidgetTester tester, Widget page, {bool settle = true}) asy
   }
 }
 
-/// 하단 탭이 있는 앱 셸 모양(홈·독서일지·기록 보관소·마이페이지)
-Widget _shell(AppTab tab, Widget body) => Scaffold(backgroundColor: AppColors.background,
-    bottomNavigationBar: AppBottomBar(selected: tab, onSelected: (_) {}),
-    body: body);
+/// 앱 셸의 안쪽 Navigator 열쇠(장면마다 새로 띄운다)
+final _inner = GlobalKey<NavigatorState>();
+
+/// 하단 탭이 있는 앱 셸 모양(홈·독서일지·기록 보관소·마이페이지). 앱
+/// 셸처럼 body를 안쪽 Navigator에 두어, 푸시한 화면·시트가 탭 위에 열린다
+/// (15h). 키보드가 올라오면 탭을 숨긴다
+Widget _shell(AppTab tab, Widget body) => Builder(builder: (context) => Scaffold(
+    backgroundColor: AppColors.background,
+    bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null
+        : AppBottomBar(selected: tab, onSelected: (_) {}),
+    body: Navigator(key: _inner, onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => body))));
 
 /// 화면의 그림을 모두 읽고 다시 그린다. settle이 false면 끝없는 움직임이
 /// 있는 화면이라 정해진 시간만 흘린다
@@ -598,7 +608,7 @@ void registerFlowScreens(FlowConfig config) {
     final reveal = ReplyRevealController();
     addTearDown(() { input.dispose(); reveal.dispose(); });
     reveal.show(id: 'last', text: messages.last['content'] as String, animate: false);
-    await tester.pumpWidget(_app(Scaffold(backgroundColor: AppColors.background,
+    await tester.pumpWidget(_app(_shell(AppTab.home, Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
         scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown, toolbarHeight: 54,
         leading: IconButton(onPressed: () {}, icon: const Icon(Icons.chevron_left)),
@@ -617,7 +627,7 @@ void registerFlowScreens(FlowConfig config) {
           publisher: '예시출판', storyLabel: story, todayLabel: '오늘 · 12월 9일의 이야기', onHistory: () {},
           earlier: earlier, onSend: () {}, onTopic: () {}, onDraft: () {}, onChoice: (_) {},
           onReport: (_, _, _) async {})),
-      ])))));
+      ]))))));
     await tester.pumpAndSettle();
   }
 
@@ -753,7 +763,7 @@ void registerFlowScreens(FlowConfig config) {
         'firstSelf': {'text': '장미가 왜 그렇게 까다로운지 모르겠다'},
         'nowSelf': {'text': '내가 시간을 쓴 사람들이 떠올랐다'},
         'sections': {'scene': '여우가 길들인다는 말을 설명해 주던 장면', 'comment': '시간을 쓴 관계 이야기를 오래 붙잡아 줘서 좋았어.'}};
-      await tester.pumpWidget(_app(Scaffold(backgroundColor: AppColors.background,
+      await tester.pumpWidget(_app(_shell(AppTab.home, Scaffold(backgroundColor: AppColors.background,
         appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
           centerTitle: true, elevation: 0,
           leading: IconButton(onPressed: () {}, tooltip: '뒤로', icon: const Icon(Icons.chevron_left)),
@@ -773,7 +783,7 @@ void registerFlowScreens(FlowConfig config) {
                 backgroundColor: AppColors.primary),
               child: const Text('책장에 저장'))),
           ])),
-        ])))));
+        ]))))));
       await tester.pumpAndSettle();
       await _shot(tester, '이야기', 12);
     });
@@ -833,8 +843,8 @@ void registerFlowScreens(FlowConfig config) {
 
     testWidgets('3 내 정보 수정', (tester) async {
       _phone(tester);
-      await tester.pumpWidget(_app(ProfileEditPage(user: FirebaseAuth.instance.currentUser!,
-          avatarAsset: AppArtwork.profileFrog)));
+      await _pushed(tester, ProfileEditPage(user: FirebaseAuth.instance.currentUser!,
+          avatarAsset: AppArtwork.profileFrog), tab: AppTab.myPage, settle: false);
       await tester.pump(const Duration(seconds: 1));
       await _shot(tester, '마이페이지', 3, settle: false);
     });
@@ -880,8 +890,8 @@ void registerFlowScreens(FlowConfig config) {
 
     testWidgets('2·3·4·5 취향 저격 불러오는 중, 취향 저격과 추천 이유', (tester) async {
       _phone(tester);
-      await tester.pumpWidget(_app(BookRecommendationPage(uid: 'u1', api: recApi(wait: const Duration(seconds: 6)),
-        loadShelf: shelf)));
+      await tester.pumpWidget(_app(_shell(AppTab.home, BookRecommendationPage(uid: 'u1',
+        api: recApi(wait: const Duration(seconds: 6)), loadShelf: shelf))));
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 2));
       await _shot(tester, '책_추천', 2, settle: false);
@@ -898,9 +908,10 @@ void registerFlowScreens(FlowConfig config) {
 
     testWidgets('6·7·8·9 오늘의 메뉴 고르기·로딩·결과·결과 아래쪽', (tester) async {
       _phone(tester);
-      await tester.pumpWidget(_app(RecipePage(uid: 'u1', api: recApi(wait: const Duration(seconds: 4)),
+      await tester.pumpWidget(_app(_shell(AppTab.home, RecipePage(uid: 'u1',
+        api: recApi(wait: const Duration(seconds: 4)),
         loadRecent: (_) async => const [RecipeRecentBook('b1', '데미안'), RecipeRecentBook('b3', '메밀꽃 필 무렵')],
-        loadName: (_) async => '개굴친구')));
+        loadName: (_) async => '개굴친구'))));
       await tester.pumpAndSettle();
       for (final chip in ['데미안', '소설', '감성']) {
         await tester.ensureVisible(find.byKey(ValueKey('recipe-chip-$chip')));

@@ -333,11 +333,11 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-15 00:15 · 박건준
+  /// 수정: 2026-12-15 04:04 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 정리 중·실패·카드를 그린다. 앱 바 제목은
   ///       "이야기"다. 만드는 중으로 멈춘 카드는 실패로 본다(전에 내용이
-  ///       있었으면 그 내용).
+  ///       있었으면 그 내용). 하단 탭은 가리지 않는다(15h, D20).
   @override
   Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
     stream: _stream,
@@ -352,7 +352,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
       final failed = data == null || status == 'failed' || (stale && data['previousStatus'] != 'ready');
       final scale = storyLayoutScale(MediaQuery.sizeOf(context).width);
       if (data != null && status == 'ready') _sync(data);
-      return StoryPageMode(active: true, child: PopScope(canPop: !_dirty && !_exporting,
+      return PopScope(canPop: !_dirty && !_exporting,
         onPopInvokedWithResult: (didPop, _) async {
           if (didPop) return;
           final leave = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
@@ -378,7 +378,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
             ? StoryDraftingScene(stage: StoryDraftStage.fromBuildStage(data?['buildStage']))
             : failed ? _failed(data == null && snap.connectionState != ConnectionState.waiting, stale: stale)
             : _editing ? _editor() : _card(data)),
-        )));
+        ));
     });
 
   /// 작성: 2026-12-01 02:24 · 박건준

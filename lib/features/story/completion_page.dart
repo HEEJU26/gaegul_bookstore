@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
@@ -129,11 +130,12 @@ class _CompletionPageState extends State<CompletionPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-15 00:50 · 박건준
+  /// 수정: 2026-12-15 04:04 · 박건준
   /// 함수: build
   /// 목적: 개굴이 그림, 완독 문구, 수치, 처음의 나·지금의 나, 버튼을 그린다.
+  ///       피그마에 탭이 없는 화면이라 하단 탭을 숨긴다(15h, D20).
   @override
-  Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
+  Widget build(BuildContext context) => StoryPageMode(active: true, child: Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, centerTitle: true,
         leading: appBackButton(context), title: const Text('책 읽기', style: AppText.appBarTitle)),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _entries, builder: (context, snap) {
@@ -185,7 +187,7 @@ class _CompletionPageState extends State<CompletionPage> {
         TextButton(onPressed: () => Navigator.pop(context),
             child: const Text('다음에 이야기 나누기', style: TextStyle(color: AppColors.muted, decoration: TextDecoration.underline))),
       ]);
-    }));
+    })));
 
   /// 작성: 2026-12-01 02:24 · 박건준
   /// 함수: _stat
