@@ -89,7 +89,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 09:55 · 박건준
   /// 함수: _accountAction
   /// 목적: 로그아웃 또는 회원탈퇴를 확인 창을 거쳐 실행한다. 탈퇴는 끝날
   ///       때까지 닫을 수 없는 진행 창을 띄운다. 탈퇴는 서버가 하고, 끝나면
@@ -118,7 +118,7 @@ class _MyPageState extends State<MyPage> {
       barrierDismissible: false,
       builder: (_) => const PopScope(canPop: false,
         child: AlertDialog(content: Column(mainAxisSize: MainAxisSize.min, children: [
-          CircularProgressIndicator(color: AppColors.sage), SizedBox(height: 20),
+          CircularProgressIndicator(color: AppColors.primary), SizedBox(height: 20),
           Text('본인 확인 및 탈퇴 처리 중이에요.\n앱을 닫지 말고 기다려 주세요.', textAlign: TextAlign.center),
         ])))) : null;
     if (progress != null) navigator.push<void>(progress);
@@ -341,7 +341,7 @@ class _MyPageState extends State<MyPage> {
       onTap: action);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:14 · 박건준
+  /// 수정: 2026-12-14 09:55 · 박건준
   /// 함수: build
   /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
   ///       정책 메뉴(`PolicyMenu`)는 로그인하지 않아도 보인다.
@@ -380,7 +380,7 @@ class _MyPageState extends State<MyPage> {
               ],
               if (_busy) const Padding(padding: EdgeInsets.only(top: 12),
                 child: Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.sage)))),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)))),
             ])),
         ]);
       },

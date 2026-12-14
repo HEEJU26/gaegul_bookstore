@@ -409,7 +409,7 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-14 09:55 · 박건준
   /// 함수: build
   /// 목적: 개굴이 말풍선(진행·결과), 책 표지·정보, 다시 고르기·서재로 가기
   ///       버튼을 그린다. 등록 중에는 뒤로 가기를 막는다.
@@ -442,7 +442,7 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
         Text([widget.book.author, widget.book.publisher].where((v) => v.isNotEmpty).join(' · '),
           textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.inkBrown)),
         const SizedBox(height: 30),
-        if (_busy) const Center(child: CircularProgressIndicator(color: AppColors.sage)),
+        if (_busy) const Center(child: CircularProgressIndicator(color: AppColors.primary)),
         if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
           child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
         // 등록 뒤: 다시 고르기, 서재로 가기(실패하면 다시 등록하기)

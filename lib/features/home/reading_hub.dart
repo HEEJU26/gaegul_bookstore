@@ -476,7 +476,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-14 09:55 · 박건준
   /// 함수: build
   /// 목적: 책 문서를 구독해 표지·정보, 상태 스위치, 이어서 이야기하기, 이 책과
   ///       나눈 이야기, 새 이야기 시작, 나의 예측, 그만 읽기를 그린다.
@@ -487,7 +487,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
           leading: appBackButton(context), title: const Text('책장', style: TextStyle(fontSize: 16))),
       body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: bookStream, builder: (context,snap) {
         if (snap.hasError) return const Center(child: Text('책 정보를 불러오지 못했어.'));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
         final d = snap.data!.data();
         if (d == null) return const Center(child: Text('책장에 없는 책이에요.'));
         final completed = d['status'] == 'completed';

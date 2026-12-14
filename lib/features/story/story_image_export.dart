@@ -28,7 +28,7 @@ class StoryImageExport {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:25 · 박건준
+  /// 수정: 2026-12-14 09:55 · 박건준
   /// 함수: render
   /// 목적: 카드를 PNG 바이트로 그린다(저장·공유 공통).
   ///       1. 개굴이 그림과 표지를 한꺼번에 미리 읽는다(각 8초, 실패하면 대체
@@ -73,7 +73,7 @@ class StoryImageExport {
             child: RepaintBoundary(key: key, child: Material(color: AppColors.background,
               child: card)))),
           const Positioned.fill(child: AbsorbPointer(child: ColoredBox(color: AppColors.background,
-            child: Center(child: CircularProgressIndicator(color: AppColors.sage))))),
+            child: Center(child: CircularProgressIndicator(color: AppColors.primary))))),
         ]))))));
     ui.Image? image;
     overlay.insert(entry);

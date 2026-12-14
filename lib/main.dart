@@ -324,7 +324,7 @@ class _SignupGateState extends State<SignupGate> {
     finally { if (mounted) setState(() => _loading = false); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 19:58 · 박건준
+  /// 수정: 2026-12-14 09:55 · 박건준
   /// 함수: build
   /// 목적: 가입 상태에 따라 본 화면, 가입 절차, 대기·다시 시도 화면 중 하나를
   ///       보여 준다.
@@ -344,7 +344,7 @@ class _SignupGateState extends State<SignupGate> {
     // 확인 중이면 진행 표시, 실패하면 다시 시도·로그인 화면 버튼
     return Scaffold(backgroundColor: AppColors.background, body: SafeArea(child: Center(child: Padding(
       padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (_loading) const CircularProgressIndicator()
+        if (_loading) const CircularProgressIndicator(color: AppColors.primary)
         else ...[
           Text(_error ?? '가입 정보를 확인하고 있어요.', textAlign: TextAlign.center),
           const SizedBox(height: 16),

@@ -72,6 +72,7 @@ class _PreviousConversationState extends State<PreviousConversation> {
   }
 
   /// 작성: 2026-12-01 14:30 · 박건준
+  /// 수정: 2026-12-14 09:55 · 박건준
   /// 함수: build
   /// 목적: 접혔으면 "이전 대화 이어보기" 버튼, 폈으면 이전 날짜 구분선과
   ///       메시지를 그리고, 끝에 오늘 구분선을 둔다.
@@ -92,7 +93,7 @@ class _PreviousConversationState extends State<PreviousConversation> {
         }
         if (!snap.hasData) {
           return const Padding(padding: EdgeInsets.all(12),
-              child: Center(child: CircularProgressIndicator(color: AppColors.sage)));
+              child: Center(child: CircularProgressIndicator(color: AppColors.primary)));
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ConversationDateDivider(label: _dayLabel(widget.previousDate)),
@@ -148,6 +149,7 @@ class ConversationDay {
 }
 
 /// 작성: 2026-12-09 11:44 · 박건준
+/// 수정: 2026-12-14 09:55 · 박건준
 /// 함수: showConversationHistory
 /// 목적: 이 책으로 나눈 대화를 처음부터 아래 창으로 보여 준다(날짜 구분선과
 ///       흐린 말풍선). 대화 화면 "이전 대화 처음부터 보기"에서 부른다.
@@ -166,7 +168,7 @@ Future<void> showConversationHistory(BuildContext context, {required Future<List
                   style: TextStyle(fontSize: 13, color: AppColors.mutedGreen)));
             }
             if (!snap.hasData) {
-              return const Center(child: CircularProgressIndicator(color: AppColors.sage));
+              return const Center(child: CircularProgressIndicator(color: AppColors.primary));
             }
             final days = snap.data!.where((d) => d.messages.isNotEmpty).toList();
             return ListView(key: const ValueKey('conversation-history-list'),
