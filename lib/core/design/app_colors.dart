@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// 작성: 2026-11-29 15:00 · 박건준
-/// 수정: 2026-12-08 23:22 · 박건준
+/// 수정: 2026-12-14 23:20 · 박건준
 /// 클래스: AppColors
 /// 목적: 앱 전체 색을 역할 이름으로 모은 곳. 화면 파일은 색 값을 직접 쓰지
 ///       않고 여기 이름을 쓴다.
@@ -9,15 +9,18 @@ import 'package:flutter/material.dart';
 ///       - 합치면 화면이 크게 달라지는 색은 따로 남겼다(`accentGreen`,
 ///         `sageLight`, `inkGreen` 등)
 /// 근거: 피그마 확인값 — 배경 `#FAF6EF`, 주색 `#576B41`, 2026-12 수정안 값
-///       (`docs/design/피그마_수정안_2026-12.md` 2·3장). 그 밖의 값은 기존
+///       (`docs/design/피그마_수정안_2026-12.md` 2·3장), 피그마 글자값 표
+///       (`docs/design/피그마_글자값_2026-12.md`, 15g). 그 밖의 값은 기존
 ///       코드에서 가장 많이 쓰던 값이다. 합친 내역은
 ///       `docs/dev/reports/03_결과.md` 2장
 abstract final class AppColors {
   /// 작성: 2026-11-29 15:00 · 박건준
+  /// 수정: 2026-12-14 23:20 · 박건준
   /// 변수: background, surface
-  /// 목적: 바탕 색. 화면 바탕과 그 위 카드 바탕.
+  /// 목적: 바탕 색. 화면 바탕과 그 위 카드 바탕. 카드 바탕은 15g에서 피그마
+  ///       도형 색 `#FEFBF7`로 맞췄다(전 `#FFFEFA`).
   static const background = Color(0xFFFAF6EF); // 화면 바탕(피그마)
-  static const surface = Color(0xFFFFFEFA); // 카드·입력 바탕
+  static const surface = Color(0xFFFEFBF7); // 카드·입력 바탕(피그마)
 
   /// 작성: 2026-11-29 15:00 · 박건준
   /// 변수: primary, primaryDeep, primarySoft, accentGreen, sage, sageLight
@@ -81,4 +84,25 @@ abstract final class AppColors {
   static const selectedFill = Color(0x1246AF52); // 고른 칸 바탕(#46AF52 7%)
   static const softButton = Color(0xFF98AB78); // 가입 주 버튼(연한 주색)
   static const resultCard = Color(0xFFEBEFDE); // 취향 결과 성향 카드 바탕
+
+  /// 작성: 2026-12-14 23:20 · 박건준
+  /// 변수: tabText, tabIcon, tabActive
+  /// 목적: 하단 탭 색. 고른 탭 글씨는 `primary`, 나머지 글씨는 `tabText`다.
+  ///       `tabText`는 독서일지 요일 글씨에도 쓴다.
+  /// 근거: 기획 — 피그마 글자값 표 "하단 탭"(10, 고른 탭 500 `#576B41`, 나머지
+  ///       400 `#968A78`)과 부록 도형 색(아이콘 `#A38A6B`·`#6D824B`)
+  static const tabText = Color(0xFF968A78); // 하단 탭 글씨·요일
+  static const tabIcon = Color(0xFFA38A6B); // 하단 탭 선 아이콘(나무색)
+  static const tabActive = Color(0xFF6D824B); // 고른 탭 아이콘
+
+  /// 작성: 2026-12-14 23:20 · 박건준
+  /// 변수: grayAuthor, graySegment, grayNote, grayLoading, grayCaption, chipInk
+  /// 목적: 피그마 글자값 표에 여러 화면으로 나오는 회색 글자 색.
+  /// 근거: 기획 — 피그마 글자값 표(15g)
+  static const grayAuthor = Color(0xFF787878); // 저자·작은 보조 글(책 검색·대화·보관소)
+  static const graySegment = Color(0xFF515151); // 고르지 않은 보관소 탭
+  static const grayNote = Color(0xFF464646); // 입력 규칙 안내(닉네임)·고른 필터 칩
+  static const grayLoading = Color(0xFF737373); // 막대형 로딩 안내
+  static const grayCaption = Color(0xFF7B7B7B); // 이야기 카드 머리말 저자·칸 이름
+  static const chipInk = Color(0xFF212121); // "N번째 이야기" 칩·보조 버튼 글씨
 }
