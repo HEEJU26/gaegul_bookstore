@@ -1,6 +1,6 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-14 04:50 · 박건준
-// 목적: 1.0.0+8 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
+// 수정: 2026-12-14 10:05 · 박건준
+// 목적: 1.0.0+9 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
 //       - 크기: 360×840 논리 × 3배 = 1080×2520(예전 폰 캡처와 같은 크기),
@@ -15,6 +15,8 @@
 //         가기(<)가 실제처럼 보인다(15b)
 //       - 15d: 취향 분석 중·하루 카드 아래쪽·독서일지 여러 권 시트를 더하고
 //         번호를 흐름 순서대로 다시 매겼다
+//       - 15e: 대화 준비 중·취향 저격 불러오는 중·오늘의 메뉴 결과 아래쪽을
+//         더하고 번호를 다시 매겼다
 // 실행: flutter test tool/store/flow_screens_test.dart
 // 결과: build/flow_screens/{폴더}/{번호}.png
 // ignore_for_file: depend_on_referenced_packages
@@ -37,6 +39,7 @@ import 'package:gaegulbook/app/app_tab.dart';
 import 'package:gaegulbook/core/design/app_colors.dart';
 import 'package:gaegulbook/core/design/app_theme.dart';
 import 'package:gaegulbook/core/widgets/app_artwork.dart';
+import 'package:gaegulbook/core/widgets/loading_progress_scene.dart';
 import 'package:gaegulbook/features/archive/archive_dashboard.dart';
 import 'package:gaegulbook/features/calendar/calendar_page.dart';
 import 'package:gaegulbook/features/conversation/conversation_chat.dart';
@@ -580,7 +583,24 @@ void main() {
       await _shot(tester, '이야기', 3);
     });
 
-    testWidgets('4 어제 이야기 이어서(첫 인사)', (tester) async {
+    // 대화 화면 틀은 세션을 Firestore에서 읽어, 같은 앱 막대와 막대형 로딩으로
+    // 짜 맞춘다(15e)
+    testWidgets('4 대화 준비 중', (tester) async {
+      _phone(tester);
+      await _pushed(tester, Scaffold(backgroundColor: AppColors.background,
+        appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
+          scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown, toolbarHeight: 54,
+          leading: IconButton(onPressed: () {}, icon: const Icon(Icons.chevron_left)),
+          title: const Text('이야기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black))),
+        body: const Center(child: Padding(padding: EdgeInsets.only(bottom: 80),
+          child: LoadingProgressScene.waiting(title: '개굴이와 이야기를\n준비하고 있어요',
+            message: '책 정보를 살펴보는 중 · · ·', done: false)))), settle: false);
+      await tester.pump(const Duration(seconds: 6));
+      await _shot(tester, '이야기', 4, settle: false);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('5 어제 이야기 이어서(첫 인사)', (tester) async {
       await chat(tester, [opening], earlier: PreviousConversation(previousDate: '2026-12-08',
         todayDate: '2026-12-09', load: () async => [
           {'role': 'assistant', 'content': '오늘 읽은 부분 어땠어?'},
@@ -592,22 +612,22 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
       }
       await tester.pumpAndSettle();
-      await _shot(tester, '이야기', 4);
-    });
-
-    testWidgets('5 대화', (tester) async {
-      await chat(tester, talk);
       await _shot(tester, '이야기', 5);
     });
 
-    testWidgets('6 개굴이 말 길게 누르기', (tester) async {
+    testWidgets('6 대화', (tester) async {
       await chat(tester, talk);
-      await tester.longPress(find.textContaining('데미안은 싱클레어가 말하지 않은').first);
-      await tester.pumpAndSettle();
       await _shot(tester, '이야기', 6);
     });
 
-    testWidgets('7 신고하기', (tester) async {
+    testWidgets('7 개굴이 말 길게 누르기', (tester) async {
+      await chat(tester, talk);
+      await tester.longPress(find.textContaining('데미안은 싱클레어가 말하지 않은').first);
+      await tester.pumpAndSettle();
+      await _shot(tester, '이야기', 7);
+    });
+
+    testWidgets('8 신고하기', (tester) async {
       await chat(tester, talk);
       await tester.longPress(find.textContaining('데미안은 싱클레어가 말하지 않은').first);
       await tester.pumpAndSettle();
@@ -615,10 +635,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('사실과 다름'));
       await tester.pumpAndSettle();
-      await _shot(tester, '이야기', 7);
+      await _shot(tester, '이야기', 8);
     });
 
-    testWidgets('8 이야기 쓰는 중', (tester) async {
+    testWidgets('9 이야기 쓰는 중', (tester) async {
       _phone(tester);
       final db = await _seed();
       await db.doc('users/u1/dailyEntries/20261209_b1').set({'status': 'building', 'buildStage': 'write',
@@ -628,29 +648,29 @@ void main() {
         repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 3),
         settle: false);
       await tester.pump(const Duration(seconds: 2));
-      await _shot(tester, '이야기', 8, settle: false);
+      await _shot(tester, '이야기', 9, settle: false);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('9 하루 카드', (tester) async {
+    testWidgets('10 하루 카드', (tester) async {
       _phone(tester);
       final db = await _seed();
       await _pushed(tester, DailyCardPage(uid: 'u1', entryId: '20261208_b1',
         repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 2));
-      await _shot(tester, '이야기', 9);
+      await _shot(tester, '이야기', 10);
     });
 
-    testWidgets('10 하루 카드 아래쪽([이야기 수정하기] [이야기 저장하기])', (tester) async {
+    testWidgets('11 하루 카드 아래쪽([이야기 수정하기] [이야기 저장하기])', (tester) async {
       _phone(tester);
       final db = await _seed();
       await _pushed(tester, DailyCardPage(uid: 'u1', entryId: '20261208_b1',
         repository: DailyEntryRepository(firestore: db, auth: _Auth()), storyCount: (_, _) async => 2));
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
       await tester.pumpAndSettle();
-      await _shot(tester, '이야기', 10);
+      await _shot(tester, '이야기', 11);
     });
 
-    testWidgets('11 책 카드', (tester) async {
+    testWidgets('12 책 카드', (tester) async {
       _phone(tester);
       const data = {'status': 'ready', 'version': 1, 'materialCount': 9, 'bookTitle': '어린 왕자',
         'author': '앙투안 드 생텍쥐페리', 'title': '길들인다는 건 시간을 쓰는 일이었다',
@@ -688,7 +708,7 @@ void main() {
           ])),
         ])))));
       await tester.pumpAndSettle();
-      await _shot(tester, '이야기', 11);
+      await _shot(tester, '이야기', 12);
     });
   });
 
@@ -791,21 +811,25 @@ void main() {
       await _shot(tester, '책_추천', 1);
     });
 
-    testWidgets('2·3 취향 저격과 추천 이유', (tester) async {
+    testWidgets('2·3·4·5 취향 저격 불러오는 중, 취향 저격과 추천 이유', (tester) async {
       _phone(tester);
-      await tester.pumpWidget(_app(BookRecommendationPage(uid: 'u1', api: recApi(), loadShelf: shelf)));
+      await tester.pumpWidget(_app(BookRecommendationPage(uid: 'u1', api: recApi(wait: const Duration(seconds: 6)),
+        loadShelf: shelf)));
+      await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 2));
-      await tester.pumpAndSettle();
-      await _shot(tester, '책_추천', 2);
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await _shot(tester, '책_추천', 2, settle: false);
+      await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       await _shot(tester, '책_추천', 3);
-      await tester.tap(find.text('싯다르타').first);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
       await tester.pumpAndSettle();
       await _shot(tester, '책_추천', 4);
+      await tester.tap(find.text('싯다르타').first);
+      await tester.pumpAndSettle();
+      await _shot(tester, '책_추천', 5);
     });
 
-    testWidgets('5·6·7 오늘의 메뉴(AI 도서 레시피)', (tester) async {
+    testWidgets('6·7·8·9 오늘의 메뉴 고르기·로딩·결과·결과 아래쪽', (tester) async {
       _phone(tester);
       await tester.pumpWidget(_app(RecipePage(uid: 'u1', api: recApi(wait: const Duration(seconds: 4)),
         loadRecent: (_) async => const [RecipeRecentBook('b1', '데미안'), RecipeRecentBook('b3', '메밀꽃 필 무렵')],
@@ -819,13 +843,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
       await tester.pumpAndSettle();
-      await _shot(tester, '책_추천', 5);
+      await _shot(tester, '책_추천', 6);
       await tester.tap(find.byKey(const ValueKey('recipe-next')));
+      await tester.pump(const Duration(milliseconds: 1000));
       await tester.pump(const Duration(milliseconds: 1500));
-      await _shot(tester, '책_추천', 6, settle: false);
+      await _shot(tester, '책_추천', 7, settle: false);
       await tester.pump(const Duration(seconds: 8));
       await tester.pumpAndSettle();
-      await _shot(tester, '책_추천', 7);
+      await _shot(tester, '책_추천', 8);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await _shot(tester, '책_추천', 9);
     });
   });
 }
