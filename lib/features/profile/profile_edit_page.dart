@@ -12,6 +12,11 @@ import '../../core/design/app_shapes.dart';
 import '../auth/signup_store.dart';
 import '../../core/data/user_repository.dart';
 
+/// 작성: 2026-12-15 01:55 · 박건준
+/// 변수: _inputRadius
+/// 목적: 닉네임 입력칸 반경(r26, 피그마 배치값 표 "내 정보 수정", 15g).
+const _inputRadius = BorderRadius.all(Radius.circular(26));
+
 /// 작성: 2026-12-09 12:03 · 박건준
 /// 함수: saveProfileName
 /// 목적: 닉네임을 가입 정보(`users/{uid}.nickname`)와 Firebase 사용자 표시
@@ -226,7 +231,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:35 · 박건준
+  /// 수정: 2026-12-15 01:55 · 박건준
   /// 함수: build
   /// 목적: 사진 미리보기, 사진 고르기 버튼과 설명, 닉네임 입력(2~12자, 가입과
   ///       같은 규칙), 아래쪽 저장하기·취소 버튼을 그린다. 처리 중에는 뒤로
@@ -243,17 +248,19 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
           tooltip: '뒤로', icon: const Icon(Icons.chevron_left, color: AppColors.black))),
       body: SafeArea(child: Form(key: _form, child: CustomScrollView(slivers: [
         SliverFillRemaining(hasScrollBody: false, child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          // 사진 110, 입력칸 338×52 r26 `#7F7F7F`, 버튼 349×56(피그마 배치값 표
+          // "내 정보 수정", 15g)
+          padding: const EdgeInsets.fromLTRB(27, 0, 27, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: 56),
+            const SizedBox(height: 100),
             // 고른 사진이 있으면 미리보기, 없으면 저장된 프로필 사진
             Center(child: _preview != null
-              ? ClipOval(child: Image.memory(_preview!, width: 100, height: 100, fit: BoxFit.cover))
-              : ProfilePhoto(uid: widget.user.uid, size: 100,
+              ? ClipOval(child: Image.memory(_preview!, width: 110, height: 110, fit: BoxFit.cover))
+              : ProfilePhoto(uid: widget.user.uid, size: 110,
                   fallback: Image.asset(widget.avatarAsset, fit: BoxFit.contain,
                     filterQuality: FilterQuality.medium,
                     errorBuilder: (_, _, _) => const Icon(Icons.person, size: 70, color: AppColors.sage)))),
-            const SizedBox(height: 14),
+            const SizedBox(height: 30),
             Center(child: TextButton.icon(key: const ValueKey('profile-pick'), onPressed: _busy ? null : _pick,
               style: TextButton.styleFrom(foregroundColor: AppColors.primary),
               icon: const Icon(Icons.photo_library_outlined, size: 18),
@@ -262,27 +269,28 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight)),
             const SizedBox(height: 34),
             // 닉네임(2~12자, 가입 때와 같은 규칙 `nicknameError`)
-            TextFormField(key: const ValueKey('profile-name'), controller: _name, enabled: !_busy,
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 5.5), child: TextFormField(
+              key: const ValueKey('profile-name'), controller: _name, enabled: !_busy,
               maxLength: 12, onChanged: (_) => setState(() {}),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.black),
               decoration: InputDecoration(hintText: '변경할 닉네임을 입력해 주세요.', counterText: '',
                 hintStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
                 filled: true, fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17),
                 suffixText: '${_name.text.characters.length}/12',
                 suffixStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
-                enabledBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
-                  borderSide: BorderSide(color: AppColors.chipBorder)),
-                focusedBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                enabledBorder: const OutlineInputBorder(borderRadius: _inputRadius,
+                  borderSide: BorderSide(color: AppColors.inputBorder)),
+                focusedBorder: const OutlineInputBorder(borderRadius: _inputRadius,
                   borderSide: BorderSide(color: AppColors.primary)),
-                disabledBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                disabledBorder: const OutlineInputBorder(borderRadius: _inputRadius,
                   borderSide: BorderSide(color: AppColors.buttonBorder)),
-                errorBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                errorBorder: const OutlineInputBorder(borderRadius: _inputRadius,
                   borderSide: BorderSide(color: AppColors.danger)),
-                focusedErrorBorder: const OutlineInputBorder(borderRadius: AppShapes.r40,
+                focusedErrorBorder: const OutlineInputBorder(borderRadius: _inputRadius,
                   borderSide: BorderSide(color: AppColors.danger))),
-              validator: (value) => nicknameError(value ?? '')),
-            const Padding(padding: EdgeInsets.fromLTRB(8, 8, 8, 0), child: Text('2자 이상, 12자 이내로 입력할 수 있어요.',
+              validator: (value) => nicknameError(value ?? ''))),
+            const Padding(padding: EdgeInsets.fromLTRB(10, 14, 8, 0), child: Text('2자 이상, 12자 이내로 입력할 수 있어요.',
               style: TextStyle(fontSize: 10, color: AppColors.grayNote))),
             if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
               child: Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.dangerText))),
@@ -291,7 +299,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             const SizedBox(height: 24),
             FilledButton(key: const ValueKey('profile-save'), onPressed: _busy ? null : _save,
               style: FilledButton.styleFrom(backgroundColor: AppColors.softButton, foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(50), elevation: 0,
+                minimumSize: const Size.fromHeight(AppShapes.mainButtonHeight), elevation: 0,
                 shape: const RoundedRectangleBorder(borderRadius: AppShapes.r15)),
               child: Text(_busy ? '처리 중…' : '저장하기',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
