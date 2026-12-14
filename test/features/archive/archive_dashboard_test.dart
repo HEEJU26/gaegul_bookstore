@@ -50,7 +50,7 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-02 01:10 · 박건준
-/// 수정: 2026-12-14 04:10 · 박건준
+/// 수정: 2026-12-15 02:27 · 박건준
 /// 함수: main
 /// 목적: 기록 보관소 화면을 확인한다(검색창 키보드 유지, 바깥 스크롤 하나,
 ///       나무 책장 + 표지(전환 없음), 정렬, 책 12권, 돋보기 모양, 저장하고
@@ -115,13 +115,13 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('돋보기는 흰 원(36)에만 그림자가 있고 버튼 자체에는 바탕·테두리가 없다', (tester) async {
+  testWidgets('돋보기는 흰 원(30)에만 그림자가 있고 버튼 자체에는 바탕·테두리가 없다', (tester) async {
     await open(tester);
     final circle = find.byKey(const ValueKey('archive-search-circle'));
-    expect(tester.getSize(circle), const Size(36, 36));
+    expect(tester.getSize(circle), const Size(30, 30));
     final box = tester.widget<DecoratedBox>(find.descendant(of: circle, matching: find.byType(DecoratedBox)));
     final decoration = box.decoration as BoxDecoration;
-    expect(decoration.color, AppColors.surface);
+    expect(decoration.color, Colors.white);
     expect(decoration.border, isNull);
     expect(decoration.boxShadow, AppShapes.softShadow);
     final button = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.search));
