@@ -37,14 +37,14 @@ class AccountDeletion {
   static bool _running = false;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:33 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: deleteCurrentAccount
   /// 목적: 지금 로그인한 사용자의 계정과 기록을 지운다(실제 서버·로그인).
   ///       기기에 남은 검색 기록·임시 글도 지운다.
   /// 반환: 없음. 실패하면 `AccountDeletionException`
   static Future<void> deleteCurrentAccount() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) throw const AccountDeletionException('로그인한 뒤에 다시 해 줘.');
+    if (user == null) throw const AccountDeletionException('로그인한 뒤에 다시 해 주세요.');
     final uid = user.uid;
     await run(
       // → 외부 API: 서버 deleteAccount(5분 이내 로그인만 받는다)
@@ -53,7 +53,7 @@ class AccountDeletion {
         // → 로직 이동: SocialAuth.reauthenticateForDeletion()
         await SocialAuth.reauthenticateForDeletion(user);
         if (FirebaseAuth.instance.currentUser?.uid != uid) {
-          throw const AccountDeletionException('로그인 계정이 바뀌어서 멈췄어. 원래 계정으로 다시 해 줘.');
+          throw const AccountDeletionException('로그인 계정이 바뀌어서 멈췄어요. 원래 계정으로 다시 해 주세요.');
         }
         // 새 로그인 시각(auth_time)이 담긴 토큰으로 서버를 부른다
         await FirebaseAuth.instance.currentUser?.getIdToken(true);
@@ -73,7 +73,7 @@ class AccountDeletion {
   }
 
   /// 작성: 2026-12-01 20:01 · 박건준
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 20:25 · 박건준
   /// 함수: run
   /// 목적: 탈퇴 순서.
   ///       1. 서버 `deleteAccount`를 부른다
@@ -86,7 +86,7 @@ class AccountDeletion {
   /// 반환: 없음. 실패하면 `AccountDeletionException`
   static Future<void> run({required Future<Object?> Function() call, required Future<void> Function() reauthenticate,
       required Future<void> Function() cleanUp}) async {
-    if (_running) throw const AccountDeletionException('이미 탈퇴를 처리하고 있어.');
+    if (_running) throw const AccountDeletionException('이미 탈퇴를 처리하고 있어요.');
     _running = true;
     try {
       try {
@@ -100,17 +100,17 @@ class AccountDeletion {
     } on AccountDeletionException {
       rethrow;
     } on ServerException catch (e) {
-      throw AccountDeletionException('${e.message}\n탈퇴를 마치지 못했어. 잠시 뒤에 다시 해 줘.');
+      throw AccountDeletionException('${e.message}\n탈퇴를 마치지 못했어요. 잠시 뒤에 다시 해 주세요.');
     } on FirebaseAuthException catch (e) {
       throw AccountDeletionException(switch (e.code) {
-        'user-mismatch' => '지금 로그인한 계정과 같은 계정으로 확인해 줘. 계정과 기록은 지우지 않았어.',
-        'popup-closed-by-user' || 'cancelled-popup-request' => '본인 확인을 취소했어. 계정과 기록은 지우지 않았어.',
-        _ => '본인 확인을 마치지 못했어. 다시 해 줘.',
+        'user-mismatch' => '지금 로그인한 계정과 같은 계정으로 확인해 주세요. 계정과 기록은 지우지 않았어요.',
+        'popup-closed-by-user' || 'cancelled-popup-request' => '본인 확인을 취소했어요. 계정과 기록은 지우지 않았어요.',
+        _ => '본인 확인을 마치지 못했어요. 다시 해 주세요.',
       });
     } catch (e) {
       throw AccountDeletionException(SocialAuth.isCanceled(e)
-          ? '본인 확인을 취소했어. 계정과 기록은 지우지 않았어.'
-          : '탈퇴를 마치지 못했어. 연결을 확인하고 다시 해 줘.');
+          ? '본인 확인을 취소했어요. 계정과 기록은 지우지 않았어요.'
+          : '탈퇴를 마치지 못했어요. 연결을 확인하고 다시 해 주세요.');
     } finally {
       _running = false;
     }
