@@ -271,7 +271,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     showSource: !interactive);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:25 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _saveImage
   /// 목적: 카드를 이미지로 휴대폰 사진에 저장하거나(share false) 공유 시트로
   ///       넘기고(share true) 결과를 안내한다. 하는 중에는 다른 동작을 막는다.
@@ -294,13 +294,13 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
           coverUrl: widget.coverUrl, frogAsset: frog);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('이야기 이미지를 휴대폰 사진에 저장했어.')));
+          content: Text('이야기 이미지를 휴대폰 사진에 저장했어요.')));
         }
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is StateError
-          ? error.message.toString() : share ? '공유하지 못했어. 다시 해 줘.' : '이미지를 저장하지 못했어. 다시 해 줘.')));
+          ? error.message.toString() : share ? '공유하지 못했어요. 다시 해 주세요.' : '이미지를 저장하지 못했어요. 다시 해 주세요.')));
       }
     } finally {
       if (mounted) { setState(() => _exporting = false); widget.onExportingChanged?.call(false); }
@@ -387,7 +387,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 03:45 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _footer
   /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼과 이미지 저장·공유하기
   ///       버튼을 그린다. 저장하기는 늘 같은 글이고 처리 중에만 막는다.
@@ -407,20 +407,20 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
-            child: Text(_exporting && !_sharing ? '이미지를 저장하고 있어…' : '📥 이미지로 내 폰에 저장',
+            child: Text(_exporting && !_sharing ? '이미지를 저장하고 있어요…' : '📥 이미지로 내 폰에 저장',
               style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
           TextButton(key: const ValueKey('story-share-image'), onPressed: _blocked ? null : () => _saveImage(share: true),
             style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
-            child: Text(_exporting && _sharing ? '공유할 이미지를 만들고 있어…' : '공유하기',
+            child: Text(_exporting && _sharing ? '공유할 이미지를 만들고 있어요…' : '공유하기',
               style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
         ]),
       ]));
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: build
   /// 목적: 책 머리말, 카드, 도구 띠, 섹션 스위치, 도구 안내, 아래 버튼을
   ///       가운데(최대 너비 450)에 세로로 그린다.
@@ -446,7 +446,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
               _toggle(scale, '대화하면서 달라진 생각', widget.style.showChangedThought && hasThought, () {
                 if (!hasThought) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
-                    Text('대화에서 확인된 생각의 변화가 아직 없어. 수정하기에서 내 생각을 더할 수 있어.')));
+                    Text('대화에서 확인된 생각의 변화가 아직 없어요. 수정하기에서 내 생각을 더할 수 있어요.')));
                   return;
                 }
                 widget.onStyleChanged!(widget.style.copyWith(showChangedThought: !widget.style.showChangedThought));
@@ -456,8 +456,8 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
                 'toggle-frog-comment'),
             ])),
             if (_tool != -2) Padding(padding: EdgeInsets.only(top: 4 * scale),
-              child: Text(_tool == -1 ? '지울 부분을 드래그해 줘. 다시 누르면 읽기 모드야.'
-                : '본문을 드래그해 줘. 같은 색을 다시 누르면 읽기 모드야.',
+              child: Text(_tool == -1 ? '지울 부분을 드래그해 주세요. 다시 누르면 읽기 모드예요.'
+                : '본문을 드래그해 주세요. 같은 색을 다시 누르면 읽기 모드예요.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 10 * scale, color: AppColors.mutedGreen))),
             _footer(scale),
           ]))));
@@ -508,7 +508,7 @@ class ReviewStoryEditor extends StatelessWidget {
       onChanged: (_) => onChanged()));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: build
   /// 목적: 책 정보와 입력칸들, 취소·수정 완료 버튼을 그린다.
   @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
@@ -527,7 +527,7 @@ class ReviewStoryEditor extends StatelessWidget {
       StoryActionPair(leftLabel: '취소', rightLabel: '수정 완료',
         left: blocked ? null : onBack, right: blocked ? null : onDone),
       const SizedBox(height: 10),
-      const Text('수정 완료 후 카드에서 이야기 저장하기를 눌러 줘.', textAlign: TextAlign.center,
+      const Text('수정 완료 후 카드에서 이야기 저장하기를 눌러 주세요.', textAlign: TextAlign.center,
         style: TextStyle(fontSize: 11, color: AppColors.mutedGreen)),
     ]));
 }

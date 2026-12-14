@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// 작성: 2026-12-09 19:32 · 박건준
+/// 수정: 2026-12-14 20:20 · 박건준
 /// 함수: askResumeDraft
 /// 목적: 카드 글 고치기를 다시 열 때 쓰다 만 글이 있으면 "쓰던 글을 이어서
 ///       쓸까?"를 묻는다.
@@ -12,7 +13,7 @@ Future<bool> askResumeDraft(BuildContext context) async =>
     await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        content: const Text('쓰던 글을 이어서 쓸까?'),
+        content: const Text('쓰던 글을 이어서 쓸까요?'),
         actions: [
           TextButton(key: const ValueKey('draft-discard'),
               onPressed: () => Navigator.pop(ctx, false), child: const Text('새로 쓰기')),

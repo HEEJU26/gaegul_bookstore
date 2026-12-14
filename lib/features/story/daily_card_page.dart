@@ -154,6 +154,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   final _watch = CardBuildWatch();
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _request
   /// 목적: 서버에 하루 카드 만들기(또는 보류한 새 내용 반영)를 요청한다. 진행은
   ///       카드 문서의 `buildStage`로 보인다.
@@ -166,7 +167,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
       // → 로직 이동: ReadingApi.buildCard()
       final result = await ReadingApi.buildCard(kind: 'daily', id: widget.entryId, apply: apply, requestId: _requestId);
       if (result['status'] == 'failed' && mounted) {
-        setState(() => _error = '이야기를 정리하지 못했어. 다시 만들기를 눌러 줘.');
+        setState(() => _error = '이야기를 정리하지 못했어요. 다시 만들기를 눌러 주세요.');
       }
       _requestId = null;
     } catch (e) {
@@ -268,7 +269,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-09 19:32 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _finishEdit
   /// 목적: 고친 한 줄·본문을 카드에 반영한다(저장은 "이야기 저장하기"). 본문이
   ///       바뀌면 형광펜을 지운다.
@@ -276,7 +277,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   void _finishEdit() {
     final oneLine = _oneLineInput.text.trim(), body = _bodyInput.text.trim();
     if (oneLine.isEmpty || oneLine.length > 120 || body.isEmpty || body.length > 2000) {
-      setState(() => _error = '오늘의 한 줄(120자)과 본문(2,000자)을 확인해 줘.');
+      setState(() => _error = '오늘의 한 줄(120자)과 본문(2,000자)을 확인해 주세요.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -288,6 +289,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 20:25 · 박건준
   /// 함수: _delete
   /// 목적: 하루 카드를 지운다. 이날 대화도 함께 지워진다고 묻고, 지우면 이전
   ///       화면으로 돌아간다.
@@ -295,7 +297,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
     final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       backgroundColor: AppColors.background,
       title: const Text('이 이야기를 지울까요?'),
-      content: const Text('이날 개굴이와 나눈 대화도 함께 지워져.\n서재의 책은 그대로 있어.\n\n지운 기록은 되돌릴 수 없어요.'),
+      content: const Text('이날 개굴이와 나눈 대화도 함께 지워져요.\n서재의 책은 그대로 있어요.\n\n지운 기록은 되돌릴 수 없어요.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
         TextButton(onPressed: () => Navigator.pop(c, true),
@@ -380,7 +382,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
     });
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-02 00:02 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _failed
   /// 목적: 카드를 만들지 못했을 때(또는 아직 없을 때) 안내와 다시 만들기를 그린다.
   /// 인자: missing — 카드 문서가 없으면 true
@@ -390,8 +392,8 @@ class _DailyCardPageState extends State<DailyCardPage> {
       Image.asset('assets/images/frog_reading.png', width: 110, height: 110,
           errorBuilder: (_, _, _) => const Icon(Icons.menu_book, size: 60, color: AppColors.sage)),
       const SizedBox(height: 16),
-      Text(_error ?? (missing ? '아직 이날의 이야기가 없어.' : stale ? '이야기를 쓰는 데 너무 오래 걸렸어. 다시 만들어 볼까?'
-          : '이야기를 정리하지 못했어.'), textAlign: TextAlign.center,
+      Text(_error ?? (missing ? '아직 이날의 이야기가 없어요.' : stale ? '이야기를 쓰는 데 너무 오래 걸렸어요. 다시 만들어 볼까요?'
+          : '이야기를 정리하지 못했어요.'), textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 14, height: 1.6, color: AppColors.inkBrown)),
       const SizedBox(height: 16),
       FilledButton(key: const ValueKey('daily-card-retry'), onPressed: _requesting ? null : () => _request(),

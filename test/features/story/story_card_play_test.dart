@@ -48,7 +48,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('story-share-image')));
     await tester.tap(find.byKey(const ValueKey('story-share-image')));
     await tester.pumpAndSettle();
-    expect(find.text('이미지 공유는 안드로이드·아이폰 앱에서 할 수 있어.'), findsOneWidget);
+    expect(find.text('이미지 공유는 안드로이드·아이폰 앱에서 할 수 있어요.'), findsOneWidget);
     expect(exporting, [true, false]);
     debugDefaultTargetPlatformOverride = null;
     await tester.pumpWidget(const SizedBox());

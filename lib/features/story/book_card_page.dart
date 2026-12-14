@@ -262,6 +262,7 @@ class _BookCardPageState extends State<BookCardPage> {
   void dispose() { _watch.dispose(); super.dispose(); }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _request
   /// 목적: 서버에 책 카드 만들기(또는 고친 글로 새 판)를 요청한다. 감상이
   ///       모자라면 "조금 더 이야기해 줘"를 보여 준다.
@@ -273,7 +274,7 @@ class _BookCardPageState extends State<BookCardPage> {
     try {
       // → 로직 이동: ReadingApi.buildCard()
       final result = await ReadingApi.buildCard(kind: 'book', id: widget.bookKey, edit: edit, requestId: _requestId);
-      if (result['status'] == 'failed' && mounted) setState(() => _error = '이야기를 정리하지 못했어. 다시 쓰기를 눌러 줘.');
+      if (result['status'] == 'failed' && mounted) setState(() => _error = '이야기를 정리하지 못했어요. 다시 쓰기를 눌러 주세요.');
       _requestId = null;
     } on ServerException catch (e) {
       _requestId = null;
@@ -352,7 +353,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-09 19:32 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _editText
   /// 목적: 제목·요약·본문을 고치는 창을 띄우고, 고친 글로 새 판을 만든다(서버).
   ///       고치는 동안 글을 임시 저장하고, 다시 열 때 쓰다 만 글이 있으면
@@ -410,7 +411,7 @@ class _BookCardPageState extends State<BookCardPage> {
     title.dispose(); summary.dispose(); body.dispose();
     if (saved != true || !mounted) return;
     if (edit.values.any((v) => v.isEmpty)) {
-      setState(() => _error = '제목·요약·종합 글을 모두 써 줘.');
+      setState(() => _error = '제목·요약·종합 글을 모두 써 주세요.');
       return;
     }
     await _request(edit: edit);
@@ -469,12 +470,13 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _delete
   /// 목적: 책 카드를 지운다(이전 판도 함께, 하루 카드는 남는다).
   Future<void> _delete() async {
     final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: const Text('다 읽은 이야기를 지울까요?'),
-      content: const Text('이전 판도 함께 지워져. 하루하루 남긴 이야기는 그대로 있어.'),
+      content: const Text('이전 판도 함께 지워져요. 하루하루 남긴 이야기는 그대로 있어요.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
         TextButton(onPressed: () => Navigator.pop(c, true),
@@ -491,7 +493,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-14 03:10 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다. 만드는
   ///       중으로 멈춘 카드는 실패로 본다(전 판이 있었으면 그 판).
@@ -529,10 +531,10 @@ class _BookCardPageState extends State<BookCardPage> {
         body: SafeArea(top: building, child: building
           ? StoryDraftingScene(stage: StoryDraftStage.fromBuildStage(data?['buildStage']),
               title: StoryDraftingScene.bookDraftingTitle)
-          : _notEnough ? _message(_error ?? '조금 더 이야기해 줘.', '더 이야기하기', () => Navigator.pop(context))
+          : _notEnough ? _message(_error ?? '조금 더 이야기해 주세요.', '더 이야기하기', () => Navigator.pop(context))
           : failed
-            ? _message(_error ?? (data == null ? '아직 다 읽은 이야기가 없어.'
-                : stale ? '이야기를 쓰는 데 너무 오래 걸렸어. 다시 만들어 볼까?' : '이야기를 정리하지 못했어.'), '다시 만들기', _request)
+            ? _message(_error ?? (data == null ? '아직 다 읽은 이야기가 없어요.'
+                : stale ? '이야기를 쓰는 데 너무 오래 걸렸어요. 다시 만들어 볼까요?' : '이야기를 정리하지 못했어요.'), '다시 만들기', _request)
           : _card(data)),
       ));
     });

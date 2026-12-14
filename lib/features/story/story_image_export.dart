@@ -17,18 +17,19 @@ import '../../core/design/app_colors.dart';
 ///       공유한다. 두 동작은 같은 그림(`render`)을 쓴다.
 class StoryImageExport {
   /// 작성: 2026-12-09 19:25 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _checkPlatform
   /// 목적: 안드로이드·아이폰 앱이 아니면 안내 문구를 담은 `StateError`를 던진다.
   /// 인자: action — 동작 이름과 조사("저장은"·"공유는")
   static void _checkPlatform(String action) {
     if (kIsWeb || (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS)) {
-      throw StateError('이미지 $action 안드로이드·아이폰 앱에서 할 수 있어.');
+      throw StateError('이미지 $action 안드로이드·아이폰 앱에서 할 수 있어요.');
     }
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 09:55 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: render
   /// 목적: 카드를 PNG 바이트로 그린다(저장·공유 공통).
   ///       1. 개굴이 그림과 표지를 한꺼번에 미리 읽는다(각 8초, 실패하면 대체
@@ -83,15 +84,15 @@ class StoryImageExport {
       await WidgetsBinding.instance.endOfFrame;
       final render = key.currentContext?.findRenderObject();
       if (render is! RenderRepaintBoundary || !render.hasSize) {
-        throw StateError('이미지를 준비하지 못했어. 다시 눌러 줘.');
+        throw StateError('이미지를 준비하지 못했어요. 다시 눌러 주세요.');
       }
       final size = render.size;
       final ratio = math.min(3.0, math.min(16384 / math.max(size.width, size.height),
         math.sqrt(20000000 / (size.width * size.height))));
-      if (ratio < 1) throw StateError('한 장으로 담기엔 이야기가 길어. 본문을 줄여 줘.');
+      if (ratio < 1) throw StateError('한 장으로 담기엔 이야기가 길어요. 본문을 줄여 주세요.');
       image = await render.toImage(pixelRatio: ratio);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (bytes == null) throw StateError('이미지를 만들지 못했어. 다시 해 줘.');
+      if (bytes == null) throw StateError('이미지를 만들지 못했어요. 다시 해 주세요.');
       return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
     } finally {
       image?.dispose();
@@ -100,7 +101,7 @@ class StoryImageExport {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 19:25 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: save
   /// 목적: 카드를 이미지로 저장한다. 사진 저장 권한("개굴책방" 앨범 포함)을
   ///       확인하고 없으면 요청한 뒤 `render`로 그려 앨범에 넣는다.
@@ -117,7 +118,7 @@ class StoryImageExport {
       if (!await Gal.hasAccess(toAlbum: true)) {
         await Gal.requestAccess(toAlbum: true);
         if (!await Gal.hasAccess(toAlbum: true)) {
-          throw StateError('사진 저장 권한이 필요해. 휴대폰 설정에서 허용해 줘.');
+          throw StateError('사진 저장 권한이 필요해요. 휴대폰 설정에서 허용해 주세요.');
         }
       }
       if (!context.mounted) return;
@@ -127,17 +128,18 @@ class StoryImageExport {
       await Gal.putImageBytes(bytes, name: 'gaegul_story_${DateTime.now().microsecondsSinceEpoch}', album: '개굴책방');
     } on GalException catch (error) {
       throw StateError(switch (error.type) {
-        GalExceptionType.accessDenied => '사진 저장 권한이 필요해. 휴대폰 설정에서 허용해 줘.',
-        GalExceptionType.notEnoughSpace => '휴대폰 저장 공간이 부족해. 공간을 비운 뒤에 다시 저장해 줘.',
-        GalExceptionType.notSupportedFormat => '이미지 형식을 저장하지 못했어. 다시 해 줘.',
-        GalExceptionType.unexpected => '사진을 저장하지 못했어. 잠시 뒤에 다시 해 줘.',
+        GalExceptionType.accessDenied => '사진 저장 권한이 필요해요. 휴대폰 설정에서 허용해 주세요.',
+        GalExceptionType.notEnoughSpace => '휴대폰 저장 공간이 부족해요. 공간을 비운 뒤에 다시 저장해 주세요.',
+        GalExceptionType.notSupportedFormat => '이미지 형식을 저장하지 못했어요. 다시 해 주세요.',
+        GalExceptionType.unexpected => '사진을 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',
       });
     } on MissingPluginException {
-      throw StateError('이미지 저장 기능을 불러오지 못했어. 앱을 완전히 껐다가 다시 켜 줘.');
+      throw StateError('이미지 저장 기능을 불러오지 못했어요. 앱을 완전히 껐다가 다시 켜 주세요.');
     }
   }
 
   /// 작성: 2026-12-09 19:25 · 박건준
+  /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: share
   /// 목적: 카드를 저장과 같은 그림으로 만들어 공유 시트(카카오톡·메시지 등)로
   ///       넘긴다. 그림은 앱 캐시 폴더 `share/`에 임시 파일로 두고, 하루 지난
@@ -165,9 +167,9 @@ class StoryImageExport {
         files: [XFile(file.path, mimeType: 'image/png')], subject: '개굴책방 이야기 카드'));
       return result.status == ShareResultStatus.success;
     } on MissingPluginException {
-      throw StateError('공유 기능을 불러오지 못했어. 앱을 완전히 껐다가 다시 켜 줘.');
+      throw StateError('공유 기능을 불러오지 못했어요. 앱을 완전히 껐다가 다시 켜 주세요.');
     } on FileSystemException {
-      throw StateError('공유할 이미지를 만들지 못했어. 저장 공간을 확인해 줘.');
+      throw StateError('공유할 이미지를 만들지 못했어요. 저장 공간을 확인해 주세요.');
     }
   }
 

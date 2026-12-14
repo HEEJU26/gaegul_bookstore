@@ -214,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('이야기 수정하기'));
     await tester.pumpAndSettle();
-    expect(find.text('쓰던 글을 이어서 쓸까?'), findsOneWidget);
+    expect(find.text('쓰던 글을 이어서 쓸까요?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('draft-resume')));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byKey(const ValueKey('daily-card-oneline'))).controller!.text, '쓰다 만 한 줄');
@@ -230,7 +230,7 @@ void main() {
     // 임시 글이 없으면 묻지 않는다
     await tester.tap(find.text('이야기 수정하기'));
     await tester.pumpAndSettle();
-    expect(find.text('쓰던 글을 이어서 쓸까?'), findsNothing);
+    expect(find.text('쓰던 글을 이어서 쓸까요?'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -128,7 +128,7 @@ class _CompletionPageState extends State<CompletionPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-14 20:25 · 박건준
   /// 함수: build
   /// 목적: 개굴이 그림, 완독 문구, 수치, 처음의 나·지금의 나, 버튼을 그린다.
   @override
@@ -146,10 +146,10 @@ class _CompletionPageState extends State<CompletionPage> {
         Center(child: Image.asset('assets/images/frog_reading.png', width: 150, height: 150, fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const Icon(Icons.auto_stories, size: 90, color: AppColors.sage))),
         const SizedBox(height: 12),
-        Text('$_title${_title.isEmpty ? '' : '를'} 다 읽었어!', key: const ValueKey('completion-title'), textAlign: TextAlign.center,
+        Text('$_title${_title.isEmpty ? '' : '를'} 다 읽었어요!', key: const ValueKey('completion-title'), textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: AppColors.ink)),
         const SizedBox(height: 6),
-        const Text('책장에 끝까지 함께한 생각을 모아 볼게', textAlign: TextAlign.center,
+        const Text('책장에 끝까지 함께한 생각을 모아 볼게요', textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: AppColors.muted)),
         const SizedBox(height: 18),
         // 함께한 날 · 나의 이야기
@@ -174,7 +174,7 @@ class _CompletionPageState extends State<CompletionPage> {
         SizedBox(height: 53, child: FilledButton(key: const ValueKey('completion-talk'),
             onPressed: _starting ? null : _startCompletion,
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary, shape: const StadiumBorder()),
-            child: Text(_starting ? '준비하고 있어…' : '다 읽은 이야기 나누기', style: const TextStyle(fontSize: 15)))),
+            child: Text(_starting ? '준비하고 있어요…' : '다 읽은 이야기 나누기', style: const TextStyle(fontSize: 15)))),
         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(stream: _card, builder: (context, card) =>
           card.data?.data()?['status'] == 'ready' ? TextButton(key: const ValueKey('completion-open-card'),
             // → 로직 이동: BookCardPage()
