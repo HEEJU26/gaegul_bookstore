@@ -284,7 +284,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 04:30 · 박건준
+  /// 수정: 2026-12-14 09:25 · 박건준
   /// 함수: _featured
   /// 목적: 맨 위 안내("○○님이 등록한 책을 기반으로 도서를 추천해 드려요")와
   ///       개굴이, 대표 추천(첫 번째 책) 카드를 그린다. 카드에는 표지·제목·
@@ -296,15 +296,10 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     final item = items.isEmpty ? null : items.first;
     final registered = item != null && _registered(item);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // 안내 글과 개굴이(카드 위로 살짝 걸친다)
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: Padding(padding: const EdgeInsets.only(left: 4, bottom: 12), child: Text.rich(TextSpan(children: [
-          TextSpan(text: '$name님', style: const TextStyle(color: AppColors.primary)),
-          const TextSpan(text: '이 등록한 책을 기반으로\n도서를 추천해 드려요'),
-        ]), style: const TextStyle(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600, color: AppColors.black)))),
-        const OptionalArtwork(paths: [AppArtwork.homeCardFrog], width: 64, height: 78,
-          fallback: Icon(Icons.auto_stories_outlined, size: 40, color: AppColors.primary)),
-      ]),
+      // 안내 글과 개굴이(→ RecommendationHeading, 오늘의 메뉴와 같이 쓴다)
+      RecommendationHeading(name: name, text: '이 등록한 책을 기반으로\n도서를 추천해 드려요',
+        art: const OptionalArtwork(paths: [AppArtwork.homeCardFrog], width: 64, height: 78,
+          fallback: Icon(Icons.auto_stories_outlined, size: 40, color: AppColors.primary))),
       // 대표 추천 카드(→ RecommendationFeaturedCard, 레시피 결과와 같이 쓴다)
       RecommendationFeaturedCard(item: item, registered: registered, registering: _registering,
         emptyText: _loading || _loadingShelf ? '너와 이어질 다음 책을 고르고 있어…'

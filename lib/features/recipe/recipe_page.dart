@@ -7,6 +7,8 @@ import '../../core/data/user_repository.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/server/server_api.dart';
+import '../../core/widgets/loading_progress_scene.dart';
+import '../../core/widgets/pick_chip.dart';
 import '../conversation/reading_service.dart';
 import '../library/shelf_repository.dart';
 import '../recommendation/book_recommendation_page.dart';
@@ -93,16 +95,22 @@ Future<void> openRecipe(BuildContext context, {required String uid}) =>
   Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RecipePage(uid: uid)));
 
 /// 작성: 2026-12-01 15:40 · 박건준
+/// 수정: 2026-12-14 09:30 · 박건준
 /// 클래스: RecipePage
-/// 목적: AI 도서 레시피(피그마 06c 선택형). 세 단계로 바뀐다.
-///       1. 칩 고르기: 최근 읽은 책·책 종류·분위기·읽고 싶은 이유·분량
-///       2. "레시피 만드는 중이야": 셰프 개굴이와 단계 표시(후보 책 찾는 중 →
-///          재료와 맞춰 보는 중 → 추천 이유 쓰는 중). 서버 `recommend`(recipe)를
+/// 목적: 오늘의 메뉴(AI 도서 레시피). 15e부터 취향 저격과 같은 디자인
+///       언어(머리 안내 + 작은 셰프 개굴이, 가입과 같은 칩·주 버튼, 막대형
+///       로딩)를 쓴다(D16). 세 단계로 바뀐다.
+///       1. 고르기: "○○님의 오늘 기분에 맞는 책을 골라 드려요", 최근 읽은 책·
+///          책 종류·분위기·읽고 싶은 이유·분량 칩, [책 추천받기]
+///       2. 만드는 중: 막대형 로딩 "개굴이가 책을 고르고 있어요"(천천히 90%,
+///          결과가 오면 끝까지 채우고 넘김). 안내는 후보 책 찾는 중 → 재료와
+///          맞춰 보는 중 → 추천 이유 쓰는 중. 서버 `recommend`(recipe)를
 ///          기다린다
-///       3. 결과: 취향 저격과 같은 구성(15d D15). 대표 추천 카드 한 권([책
-///          등록하기]), "○○님을 위한 추천 리스트" 3열 표지, 책을 누르면 추천
-///          이유 시트, 다른 책 추천받기·재료 다시 고르기
-/// 근거: 기획 — 11단계 결정 "AI 도서 레시피: 칩 → 단계 표시 → 결과", 15d D15
+///       3. 결과: "○○님의 오늘 메뉴로 고른 책이에요"와 고른 재료, 대표 추천
+///          카드 한 권, "○○님을 위한 도서 추천 리스트" 3열 표지(15d D15),
+///          다른 책 추천받기·재료 다시 고르기
+/// 근거: 기획 — 11단계 결정 "AI 도서 레시피: 칩 → 단계 표시 → 결과", 15d D15,
+///       15e D16
 class RecipePage extends StatefulWidget {
   /// 작성: 2026-12-01 15:40 · 박건준
   /// 수정: 2026-12-14 04:35 · 박건준
@@ -160,6 +168,9 @@ class _RecipePageState extends State<RecipePage> {
   /// 단계 표시를 넘기는 시계
   Timer? _stepTimer;
 
+  /// 결과가 와서 로딩 막대를 끝까지 채우는 중이면 true(다 차면 결과로 넘긴다)
+  bool _arrived = false;
+
   /// 결과. 받기 전이면 null
   RecommendationResult? _result;
 
@@ -208,14 +219,16 @@ class _RecipePageState extends State<RecipePage> {
   bool get _ready => _kinds.isNotEmpty && (_moods.isNotEmpty || _reasons.isNotEmpty);
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-14 09:30 · 박건준
   /// 함수: _cook
-  /// 목적: 서버에 레시피 추천을 요청하고, 기다리는 동안 단계 표시를 넘긴다.
+  /// 목적: 서버에 레시피 추천을 요청하고, 기다리는 동안 단계 안내를 넘긴다.
+  ///       결과가 오면 로딩 막대를 끝까지 채운 뒤(`_showResult`) 결과로 간다.
   /// 인자: fresh — 다른 책 추천받기면 true(이번 화면에서 본 책을 뺀다)
   Future<void> _cook({bool fresh = false}) async {
     final requestId = _retryId ?? ServerApi.newRequestId();
     _retryId = requestId;
     _stepTimer?.cancel();
-    setState(() { _phase = _RecipePhase.cooking; _step = 0; _error = null; });
+    setState(() { _phase = _RecipePhase.cooking; _step = 0; _error = null; _arrived = false; });
     _stepTimer = Timer.periodic(const Duration(milliseconds: 1800), (t) {
       if (!mounted || _step >= 2) { t.cancel(); return; }
       setState(() => _step++);
@@ -229,11 +242,19 @@ class _RecipePageState extends State<RecipePage> {
       _stepTimer?.cancel();
       if (!mounted) return;
       _seen.addAll(result.books.map((b) => b.bookKey));
-      setState(() { _result = result; _phase = _RecipePhase.result; });
+      setState(() { _result = result; _arrived = true; });
     } catch (error) {
       _stepTimer?.cancel();
       if (mounted) setState(() { _error = ReadingApi.error(error); _phase = _RecipePhase.pick; });
     }
+  }
+
+  /// 작성: 2026-12-14 09:30 · 박건준
+  /// 함수: _showResult
+  /// 목적: 로딩 막대가 끝까지 차면 결과 화면으로 넘긴다.
+  void _showResult() {
+    if (!mounted || !_arrived || _phase != _RecipePhase.cooking) return;
+    setState(() { _arrived = false; _phase = _RecipePhase.result; });
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
@@ -300,26 +321,18 @@ class _RecipePageState extends State<RecipePage> {
   );
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-09 12:00 · 박건준
+  /// 수정: 2026-12-14 09:30 · 박건준
   /// 함수: _pick
-  /// 목적: 칩 고르기 화면(제목·셰프 개굴이, 칩 묶음, "다음" 버튼).
+  /// 목적: 고르기 화면(15e D16). 머리 안내와 작은 셰프 개굴이, 회색 안내 한 줄,
+  ///       칩 묶음, 아래 [책 추천받기](가입 [다음]과 같은 모양·위치). 고를
+  ///       조건이 맞지 않으면 버튼을 흐리게 둔다.
   Widget _pick() => Column(children: [
-    Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 20), children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('AI 도서 레시피 🍳', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.black)),
-          SizedBox(height: 6),
-          Text('재료를 골라 주면 개굴이가\n딱 맞는 책을 요리해 줄게!', style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.grayLight)),
-        ])),
-        // TODO(박건준, 2026-12-01): 에셋 교체(피그마 셰프 개굴이 그림, 지금은 결과 화면 셰프 그림)
-        Image.asset('assets/images/recipe_result_chef.png', width: 86, height: 86, fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => const Icon(Icons.restaurant, size: 52, color: AppColors.sage)),
-      ]),
-      const SizedBox(height: 14),
-      Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF6E7A6),
-        borderRadius: AppShapes.radiusMedium),
-        child: const Text('🐸 책 종류 하나와 분위기·읽고 싶은 이유 중 하나 이상을 골라 줘',
-          style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.inkDeep))),
+    Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 7, 20, 20), children: [
+      // → 로직 이동: RecommendationHeading()(취향 저격과 같은 머리)
+      RecommendationHeading(name: _name, text: '의 오늘 기분에 맞는\n책을 골라 드려요', art: _chef()),
+      const Padding(padding: EdgeInsets.only(left: 4, top: 2),
+        child: Text('책 종류 하나와 분위기·읽고 싶은 이유 중 하나 이상을 골라 주세요.',
+          style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.grayLight))),
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 12),
         child: Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.dangerText))),
       if (_recent == null) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator(color: AppColors.primary)))
@@ -327,39 +340,42 @@ class _RecipePageState extends State<RecipePage> {
       _section('책 종류', '1~2개', [for (final k in recipeKinds) (k, k)], _kinds, 2),
       _section('분위기', '1~2개', [for (final m in recipeMoods) (m, m)], _moods, 2),
       _section('읽고 싶은 이유', '1~2개', [for (final r in recipeReasons) (r, r)], _reasons, 2),
-      _label('분량', ''),
-      Wrap(spacing: 8, runSpacing: 8, children: [for (final l in recipeLengths) ChoiceChip(label: Text(l),
-        selected: _length == l, onSelected: (_) => setState(() => _length = l),
-        selectedColor: AppColors.selectedFill, side: _chipSide(_length == l), showCheckmark: false)]),
+      _label('분량', '하나'),
+      Wrap(spacing: 8, runSpacing: 10, children: [for (final l in recipeLengths) PickChip(
+        key: ValueKey('recipe-length-$l'), label: l, selected: _length == l,
+        onTap: () => setState(() => _length = l))]),
     ])),
-    Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: SizedBox(width: double.infinity,
-      height: AppShapes.buttonHeight, child: FilledButton(key: const ValueKey('recipe-next'),
-        onPressed: _ready ? () => _cook() : null, style: AppShapes.primaryButton(), child: const Text('다음')))),
+    Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), child: SizedBox(width: double.infinity,
+      child: FilledButton(key: const ValueKey('recipe-next'), onPressed: _ready ? () => _cook() : null,
+        style: AppShapes.softButton(), child: const Text('책 추천받기')))),
   ]);
 
+  /// 작성: 2026-12-14 09:30 · 박건준
+  /// 함수: _chef
+  /// 목적: 머리 오른쪽 작은 셰프 개굴이(취향 저격 개굴이와 같은 64×78).
+  Widget _chef() => Image.asset('assets/images/recipe_result_chef.png', width: 64, height: 78, fit: BoxFit.contain,
+    excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => const SizedBox(width: 64, height: 78,
+      child: Icon(Icons.restaurant, size: 40, color: AppColors.sage)));
+
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-09 12:00 · 박건준
+  /// 수정: 2026-12-14 09:30 · 박건준
   /// 함수: _label
-  /// 목적: 칩 묶음 제목과 안내를 그린다.
+  /// 목적: 칩 묶음 제목(검정 14 굵게)과 회색 개수 안내를 그린다. 묶음 사이는
+  ///       가입 취향 분석 화면처럼 넉넉히 띄운다.
   /// 인자: title — 제목
   ///       hint — 고르는 개수 안내
-  Widget _label(String title, String hint) => Padding(padding: const EdgeInsets.only(top: 20, bottom: 8),
+  Widget _label(String title, String hint) => Padding(padding: const EdgeInsets.only(top: 26, bottom: 10),
     child: Text.rich(TextSpan(children: [
       TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w700)),
       if (hint.isNotEmpty) TextSpan(text: '  $hint', style: const TextStyle(fontSize: 11, color: AppColors.grayLight)),
     ]), style: const TextStyle(fontSize: 14, color: AppColors.black)));
 
-  /// 작성: 2026-12-09 12:00 · 박건준
-  /// 함수: _chipSide
-  /// 목적: 칩 테두리. 고른 칩은 주색 1px(공통 "선택된 칸"), 아니면 연한 회색.
-  /// 인자: selected — 고른 칩이면 true
-  BorderSide _chipSide(bool selected) =>
-    BorderSide(color: selected ? AppColors.primary : AppColors.buttonBorder);
-
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-09 12:00 · 박건준
+  /// 수정: 2026-12-14 09:30 · 박건준
   /// 함수: _section
-  /// 목적: 칩 묶음 하나. 최대 개수를 넘으면 가장 먼저 고른 칩을 뺀다.
+  /// 목적: 칩 묶음 하나(공용 `PickChip`). 최대 개수를 넘으면 가장 먼저 고른
+  ///       칩을 뺀다.
   /// 인자: title — 제목
   ///       hint — 개수 안내
   ///       options — (값, 보일 글) 목록
@@ -368,73 +384,55 @@ class _RecipePageState extends State<RecipePage> {
   Widget _section(String title, String hint, List<(String, String)> options, Set<String> picked, int max) =>
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _label(title, hint),
-      Wrap(spacing: 8, runSpacing: 8, children: [for (final (value, label) in options) FilterChip(
-        key: ValueKey('recipe-chip-$label'), label: Text(label, overflow: TextOverflow.ellipsis),
-        selected: picked.contains(value), selectedColor: AppColors.selectedFill, showCheckmark: false,
-        side: _chipSide(picked.contains(value)),
-        onSelected: (on) => setState(() {
-          if (!on) { picked.remove(value); return; }
+      Wrap(spacing: 8, runSpacing: 10, children: [for (final (value, label) in options) PickChip(
+        key: ValueKey('recipe-chip-$label'), label: label, selected: picked.contains(value),
+        onTap: () => setState(() {
+          if (picked.remove(value)) return;
           if (picked.length >= max) picked.remove(picked.first);
           picked.add(value);
         }))]),
     ]);
 
   /// 작성: 2026-12-01 15:40 · 박건준
+  /// 수정: 2026-12-14 09:30 · 박건준
   /// 함수: _cooking
-  /// 목적: "레시피 만드는 중이야" 화면(셰프 개굴이, 단계 체크리스트).
+  /// 목적: 만드는 중 화면. 개굴이 그림 없는 막대형 로딩(`LoadingProgressScene.
+  ///       waiting`)이다. 안내는 단계 시계에 따라 후보 책 찾는 중 → 재료와
+  ///       맞춰 보는 중 → 추천 이유 쓰는 중으로 바뀐다.
   Widget _cooking() {
-    const steps = [('후보 책 찾는 중', '책장에 없는 책으로 골라 볼게'), ('재료와 맞춰 보는 중', '고른 칩과 어울리는지 확인 중'),
-      ('추천 이유 쓰는 중', '왜 맞는지 한 줄씩 적고 있어')];
-    return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Image.asset('assets/images/recipe_result_chef.png', width: 180, height: 180, fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const Icon(Icons.restaurant, size: 80, color: AppColors.sage)),
-      const SizedBox(height: 12),
-      const Text('레시피 만드는 중이야', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.inkDeep)),
-      const SizedBox(height: 18),
-      Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: AppColors.surface,
-        borderRadius: AppShapes.radiusCard, border: Border.all(color: AppColors.line)),
-        child: Column(children: [for (var i = 0; i < steps.length; i++) Padding(padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Semantics(liveRegion: i == _step, label: '${steps[i].$1}, ${i < _step ? '완료' : i == _step ? '진행 중' : '대기'}',
-            excludeSemantics: true, child: Row(children: [
-              Icon(i < _step ? Icons.check_circle : i == _step ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                size: 20, color: i <= _step ? AppColors.primary : AppColors.line),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(steps[i].$1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
-                  color: i <= _step ? AppColors.inkDeep : AppColors.muted)),
-                Text(steps[i].$2, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-              ])),
-            ])))])),
-    ])));
+    const steps = ['후보 책 찾는 중', '재료와 맞춰 보는 중', '추천 이유 쓰는 중'];
+    final step = steps[_step.clamp(0, steps.length - 1)];
+    return Center(child: Padding(padding: const EdgeInsets.only(bottom: 80),
+      child: LoadingProgressScene.waiting(key: const ValueKey('recipe-waiting'),
+        title: '개굴이가 책을\n고르고 있어요', message: '$step · · ·', semanticsLabel: step,
+        done: _arrived, onFinished: _showResult)));
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-14 04:35 · 박건준
+  /// 수정: 2026-12-14 09:30 · 박건준
   /// 함수: _resultView
-  /// 목적: 결과 화면. 셰프 개굴이·"개굴이 레시피 완성!"과 고른 재료 칩 아래를
-  ///       취향 저격과 같은 구성으로 그린다(15d D15).
+  /// 목적: 결과 화면. 머리 "○○님의 오늘 메뉴로 고른 책이에요"(작은 셰프
+  ///       개굴이)와 고른 재료(읽기 전용 작은 칩) 아래를 취향 저격과 같은
+  ///       구성으로 그린다(15d D15, 15e D16).
   ///       - 대표 추천 카드: 첫 책(표지·제목·저자·이유·#주제·특별판·전에
   ///         추천했던 책·[책 등록하기])
-  ///       - "○○님을 위한 추천 리스트": 나머지 책 3열 표지·제목·저자(2권
+  ///       - "○○님을 위한 도서 추천 리스트": 나머지 책 3열 표지·제목·저자(2권
   ///         이상일 때만)
   ///       - 책이 없으면 빈 안내, 맨 아래 다른 책 추천받기·재료 다시 고르기
   Widget _resultView() {
     final books = (_result?.books ?? const <RecommendedBook>[]).where((b) => !_hidden.contains(b.bookKey)).toList();
     final featured = books.isEmpty ? null : books.first;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
-      Row(children: [
-        Image.asset('assets/images/recipe_result_chef.png', width: 64, height: 64, fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => const Icon(Icons.restaurant, size: 40, color: AppColors.sage)),
-        const SizedBox(width: 10),
-        const Expanded(child: Text('개굴이 레시피 완성!', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.inkDeep))),
-      ]),
-      const SizedBox(height: 8),
-      Wrap(spacing: 6, runSpacing: 6, children: [for (final c in [..._kinds, ..._moods, ..._reasons, _length]) Chip(
-        label: Text(c, style: const TextStyle(fontSize: 11)), backgroundColor: AppColors.primarySoft,
-        visualDensity: VisualDensity.compact)]),
+    final titles = {for (final b in _recent ?? const <RecipeRecentBook>[]) b.id: b.title};
+    final ingredients = [for (final id in _books) ?titles[id], ..._kinds, ..._moods, ..._reasons, _length];
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 7, 20, 24), children: [
+      // → 로직 이동: RecommendationHeading()(고르기 화면과 같은 머리)
+      RecommendationHeading(name: _name, text: '의 오늘 메뉴로\n고른 책이에요', art: _chef()),
+      // 고른 재료(읽기 전용, 고르지 않은 칩 모양)
+      Wrap(key: const ValueKey('recipe-ingredients'), spacing: 6, runSpacing: 6,
+        children: [for (final c in ingredients) PickChip(label: c, small: true)]),
       const SizedBox(height: 16),
       if (featured == null) Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(
-        _result?.note ?? '이번 재료로는 딱 맞는 책을 못 골랐어. 다른 책을 추천받아 볼래?', textAlign: TextAlign.center,
+        _result?.note ?? '이번 재료로는 딱 맞는 책을 찾지 못했어요. 다른 책을 추천받아 볼까요?', textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 13, height: 1.6, color: AppColors.inkDeep)))
       else ...[
         // → 로직 이동: RecommendationFeaturedCard()(취향 저격과 같은 대표 카드)
@@ -445,7 +443,7 @@ class _RecipePageState extends State<RecipePage> {
           const SizedBox(height: 30),
           Text.rich(key: const ValueKey('recipe-list-title'), TextSpan(children: [
             TextSpan(text: '$_name님', style: const TextStyle(color: AppColors.primary)),
-            const TextSpan(text: '을 위한 추천 리스트'),
+            const TextSpan(text: '을 위한 도서 추천 리스트'),
           ]), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.black)),
           const SizedBox(height: 16),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -455,9 +453,12 @@ class _RecipePageState extends State<RecipePage> {
         ],
       ],
       const SizedBox(height: 18),
-      OutlinedButton.icon(key: const ValueKey('recipe-more'), onPressed: () => _cook(fresh: true),
-        icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('다른 책 추천받기')),
-      TextButton(onPressed: () => setState(() { _phase = _RecipePhase.pick; _result = null; }), child: const Text('재료 다시 고르기')),
+      // 취향 저격과 같은 테두리 버튼, 그 아래 글자 버튼
+      Center(child: OutlinedButton.icon(key: const ValueKey('recipe-more'), onPressed: () => _cook(fresh: true),
+        icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('다른 책 추천받기'))),
+      Center(child: TextButton(key: const ValueKey('recipe-again'),
+        onPressed: () => setState(() { _phase = _RecipePhase.pick; _result = null; }),
+        child: const Text('재료 다시 고르기'))),
       const SizedBox(height: 8),
       const Center(child: Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 9, color: AppColors.muted))),
     ]);

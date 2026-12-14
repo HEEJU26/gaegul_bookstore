@@ -21,6 +21,36 @@ Widget recommendationTag(String label) => Container(padding: const EdgeInsets.sy
   decoration: BoxDecoration(color: const Color(0xFFECEFDF), borderRadius: BorderRadius.circular(20)),
   child: Text(label, style: const TextStyle(fontSize: 10, color: AppColors.primary)));
 
+/// 작성: 2026-12-14 09:25 · 박건준
+/// 클래스: RecommendationHeading
+/// 목적: 추천 화면 맨 위 머리 안내. 왼쪽 두 줄 글("○○님"은 주색, 나머지
+///       검정 15 semibold), 오른쪽 작은 개굴이 그림. 취향 저격("…이 등록한
+///       책을 기반으로…")과 오늘의 메뉴(고르기·결과)가 같이 쓴다(15e D16).
+/// 근거: 기획 — 피그마 수정안 캡처 21 오른쪽, D16
+class RecommendationHeading extends StatelessWidget {
+  /// 작성: 2026-12-14 09:25 · 박건준
+  /// 함수: RecommendationHeading
+  /// 목적: 머리 안내를 만든다.
+  /// 인자: name — 사용자 이름(닉네임). 뒤에 "님"을 붙여 주색으로 쓴다
+  ///       text — 이름 뒤 글(줄바꿈 포함)
+  ///       art — 오른쪽 개굴이 그림(약 64×78)
+  const RecommendationHeading({super.key, required this.name, required this.text, required this.art});
+  final String name, text;
+  final Widget art;
+
+  /// 작성: 2026-12-14 09:25 · 박건준
+  /// 함수: build
+  /// 목적: 글과 그림을 아래 줄을 맞춰 한 줄에 놓는다.
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+    Expanded(child: Padding(padding: const EdgeInsets.only(left: 4, bottom: 12), child: Text.rich(TextSpan(children: [
+      TextSpan(text: '$name님', style: const TextStyle(color: AppColors.primary)),
+      TextSpan(text: text),
+    ]), style: const TextStyle(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600, color: AppColors.black)))),
+    art,
+  ]);
+}
+
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-14 04:30 · 박건준
 /// 클래스: RecommendationFeaturedCard

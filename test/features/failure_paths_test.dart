@@ -184,7 +184,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 1);
     expect(find.text('조금 천천히! 잠시 뒤에 다시 해 줘.'), findsOneWidget);
-    expect(find.text('레시피 만드는 중이야'), findsNothing);
+    expect(find.byKey(const ValueKey('recipe-waiting')), findsNothing);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('recipe-next'))).onPressed, isNotNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -51,12 +51,12 @@ class _FakeAuth implements FirebaseAuth {
 }
 
 /// 작성: 2026-12-01 15:45 · 박건준
-/// 수정: 2026-12-14 04:40 · 박건준
+/// 수정: 2026-12-14 09:30 · 박건준
 /// 함수: main
 /// 목적: 추천 이유 시트의 버튼 3개(서재에 담기·이미 읽었어요·이 책 말고),
-///       이미 읽었어요의 등록 선택, 레시피 칩 → 단계 표시 → 결과, 레시피 결과의
-///       취향 저격 구성(15d), 서버 요청 모양과 응답 읽기, 특별판 표시(13단계)를
-///       확인한다. 책 정보는 테스트용이다.
+///       이미 읽었어요의 등록 선택, 오늘의 메뉴 고르기 → 막대 로딩 → 결과(15e),
+///       레시피 결과의 취향 저격 구성(15d), 서버 요청 모양과 응답 읽기, 특별판
+///       표시(13단계)를 확인한다. 책 정보는 테스트용이다.
 void main() {
   const isbn = '9788936456788';
   RecommendedBook item({bool seen = false, String? edition}) => RecommendedBook(bookKey: isbn,
@@ -139,7 +139,7 @@ void main() {
     });
   });
 
-  testWidgets('레시피: 칩을 고르면 다음이 켜지고, 만드는 중 단계를 보여 준 뒤 결과를 그린다', (tester) async {
+  testWidgets('레시피: 칩을 고르면 [책 추천받기]가 켜지고, 막대 로딩·단계 안내 뒤 결과를 그린다', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -147,8 +147,13 @@ void main() {
     Map<String, dynamic>? sent;
     final api = RecommendationApi(call: (data, requestId) { sent = data; return reply.future; });
     await tester.pumpWidget(MaterialApp(home: RecipePage(uid: 'u1', api: api,
-      loadRecent: (_) async => const [RecipeRecentBook('b_veg', '채식주의자')])));
+      loadRecent: (_) async => const [RecipeRecentBook('b_veg', '채식주의자')], loadName: (_) async => '개굴')));
     await tester.pumpAndSettle();
+    // 고르기 화면: 취향 저격과 같은 머리, 회색 안내, [책 추천받기]
+    expect(find.text('개굴님의 오늘 기분에 맞는\n책을 골라 드려요', findRichText: true), findsOneWidget);
+    expect(find.text('책 종류 하나와 분위기·읽고 싶은 이유 중 하나 이상을 골라 주세요.'), findsOneWidget);
+    expect(find.text('AI 도서 레시피 🍳'), findsNothing);
+    expect(find.text('책 추천받기'), findsOneWidget);
     final next = find.byKey(const ValueKey('recipe-next'));
     expect(tester.widget<FilledButton>(next).onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('recipe-chip-채식주의자')));
@@ -158,17 +163,32 @@ void main() {
     expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
     await tester.tap(next);
     await tester.pump();
-    expect(find.text('레시피 만드는 중이야'), findsOneWidget);
-    expect(find.bySemanticsLabel('후보 책 찾는 중, 진행 중'), findsOneWidget);
+    // 만드는 중: 개굴이 그림 없는 막대 로딩, 안내가 시간에 따라 바뀐다
+    expect(find.text('개굴이가 책을\n고르고 있어요'), findsOneWidget);
+    expect(find.byKey(const ValueKey('loading-progress-bar')), findsOneWidget);
+    expect(find.text('후보 책 찾는 중 · · ·'), findsOneWidget);
+    expect(find.text('레시피 만드는 중이야'), findsNothing);
     await tester.pump(const Duration(milliseconds: 1900));
-    expect(find.bySemanticsLabel('재료와 맞춰 보는 중, 진행 중'), findsOneWidget);
+    expect(find.text('재료와 맞춰 보는 중 · · ·'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text('추천 이유 쓰는 중 · · ·'), findsOneWidget);
     expect(sent, {'mode': 'recipe', 'excludeKeys': <String>[], 'chips': {'recentBookIds': ['b_veg'], 'kinds': ['소설'],
       'moods': ['감성'], 'reasons': <String>[], 'length': '보통'}});
     reply.complete({'id': 'rec9', 'books': [{'bookKey': isbn, 'isbn': isbn, 'title': '아몬드', 'authors': ['손원평'],
       'reason': '감성 재료랑 잘 맞아', 'source': 'ai', 'seenBefore': true, 'thumbnail': '', 'contents': '',
       'edition': 'special', 'editionLabel': '큰글자판'}]});
+    // 결과가 와도 막대를 끝까지 채운 뒤에 넘긴다
+    await tester.pump();
+    expect(find.byKey(const ValueKey('recipe-waiting')), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('개굴이 레시피 완성!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('recipe-waiting')), findsNothing);
+    expect(find.text('개굴님의 오늘 메뉴로\n고른 책이에요', findRichText: true), findsOneWidget);
+    expect(find.text('개굴이 레시피 완성!'), findsNothing);
+    // 고른 재료는 읽기 전용 칩(최근 읽은 책 제목 포함)
+    final ingredients = find.byKey(const ValueKey('recipe-ingredients'));
+    for (final c in ['채식주의자', '소설', '감성', '보통']) {
+      expect(find.descendant(of: ingredients, matching: find.text(c)), findsOneWidget);
+    }
     expect(find.text('아몬드'), findsWidgets); // 제목과 표지 대체 그림
     expect(find.text('감성 재료랑 잘 맞아'), findsOneWidget);
     expect(find.text('전에 추천했던 책'), findsOneWidget);
@@ -206,12 +226,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('첫 책은 대표 카드(이유·#주제·특별판·전에 추천), 나머지는 "○○님을 위한 추천 리스트" 3열', (tester) async {
+    testWidgets('첫 책은 대표 카드(이유·#주제·특별판·전에 추천), 나머지는 "○○님을 위한 도서 추천 리스트" 3열', (tester) async {
       await cook(tester, [
         book('9788936456788', '아몬드', tags: ['성장', '공감'], seen: true, edition: '리커버판'),
         book('9788937460449', '데미안'), book('9788954651134', '파친코'), book('9788932917245', '변신'),
       ]);
-      expect(find.text('개굴이 레시피 완성!'), findsOneWidget);
+      expect(find.text('개굴님의 오늘 메뉴로\n고른 책이에요', findRichText: true), findsOneWidget);
       expect(find.text('감성'), findsWidgets); // 고른 재료 칩
       final featured = find.byKey(const ValueKey('recipe-featured'));
       expect(featured, findsOneWidget);
@@ -220,7 +240,7 @@ void main() {
       for (final t in ['#성장', '#공감', '리커버판', '전에 추천했던 책']) {
         expect(find.descendant(of: tags, matching: find.text(t)), findsOneWidget);
       }
-      expect(find.text('개굴님을 위한 추천 리스트'), findsOneWidget);
+      expect(find.text('개굴님을 위한 도서 추천 리스트'), findsOneWidget);
       for (final key in ['9788937460449', '9788954651134', '9788932917245']) {
         expect(find.byKey(ValueKey('recommend-book-$key')), findsOneWidget);
       }
@@ -231,7 +251,7 @@ void main() {
       expect(y.length, 1);
       expect(find.text('데미안 추천 이유'), findsNothing); // 리스트는 표지·제목·저자만
       expect(find.byKey(const ValueKey('recipe-more')), findsOneWidget);
-      expect(find.text('재료 다시 고르기'), findsOneWidget);
+      expect(find.byKey(const ValueKey('recipe-again')), findsOneWidget);
       // 리스트 책을 누르면 추천 이유 시트
       await tester.tap(find.byKey(const ValueKey('recommend-book-9788954651134')));
       await tester.pumpAndSettle();
@@ -260,7 +280,7 @@ void main() {
       await cook(tester, const []);
       expect(find.byKey(const ValueKey('recipe-featured')), findsNothing);
       expect(find.byKey(const ValueKey('recipe-list-title')), findsNothing);
-      expect(find.text('이번 재료로는 딱 맞는 책을 못 골랐어. 다른 책을 추천받아 볼래?'), findsOneWidget);
+      expect(find.text('이번 재료로는 딱 맞는 책을 찾지 못했어요. 다른 책을 추천받아 볼까요?'), findsOneWidget);
       expect(find.byKey(const ValueKey('recipe-more')), findsOneWidget);
     });
   });
