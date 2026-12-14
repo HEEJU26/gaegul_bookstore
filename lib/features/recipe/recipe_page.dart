@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/data/reading_history.dart';
 import '../../core/data/user_repository.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/server/server_api.dart';
 import '../../core/widgets/loading_progress_scene.dart';
@@ -302,15 +303,14 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-09 12:00 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: build
   /// 목적: 단계에 맞는 화면을 그린다.
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
-      centerTitle: true, title: const Text('오늘의 메뉴',
-        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black)),
+      centerTitle: true, title: const Text('오늘의 메뉴', style: AppText.appBarTitle),
       leading: IconButton(tooltip: '뒤로', icon: const Icon(Icons.chevron_left),
         onPressed: _phase == _RecipePhase.cooking ? null : () => Navigator.maybePop(context))),
     body: SafeArea(child: switch (_phase) {
@@ -321,7 +321,7 @@ class _RecipePageState extends State<RecipePage> {
   );
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-14 09:30 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: _pick
   /// 목적: 고르기 화면(15e D16). 머리 안내와 작은 셰프 개굴이, 회색 안내 한 줄,
   ///       칩 묶음, 아래 [책 추천받기](가입 [다음]과 같은 모양·위치). 고를
@@ -332,7 +332,7 @@ class _RecipePageState extends State<RecipePage> {
       RecommendationHeading(name: _name, text: '의 오늘 기분에 맞는\n책을 골라 드려요', art: _chef()),
       const Padding(padding: EdgeInsets.only(left: 4, top: 2),
         child: Text('책 종류 하나와 분위기·읽고 싶은 이유 중 하나 이상을 골라 주세요.',
-          style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.grayLight))),
+          style: TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF424242)))),
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 12),
         child: Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.dangerText))),
       if (_recent == null) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator(color: AppColors.primary)))
@@ -359,17 +359,18 @@ class _RecipePageState extends State<RecipePage> {
       child: Icon(Icons.restaurant, size: 40, color: AppColors.sage)));
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-14 09:30 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: _label
-  /// 목적: 칩 묶음 제목(검정 14 굵게)과 회색 개수 안내를 그린다. 묶음 사이는
-  ///       가입 취향 분석 화면처럼 넉넉히 띄운다.
+  /// 목적: 칩 묶음 제목(검정 13 semibold, 가입 "성별"·"연령대"와 같은 역할 값,
+  ///       15g)과 회색 개수 안내를 그린다. 묶음 사이는 가입 취향 분석 화면처럼
+  ///       넉넉히 띄운다.
   /// 인자: title — 제목
   ///       hint — 고르는 개수 안내
   Widget _label(String title, String hint) => Padding(padding: const EdgeInsets.only(top: 26, bottom: 10),
     child: Text.rich(TextSpan(children: [
-      TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w600)),
       if (hint.isNotEmpty) TextSpan(text: '  $hint', style: const TextStyle(fontSize: 11, color: AppColors.grayLight)),
-    ]), style: const TextStyle(fontSize: 14, color: AppColors.black)));
+    ]), style: const TextStyle(fontSize: 13, color: AppColors.black)));
 
   /// 작성: 2026-12-01 15:40 · 박건준
   /// 수정: 2026-12-14 09:30 · 박건준
@@ -409,7 +410,7 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-14 09:30 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: _resultView
   /// 목적: 결과 화면. 머리 "○○님의 오늘 메뉴로 고른 책이에요"(작은 셰프
   ///       개굴이)와 고른 재료(읽기 전용 작은 칩) 아래를 취향 저격과 같은
@@ -442,9 +443,9 @@ class _RecipePageState extends State<RecipePage> {
         if (books.length > 1) ...[
           const SizedBox(height: 30),
           Text.rich(key: const ValueKey('recipe-list-title'), TextSpan(children: [
-            TextSpan(text: '$_name님', style: const TextStyle(color: AppColors.primary)),
+            TextSpan(text: '$_name님', style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
             const TextSpan(text: '을 위한 도서 추천 리스트'),
-          ]), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.black)),
+          ]), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black)),
           const SizedBox(height: 16),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
             // → 로직 이동: RecommendationGrid()(취향 저격과 같은 3열 표지)
@@ -460,7 +461,7 @@ class _RecipePageState extends State<RecipePage> {
         onPressed: () => setState(() { _phase = _RecipePhase.pick; _result = null; }),
         child: const Text('재료 다시 고르기'))),
       const SizedBox(height: 8),
-      const Center(child: Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 9, color: AppColors.muted))),
+      const Center(child: Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 9, color: AppColors.grayLight))),
     ]);
   }
 }

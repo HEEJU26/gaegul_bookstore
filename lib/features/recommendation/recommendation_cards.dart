@@ -13,20 +13,24 @@ import 'recommendation_api.dart';
 const recommendationMuted = Color(0xFF98958C);
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-14 04:30 · 박건준
+/// 수정: 2026-12-15 00:45 · 박건준
 /// 함수: recommendationTag
 /// 목적: 대표 추천 카드의 작은 표시 칩 하나(#주제·특별판·전에 추천했던 책).
-///       15d에 취향 저격 화면에서 꺼내 레시피 결과와 같이 쓴다.
+///       15d에 취향 저격 화면에서 꺼내 레시피 결과와 같이 쓴다. 글씨는 8
+///       검정, 바탕 `#EBEFDE`(가입 취향 결과 태그와 같은 역할 값, 15g).
 /// 인자: label — 표시 글
 Widget recommendationTag(String label) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-  decoration: BoxDecoration(color: const Color(0xFFECEFDF), borderRadius: BorderRadius.circular(20)),
-  child: Text(label, style: const TextStyle(fontSize: 10, color: AppColors.primary)));
+  decoration: BoxDecoration(color: AppColors.resultCard, borderRadius: BorderRadius.circular(20)),
+  child: Text(label, style: const TextStyle(fontSize: 8, color: AppColors.black)));
 
 /// 작성: 2026-12-14 09:25 · 박건준
+/// 수정: 2026-12-15 00:45 · 박건준
 /// 클래스: RecommendationHeading
-/// 목적: 추천 화면 맨 위 머리 안내. 왼쪽 두 줄 글("○○님"은 주색, 나머지
-///       검정 15 semibold), 오른쪽 작은 개굴이 그림. 취향 저격("…이 등록한
-///       책을 기반으로…")과 오늘의 메뉴(고르기·결과)가 같이 쓴다(15e D16).
+/// 목적: 추천 화면 맨 위 머리 안내. 왼쪽 두 줄 글("○○님"은 주색 15
+///       semibold, 나머지 검정 15 medium. 피그마 글자값 표 "취향분석 - 책
+///       추천"의 "○○님을 위한 추천 리스트"와 같은 값, 15g), 오른쪽 작은 개굴이
+///       그림. 취향 저격("…이 등록한 책을 기반으로…")과 오늘의 메뉴(고르기·
+///       결과)가 같이 쓴다(15e D16).
 /// 근거: 기획 — 피그마 수정안 캡처 21 오른쪽, D16
 class RecommendationHeading extends StatelessWidget {
   /// 작성: 2026-12-14 09:25 · 박건준
@@ -40,14 +44,15 @@ class RecommendationHeading extends StatelessWidget {
   final Widget art;
 
   /// 작성: 2026-12-14 09:25 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: build
   /// 목적: 글과 그림을 아래 줄을 맞춰 한 줄에 놓는다.
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
     Expanded(child: Padding(padding: const EdgeInsets.only(left: 4, bottom: 12), child: Text.rich(TextSpan(children: [
-      TextSpan(text: '$name님', style: const TextStyle(color: AppColors.primary)),
+      TextSpan(text: '$name님', style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
       TextSpan(text: text),
-    ]), style: const TextStyle(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600, color: AppColors.black)))),
+    ]), style: const TextStyle(fontSize: 15, height: 1.45, fontWeight: FontWeight.w500, color: AppColors.black)))),
     art,
   ]);
 }
@@ -82,7 +87,7 @@ class RecommendationFeaturedCard extends StatelessWidget {
   final VoidCallback? onOpen, onRegister;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:45 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: build
   /// 목적: 카드를 그린다.
   @override
@@ -101,14 +106,16 @@ class RecommendationFeaturedCard extends StatelessWidget {
             InkWell(onTap: onOpen, child: RecommendationCover(book: item.book, width: 70, height: 104)),
             const SizedBox(width: 18),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // 제목 13 medium, 저자 9 #787878, 이유 9 검정(가입 취향 결과 대표책과
+              // 같은 역할 값, 15g)
               InkWell(onTap: onOpen, child: Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35, color: AppColors.black))),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.35, color: AppColors.black))),
               const SizedBox(height: 3),
               Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: AppColors.grayLight)),
+                style: const TextStyle(fontSize: 9, color: AppColors.grayAuthor)),
               const SizedBox(height: 8),
               Text(item.reason, maxLines: 3, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, height: 1.45, color: AppColors.grayDeep)),
+                style: const TextStyle(fontSize: 9, height: 1.45, color: AppColors.black)),
               // 태그 줄: 책 주제(#희망) 뒤에 특별판·전에 추천했던 책. 다 없으면 줄이 없다
               if (item.tags.isNotEmpty || item.editionLabel != null || item.seenBefore) ...[
                 const SizedBox(height: 9),
@@ -194,7 +201,7 @@ class RecommendationGrid extends StatelessWidget {
   final bool Function(RecommendedBook item)? registered;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 04:30 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: build
   /// 목적: 너비로 열 수와 표지 크기를 정해 격자를 그린다.
   @override
@@ -218,10 +225,10 @@ class RecommendationGrid extends StatelessWidget {
                 RecommendationCover(book: item.book, width: coverWidth, height: coverHeight),
                 const SizedBox(height: 14),
                 Text(item.book.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.black)),
+                  style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w400, color: AppColors.black)),
                 const SizedBox(height: 5),
                 Text(item.book.author, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, height: 1.3, color: AppColors.grayLight)),
+                  style: const TextStyle(fontSize: 11, height: 1.3, color: AppColors.grayAuthor)),
                 if (item.editionLabel != null) Padding(padding: const EdgeInsets.only(top: 5),
                   child: Text(item.editionLabel!, key: ValueKey('recommend-edition-${item.bookKey}'),
                     style: const TextStyle(fontSize: 9, color: AppColors.primary))),

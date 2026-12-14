@@ -14,6 +14,7 @@ import 'recommendation_cards.dart';
 import 'reference_recommendation_data.dart';
 import '../library/shelf_repository.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 
 /// 작성: 기존 개발팀
@@ -401,7 +402,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     RecommendationGrid(items: items, onOpen: _openBook, registered: _registered);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 09:40 · 박건준
+  /// 수정: 2026-12-15 00:45 · 박건준
   /// 함수: build
   /// 목적: 대표 추천, 이름·다른 책 추천받기, 기준 책 줄, 방식 탭, 진행·오류,
   ///       추천 목록, 더 보기, 빈 안내, "다른 책 추천받기", 카카오 출처를
@@ -418,16 +419,16 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
         scrolledUnderElevation: 0, toolbarHeight: 54, centerTitle: true, foregroundColor: AppColors.inkDeep,
         leading: IconButton(tooltip: '뒤로', icon: const Icon(Icons.chevron_left, size: 23), onPressed: () => Navigator.maybePop(context)),
-        title: const Text('도서 추천', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black))),
+        title: const Text('도서 추천', style: AppText.appBarTitle)),
       body: SafeArea(top: false, bottom: false, child: Align(alignment: Alignment.topCenter,
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: ListView(
           controller: _scroll, padding: const EdgeInsets.fromLTRB(18, 7, 18, 26), children: [
             if (_owner) _featured(items, name),
             const SizedBox(height: 30),
             Row(children: [Expanded(child: Text.rich(TextSpan(children: [
-              TextSpan(text: '$name님', style: const TextStyle(color: AppColors.primary)),
+              TextSpan(text: '$name님', style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
               const TextSpan(text: '을 위한 도서 추천 리스트'),
-            ]), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600, color: AppColors.black))),
+            ]), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black))),
               IconButton(tooltip: '다른 책 추천받기', onPressed: busy || _base == null ? null : () => _loadRecommendations(fresh: true),
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36), padding: const EdgeInsets.all(8),
                 icon: const Icon(Icons.refresh_rounded, size: 14, color: AppColors.inkDeep))]),
