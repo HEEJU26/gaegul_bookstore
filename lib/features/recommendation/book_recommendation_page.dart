@@ -298,12 +298,13 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 09:25 · 박건준
+  /// 수정: 2026-12-14 20:45 · 박건준
   /// 함수: _featured
   /// 목적: 맨 위 안내("○○님이 등록한 책을 기반으로 도서를 추천해 드려요")와
   ///       개굴이, 대표 추천(첫 번째 책) 카드를 그린다. 카드에는 표지·제목·
-  ///       저자·추천 이유·태그와 [책 등록하기]가 있다. 책이 없으면 상황별
-  ///       안내를 그린다.
+  ///       저자·추천 이유·태그와 [책 등록하기]가 있다. 불러오는 동안은 글
+  ///       없는 자리 표시만 두고(로딩은 아래 막대 하나, 15f), 책이 없으면
+  ///       상황별 안내를 그린다.
   /// 인자: items — 보일 추천 책
   ///       name — 사용자 이름(닉네임)
   Widget _featured(List<RecommendedBook> items, String name) {
@@ -316,8 +317,8 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
           fallback: Icon(Icons.auto_stories_outlined, size: 40, color: AppColors.primary))),
       // 대표 추천 카드(→ RecommendationFeaturedCard, 레시피 결과와 같이 쓴다)
       RecommendationFeaturedCard(item: item, registered: registered, registering: _registering,
-        emptyText: _loading || _loadingShelf ? '이어서 읽을 책을 고르고 있어요…'
-          : _base == null ? '아직 읽은 책이 없어도 괜찮아요.\n아래에서 기준 책을 골라 주세요.'
+        placeholder: _loading || _loadingShelf,
+        emptyText: _base == null ? '아직 읽은 책이 없어도 괜찮아요.\n아래에서 기준 책을 골라 주세요.'
           : '아래에서 다른 기준으로도 찾아볼까요?',
         onOpen: item == null ? null : () => _openBook(item),
         onRegister: item == null || !_owner ? null : () => _registerFeatured(item)),

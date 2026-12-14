@@ -146,7 +146,7 @@ void main() {
     expect(labels, ['전에 추천했던 책']);
   });
 
-  testWidgets('목록 불러오는 중은 작은 막대 로딩이고, 결과가 오면 막대를 끝까지 채운 뒤 보인다(15e)', (tester) async {
+  testWidgets('목록 불러오는 중은 작은 막대 로딩 하나뿐이고(대표 카드는 자리 표시), 결과가 오면 막대를 끝까지 채운 뒤 보인다', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -158,6 +158,10 @@ void main() {
     expect(find.byKey(const ValueKey('recommend-waiting')), findsOneWidget);
     expect(find.text('개굴이가 책을 고르고 있어요 · · ·'), findsOneWidget);
     expect(find.text('다음 이야기를 고르고 있어…'), findsNothing);
+    // 로딩 표시는 막대 하나: 대표 카드 자리는 글 없는 자리 표시(15f)
+    expect(find.byKey(const ValueKey('recommend-featured-placeholder')), findsOneWidget);
+    expect(find.textContaining('고르고 있어요…'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     reply.complete({'id': 'rec1', 'books': [
       {'bookKey': '9788900000201', 'isbn': '9788900000201', 'title': '수레바퀴 아래서', 'authors': ['헤르만 헤세'],
         'reason': '자라는 마음의 무게를 따라가는 소설이야.', 'source': 'ai', 'thumbnail': '', 'contents': ''},
@@ -169,6 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('recommend-waiting')), findsNothing);
     expect(inFeatured('수레바퀴 아래서'), findsWidgets); // 제목과 표지 대체 그림
+    expect(find.byKey(const ValueKey('recommend-featured-placeholder')), findsNothing);
   });
 
   test('응답의 tags는 글만 읽고, 없거나 목록이 아니면 빈 목록이다', () {

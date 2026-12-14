@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/design/app_text.dart';
+import '../../core/widgets/loading_progress_scene.dart';
 import '../library/kakao_book_api.dart';
 import 'recommendation_api.dart';
 
@@ -52,32 +53,36 @@ class RecommendationHeading extends StatelessWidget {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-14 04:30 · 박건준
+/// 수정: 2026-12-14 20:45 · 박건준
 /// 클래스: RecommendationFeaturedCard
 /// 목적: 대표 추천 한 권 카드(흰 카드, 표지·제목·저자·추천 이유·태그 줄·
 ///       [책 등록하기]). 태그 줄은 책 주제(#희망) 뒤에 특별판·전에 추천했던
 ///       책이고, 다 없으면 줄이 없다. 책이 없으면 `emptyText`를 가운데 쓴다.
+///       불러오는 중(`placeholder`)에는 글 없이 같은 자리에 옅은 회색 칸만
+///       그린다(로딩 표시는 아래 막대 하나, 15f).
 ///       15d에 취향 저격 화면에서 꺼내 AI 도서 레시피 결과와 같이 쓴다(D15).
 /// 근거: 기획 — 피그마 수정안 캡처 21 오른쪽, 15d D15
 class RecommendationFeaturedCard extends StatelessWidget {
   /// 작성: 2026-12-14 04:30 · 박건준
+  /// 수정: 2026-12-14 20:45 · 박건준
   /// 함수: RecommendationFeaturedCard
   /// 목적: 대표 카드를 만든다.
-  /// 인자: item — 대표 추천 책. null이면 `emptyText`
+  /// 인자: item — 대표 추천 책. null이면 `emptyText`(또는 자리 표시)
   ///       emptyText — 책이 없을 때 쓸 안내
+  ///       placeholder — 불러오는 중이면 true(책이 없을 때 글 없는 자리 표시)
   ///       registered — 이미 책장에 있으면 true(버튼 "✓ 책장에 있어요")
   ///       registering — 등록하는 중이면 true
   ///       onOpen — 표지·제목을 누르면(추천 이유 시트)
   ///       onRegister — [책 등록하기]. null이면 버튼을 막는다
   const RecommendationFeaturedCard({super.key, required this.item, this.emptyText = '',
-    this.registered = false, this.registering = false, this.onOpen, this.onRegister});
+    this.placeholder = false, this.registered = false, this.registering = false, this.onOpen, this.onRegister});
   final RecommendedBook? item;
   final String emptyText;
-  final bool registered, registering;
+  final bool placeholder, registered, registering;
   final VoidCallback? onOpen, onRegister;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 04:30 · 박건준
+  /// 수정: 2026-12-14 20:45 · 박건준
   /// 함수: build
   /// 목적: 카드를 그린다.
   @override
@@ -87,7 +92,8 @@ class RecommendationFeaturedCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.buttonBorder),
         borderRadius: BorderRadius.circular(15), boxShadow: AppShapes.softShadow),
-      child: item == null ? Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 22),
+      child: item == null && placeholder ? const _FeaturedPlaceholder()
+        : item == null ? Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 22),
         child: Text(emptyText, textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 12, height: 1.65, color: AppColors.primary))))
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -123,6 +129,49 @@ class RecommendationFeaturedCard extends StatelessWidget {
               textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 14, fontWeight: FontWeight.w600)),
             child: Text(registered ? '✓ 책장에 있어요' : registering ? '등록하는 중…' : '책 등록하기')),
         ]));
+  }
+}
+
+/// 작성: 2026-12-14 20:45 · 박건준
+/// 클래스: _FeaturedPlaceholder
+/// 목적: 대표 카드 자리 표시(15f). 표지·제목·저자·이유 두 줄·버튼 자리를
+///       옅은 회색 칸으로 그려, 결과가 와도 카드 높이가 크게 바뀌지 않는다.
+///       글과 움직임은 없다(로딩 표시는 아래 막대 하나).
+class _FeaturedPlaceholder extends StatelessWidget {
+  /// 작성: 2026-12-14 20:45 · 박건준
+  /// 함수: _FeaturedPlaceholder
+  /// 목적: 자리 표시를 만든다.
+  const _FeaturedPlaceholder();
+
+  /// 작성: 2026-12-14 20:45 · 박건준
+  /// 함수: build
+  /// 목적: 회색 칸들을 그린다.
+  @override
+  Widget build(BuildContext context) {
+    final fill = loadingTrackColor.withValues(alpha: .55);
+    Widget bar(double width, double height) => FractionallySizedBox(alignment: Alignment.centerLeft,
+      widthFactor: width, child: Container(height: height,
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(height / 2))));
+    return Semantics(key: const ValueKey('recommend-featured-placeholder'), label: '대표 추천 자리',
+      child: ExcludeSemantics(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(width: 70, height: 104,
+            decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(4))),
+          const SizedBox(width: 18),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const SizedBox(height: 4),
+            bar(.6, 14),
+            const SizedBox(height: 8),
+            bar(.35, 10),
+            const SizedBox(height: 14),
+            bar(1, 9),
+            const SizedBox(height: 7),
+            bar(.75, 9),
+          ])),
+        ]),
+        const SizedBox(height: 16),
+        Container(height: 42, decoration: ShapeDecoration(color: fill, shape: const StadiumBorder())),
+      ])));
   }
 }
 
