@@ -13,15 +13,18 @@ import 'recommendation_api.dart';
 const recommendationMuted = Color(0xFF98958C);
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-15 00:45 · 박건준
+/// 수정: 2026-12-15 01:56 · 박건준
 /// 함수: recommendationTag
 /// 목적: 대표 추천 카드의 작은 표시 칩 하나(#주제·특별판·전에 추천했던 책).
 ///       15d에 취향 저격 화면에서 꺼내 레시피 결과와 같이 쓴다. 글씨는 8
-///       검정, 바탕 `#EBEFDE`(가입 취향 결과 태그와 같은 역할 값, 15g).
+///       검정, 바탕 `#EBEFDE`, 최소 42×17 알약(가입 취향 결과 태그와 같은 역할
+///       값, 15g).
 /// 인자: label — 표시 글
-Widget recommendationTag(String label) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-  decoration: BoxDecoration(color: AppColors.resultCard, borderRadius: BorderRadius.circular(20)),
-  child: Text(label, style: const TextStyle(fontSize: 8, color: AppColors.black)));
+Widget recommendationTag(String label) => Container(constraints: const BoxConstraints(minWidth: 42, minHeight: 17),
+  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+  decoration: BoxDecoration(color: AppColors.resultCard, borderRadius: BorderRadius.circular(8.5)),
+  child: Center(widthFactor: 1, heightFactor: 1,
+    child: Text(label, style: const TextStyle(fontSize: 8, color: AppColors.black))));
 
 /// 작성: 2026-12-14 09:25 · 박건준
 /// 수정: 2026-12-15 00:45 · 박건준
@@ -87,16 +90,18 @@ class RecommendationFeaturedCard extends StatelessWidget {
   final VoidCallback? onOpen, onRegister;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:45 · 박건준
+  /// 수정: 2026-12-15 01:56 · 박건준
   /// 함수: build
-  /// 목적: 카드를 그린다.
+  /// 목적: 카드를 그린다. 바탕·반경·그림자·안쪽 여백은 가입 취향 결과 대표
+  ///       책 카드(`#FEFBF7` r14.5, 그림자 0·3·5·20%, 피그마 배치값 표
+  ///       "취향분석 - 책 추천")와 같은 역할 값이다(15g).
   @override
   Widget build(BuildContext context) {
     final item = this.item;
     return Container(key: const ValueKey('recommend-featured'), constraints: const BoxConstraints(minHeight: 150),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.buttonBorder),
-        borderRadius: BorderRadius.circular(15), boxShadow: AppShapes.softShadow),
+      padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+      decoration: const BoxDecoration(color: AppColors.surface,
+        borderRadius: AppShapes.tileRadius, boxShadow: AppShapes.liftShadow),
       child: item == null && placeholder ? const _FeaturedPlaceholder()
         : item == null ? Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 22),
         child: Text(emptyText, textAlign: TextAlign.center,
@@ -274,16 +279,17 @@ class RecommendationCover extends StatelessWidget {
       style: TextStyle(fontSize: width < 50 ? 7 : 10, height: 1.4, color: AppColors.primary))));
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-15 01:56 · 박건준
   /// 함수: build
   /// 목적: `https` 주소면 표지를 읽어 그리고, 아니면 대체 그림을 그린다.
+  ///       그림자는 앱 표지 기본(2·4·6·20%, `AppShapes.coverShadow`, 15g)이다.
   @override Widget build(BuildContext context) {
     final url = book.cover.trim().replaceFirst('http://', 'https://');
     final uri = Uri.tryParse(url);
     final valid = uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
     return Semantics(image: true, label: '${book.title} 책 표지', child: Container(width: width, height: height,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), boxShadow: shadow ? const [
-        BoxShadow(color: Color(0x25000000), blurRadius: 3, offset: Offset(1, 3)),
-      ] : null),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3),
+        boxShadow: shadow ? AppShapes.coverShadow : null),
       child: ClipRRect(borderRadius: BorderRadius.circular(3), child: valid
         ? Image.network(url, width: width, height: height, fit: contain ? BoxFit.contain : BoxFit.cover,
             excludeFromSemantics: true, loadingBuilder: (_, child, progress) => progress == null ? child : _placeholder(),
