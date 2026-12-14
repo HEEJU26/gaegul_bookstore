@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
@@ -85,11 +86,13 @@ class _FakeAuthPlatform extends FirebaseAuthPlatform {
 }
 
 /// 작성: 2026-12-14 01:00 · 박건준
+/// 수정: 2026-12-14 09:40 · 박건준
 /// 함수: main
 /// 목적: 취향 저격 대표 카드의 주제 태그(15c)를 확인한다. 태그가 있으면
 ///       "#주제"를 특별판·"전에 추천했던 책" 앞에 보이고, 태그·표시가 모두
 ///       없으면 태그 줄을 그리지 않는다. 옛 이력처럼 `tags`가 없는 응답은
-///       빈 목록으로 읽는다. 책 정보는 테스트용이다.
+///       빈 목록으로 읽는다. 목록 불러오는 중 막대 로딩(15e)도 본다. 책 정보는
+///       테스트용이다.
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -141,6 +144,31 @@ void main() {
     final labels = tester.widgetList<Text>(find.descendant(of: find.byKey(const ValueKey('recommend-featured-tags')),
       matching: find.byType(Text))).map((t) => t.data).toList();
     expect(labels, ['전에 추천했던 책']);
+  });
+
+  testWidgets('목록 불러오는 중은 작은 막대 로딩이고, 결과가 오면 막대를 끝까지 채운 뒤 보인다(15e)', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final reply = Completer<Map<String, dynamic>>();
+    final api = RecommendationApi(call: (data, requestId) => reply.future);
+    await tester.pumpWidget(MaterialApp(home: BookRecommendationPage(uid: 'u1', api: api, loadShelf: shelf)));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byKey(const ValueKey('recommend-waiting')), findsOneWidget);
+    expect(find.text('개굴이가 책을 고르고 있어요 · · ·'), findsOneWidget);
+    expect(find.text('다음 이야기를 고르고 있어…'), findsNothing);
+    reply.complete({'id': 'rec1', 'books': [
+      {'bookKey': '9788900000201', 'isbn': '9788900000201', 'title': '수레바퀴 아래서', 'authors': ['헤르만 헤세'],
+        'reason': '자라는 마음의 무게를 따라가는 소설이야.', 'source': 'ai', 'thumbnail': '', 'contents': ''},
+    ]});
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('recommend-waiting')), findsOneWidget);
+    expect(inFeatured('수레바퀴 아래서'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recommend-waiting')), findsNothing);
+    expect(inFeatured('수레바퀴 아래서'), findsWidgets); // 제목과 표지 대체 그림
   });
 
   test('응답의 tags는 글만 읽고, 없거나 목록이 아니면 빈 목록이다', () {

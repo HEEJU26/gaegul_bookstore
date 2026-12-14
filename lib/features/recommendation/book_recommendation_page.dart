@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/server/server_api.dart';
 import '../../core/widgets/app_artwork.dart';
 import '../../core/widgets/book_cover.dart';
+import '../../core/widgets/loading_progress_scene.dart';
 import 'book_reference_picker.dart';
 import '../library/kakao_book_api.dart';
 import '../conversation/reading_service.dart';
@@ -83,6 +84,9 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   /// 지금 보이는 추천 결과
   RecommendationResult? _result;
 
+  /// 받았지만 로딩 막대를 끝까지 채운 뒤 보일 결과(15e)
+  RecommendationResult? _pending;
+
   /// 기준 책(서재 책이면 `_baseEntry`, 검색으로 고른 책이면 `_other`만)
   ReferenceShelfEntry? _baseEntry;
   ShelfBook? _other;
@@ -124,7 +128,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   String get _cacheKey => '${_kind.name}/${_baseEntry?.documentId ?? 'other:${_other?.documentId}'}';
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 09:40 · 박건준
   /// 함수: initState
   /// 목적: 로그인 상태를 구독하고(바뀌면 모두 비움) 서재를 읽기 시작한다.
   @override void initState() {
@@ -132,8 +136,8 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     _auth = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (!mounted || user?.uid == widget.uid) return;
       _request++; _cache.clear(); _seen.clear(); _hidden.clear(); _added.clear();
-      setState(() { _shelf = null; _result = null; _baseEntry = null; _other = null;
-        _loading = false; _loadingShelf = false; _error = '다시 로그인한 뒤에 추천을 열어 줘.'; });
+      setState(() { _shelf = null; _result = null; _pending = null; _baseEntry = null; _other = null;
+        _loading = false; _loadingShelf = false; _error = '다시 로그인한 뒤에 추천을 열어 주세요.'; });
     });
     _loadShelf();
   }
@@ -145,13 +149,13 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
   @override void dispose() { _request++; _auth.cancel(); _scroll.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 00:03 · 박건준
+  /// 수정: 2026-12-14 09:40 · 박건준
   /// 함수: _loadShelf
   /// 목적: 서재를 읽고 첫 기준 책(최근 다 읽은 책, 없으면 읽는 중인 책)으로
   ///       추천을 불러온다.
   Future<void> _loadShelf() async {
     final request = ++_request;
-    setState(() { _loadingShelf = true; _loading = false; _error = null; _result = null; });
+    setState(() { _loadingShelf = true; _loading = false; _error = null; _result = null; _pending = null; });
     try {
       // → 로직 이동: loadRecommendationShelf()
       final shelf = await (widget.loadShelf ?? loadRecommendationShelf)(widget.uid);
@@ -164,31 +168,32 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     } catch (_) {
       if (mounted && request == _request) {
         setState(() { _loadingShelf = false; _shelf = null;
-          _error = '책장을 불러오지 못했어. 연결을 확인하고 다시 불러와 줘.'; });
+          _error = '책장을 불러오지 못했어요. 연결을 확인하고 다시 불러와 주세요.'; });
       }
     }
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 15:35 · 박건준
+  /// 수정: 2026-12-14 09:40 · 박건준
   /// 함수: _loadRecommendations
   /// 목적: 지금 기준 책·방식으로 서버 추천을 불러온다. 같은 조건이면 기억한
   ///       결과를 쓴다. `fresh`("다른 책 추천받기")면 이번 화면에서 본 책을 빼고
-  ///       새로 받는다.
+  ///       새로 받는다. 새로 받은 결과는 로딩 막대를 끝까지 채운 뒤
+  ///       (`_finishLoading`) 보인다.
   /// 인자: fresh — 다른 책 추천받기면 true
   Future<void> _loadRecommendations({bool fresh = false}) async {
     final request = ++_request;
     _showAllBooks = false;
     final base = _base;
     if (!_owner || _shelf == null || base == null) {
-      setState(() { _result = null; _loading = false; });
+      setState(() { _result = null; _pending = null; _loading = false; });
       return;
     }
     final cached = fresh ? null : _cache[_cacheKey];
-    if (cached != null) { setState(() { _result = cached; _loading = false; _error = null; }); return; }
+    if (cached != null) { setState(() { _result = cached; _pending = null; _loading = false; _error = null; }); return; }
     final requestId = _retryId ?? ServerApi.newRequestId();
     _retryId = requestId;
-    setState(() { _loading = true; _error = null; _result = null; });
+    setState(() { _loading = true; _error = null; _result = null; _pending = null; });
     try {
       // → 로직 이동: RecommendationApi.taste()(서버 recommend)
       final result = await _api.taste(base: base, baseBookId: _baseEntry?.documentId,
@@ -198,12 +203,21 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       if (!mounted || request != _request || !_owner) return;
       _cache[_cacheKey] = result;
       _seen.addAll(result.books.map((b) => b.bookKey));
-      setState(() { _result = result; _loading = false; });
+      setState(() => _pending = result);
     } catch (error) {
       if (mounted && request == _request) {
-        setState(() { _error = ReadingApi.error(error); _loading = false; });
+        setState(() { _error = ReadingApi.error(error); _loading = false; _pending = null; });
       }
     }
+  }
+
+  /// 작성: 2026-12-14 09:40 · 박건준
+  /// 함수: _finishLoading
+  /// 목적: 로딩 막대가 끝까지 차면 받아 둔 결과를 보인다.
+  void _finishLoading() {
+    final pending = _pending;
+    if (!mounted || pending == null) return;
+    setState(() { _result = pending; _pending = null; _loading = false; });
   }
 
   /// 작성: 기존 개발팀
@@ -302,9 +316,9 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
           fallback: Icon(Icons.auto_stories_outlined, size: 40, color: AppColors.primary))),
       // 대표 추천 카드(→ RecommendationFeaturedCard, 레시피 결과와 같이 쓴다)
       RecommendationFeaturedCard(item: item, registered: registered, registering: _registering,
-        emptyText: _loading || _loadingShelf ? '너와 이어질 다음 책을 고르고 있어…'
-          : _base == null ? '아직 읽은 책이 없어도 괜찮아.\n아래에서 기준 책을 골라줘.'
-          : '아래에서 다른 기준으로도 찾아볼까?',
+        emptyText: _loading || _loadingShelf ? '이어서 읽을 책을 고르고 있어요…'
+          : _base == null ? '아직 읽은 책이 없어도 괜찮아요.\n아래에서 기준 책을 골라 주세요.'
+          : '아래에서 다른 기준으로도 찾아볼까요?',
         onOpen: item == null ? null : () => _openBook(item),
         onRegister: item == null || !_owner ? null : () => _registerFeatured(item)),
     ]);
@@ -386,7 +400,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     RecommendationGrid(items: items, onOpen: _openBook, registered: _registered);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:58 · 박건준
+  /// 수정: 2026-12-14 09:40 · 박건준
   /// 함수: build
   /// 목적: 대표 추천, 이름·다른 책 추천받기, 기준 책 줄, 방식 탭, 진행·오류,
   ///       추천 목록, 더 보기, 빈 안내, "다른 책 추천받기", 카카오 출처를
@@ -423,10 +437,10 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
             const SizedBox(height: 26),
             _tabs(),
             const SizedBox(height: 16),
-            if (_loading) const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Column(children: [
-              CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2), SizedBox(height: 14),
-              Text('다음 이야기를 고르고 있어…', style: TextStyle(fontSize: 11, color: AppColors.primary)),
-            ])),
+            // 목록 불러오는 중: 작은 막대형 로딩(15e). 결과가 오면 끝까지 채우고 넘긴다
+            if (_loading) LoadingProgressScene.waiting(key: const ValueKey('recommend-waiting'), title: '',
+              message: '개굴이가 책을 고르고 있어요 · · ·', compact: true,
+              done: _pending != null, onFinished: _finishLoading),
             if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 18),
               child: Column(children: [Text(_error!, textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, height: 1.6, color: AppColors.inkDeep)),
@@ -439,7 +453,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
                   style: TextButton.styleFrom(foregroundColor: _muted),
                   child: Text(_showAllBooks ? '접기' : '추천 더 보기', style: const TextStyle(fontSize: 10)))),
               if (_result != null && items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 30),
-                child: Text(_result!.note ?? '아직 책장에 없는 책을 찾지 못했어.\n다른 탭이나 기준 책으로 찾아볼까?',
+                child: Text(_result!.note ?? '아직 책장에 없는 책을 찾지 못했어요.\n다른 탭이나 기준 책으로 찾아볼까요?',
                   textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.7, color: AppColors.inkDeep))),
               if (_shelf != null && _base == null) Padding(padding: const EdgeInsets.symmetric(vertical: 24),
                 child: OutlinedButton(onPressed: _chooseOther, child: const Text('첫 기준 책 고르기'))),
