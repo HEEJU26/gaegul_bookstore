@@ -12,7 +12,7 @@ import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 export 'story_card.dart' show storyLayoutScale, storyFigmaSize;
 
-/// 작성: 2026-12-15 02:00 · 박건준
+/// 작성: 2026-12-15 01:46 · 박건준
 /// 변수: _buttonLine
 /// 목적: 아래 두 버튼 테두리 색(`#A8A8A8`, 피그마 배치값 표 "이야기 8", 15g).
 const _buttonLine = Color(0xFFA8A8A8);
@@ -313,7 +313,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: _toolButton
   /// 목적: 도구 단추 하나를 그린다(설명·화면 읽기 이름 포함).
   /// 인자: scale — 카드 배율
@@ -329,7 +329,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
         child: SizedBox(width: 25 * scale, height: 30 * scale, child: Center(child: child)))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: _toolbar
   /// 목적: 도구 띠(지우개, 형광펜 네 색, 배경 세 색)를 그린다. 띠는 높이
   ///       33 r16.5 흰 바탕, 그림자 0·2·4·20%이고 동그라미는 지름 20, 배경
@@ -428,7 +428,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: build
   /// 목적: 책 머리말, 카드, 도구 띠, 섹션 스위치, 도구 안내, 아래 버튼을
   ///       가운데(최대 너비 450)에 세로로 그린다.
@@ -559,7 +559,7 @@ class StoryActionPair extends StatelessWidget {
   final double scale;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: build
   /// 목적: 너비에 따라 버튼을 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {

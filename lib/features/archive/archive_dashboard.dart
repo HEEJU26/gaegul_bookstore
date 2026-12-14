@@ -197,7 +197,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:24 · 박건준
+  /// 수정: 2026-12-15 01:52 · 박건준
   /// 함수: build
   /// 목적: 제목·검색 버튼, 두 탭 전환(위에 붙음), 검색창, 지금 탭 내용을 바깥
   ///       스크롤(`CustomScrollView`) 하나에 그린다. 안쪽에 따로 스크롤되는
@@ -254,7 +254,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
   }
 
   /// 작성: 2026-12-02 01:19 · 박건준
-  /// 수정: 2026-12-15 02:24 · 박건준
+  /// 수정: 2026-12-15 01:52 · 박건준
   /// 함수: _tabBar
   /// 목적: 책장 / 이야기 탭 전환 줄(위에 붙는 머리). 바탕 345×52 r26
   ///       `#E6E0D0`, 고른 칸 165×42 r21 흰색(피그마 배치값 표 "기록 보관소",
@@ -278,7 +278,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
           ))))])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:24 · 박건준
+  /// 수정: 2026-12-15 01:52 · 박건준
   /// 함수: _filterChip
   /// 목적: 이야기 필터 칩을 그린다. 고른 칩은 71×30 `#464646`, 나머지는
   ///       70×29 `#FEFBF7`에 테두리 `#CDCDCD`다(피그마 배치값 표 "기록 보관소 -
@@ -429,7 +429,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
           showTitle: true, color: archiveBookColor(bookId: book.id, reviewId: _text(book.data(), 'reviewId')))))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:24 · 박건준
+  /// 수정: 2026-12-15 01:52 · 박건준
   /// 함수: _stories
   /// 목적: 이야기 탭(바깥 스크롤에 들어갈 조각들). 필터 칩과 책별 이야기 묶음.
   ///       맞춘 책(`focusBookId`)이 있으면 그 묶음을 맨 위에 둔다.
@@ -476,7 +476,7 @@ class _ArchiveDashboardState extends State<ArchiveDashboard> {
     widget.focusBookId != null && group.book?.id == widget.focusBookId;
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-15 02:24 · 박건준
+  /// 수정: 2026-12-15 01:52 · 박건준
   /// 함수: _storyCardBody
   /// 목적: 책별 이야기 묶음 카드 하나를 그린다. 다 읽은 이야기(책 카드)가
   ///       있으면 "다 읽은 이야기" 표시를 붙인다. 방금 저장한 책이면 잠깐

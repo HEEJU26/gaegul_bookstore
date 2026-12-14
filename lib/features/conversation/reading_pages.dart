@@ -520,7 +520,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:53 · 박건준
+  /// 수정: 2026-12-15 01:45 · 박건준
   /// 함수: _toneBar
   /// 목적: 대화 위 얇은 띠("T 개굴이와 이야기 중 · 바꾸기 ›"). 지금 성격의
   ///       캐릭터 그림과 이름을 보여 주고 누르면 바꾸기 창(이야기 10)을 연다.

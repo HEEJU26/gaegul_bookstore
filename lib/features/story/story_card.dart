@@ -15,7 +15,7 @@ const storyHighlightColors = [Color(0xFFEEF4CE), Color(0xFFDDE7FF),
   Color(0xFFF6D9DA), Color(0xFFFAFAC6)];
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-15 02:00 · 박건준
+/// 수정: 2026-12-15 01:46 · 박건준
 /// 변수: storyDesignWidth, storyCardDesignWidth, storyPageMaxWidth
 /// 목적: 카드 화면 크기 기준. 종이·글자·버튼을 함께 키우고 줄이며, 시스템
 ///       글자 크기 설정은 그대로 따른다. 카드 기준 너비 336은 화면 폭 402에서
@@ -116,7 +116,7 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: build
   /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
   ///       출처 줄은 `showSource`일 때만 그린다.
@@ -231,7 +231,7 @@ class _ChangedThought extends StatelessWidget {
     ]);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: build
   /// 목적: 두 칸을 가로(→)로 놓고, 좁으면 세로(↓)로 쌓는다.
   @override Widget build(BuildContext context) => Container(

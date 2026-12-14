@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../design/app_colors.dart';
 
 /// 작성: 2026-12-14 03:05 · 박건준
-/// 수정: 2026-12-15 02:03 · 박건준
+/// 수정: 2026-12-15 01:47 · 박건준
 /// 변수: loadingTrackColor
 /// 목적: 로딩 진행 막대 바탕색(옅은 베이지).
 /// 근거: 기획 — 피그마 "이야기 9"·"취향분석 로딩중"(캡처 23·24), 배치값 표
@@ -10,7 +10,7 @@ import '../design/app_colors.dart';
 const loadingTrackColor = AppColors.sand;
 
 /// 작성: 2026-12-14 03:05 · 박건준
-/// 수정: 2026-12-15 02:03 · 박건준
+/// 수정: 2026-12-15 01:47 · 박건준
 /// 변수: loadingFillColor
 /// 목적: 로딩 진행 막대 채움색(연두).
 /// 근거: 기획 — 피그마 "이야기 9"·"취향분석 로딩중"(캡처 23·24), 배치값 표
@@ -75,7 +75,7 @@ class LoadingProgressScene extends StatelessWidget {
   final bool compact;
 
   /// 작성: 2026-12-14 03:05 · 박건준
-  /// 수정: 2026-12-15 02:03 · 박건준
+  /// 수정: 2026-12-15 01:47 · 박건준
   /// 함수: build
   /// 목적: 제목·막대·안내를 가운데 정렬로 그린다. 안내는 바뀔 때마다 화면
   ///       읽기에 알린다(`liveRegion`). compact면 위아래 여백을 두고 제목

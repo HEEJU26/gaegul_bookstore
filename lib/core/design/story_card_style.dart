@@ -1,7 +1,7 @@
 import 'package:flutter/painting.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-15 02:00 · 박건준
+/// 수정: 2026-12-15 01:46 · 박건준
 /// 변수: storyFrameColors
 /// 목적: 카드 배경 세 가지 색(크림·연두·분홍). `StoryCardStyle.background`가
 ///       이 목록의 번호다.

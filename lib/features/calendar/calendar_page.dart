@@ -239,7 +239,7 @@ class _CalendarPageState extends State<CalendarPage> {
   );
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-15 02:14 · 박건준
+  /// 수정: 2026-12-15 01:50 · 박건준
   /// 함수: _body
   /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
   ///       제목 "독서 일지"는 가운데 작은 글씨다(캡처 13).
@@ -320,7 +320,7 @@ class CalendarMonthView extends StatelessWidget {
   final void Function(String date, CalendarDay day) onDay;
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-15 02:14 · 박건준
+  /// 수정: 2026-12-15 01:50 · 박건준
   /// 함수: build
   /// 목적: 요일 줄과 날짜 칸(주 단위 줄)을 그린다.
   @override
@@ -344,7 +344,7 @@ class CalendarMonthView extends StatelessWidget {
   }
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-15 02:14 · 박건준
+  /// 수정: 2026-12-15 01:50 · 박건준
   /// 함수: _cell
   /// 목적: 날짜 칸 하나를 그린다. 칸 높이 78, 표지 30×45 r1·그림자
   ///       1·2·4·20%(피그마 배치값 표 "독서일지", 15g).
@@ -390,7 +390,7 @@ class CalendarMonthView extends StatelessWidget {
   }
 }
 
-/// 작성: 2026-12-15 02:14 · 박건준
+/// 작성: 2026-12-15 01:50 · 박건준
 /// 변수: _dayCoverShadow, _sheetLine
 /// 목적: 독서일지 도형 값(피그마 배치값 표 "독서일지"·"독서일지-1", 15g).
 ///       - _dayCoverShadow: 달력 칸 표지 그림자 1·2·4·20%
@@ -489,7 +489,7 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
     e.id: countCalendarStories(widget.uid, e, widget.storyCount)};
 
   /// 작성: 2026-12-14 04:20 · 박건준
-  /// 수정: 2026-12-15 02:14 · 박건준
+  /// 수정: 2026-12-15 01:50 · 박건준
   /// 함수: build
   /// 목적: 제목, 줄 목록(스크롤), [+ 책 추가하기]를 그린다.
   @override
@@ -517,7 +517,7 @@ class _CalendarDaySheetState extends State<CalendarDaySheet> {
   }
 
   /// 작성: 2026-12-14 04:20 · 박건준
-  /// 수정: 2026-12-15 02:14 · 박건준
+  /// 수정: 2026-12-15 01:50 · 박건준
   /// 함수: _row
   /// 목적: 책 한 줄: 표지(60×90 r5, 그림자 0·3·5·20%), 제목(굵게)·저자
   ///       (회색)·칩 "이야기 N"(71×19)·그날 한 줄(한 줄 말줄임), 오른쪽 ›.
@@ -655,7 +655,7 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
   }
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: _card
   /// 목적: 하루 카드 한 장: 책 머리말(칩 "N번째 이야기")과 읽기 전용 카드.
   ///       카드를 누르면 나의 이야기 화면을 연다.

@@ -30,7 +30,7 @@ const _historyInk = Color(0xFF766B5A); // 이전 대화 버튼
 const _materialInk = Color(0xFF747474); // 이야기 만들기 버튼
 const _bubbleLine = Color(0xFFB9AC99); // 말풍선·칩 테두리
 
-/// 작성: 2026-12-15 01:50 · 박건준
+/// 작성: 2026-12-15 01:44 · 박건준
 /// 변수: _makeFill, _inputLine
 /// 목적: 대화 아래 도형 색(피그마 배치값 표 "이야기 3", 15g).
 ///       - _makeFill: 권하기 전 "이야기 만들기" 버튼 바탕 `#ECEBE6`
@@ -300,7 +300,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:52 · 박건준
+  /// 수정: 2026-12-15 01:45 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -467,7 +467,7 @@ class _ConversationChatState extends State<ConversationChat> {
   static const _messageStyle = TextStyle(fontSize: 11, height: 1.6, color: AppColors.black);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:52 · 박건준
+  /// 수정: 2026-12-15 01:45 · 박건준
   /// 함수: _bookHeading
   /// 목적: 대화 위 책 머리말. 카드 칸 없이 큰 표지 + 제목·저자 + "N번째
   ///       이야기" 칩, 그 아래 "이전 대화 처음부터 보기" 버튼(피그마 이야기 3).
@@ -490,7 +490,7 @@ class _ConversationChatState extends State<ConversationChat> {
     ]));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:52 · 박건준
+  /// 수정: 2026-12-15 01:45 · 박건준
   /// 함수: _avatar
   /// 목적: 개굴이 답 옆 동그란 그림. 대표 캐릭터 그림(`AppArtwork.chatFrog`)을
   ///       쓰고, 읽지 못하면 포즈 그림(`FrogPoseController`)으로 대신한다.

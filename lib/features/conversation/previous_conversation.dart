@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
 import '../home/story_start_sheet.dart';
 
-/// 작성: 2026-12-15 01:53 · 박건준
+/// 작성: 2026-12-15 01:45 · 박건준
 /// 변수: _line
 /// 목적: 날짜 구분선 색(`#CABFAF`).
 const _line = Color(0xFFCABFAF);
@@ -19,7 +19,7 @@ class ConversationDateDivider extends StatelessWidget {
   final String label;
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-15 01:53 · 박건준
+  /// 수정: 2026-12-15 01:45 · 박건준
   /// 함수: build
   /// 목적: 양쪽 선(`#CABFAF`, 피그마 배치값 표 "이야기 3", 15g)과 가운데
   ///       문구를 그린다.
