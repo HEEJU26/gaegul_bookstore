@@ -9,6 +9,12 @@ import '../story/story_book_header.dart';
 import 'home_dashboard.dart';
 import '../../core/widgets/app_back_button.dart';
 
+/// 작성: 2026-12-15 01:42 · 박건준
+/// 변수: _divider
+/// 목적: 시작 시트의 책 정보와 선택지 칸 사이 선 색(`#CECECE`).
+/// 근거: 기획 — 피그마 배치값 표 "이야기 1"(15g)
+const _divider = Color(0xFFCECECE);
+
 /// 작성: 2026-12-01 14:30 · 박건준
 /// 클래스: StoryStartChoice
 /// 목적: "오늘은 어떤 이야기를 할까?" 시트의 선택지.
@@ -221,7 +227,7 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
       previousId: _choice == StoryStartChoice.previous ? _options?.previousId : null, stories: _options?.stories));
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:41 · 박건준
   /// 함수: build
   /// 목적: 손잡이, 제목, 책 정보(표지·제목·저자·이야기 수 칩), 선, 선택지
   ///       칸, 시작 버튼을 그린다.
@@ -231,32 +237,34 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
     return Container(
       decoration: const BoxDecoration(color: AppColors.background,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      child: SafeArea(top: false, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+      child: SafeArea(top: false, child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(27, 12, 27, 22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.line,
-              borderRadius: BorderRadius.circular(5)))),
-          const SizedBox(height: 20),
+          // 손잡이 70×4 `#AFAFAF`(바텀시트 테마와 같은 값)
+          Center(child: Container(width: 70, height: 4, decoration: BoxDecoration(color: AppColors.sheetHandle,
+              borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 36),
           const Text('오늘은 어떤 이야기를 할까요?',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.black)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
           // 책 정보(사각형 없이 표지·제목·저자·이야기 수 칩)
           Row(children: [
-            BookCover(title: _text('title'), url: _text('cover'), width: 58),
-            const SizedBox(width: 16),
+            Padding(padding: const EdgeInsets.only(left: 7),
+                child: BookCover(title: _text('title'), url: _text('cover'), width: 76)),
+            const SizedBox(width: 22),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_text('title'), maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.black)),
               const SizedBox(height: 4),
               Text(_text('author'), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: AppColors.grayAuthor)),
-              const SizedBox(height: 10),
+              const SizedBox(height: 15),
               StoryChip(HomeCurrentBook.status(widget.book, options?.stories), icon: null,
-                  key: const ValueKey('story-start-count')),
+                  shadow: AppShapes.chipShadow, minWidth: 120, key: const ValueKey('story-start-count')),
             ])),
           ]),
-          const SizedBox(height: 18),
-          const Divider(height: 1, thickness: 1, color: AppColors.line),
-          const SizedBox(height: 18),
+          const SizedBox(height: 17),
+          const Divider(height: 1, thickness: 1, color: _divider),
+          const SizedBox(height: 20),
           if (options == null)
             const Padding(padding: EdgeInsets.all(16),
                 child: Center(child: CircularProgressIndicator(color: AppColors.primary)))
@@ -264,9 +272,9 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
             if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 10),
                 child: Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.dangerText))),
             // 선택지 칸(두 칸씩). 기본 두 칸 뒤에 조건부 칸을 더한다
-            LayoutBuilder(builder: (context, bounds) {
-              final width = (bounds.maxWidth - 10) / 2;
-              return Wrap(spacing: 10, runSpacing: 10, children: [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 3.5), child: LayoutBuilder(builder: (context, bounds) {
+              final width = (bounds.maxWidth - 19) / 2;
+              return Wrap(spacing: 19, runSpacing: 19, children: [
                 SizedBox(width: width, child: _tile(StoryStartChoice.fresh, '새 이야기', '오늘 읽은 부분부터 시작')),
                 if (!_completed) SizedBox(width: width, child: _tile(StoryStartChoice.finished,
                     '완독', '완독 화면으로 가기')),
@@ -276,8 +284,8 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
                 if (options.hasToday) SizedBox(width: width, child: _tile(StoryStartChoice.today,
                     '오늘 기록 이어서 하기', '오늘 나눈 이야기에 더하기')),
               ]);
-            }),
-            const SizedBox(height: 22),
+            })),
+            const SizedBox(height: 32),
             SizedBox(width: double.infinity, child: FilledButton(
               key: const ValueKey('story-start-button'),
               onPressed: _start, style: AppShapes.softButton(),
@@ -289,10 +297,11 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
   }
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:41 · 박건준
   /// 함수: _tile
   /// 목적: 선택지 칸 하나(제목·부제)를 그린다. 고른 칸은 2장 선택 값
-  ///       (#46AF52 7%, 주색 1px)이다.
+  ///       (#46AF52 7%, 주색 1px)이고 고르지 않은 칸은 흰 바탕에
+  ///       `#C7C7C7` 테두리다. 칸은 161×79 r14.5(피그마 배치값 표 "이야기 1").
   /// 인자: choice — 이 칸의 선택지
   ///       title — 칸 제목
   ///       subtitle — 칸 부제
@@ -301,11 +310,11 @@ class _StoryStartSheetState extends State<StoryStartSheet> {
     return Semantics(selected: selected, button: true, child: OutlinedButton(
       key: ValueKey('story-start-${choice.name}'),
       onPressed: () => setState(() => _choice = choice),
-      style: OutlinedButton.styleFrom(backgroundColor: selected ? AppColors.selectedFill : AppColors.surface,
-          side: BorderSide(color: selected ? AppColors.primary : AppColors.buttonBorder),
-          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14), alignment: Alignment.centerLeft,
-          minimumSize: const Size(0, 76),
-          shape: const RoundedRectangleBorder(borderRadius: AppShapes.radiusMedium)),
+      style: OutlinedButton.styleFrom(backgroundColor: selected ? AppColors.selectedFill : Colors.white,
+          side: BorderSide(color: selected ? AppColors.primary : AppColors.tileBorder),
+          padding: const EdgeInsets.fromLTRB(15.5, 14, 12, 14), alignment: Alignment.centerLeft,
+          minimumSize: const Size(0, 79),
+          shape: const RoundedRectangleBorder(borderRadius: AppShapes.tileRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.black)),
         const SizedBox(height: 6),
@@ -387,7 +396,7 @@ class _StoryBookPageState extends State<StoryBookPage> {
   }
 
   /// 작성: 2026-12-09 11:41 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:41 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 가운데 표지·제목·저자·칩, 아래 오류 문구와
   ///       버튼을 그린다. 바깥 스크롤 하나로 두고 버튼은 아래에 붙인다.
@@ -400,10 +409,12 @@ class _StoryBookPageState extends State<StoryBookPage> {
         title: const Text('이야기', style: AppText.appBarTitle)),
     body: SafeArea(top: false, child: CustomScrollView(slivers: [
       SliverFillRemaining(hasScrollBody: false, child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+        padding: const EdgeInsets.fromLTRB(27, 12, 27, 14),
         child: Column(children: [
           const Spacer(),
-          BookCover(title: _text('title'), url: _text('cover'), width: 132),
+          // 표지 170×254, 그림자 3·6·8·20%(피그마 배치값 표 "이야기 2")
+          BookCover(title: _text('title'), url: _text('cover'), width: 170,
+              shadow: const [BoxShadow(color: Color(0x33000000), offset: Offset(3, 6), blurRadius: 8)]),
           const SizedBox(height: 30),
           Text(_text('title'), textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: AppColors.black)),
@@ -412,7 +423,7 @@ class _StoryBookPageState extends State<StoryBookPage> {
               style: const TextStyle(fontSize: 15, color: AppColors.grayAuthor)),
           const SizedBox(height: 14),
           StoryChip(HomeCurrentBook.status(widget.book, widget.stories), icon: null,
-              key: const ValueKey('story-book-count')),
+              shadow: AppShapes.chipShadow, minWidth: 120, key: const ValueKey('story-book-count')),
           const Spacer(),
           const SizedBox(height: 24),
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12),

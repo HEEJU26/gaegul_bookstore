@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
 import '../home/story_start_sheet.dart';
 
+/// 작성: 2026-12-15 01:53 · 박건준
+/// 변수: _line
+/// 목적: 날짜 구분선 색(`#CABFAF`).
+const _line = Color(0xFFCABFAF);
+
 /// 작성: 2026-12-01 14:30 · 박건준
 /// 클래스: ConversationDateDivider
 /// 목적: 대화 날짜 구분선(피그마 08: "오늘 · 10월 28일의 이야기").
@@ -14,17 +19,18 @@ class ConversationDateDivider extends StatelessWidget {
   final String label;
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-15 00:10 · 박건준
+  /// 수정: 2026-12-15 01:53 · 박건준
   /// 함수: build
-  /// 목적: 양쪽 선과 가운데 문구를 그린다.
+  /// 목적: 양쪽 선(`#CABFAF`, 피그마 배치값 표 "이야기 3", 15g)과 가운데
+  ///       문구를 그린다.
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
+    padding: const EdgeInsets.fromLTRB(7, 12, 0, 12),
     child: Row(children: [
-      const Expanded(child: Divider(color: AppColors.lineGreen)),
+      const Expanded(child: Divider(color: _line)),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFFAAA08F)))),
-      const Expanded(child: Divider(color: AppColors.lineGreen)),
+      const Expanded(child: Divider(color: _line)),
     ]),
   );
 }

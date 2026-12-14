@@ -5,6 +5,7 @@ import '../../core/design/story_card_style.dart';
 import 'story_details.dart';
 import 'story_highlight.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_shapes.dart';
 import '../../core/design/app_text.dart';
 
 /// 작성: 기존 개발팀
@@ -14,11 +15,13 @@ const storyHighlightColors = [Color(0xFFEEF4CE), Color(0xFFDDE7FF),
   Color(0xFFF6D9DA), Color(0xFFFAFAC6)];
 
 /// 작성: 기존 개발팀
+/// 수정: 2026-12-15 02:00 · 박건준
 /// 변수: storyDesignWidth, storyCardDesignWidth, storyPageMaxWidth
 /// 목적: 카드 화면 크기 기준. 종이·글자·버튼을 함께 키우고 줄이며, 시스템
-///       글자 크기 설정은 그대로 따른다.
+///       글자 크기 설정은 그대로 따른다. 카드 기준 너비 336은 화면 폭 402에서
+///       종이가 피그마 353이 되게 한 값이다(15g).
 const storyDesignWidth = 360.0; // 화면 기준 너비
-const storyCardDesignWidth = 280.0; // 카드 기준 너비
+const storyCardDesignWidth = 336.0; // 카드 기준 너비
 const storyPageMaxWidth = 450.0; // 화면 최대 너비
 
 /// 작성: 기존 개발팀
@@ -113,7 +116,7 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:15 · 박건준
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: build
   /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
   ///       출처 줄은 `showSource`일 때만 그린다.
@@ -128,20 +131,20 @@ class StoryCard extends StatelessWidget {
     // 본문 12 regular 검정(피그마 글자값 표 "이야기 8", 화면 폭 402 기준)
     final bodyStyle = TextStyle(fontFamily: AppText.fontFamily, fontSize: storyFigmaSize(12, scale), height: 1.5,
       color: AppColors.black);
-    return Padding(padding: EdgeInsets.fromLTRB(10 * scale, 12 * scale, 10 * scale, 10 * scale),
+    // 종이는 피그마 카드(353 r14.5 흰 바탕, 테두리 `#968A78`, 그림자 2·4·8·20%,
+    // 배치값 표 "이야기 8")다. 크림 배경은 화면 바탕과 같아 틀이 보이지 않는다
+    return Padding(padding: EdgeInsets.fromLTRB(4 * scale, 12 * scale, 4 * scale, 10 * scale),
       child: Stack(clipBehavior: Clip.none, children: [
         Container(key: const ValueKey('story-card-frame'), width: double.infinity,
-          padding: EdgeInsets.fromLTRB(15 * scale, 21 * scale, 15 * scale, 14 * scale),
+          padding: EdgeInsets.fromLTRB(7 * scale, 21 * scale, 7 * scale, 14 * scale),
           decoration: BoxDecoration(color: storyFrameColors[style.background],
-            borderRadius: BorderRadius.circular(23 * scale), boxShadow: [
-              BoxShadow(color: const Color(0x17625845), blurRadius: 15 * scale,
-                offset: Offset(0, 5 * scale))]),
+            borderRadius: BorderRadius.circular(23 * scale)),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             // 흰 종이: 책 정보, 내 말, 본문, 달라진 생각, 개굴이 한마디
             Container(key: const ValueKey('story-card-paper'), width: double.infinity,
-              padding: EdgeInsets.all(13 * scale),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16 * scale),
-                border: Border.all(color: const Color(0xFF8D8A7E), width: .8 * scale)),
+              padding: EdgeInsets.fromLTRB(20 * scale, 18 * scale, 20 * scale, 16 * scale),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13 * scale),
+                border: Border.all(color: const Color(0xFF968A78)), boxShadow: AppShapes.storyCardShadow),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (showBook) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -228,14 +231,15 @@ class _ChangedThought extends StatelessWidget {
     ]);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:15 · 박건준
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: build
   /// 목적: 두 칸을 가로(→)로 놓고, 좁으면 세로(↓)로 쌓는다.
   @override Widget build(BuildContext context) => Container(
     key: const ValueKey('story-changed-thought'), width: double.infinity,
-    padding: EdgeInsets.all(9 * scale), decoration: BoxDecoration(
-      color: const Color(0xFFF1F3E6), borderRadius: BorderRadius.circular(10 * scale),
-      border: Border.all(color: const Color(0xFFD8DCC8))),
+    // 309 r14.5 `#F3F2E8`, 테두리 `#C6C6C6`(피그마 배치값 표 "이야기 8", 15g)
+    padding: EdgeInsets.all(11 * scale), decoration: BoxDecoration(
+      color: const Color(0xFFF3F2E8), borderRadius: BorderRadius.circular(13 * scale),
+      border: Border.all(color: const Color(0xFFC6C6C6))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('대화하면서 달라진 생각', style: TextStyle(fontSize: storyFigmaSize(11, scale),
         height: 1.5, fontWeight: FontWeight.w600, color: _thoughtTitle)),

@@ -1,12 +1,14 @@
 import 'package:flutter/painting.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 15:04 · 박건준
+/// 수정: 2026-12-15 02:00 · 박건준
 /// 변수: storyFrameColors
 /// 목적: 카드 배경 세 가지 색(크림·연두·분홍). `StoryCardStyle.background`가
 ///       이 목록의 번호다.
+///       크림은 화면 바탕과 같은 `#FAF6EF`이고 연두 `#EBEFDE`, 분홍
+///       `#E4D6E9`다(피그마 배치값 표 "이야기 8" 도구 띠, 15g).
 /// 근거: 기존 `story_card.dart`에 있던 값을 디자인 기초 폴더로 옮겼다
-const storyFrameColors = [Color(0xFFF3F0E7), Color(0xFFE7EDD9), Color(0xFFF1E5E8)];
+const storyFrameColors = [Color(0xFFFAF6EF), Color(0xFFEBEFDE), Color(0xFFE4D6E9)];
 
 /// 작성: 기존 개발팀
 /// 클래스: StoryCardStyle

@@ -642,7 +642,7 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
   }
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: _card
   /// 목적: 하루 카드 한 장: 책 머리말(칩 "N번째 이야기")과 읽기 전용 카드.
   ///       카드를 누르면 나의 이야기 화면을 연다.
@@ -656,11 +656,13 @@ class _CalendarDayPageState extends State<CalendarDayPage> {
         frogIndex: frog.clamp(0, storyFrogAssets.length - 1));
     return SingleChildScrollView(
       key: ValueKey('calendar-card-${entry.id}'),
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      padding: const EdgeInsets.fromLTRB(13.5, 4, 13.5, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        FutureBuilder<int>(future: _order(entry), builder: (context, order) => StoryBookHeader(
-          title: entry.bookTitle, author: entry.author, coverUrl: entry.cover, coverWidth: 62, chipOnTop: true,
-          chip: (order.data ?? 0) < 1 ? '' : '${storyOrdinal(order.data!)} 이야기')),
+        // 표지 107, 카드 종이 353(피그마 배치값 표 "독서일지 - 이야기카드 보기", 15g)
+        FutureBuilder<int>(future: _order(entry), builder: (context, order) => Padding(
+          padding: const EdgeInsets.only(left: 19.5), child: StoryBookHeader(
+          title: entry.bookTitle, author: entry.author, coverUrl: entry.cover, coverWidth: 107, chipOnTop: true,
+          chip: (order.data ?? 0) < 1 ? '' : '${storyOrdinal(order.data!)} 이야기'))),
         const SizedBox(height: 18),
         GestureDetector(
           // → 로직 이동: DailyCardPage()

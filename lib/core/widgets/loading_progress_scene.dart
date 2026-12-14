@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 import '../design/app_colors.dart';
 
 /// 작성: 2026-12-14 03:05 · 박건준
+/// 수정: 2026-12-15 02:03 · 박건준
 /// 변수: loadingTrackColor
 /// 목적: 로딩 진행 막대 바탕색(옅은 베이지).
-/// 근거: 기획 — 피그마 "이야기 9"·"취향분석 로딩중"(캡처 23·24)
-const loadingTrackColor = Color(0xFFE6E3D6);
+/// 근거: 기획 — 피그마 "이야기 9"·"취향분석 로딩중"(캡처 23·24), 배치값 표
+///       `#E6E0D0`(15g)
+const loadingTrackColor = AppColors.sand;
 
 /// 작성: 2026-12-14 03:05 · 박건준
+/// 수정: 2026-12-15 02:03 · 박건준
 /// 변수: loadingFillColor
 /// 목적: 로딩 진행 막대 채움색(연두).
-/// 근거: 기획 — 피그마 "이야기 9"·"취향분석 로딩중"(캡처 23·24)
-const loadingFillColor = Color(0xFFC9D5A6);
+/// 근거: 기획 — 피그마 "이야기 9"·"취향분석 로딩중"(캡처 23·24), 배치값 표
+///       `#C8D3A6`(15g)
+const loadingFillColor = Color(0xFFC8D3A6);
 
 /// 작성: 2026-12-14 03:05 · 박건준
 /// 수정: 2026-12-14 09:10 · 박건준
@@ -71,13 +75,14 @@ class LoadingProgressScene extends StatelessWidget {
   final bool compact;
 
   /// 작성: 2026-12-14 03:05 · 박건준
-  /// 수정: 2026-12-14 23:35 · 박건준
+  /// 수정: 2026-12-15 02:03 · 박건준
   /// 함수: build
   /// 목적: 제목·막대·안내를 가운데 정렬로 그린다. 안내는 바뀔 때마다 화면
   ///       읽기에 알린다(`liveRegion`). compact면 위아래 여백을 두고 제목
   ///       (있으면 15)과 막대 사이를 좁힌다. 글자 값은 피그마 글자값 표
   ///       "취향분석 로딩중"·"이야기 9"(제목 24 medium 검정, 안내 14 medium
-  ///       `#737373`, 15g)다.
+  ///       `#737373`, 15g)다. 막대는 265×13 r6.5(배치값 표 "이야기 9", 작은
+  ///       꼴은 높이 8)다.
   @override
   Widget build(BuildContext context) => Padding(padding: compact
       ? const EdgeInsets.symmetric(horizontal: 8, vertical: 32) : const EdgeInsets.symmetric(horizontal: 32),
@@ -87,11 +92,12 @@ class LoadingProgressScene extends StatelessWidget {
           fontWeight: FontWeight.w500, color: AppColors.black)),
         SizedBox(height: compact ? 18 : 72),
       ],
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: TweenAnimationBuilder<double>(
+      Padding(padding: EdgeInsets.symmetric(horizontal: compact ? 24 : 36.5), child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: value.clamp(0, 1).toDouble()), duration: duration, curve: curve, onEnd: onEnd,
-        builder: (context, v, _) => ClipRRect(borderRadius: BorderRadius.circular(4), child: SizedBox(height: 8,
+        builder: (context, v, _) => ClipRRect(borderRadius: BorderRadius.circular(compact ? 4 : 6.5),
+          child: SizedBox(height: compact ? 8 : 13,
           child: LinearProgressIndicator(key: const ValueKey('loading-progress-bar'), value: v,
-            backgroundColor: loadingTrackColor, color: loadingFillColor, minHeight: 8))))),
+            backgroundColor: loadingTrackColor, color: loadingFillColor, minHeight: compact ? 8 : 13))))),
       const SizedBox(height: 16),
       Semantics(liveRegion: true, label: semanticsLabel ?? message, child: ExcludeSemantics(
         child: Text(message, key: const ValueKey('loading-progress-message'), textAlign: TextAlign.center,

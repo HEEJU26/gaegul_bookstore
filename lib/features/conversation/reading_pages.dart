@@ -520,7 +520,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:10 · 박건준
+  /// 수정: 2026-12-15 01:53 · 박건준
   /// 함수: _toneBar
   /// 목적: 대화 위 얇은 띠("T 개굴이와 이야기 중 · 바꾸기 ›"). 지금 성격의
   ///       캐릭터 그림과 이름을 보여 주고 누르면 바꾸기 창(이야기 10)을 연다.
@@ -533,11 +533,12 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
       key: const ValueKey('conversation-tone-bar'),
       onTap: blocked ? null : _changeTone,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        // 띠 높이 41, 이름 왼쪽 37·바꾸기 오른쪽 18(피그마 배치값 표 "이야기 3")
+        padding: const EdgeInsets.fromLTRB(12, 9.5, 18, 9.5),
         child: Row(children: [
           Image.asset(_tone.image, width: 22, height: 22, fit: BoxFit.contain, excludeFromSemantics: true,
               filterQuality: FilterQuality.medium),
-          const SizedBox(width: 6),
+          const SizedBox(width: 3),
           Expanded(child: Text('${_tone.withWa} 이야기 중',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.black))),
           const Text('바꾸기 ›', style: TextStyle(fontSize: 11, color: AppColors.black)),

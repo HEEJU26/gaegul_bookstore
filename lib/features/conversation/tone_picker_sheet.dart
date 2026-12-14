@@ -54,7 +54,7 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
   late GaegulTone _sel = widget.initial;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: build
   /// 목적: 손잡이, 제목·안내, 성격 칸 격자(2열), 시작 버튼을 그린다.
   @override
@@ -64,7 +64,7 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.of(context).padding.bottom),
+      padding: EdgeInsets.fromLTRB(21.5, 12, 21.5, 20 + MediaQuery.of(context).padding.bottom),
       child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,28 +72,28 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
           // 창 위 손잡이
           Center(
             child: Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: AppColors.line, borderRadius: AppShapes.radiusPill),
+              width: 70, height: 4,
+              decoration: BoxDecoration(color: AppColors.sheetHandle, borderRadius: AppShapes.radiusPill),
             ),
           ),
-          const SizedBox(height: 18),
-          const Text('오늘은 어떤 개굴이랑 이야기할래요?',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.black)),
-          const SizedBox(height: 4),
-          const Text('이야기하며 언제든 다시 바꿀 수 있어요',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.grayLight)),
-          const SizedBox(height: 16),
-          // 성격 칸 격자(2열)
+          const SizedBox(height: 36),
+          const Padding(padding: EdgeInsets.only(left: 4.5), child: Text('오늘은 어떤 개굴이랑 이야기할래요?',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.black))),
+          const SizedBox(height: 2),
+          const Padding(padding: EdgeInsets.only(left: 4.5), child: Text('이야기하며 언제든 다시 바꿀 수 있어요',
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.grayLight))),
+          const SizedBox(height: 14),
+          // 성격 칸 격자(2열, 칸 사이 9·줄 사이 12)
           LayoutBuilder(builder: (context, bounds) {
-            final width = (bounds.maxWidth - 10) / 2;
-            return Wrap(spacing: 10, runSpacing: 10, children: [
+            final width = (bounds.maxWidth - 9) / 2;
+            return Wrap(spacing: 9, runSpacing: 12, children: [
               for (final t in GaegulTone.all) SizedBox(width: width, child: _tile(t)),
             ]);
           }),
-          const SizedBox(height: 18),
+          const SizedBox(height: 30),
           // 고른 성격으로 시작하는 버튼
-          SizedBox(
-            width: double.infinity,
+          Container(
+            width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 5.5),
             child: FilledButton(
               key: const ValueKey('tone-sheet-start'),
               style: AppShapes.softButton(),
@@ -112,10 +112,12 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: _tile
   /// 목적: 성격 칸 하나(왼쪽 이름·소개, 오른쪽 캐릭터 그림)를 그린다. 고른
-  ///       칸은 2장 선택 값(#46AF52 7%, 주색 1px)이다.
+  ///       칸은 2장 선택 값(#46AF52 7%, 주색 1px)이고 고르지 않은 칸은 흰
+  ///       바탕에 `#C7C7C7` 테두리, 175×98 r14.5다(피그마 배치값 표
+  ///       "이야기 10", 15g).
   /// 인자: t — 성격
   Widget _tile(GaegulTone t) {
     final on = t.id == _sel.id;
@@ -123,12 +125,12 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
       key: ValueKey('tone-sheet-${t.id}'),
       onTap: () => setState(() => _sel = t),
       child: Container(
-        height: 92,
-        padding: const EdgeInsets.fromLTRB(12, 12, 8, 10),
+        height: 98,
+        padding: const EdgeInsets.fromLTRB(15.5, 24, 6.5, 14.5),
         decoration: BoxDecoration(
-          color: on ? AppColors.selectedFill : AppColors.surface,
-          borderRadius: AppShapes.radiusMedium,
-          border: Border.all(color: on ? AppColors.primary : AppColors.buttonBorder),
+          color: on ? AppColors.selectedFill : Colors.white,
+          borderRadius: AppShapes.tileRadius,
+          border: Border.all(color: on ? AppColors.primary : AppColors.tileBorder),
         ),
         child: ExcludeSemantics(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -138,7 +140,7 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
                 style: const TextStyle(fontSize: 10, height: 1.35, fontWeight: FontWeight.w500,
                   color: AppColors.grayLight))),
           ])),
-          Align(alignment: Alignment.bottomRight, child: Image.asset(t.image, width: 40, height: 44,
+          Align(alignment: Alignment.bottomRight, child: Image.asset(t.image, width: 48, height: 48,
               fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
         ])),
       ),
@@ -198,7 +200,7 @@ class _TonePickerPageState extends State<TonePickerPage> {
   }
 
   /// 작성: 2026-12-09 11:40 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 제목·안내, 세 카드, [선택 완료]를 그린다. 바깥
   ///       스크롤 하나로 두고 버튼은 아래에 붙인다.
@@ -211,36 +213,39 @@ class _TonePickerPageState extends State<TonePickerPage> {
         title: const Text('이야기', style: AppText.appBarTitle)),
     body: SafeArea(top: false, child: CustomScrollView(slivers: [
       SliverFillRemaining(hasScrollBody: false, child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        padding: const EdgeInsets.fromLTRB(22.5, 60, 22.5, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('오늘은 어떤 개굴이와\n이야기 나눌까요?',
-              style: TextStyle(fontSize: 25, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black)),
-          const SizedBox(height: 12),
-          const Text('원하는 개굴이를 선택해 주세요\n이야기하며 언제든 다시 바꿀 수 있어요',
-              style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grayDeep)),
-          const Spacer(),
+          const Padding(padding: EdgeInsets.only(left: 2.5), child: Text('오늘은 어떤 개굴이와\n이야기 나눌까요?',
+              style: TextStyle(fontSize: 25, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black))),
+          const SizedBox(height: 6),
+          const Padding(padding: EdgeInsets.only(left: 2.5), child: Text('원하는 개굴이를 선택해 주세요\n이야기하며 언제든 다시 바꿀 수 있어요',
+              style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grayDeep))),
+          // 위아래 빈 곳은 피그마 115:204 비율로 나눈다
+          const Spacer(flex: 4),
           const SizedBox(height: 28),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final t in GaegulTone.all) ...[
-              if (t != GaegulTone.all.first) const SizedBox(width: 8),
+              if (t != GaegulTone.all.first) const SizedBox(width: 11),
               Expanded(child: _card(t)),
             ],
           ]),
-          const Spacer(),
+          const Spacer(flex: 7),
           const SizedBox(height: 28),
-          SizedBox(width: double.infinity, child: FilledButton(
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4.5), child: SizedBox(width: double.infinity,
+            child: FilledButton(
             key: const ValueKey('tone-page-done'), style: AppShapes.softButton(), onPressed: _done,
-            child: const Text('선택 완료'))),
+            child: const Text('선택 완료')))),
         ]),
       )),
     ])),
   );
 
   /// 작성: 2026-12-09 11:40 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:46 · 박건준
   /// 함수: _card
   /// 목적: 성격 카드 하나(위 캐릭터 그림, 아래 이름·소개)를 그린다. 고른
-  ///       카드는 2장 선택 값이다.
+  ///       카드는 2장 선택 값이다. 카드는 112×212 r14.5 `#FEFBF7`, 테두리
+  ///       `#B9AC99`, 그림 82×80(피그마 배치값 표 "이야기 6", 15g).
   /// 인자: t — 성격
   Widget _card(GaegulTone t) {
     final on = t.id == _sel.id;
@@ -248,17 +253,19 @@ class _TonePickerPageState extends State<TonePickerPage> {
       key: ValueKey('tone-page-${t.id}'),
       onTap: () => setState(() => _sel = t),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(9, 14, 9, 14),
+        constraints: const BoxConstraints(minHeight: 212),
+        padding: const EdgeInsets.fromLTRB(11.5, 50, 8, 14),
         decoration: BoxDecoration(
-          color: on ? AppColors.selectedFill : AppColors.surface,
-          borderRadius: AppShapes.radiusMedium,
-          border: Border.all(color: on ? AppColors.primary : AppColors.chipBorder),
-          boxShadow: AppShapes.softShadow,
+          // 반투명 선택 색 아래로 그림자가 비치지 않게 바탕에 섞어 칠한다
+          color: on ? Color.alphaBlend(AppColors.selectedFill, AppColors.surface) : AppColors.surface,
+          borderRadius: AppShapes.tileRadius,
+          border: Border.all(color: on ? AppColors.primary : AppColors.bubbleLine),
+          boxShadow: AppShapes.toneCardShadow,
         ),
         child: ExcludeSemantics(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Center(child: Image.asset(t.image, height: 74, fit: BoxFit.contain,
+          Center(child: Image.asset(t.image, width: 82, height: 80, fit: BoxFit.contain,
               filterQuality: FilterQuality.medium)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 35),
           Text(t.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.black)),
           const SizedBox(height: 6),
           Text(t.desc, style: const TextStyle(fontSize: 8, height: 1.4, fontWeight: FontWeight.w500,

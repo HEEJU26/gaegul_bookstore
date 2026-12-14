@@ -16,22 +16,33 @@ String storyOrdinal(int n) {
 }
 
 /// 작성: 2026-12-09 11:39 · 박건준
+/// 수정: 2026-12-15 01:39 · 박건준
 /// 클래스: StoryChip
 /// 목적: "읽는 중 · 이야기 N", "두 번째 이야기" 같은 작은 알약 칩(연한 초록
-///       바탕, 책 아이콘).
+///       바탕, 책 아이콘). 크기·바탕·그림자는 피그마 배치값 표(15g)대로
+///       시작 시트·책 화면 120×22 `#EBEFDE`·그림자 0·2·4·20%, 책 머리말
+///       107×22 `#EAEAEA`, 독서일지 시트 71×19 `#EBEFDE`다.
 class StoryChip extends StatelessWidget {
   /// 작성: 2026-12-09 11:39 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:39 · 박건준
   /// 함수: StoryChip
   /// 목적: 칩을 만든다.
   /// 인자: text — 칩 문구
   ///       icon — 앞 아이콘. 없으면 글만
   ///       style — 글자 모양. 기본은 11 regular 검정(시작 시트·책 화면, 피그마
   ///       글자값 표 "이야기 1·2", 15g)
-  const StoryChip(this.text, {super.key, this.icon = Icons.menu_book_outlined, this.style = defaultStyle});
+  ///       fill — 바탕색. 기본 `#EBEFDE`
+  ///       shadow — 그림자. 기본 없음
+  ///       minWidth — 최소 폭. 기본 0
+  ///       height — 높이. 기본 22
+  const StoryChip(this.text, {super.key, this.icon = Icons.menu_book_outlined, this.style = defaultStyle,
+    this.fill = AppColors.resultCard, this.shadow, this.minWidth = 0, this.height = 22});
   final String text;
   final IconData? icon;
   final TextStyle style;
+  final Color fill;
+  final List<BoxShadow>? shadow;
+  final double minWidth, height;
 
   /// 작성: 2026-12-15 00:05 · 박건준
   /// 변수: defaultStyle, headerStyle
@@ -45,14 +56,15 @@ class StoryChip extends StatelessWidget {
   static const headerStyle = TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: AppColors.chipInk);
 
   /// 작성: 2026-12-09 11:39 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:39 · 박건준
   /// 함수: build
   /// 목적: 아이콘과 문구를 알약 안에 그린다.
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(color: const Color(0xFFE9EDDF), borderRadius: BorderRadius.circular(20)),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
+    constraints: BoxConstraints(minWidth: minWidth, minHeight: height),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+    decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(height / 2), boxShadow: shadow),
+    child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
       if (icon != null) ...[Icon(icon, size: 12, color: AppColors.inkGreen), const SizedBox(width: 4)],
       Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
     ]),
@@ -83,30 +95,33 @@ class StoryBookHeader extends StatelessWidget {
   final bool chipOnTop;
 
   /// 작성: 2026-12-09 11:39 · 박건준
-  /// 수정: 2026-12-15 00:05 · 박건준
+  /// 수정: 2026-12-15 01:39 · 박건준
   /// 함수: build
-  /// 목적: 표지와 글(제목·저자·칩)을 가로로 그린다.
+  /// 목적: 표지와 글(제목·저자·칩)을 가로로 그린다. 간격은 피그마 배치값 표
+  ///       "이야기 3"·"이야기 8"(표지와 글 사이 25·27, 저자와 칩 사이 17, 칩과
+  ///       제목 사이 18, 칩 107×22 `#EAEAEA`, 15g)을 따른다.
   @override
   Widget build(BuildContext context) {
     final small = coverWidth < 50; // 줄인 머리말(키보드가 올라왔을 때)
-    final chipWidget = chip.isEmpty ? null : StoryChip(chip, style: StoryChip.headerStyle);
+    final chipWidget = chip.isEmpty ? null : StoryChip(chip, style: StoryChip.headerStyle,
+      fill: AppColors.chipGray, minWidth: small ? 0 : 107);
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       BookCover(title: title, url: coverUrl, width: coverWidth),
-      SizedBox(width: small ? 12 : 16),
+      SizedBox(width: small ? 12 : chipOnTop ? 27 : 25),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        if (chipOnTop && chipWidget != null) ...[chipWidget, SizedBox(height: small ? 4 : 8)],
+        if (chipOnTop && chipWidget != null) ...[chipWidget, SizedBox(height: small ? 4 : 18)],
         // 제목·저자: 대화 화면 18 semibold·12 `#787878`, 카드 20 semibold·11
         // `#7B7B7B`(피그마 글자값 표 "이야기 3"·"이야기 8", 15g)
         Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: small ? 14 : chipOnTop ? 20 : 18, fontWeight: FontWeight.w600,
               color: AppColors.black)),
         if (author.isNotEmpty) ...[
-          const SizedBox(height: 4),
+          SizedBox(height: small || chipOnTop ? 4 : 10),
           Text(author, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: chipOnTop ? 11 : 12,
                 color: chipOnTop ? AppColors.grayCaption : AppColors.grayAuthor)),
         ],
-        if (!chipOnTop && chipWidget != null) ...[SizedBox(height: small ? 4 : 8), chipWidget],
+        if (!chipOnTop && chipWidget != null) ...[SizedBox(height: small ? 4 : 17), chipWidget],
       ])),
     ]);
   }

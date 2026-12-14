@@ -321,6 +321,7 @@ class _StoryPagerState extends State<_StoryPager> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: _card
   /// 목적: 이야기 한 장을 이야기 카드로 그린다. 본문이 없으면 마지막 사용자
   ///       말을 본문으로 쓴다.
@@ -331,8 +332,9 @@ class _StoryPagerState extends State<_StoryPager> {
     final storedBody = story.text('body');
     final body = storedBody.trim().isNotEmpty ? storedBody : archiveUserWords(story);
     return SingleChildScrollView(key: PageStorageKey('archive-story-${story.id}'),
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-      child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 340),
+      // 하루 카드 화면과 같은 카드 폭(종이 353, 15g)
+      padding: const EdgeInsets.fromLTRB(13.5, 0, 13.5, 12),
+      child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 375),
         child: StoryCard(bookTitle: group.title, author: group.author,
           body: body, storyId: story.id, coverUrl: group.cover,
           cardCaption: '${index + 1}번째 이야기 카드',

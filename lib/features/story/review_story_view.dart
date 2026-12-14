@@ -12,6 +12,11 @@ import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 export 'story_card.dart' show storyLayoutScale, storyFigmaSize;
 
+/// 작성: 2026-12-15 02:00 · 박건준
+/// 변수: _buttonLine
+/// 목적: 아래 두 버튼 테두리 색(`#A8A8A8`, 피그마 배치값 표 "이야기 8", 15g).
+const _buttonLine = Color(0xFFA8A8A8);
+
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-14 03:45 · 박건준
 /// 클래스: ReviewStoryView
@@ -308,6 +313,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: _toolButton
   /// 목적: 도구 단추 하나를 그린다(설명·화면 읽기 이름 포함).
   /// 인자: scale — 카드 배율
@@ -320,18 +326,20 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       required VoidCallback? onTap, bool selected = false, Key? key}) =>
     Semantics(label: label, button: true, selected: selected, child: Tooltip(message: label,
       child: InkWell(key: key, onTap: onTap, borderRadius: BorderRadius.circular(20 * scale),
-        child: SizedBox(width: 32 * scale, height: 36 * scale, child: Center(child: child)))));
+        child: SizedBox(width: 25 * scale, height: 30 * scale, child: Center(child: child)))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: _toolbar
-  /// 목적: 도구 띠(지우개, 형광펜 네 색, 배경 세 색)를 그린다.
+  /// 목적: 도구 띠(지우개, 형광펜 네 색, 배경 세 색)를 그린다. 띠는 높이
+  ///       33 r16.5 흰 바탕, 그림자 0·2·4·20%이고 동그라미는 지름 20, 배경
+  ///       네모는 20 r3이다(피그마 배치값 표 "이야기 8", 15g).
   /// 인자: scale — 카드 배율
   Widget _toolbar(double scale) => Center(child: Container(
     key: const ValueKey('story-card-toolbar'),
-    padding: EdgeInsets.symmetric(horizontal: 5 * scale),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24 * scale),
-      boxShadow: const [BoxShadow(color: Color(0x09000000), blurRadius: 3, offset: Offset(0, 2))]),
+    padding: EdgeInsets.symmetric(horizontal: 10 * scale),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15 * scale),
+      boxShadow: AppShapes.chipShadow),
     child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
       _toolButton(scale: scale, label: _tool == -1 ? '지우개 끄기' : '지우개 · 강조 지우기',
         selected: _tool == -1, onTap: _blocked ? null : () => _chooseTool(-1),
@@ -342,19 +350,19 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
           selected: _tool == i, onTap: _blocked ? null : () {
             if (_selection != null && !_selection!.isCollapsed) _paint(i);
             _chooseTool(i);
-          }, child: Container(width: 23 * scale, height: 23 * scale, decoration: BoxDecoration(
+          }, child: Container(width: 18 * scale, height: 18 * scale, decoration: BoxDecoration(
             color: colors[i], shape: BoxShape.circle, border: Border.all(
               color: _tool == i ? const Color(0xFF89585E) : AppColors.lineGreen,
               width: (_tool == i ? 1.8 : .8) * scale)))),
-      Container(width: scale, height: 22 * scale, margin: EdgeInsets.symmetric(horizontal: 4 * scale),
-        color: const Color(0xFFE6E3DB)),
+      Container(width: scale, height: 17 * scale, margin: EdgeInsets.symmetric(horizontal: 4 * scale),
+        color: const Color(0xFFE4E4E4)),
       for (var i = 0; i < storyFrameColors.length; i++)
         _toolButton(scale: scale, key: ValueKey('story-background-$i'), label: '${['크림', '연두', '분홍'][i]} 배경',
           selected: widget.style.background == i,
           onTap: _blocked || widget.onStyleChanged == null ? null : () =>
             widget.onStyleChanged!(widget.style.copyWith(background: i)),
-          child: Container(width: 23 * scale, height: 23 * scale, decoration: BoxDecoration(
-            color: storyFrameColors[i], borderRadius: BorderRadius.circular(5 * scale),
+          child: Container(width: 18 * scale, height: 18 * scale, decoration: BoxDecoration(
+            color: storyFrameColors[i], borderRadius: BorderRadius.circular(3 * scale),
             border: Border.all(color: widget.style.background == i
               ? const Color(0xFF777668) : AppColors.lineGreen,
               width: (widget.style.background == i ? 1.6 : .8) * scale)))),
@@ -420,7 +428,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: build
   /// 목적: 책 머리말, 카드, 도구 띠, 섹션 스위치, 도구 안내, 아래 버튼을
   ///       가운데(최대 너비 450)에 세로로 그린다.
@@ -436,7 +444,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: EdgeInsets.fromLTRB(14 * scale, 8 * scale, 14 * scale, 6 * scale),
               child: StoryBookHeader(title: widget.bookTitle, author: widget.author, coverUrl: widget.coverUrl,
-                chip: widget.storyLabel, chipOnTop: true, coverWidth: 62 * scale)),
+                chip: widget.storyLabel, chipOnTop: true, coverWidth: 96 * scale)),
             Center(child: SizedBox(width: storyCardDesignWidth * scale, child: _card())),
             _toolbar(scale), SizedBox(height: 10 * scale),
             // 섹션 켜고 끄기: 달라진 생각(대화에서 확인됐을 때만), 개굴이 한마디
@@ -551,22 +559,23 @@ class StoryActionPair extends StatelessWidget {
   final double scale;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:15 · 박건준
+  /// 수정: 2026-12-15 02:00 · 박건준
   /// 함수: build
   /// 목적: 너비에 따라 버튼을 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {
     final outline = OutlinedButton(onPressed: left,
       style: OutlinedButton.styleFrom(foregroundColor: AppColors.chipInk, backgroundColor: Colors.white,
-        minimumSize: Size(0, 48 * scale), side: const BorderSide(color: Color(0xFFD7D1C5)),
+        minimumSize: Size(0, 46 * scale), side: const BorderSide(color: _buttonLine),
         padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14 * scale))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13 * scale))),
       child: Text(leftLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: storyFigmaSize(13, scale),
         fontWeight: FontWeight.w500)));
     final filled = FilledButton(onPressed: right,
       style: FilledButton.styleFrom(backgroundColor: AppColors.sage, foregroundColor: Colors.white,
         disabledBackgroundColor: const Color(0xFF8F9970), disabledForegroundColor: Colors.white,
-        minimumSize: Size(0, 48 * scale), padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14 * scale))),
+        minimumSize: Size(0, 46 * scale), padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
+        side: const BorderSide(color: _buttonLine),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13 * scale))),
       child: Text(rightLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: storyFigmaSize(13, scale),
         fontWeight: FontWeight.w600)));
     return LayoutBuilder(builder: (context, bounds) {
