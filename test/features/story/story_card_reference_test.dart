@@ -24,7 +24,7 @@ void phone(WidgetTester tester, Size size) {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-14 04:05 · 박건준
+/// 수정: 2026-12-15 00:15 · 박건준
 /// 함수: main
 /// 목적: 이야기 카드 저장 버튼(15d: 늘 같은 글, 저장 안내 줄 없음), 이야기
 ///       탭 맞춰 열기, 전체 화면 모드, 큰 글자·짧은 화면 배치를 확인한다.
@@ -127,7 +127,8 @@ void main() {
       expect(toolbar.width, closeTo(275 * scale, 1));
       expect(toolbar.top - frame.bottom, closeTo(10 * scale, 1));
       final body = tester.widget<SelectableText>(find.byKey(const ValueKey('highlight-body-0')));
-      expect(body.style!.fontSize, closeTo(11 * scale, .01));
+      // 본문은 피그마 12(화면 폭 402 기준, 15g)를 폭에 맞춰 늘이고 줄인다
+      expect(body.style!.fontSize, closeTo(12 * width / 402, .01));
       expect(tester.takeException(), isNull);
     });
   }

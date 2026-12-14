@@ -14,6 +14,7 @@ class ConversationDateDivider extends StatelessWidget {
   final String label;
 
   /// 작성: 2026-12-01 14:30 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 함수: build
   /// 목적: 양쪽 선과 가운데 문구를 그린다.
   @override
@@ -22,7 +23,7 @@ class ConversationDateDivider extends StatelessWidget {
     child: Row(children: [
       const Expanded(child: Divider(color: AppColors.lineGreen)),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text(label, style: const TextStyle(fontSize: 11, color: AppColors.mutedGreen))),
+          child: Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFFAAA08F)))),
       const Expanded(child: Divider(color: AppColors.lineGreen)),
     ]),
   );
@@ -72,7 +73,7 @@ class _PreviousConversationState extends State<PreviousConversation> {
   }
 
   /// 작성: 2026-12-01 14:30 · 박건준
-  /// 수정: 2026-12-14 20:25 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 함수: build
   /// 목적: 접혔으면 "이전 대화 이어보기" 버튼, 폈으면 이전 날짜 구분선과
   ///       메시지를 그리고, 끝에 오늘 구분선을 둔다.
@@ -81,10 +82,10 @@ class _PreviousConversationState extends State<PreviousConversation> {
     if (_messages == null)
       Center(child: OutlinedButton.icon(key: const ValueKey('previous-conversation-open'),
           onPressed: () => setState(() { _messages = widget.load(); }),
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.accentGreen,
+          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF766B5A),
               side: const BorderSide(color: AppColors.lineGreen), shape: const StadiumBorder()),
           icon: const Icon(Icons.keyboard_arrow_up, size: 16),
-          label: const Text('이전 대화 이어보기', style: TextStyle(fontSize: 12))))
+          label: const Text('이전 대화 이어보기', style: TextStyle(fontSize: 11))))
     else
       FutureBuilder<List<Map<String, dynamic>>>(future: _messages, builder: (context, snap) {
         if (snap.hasError) {

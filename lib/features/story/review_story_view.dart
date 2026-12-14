@@ -10,7 +10,7 @@ import 'story_highlight.dart';
 import 'story_image_export.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
-export 'story_card.dart' show storyLayoutScale;
+export 'story_card.dart' show storyLayoutScale, storyFigmaSize;
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-14 03:45 · 박건준
@@ -361,7 +361,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:49 · 박건준
+  /// 수정: 2026-12-15 00:15 · 박건준
   /// 함수: _toggle
   /// 목적: 카드 섹션 켜고 끄기 한 줄(왼쪽 이름, 오른쪽 작은 스위치)을 그린다.
   ///       줄 전체를 눌러도 바뀐다.
@@ -376,7 +376,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     return InkWell(onTap: enabled ? action : null, child: Padding(
       padding: EdgeInsets.symmetric(horizontal: 6 * scale),
       child: Row(children: [
-        Expanded(child: Text(label, style: TextStyle(fontSize: 12 * scale, color: AppColors.black))),
+        Expanded(child: Text(label, style: TextStyle(fontSize: storyFigmaSize(12, scale), color: AppColors.black))),
         Transform.scale(scale: .72, child: Switch(key: ValueKey(keyName), value: selected,
           onChanged: enabled ? (_) => action() : null,
           activeThumbColor: Colors.white, activeTrackColor: AppColors.black,
@@ -551,22 +551,24 @@ class StoryActionPair extends StatelessWidget {
   final double scale;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:15 · 박건준
   /// 함수: build
   /// 목적: 너비에 따라 버튼을 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {
     final outline = OutlinedButton(onPressed: left,
-      style: OutlinedButton.styleFrom(foregroundColor: AppColors.inkGreen, backgroundColor: Colors.white,
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.chipInk, backgroundColor: Colors.white,
         minimumSize: Size(0, 48 * scale), side: const BorderSide(color: Color(0xFFD7D1C5)),
         padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14 * scale))),
-      child: Text(leftLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w600)));
+      child: Text(leftLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: storyFigmaSize(13, scale),
+        fontWeight: FontWeight.w500)));
     final filled = FilledButton(onPressed: right,
       style: FilledButton.styleFrom(backgroundColor: AppColors.sage, foregroundColor: Colors.white,
         disabledBackgroundColor: const Color(0xFF8F9970), disabledForegroundColor: Colors.white,
         minimumSize: Size(0, 48 * scale), padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14 * scale))),
-      child: Text(rightLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w600)));
+      child: Text(rightLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: storyFigmaSize(13, scale),
+        fontWeight: FontWeight.w600)));
     return LayoutBuilder(builder: (context, bounds) {
       if (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(scale) < 260) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch,

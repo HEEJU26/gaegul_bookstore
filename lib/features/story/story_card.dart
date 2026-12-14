@@ -31,6 +31,30 @@ double storyLayoutScale(double width) =>
   ((width.isFinite && width > 0 ? width : storyDesignWidth) / storyDesignWidth)
     .clamp(.85, 1.25).toDouble();
 
+/// 작성: 2026-12-15 00:15 · 박건준
+/// 변수: storyFigmaWidth
+/// 목적: 피그마 화면 프레임 폭. 카드 화면 글자는 이 폭에서 피그마 글자값 표의
+///       크기가 되게 한다(15g).
+const storyFigmaWidth = 402.0;
+
+/// 작성: 2026-12-15 00:15 · 박건준
+/// 함수: storyFigmaSize
+/// 목적: 피그마 글자 크기를 카드 화면 배율에 맞춘 크기로 바꾼다. 화면 폭
+///       402(배율 402/360)에서 피그마 값 그대로이고 폭에 따라 함께 커지고
+///       줄어든다.
+/// 인자: size — 피그마 글자 크기
+///       scale — 카드 화면 배율(`storyLayoutScale` 또는 카드 배율)
+/// 반환: 화면에 쓸 글자 크기
+/// 식: 크기 = 피그마 크기 × 배율 × 360 ÷ 402
+double storyFigmaSize(double size, double scale) => size * scale * storyDesignWidth / storyFigmaWidth;
+
+/// 작성: 2026-12-15 00:15 · 박건준
+/// 변수: _thoughtTitle, _thoughtLabel
+/// 목적: 카드 "대화하면서 달라진 생각" 제목 `#444D39`과 칸 이름 `#7C7C7C`
+///       (피그마 글자값 표 "이야기 8").
+const _thoughtTitle = Color(0xFF444D39);
+const _thoughtLabel = Color(0xFF7C7C7C);
+
 /// 작성: 기존 개발팀
 /// 함수: storyBodySpans
 /// 목적: 본문을 형광펜 구간으로 나눠 색을 입힌 글 조각을 만든다.
@@ -89,7 +113,7 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 03:40 · 박건준
+  /// 수정: 2026-12-15 00:15 · 박건준
   /// 함수: build
   /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
   ///       출처 줄은 `showSource`일 때만 그린다.
@@ -101,8 +125,9 @@ class StoryCard extends StatelessWidget {
     final frog = details?.frogAsset ?? storyFrogAssets[legacyStoryFrogIndex(storyId)];
     final hasThought = style.showChangedThought && details?.hasChangedThought == true;
     // `DefaultTextStyle`이 테마 글자 모양을 바꿔 끼우므로 글꼴을 함께 적는다
-    final bodyStyle = TextStyle(fontFamily: AppText.fontFamily, fontSize: 11 * scale, height: 1.5,
-      color: AppColors.inkGreen);
+    // 본문 12 regular 검정(피그마 글자값 표 "이야기 8", 화면 폭 402 기준)
+    final bodyStyle = TextStyle(fontFamily: AppText.fontFamily, fontSize: storyFigmaSize(12, scale), height: 1.5,
+      color: AppColors.black);
     return Padding(padding: EdgeInsets.fromLTRB(10 * scale, 12 * scale, 10 * scale, 10 * scale),
       child: Stack(clipBehavior: Clip.none, children: [
         Container(key: const ValueKey('story-card-frame'), width: double.infinity,
@@ -139,7 +164,8 @@ class StoryCard extends StatelessWidget {
                     padding: EdgeInsets.only(left: 10 * scale),
                     decoration: BoxDecoration(border: Border(left: BorderSide(
                       color: const Color(0xFFB8868C), width: 2 * scale))),
-                    child: Text(summary, style: TextStyle(fontSize: 13 * scale, height: 1.5, color: AppColors.inkGreen))),
+                    child: Text(summary, style: TextStyle(fontSize: storyFigmaSize(12, scale), height: 1.5,
+                      fontWeight: FontWeight.w500, color: AppColors.black))),
                   DefaultTextStyle(style: bodyStyle, child: bodyWidget ??
                     Text.rich(TextSpan(children: storyBodySpans(body, highlights)), style: bodyStyle)),
                   if (hasThought) Padding(padding: EdgeInsets.only(top: 12 * scale),
@@ -158,8 +184,8 @@ class StoryCard extends StatelessWidget {
                         padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 7 * scale),
                         decoration: BoxDecoration(color: const Color(0xFFF1F0EC),
                           borderRadius: BorderRadius.circular(20 * scale)),
-                        child: Text(comment, style: TextStyle(fontSize: 9 * scale,
-                          height: 1.5, color: AppColors.inkGreen)))),
+                        child: Text(comment, style: TextStyle(fontSize: storyFigmaSize(8, scale),
+                          height: 1.5, color: AppColors.black)))),
                     ])),
                 ])),
             if (showSource) ...[
@@ -189,19 +215,20 @@ class _ChangedThought extends StatelessWidget {
   final double scale;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:15 · 박건준
   /// 함수: _part
   /// 목적: 이름과 생각 한 칸을 그린다.
   /// 인자: label — 칸 이름
   ///       text — 생각
   Widget _part(String label, String text) => Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: TextStyle(fontSize: 8.5 * scale, color: AppColors.mutedGreen, height: 1.4)),
-      Text(text, style: TextStyle(fontSize: 10 * scale, color: AppColors.inkGreen, height: 1.4)),
+      Text(label, style: TextStyle(fontSize: storyFigmaSize(9, scale), fontWeight: FontWeight.w500,
+        color: _thoughtLabel, height: 1.4)),
+      Text(text, style: TextStyle(fontSize: storyFigmaSize(11, scale), color: AppColors.black, height: 1.4)),
     ]);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:15 · 박건준
   /// 함수: build
   /// 목적: 두 칸을 가로(→)로 놓고, 좁으면 세로(↓)로 쌓는다.
   @override Widget build(BuildContext context) => Container(
@@ -210,8 +237,8 @@ class _ChangedThought extends StatelessWidget {
       color: const Color(0xFFF1F3E6), borderRadius: BorderRadius.circular(10 * scale),
       border: Border.all(color: const Color(0xFFD8DCC8))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('대화하면서 달라진 생각', style: TextStyle(fontSize: 9 * scale,
-        height: 1.5, fontWeight: FontWeight.w700, color: const Color(0xFF82905A))),
+      Text('대화하면서 달라진 생각', style: TextStyle(fontSize: storyFigmaSize(11, scale),
+        height: 1.5, fontWeight: FontWeight.w600, color: _thoughtTitle)),
       SizedBox(height: 7 * scale),
       LayoutBuilder(builder: (context, bounds) {
         final before = _part('처음의 나', details.thoughtBefore);

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 import '../../core/design/story_card_style.dart';
 import '../../core/data/draft_store.dart';
 import '../../core/data/session_repository.dart';
@@ -332,7 +333,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-15 00:15 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 정리 중·실패·카드를 그린다. 앱 바 제목은
   ///       "이야기"다. 만드는 중으로 멈춘 카드는 실패로 본다(전에 내용이
@@ -364,8 +365,7 @@ class _DailyCardPageState extends State<DailyCardPage> {
           appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
             centerTitle: true, elevation: 0, scrolledUnderElevation: 0, foregroundColor: AppColors.black,
             leading: appBackButton(context), // maybePop이라 수정 중 나가기 확인을 거친다
-            title: Text('이야기', style: TextStyle(fontSize: 15 * scale, fontWeight: FontWeight.w600,
-              color: AppColors.black)),
+            title: Text('이야기', style: AppText.appBarTitle.copyWith(fontSize: storyFigmaSize(15, scale))),
             actions: [
               if (data != null && !building) PopupMenuButton<String>(tooltip: '이야기 메뉴', enabled: !_saving && !_exporting,
                 onSelected: (v) => v == 'rebuild' ? _request() : _delete(),

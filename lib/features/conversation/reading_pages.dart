@@ -24,6 +24,7 @@ import 'tone_picker_sheet.dart';
 import '../story/story_book_header.dart';
 import '../home/story_start_sheet.dart' show kstToday, storyDayLabel;
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-09 11:44 · 박건준
@@ -423,7 +424,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 09:50 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 함수: build
   /// 목적: 앱 바(뒤로, 제목 "이야기")와 대화 화면을 그린다. ⋮ 메뉴는 없다
   ///       (D9). 뒤로 가기는 `_leave`로 확인한다. 세션을 읽는 동안은 막대형
@@ -440,8 +441,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
               elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown,
               leading: IconButton(onPressed: _busy ? null : _leave, icon: const Icon(Icons.chevron_left)),
               toolbarHeight: 54,
-              title: Text(_completion ? '다 읽은 이야기' : '이야기',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black))),
+              title: Text(_completion ? '다 읽은 이야기' : '이야기', style: AppText.appBarTitle)),
           // 세션을 읽기 전: 준비 중(막대형) 또는 다시 불러오기
           body: _doc == null || !_prepared
               ? Center(child: _doc != null || _error == null ? Padding(padding: const EdgeInsets.only(bottom: 80),
@@ -520,10 +520,12 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 함수: _toneBar
   /// 목적: 대화 위 얇은 띠("T 개굴이와 이야기 중 · 바꾸기 ›"). 지금 성격의
   ///       캐릭터 그림과 이름을 보여 주고 누르면 바꾸기 창(이야기 10)을 연다.
+  ///       글씨는 검정 13 medium·11 regular다(피그마 글자값 표 "이야기 3",
+  ///       15g. 띠 바탕만 성격 색).
   /// 인자: blocked — 요청 처리 중이면 true
   Widget _toneBar(bool blocked) => Material(
     color: _tone.bg,
@@ -537,8 +539,8 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
               filterQuality: FilterQuality.medium),
           const SizedBox(width: 6),
           Expanded(child: Text('${_tone.withWa} 이야기 중',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _tone.fg))),
-          Text('바꾸기 ›', style: TextStyle(fontSize: 12, color: _tone.fg)),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.black))),
+          const Text('바꾸기 ›', style: TextStyle(fontSize: 11, color: AppColors.black)),
         ]),
       ),
     ),

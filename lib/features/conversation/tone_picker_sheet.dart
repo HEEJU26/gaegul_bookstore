@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'gaegul_tone.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/widgets/app_back_button.dart';
 
@@ -53,7 +54,7 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
   late GaegulTone _sel = widget.initial;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:40 · 박건준
+  /// 수정: 2026-12-15 00:05 · 박건준
   /// 함수: build
   /// 목적: 손잡이, 제목·안내, 성격 칸 격자(2열), 시작 버튼을 그린다.
   @override
@@ -77,10 +78,10 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
           ),
           const SizedBox(height: 18),
           const Text('오늘은 어떤 개굴이랑 이야기할래요?',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.black)),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.black)),
           const SizedBox(height: 4),
           const Text('이야기하며 언제든 다시 바꿀 수 있어요',
-              style: TextStyle(fontSize: 12, color: AppColors.grayLight)),
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.grayLight)),
           const SizedBox(height: 16),
           // 성격 칸 격자(2열)
           LayoutBuilder(builder: (context, bounds) {
@@ -111,7 +112,7 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:40 · 박건준
+  /// 수정: 2026-12-15 00:05 · 박건준
   /// 함수: _tile
   /// 목적: 성격 칸 하나(왼쪽 이름·소개, 오른쪽 캐릭터 그림)를 그린다. 고른
   ///       칸은 2장 선택 값(#46AF52 7%, 주색 1px)이다.
@@ -131,10 +132,11 @@ class _TonePickerSheetState extends State<_TonePickerSheet> {
         ),
         child: ExcludeSemantics(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.black)),
+            Text(t.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.black)),
             const SizedBox(height: 5),
             Expanded(child: Text(t.desc, overflow: TextOverflow.fade,
-                style: const TextStyle(fontSize: 10.5, height: 1.35, color: AppColors.gray))),
+                style: const TextStyle(fontSize: 10, height: 1.35, fontWeight: FontWeight.w500,
+                  color: AppColors.grayLight))),
           ])),
           Align(alignment: Alignment.bottomRight, child: Image.asset(t.image, width: 40, height: 44,
               fit: BoxFit.contain, filterQuality: FilterQuality.medium)),
@@ -196,7 +198,7 @@ class _TonePickerPageState extends State<TonePickerPage> {
   }
 
   /// 작성: 2026-12-09 11:40 · 박건준
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-15 00:05 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 제목·안내, 세 카드, [선택 완료]를 그린다. 바깥
   ///       스크롤 하나로 두고 버튼은 아래에 붙인다.
@@ -206,16 +208,16 @@ class _TonePickerPageState extends State<TonePickerPage> {
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
         elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.black,
         leading: appBackButton(context),
-        title: const Text('이야기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+        title: const Text('이야기', style: AppText.appBarTitle)),
     body: SafeArea(top: false, child: CustomScrollView(slivers: [
       SliverFillRemaining(hasScrollBody: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('오늘은 어떤 개굴이와\n이야기 나눌까요?',
-              style: TextStyle(fontSize: 22, height: 1.4, fontWeight: FontWeight.w700, color: AppColors.black)),
+              style: TextStyle(fontSize: 25, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.black)),
           const SizedBox(height: 12),
           const Text('원하는 개굴이를 선택해 주세요\n이야기하며 언제든 다시 바꿀 수 있어요',
-              style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.gray)),
+              style: TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grayDeep)),
           const Spacer(),
           const SizedBox(height: 28),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -235,6 +237,7 @@ class _TonePickerPageState extends State<TonePickerPage> {
   );
 
   /// 작성: 2026-12-09 11:40 · 박건준
+  /// 수정: 2026-12-15 00:05 · 박건준
   /// 함수: _card
   /// 목적: 성격 카드 하나(위 캐릭터 그림, 아래 이름·소개)를 그린다. 고른
   ///       카드는 2장 선택 값이다.
@@ -256,9 +259,10 @@ class _TonePickerPageState extends State<TonePickerPage> {
           Center(child: Image.asset(t.image, height: 74, fit: BoxFit.contain,
               filterQuality: FilterQuality.medium)),
           const SizedBox(height: 18),
-          Text(t.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.black)),
+          Text(t.name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.black)),
           const SizedBox(height: 6),
-          Text(t.desc, style: const TextStyle(fontSize: 10, height: 1.4, color: AppColors.gray)),
+          Text(t.desc, style: const TextStyle(fontSize: 8, height: 1.4, fontWeight: FontWeight.w500,
+            color: AppColors.grayLight)),
         ])),
       ),
     ));

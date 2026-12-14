@@ -19,6 +19,16 @@ export 'conversation_turn.dart' show conversationQuestionRequest;
 /// 인자: messages — 대화 메시지
 bool hasConversationReply(Iterable<Map> messages) => messages.any(isConversationMaterial);
 
+/// 작성: 2026-12-15 00:10 · 박건준
+/// 변수: _historyInk, _materialInk, _bubbleLine
+/// 목적: 대화 화면에서만 쓰는 색(피그마 글자값 표 "이야기 3", 15g).
+///       - _historyInk: "이전 대화 처음부터 보기" 글씨 `#766B5A`
+///       - _materialInk: "이야기 만들기 · 재료 N/5" 글씨 `#747474`
+///       - _bubbleLine: 개굴이 말풍선·선택지 칩 테두리 `#B9AC99`(부록 도형 색)
+const _historyInk = Color(0xFF766B5A);
+const _materialInk = Color(0xFF747474);
+const _bubbleLine = Color(0xFFB9AC99);
+
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-10 15:00 · 박건준
 /// 클래스: ConversationChat
@@ -281,7 +291,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:30 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -360,12 +370,12 @@ class _ConversationChatState extends State<ConversationChat> {
                     children: [for (var i = 0; i < choices.length; i++) OutlinedButton(
                       key: ValueKey('conversation-choice-$i'),
                       onPressed: chipsReady ? () => _choose(i, choices[i]) : null,
-                      style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.inkGreen,
-                        side: const BorderSide(color: Color(0xFFB4C18F)),
+                      style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.black,
+                        side: const BorderSide(color: _bubbleLine),
                         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                         minimumSize: const Size(0, 40), shape: const StadiumBorder()),
                       child: Text(choices[i].label, textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13, height: 1.35))),
+                        style: const TextStyle(fontSize: 11, height: 1.35))),
                     ])),
               ]))))),
         )),
@@ -389,11 +399,11 @@ class _ConversationChatState extends State<ConversationChat> {
               _follow = true;
               if (recommend && widget.onContinue != null) { widget.onContinue!(); } else { widget.onTopic(); }
             },
-            style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.inkGreen,
-              side: const BorderSide(color: AppColors.lineGreen), minimumSize: const Size.fromHeight(42),
+            style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppColors.black,
+              side: const BorderSide(color: _bubbleLine), minimumSize: const Size.fromHeight(42),
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9), shape: const StadiumBorder()),
             child: Text(recommend ? '조금 더 이야기할래' : '↻ 다른 질문', textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, height: 1.3)))),
+              style: const TextStyle(fontSize: 11, height: 1.3)))),
           const SizedBox(width: 8),
           Expanded(flex: 3, child: AnimatedContainer(duration: const Duration(milliseconds: 250),
             padding: EdgeInsets.all(recommend ? 3 : 0),
@@ -402,13 +412,14 @@ class _ConversationChatState extends State<ConversationChat> {
             child: FilledButton(key: const ValueKey('conversation-make-story'),
               onPressed: canDraft ? widget.onDraft : null,
               style: FilledButton.styleFrom(backgroundColor: recommend ? AppColors.accentGreen : AppColors.primarySoft,
-                foregroundColor: recommend ? Colors.white : const Color(0xFF556840),
-                disabledBackgroundColor: const Color(0xFFEDEBE5), disabledForegroundColor: AppColors.mutedGreen,
+                foregroundColor: recommend ? Colors.white : _materialInk,
+                disabledBackgroundColor: const Color(0xFFEDEBE5), disabledForegroundColor: _materialInk,
                 minimumSize: const Size.fromHeight(42), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
                 shape: const StadiumBorder()),
               child: Text(recommend ? '📝 한 장으로 남기기' : materials == 0 ? '📝 ${widget.draftLabel}'
                 : '📝 ${widget.draftLabel} · 재료 ${materials.clamp(0, conversationRecommendedTurns)}/$conversationRecommendedTurns', textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600))))),
+                style: TextStyle(fontSize: 11, height: 1.3,
+                  fontWeight: recommend ? FontWeight.w500 : FontWeight.w400))))),
         ])),
         // 입력창과 보내기 버튼
         if (!widget.locked) Padding(key: const ValueKey('conversation-input-slot'),
@@ -419,9 +430,9 @@ class _ConversationChatState extends State<ConversationChat> {
             Expanded(child: TextField(key: const ValueKey('conversation-input'), controller: widget.controller, focusNode: _focus,
               enabled: !widget.blocked, minLines: 1, maxLines: compact ? 2 : 4, maxLength: 1500,
               keyboardType: TextInputType.multiline, textInputAction: TextInputAction.newline,
-              style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.inkGreen),
+              style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.black),
               decoration: InputDecoration(hintText: '답변을 입력해 주세요',
-                hintStyle: const TextStyle(fontSize: 13, color: AppColors.mutedGreen), counterText: '', isDense: true,
+                hintStyle: const TextStyle(fontSize: 11, color: AppColors.grayLight), counterText: '', isDense: true,
                 filled: false, border: InputBorder.none, enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none, disabledBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12)))),
@@ -439,13 +450,13 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 변수: _messageStyle
-  /// 목적: 말풍선 글자 모양.
-  static const _messageStyle = TextStyle(fontSize: 14, height: 1.6, color: AppColors.inkGreen);
+  /// 목적: 말풍선 글자 모양(11 regular 검정, 피그마 글자값 표 "이야기 3·7", 15g).
+  static const _messageStyle = TextStyle(fontSize: 11, height: 1.6, color: AppColors.black);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 함수: _bookHeading
   /// 목적: 대화 위 책 머리말. 카드 칸 없이 큰 표지 + 제목·저자 + "N번째
   ///       이야기" 칩, 그 아래 "이전 대화 처음부터 보기" 버튼(피그마 이야기 3).
@@ -457,12 +468,12 @@ class _ConversationChatState extends State<ConversationChat> {
       if (widget.onHistory != null) ...[
         const SizedBox(height: 12),
         OutlinedButton.icon(key: const ValueKey('conversation-history'), onPressed: widget.onHistory,
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.gray, backgroundColor: AppColors.surface,
+          style: OutlinedButton.styleFrom(foregroundColor: _historyInk, backgroundColor: AppColors.surface,
             side: const BorderSide(color: AppColors.buttonBorder), shape: const StadiumBorder(),
             minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 14),
             tapTargetSize: MaterialTapTargetSize.padded),
           icon: const Icon(Icons.keyboard_arrow_up, size: 16),
-          label: const Text('이전 대화 처음부터 보기', style: TextStyle(fontSize: 11.5))),
+          label: const Text('이전 대화 처음부터 보기', style: TextStyle(fontSize: 11))),
       ],
     ]));
 
@@ -485,7 +496,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 08:46 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 함수: _assistant
   /// 목적: 개굴이 말풍선(왼쪽)을 그린다. 반대편이면 "🔄 반대편 개굴이" 표시와
   ///       다른 색을 쓴다.
@@ -504,7 +515,7 @@ class _ConversationChatState extends State<ConversationChat> {
             child: const Text('🔄 반대편 개굴이', style: TextStyle(fontSize: 11, color: Color(0xFF8D7345)))),
           Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(color: opposite ? AppColors.background : Colors.white,
-              border: Border.all(color: opposite ? const Color(0xFFDFCAA5) : AppColors.lineGreen),
+              border: Border.all(color: opposite ? const Color(0xFFDFCAA5) : _bubbleLine),
               borderRadius: const BorderRadius.only(topLeft: Radius.circular(3), topRight: Radius.circular(18),
                 bottomLeft: Radius.circular(18), bottomRight: Radius.circular(18))), child: child),
         ]))),
@@ -607,10 +618,10 @@ class _InlineConversationReply extends StatelessWidget {
   final ReplyRevealController? reveal;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-11-29 15:02 · 박건준
+  /// 수정: 2026-12-15 00:10 · 박건준
   /// 변수: style
-  /// 목적: 답 글자 모양.
-  static const style = TextStyle(fontSize: 14, height: 1.6, color: AppColors.inkGreen);
+  /// 목적: 답 글자 모양(11 regular 검정, 피그마 글자값 표 "이야기 3·7", 15g).
+  static const style = TextStyle(fontSize: 11, height: 1.6, color: AppColors.black);
 
   /// 작성: 2026-12-02 08:46 · 박건준
   /// 변수: _bulletPattern
