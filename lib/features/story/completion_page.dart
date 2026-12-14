@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 import '../conversation/reading_pages.dart';
 import 'book_card_page.dart';
@@ -128,13 +129,13 @@ class _CompletionPageState extends State<CompletionPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-14 20:25 · 박건준
+  /// 수정: 2026-12-15 00:50 · 박건준
   /// 함수: build
   /// 목적: 개굴이 그림, 완독 문구, 수치, 처음의 나·지금의 나, 버튼을 그린다.
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, centerTitle: true,
-        leading: appBackButton(context), title: const Text('책 읽기', style: TextStyle(fontSize: 15))),
+        leading: appBackButton(context), title: const Text('책 읽기', style: AppText.appBarTitle)),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _entries, builder: (context, snap) {
       if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
       final stats = CompletionStats.fromEntries(snap.data!.docs.map((d) => d.data()));

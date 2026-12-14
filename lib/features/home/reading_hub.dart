@@ -15,6 +15,7 @@ import 'story_start_sheet.dart';
 import '../conversation/tone_picker_sheet.dart';
 import '../recipe/recipe_page.dart';
 import '../../core/design/app_colors.dart';
+import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 import '../story/book_card_page.dart';
 import '../story/book_card_repository.dart';
@@ -476,7 +477,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 00:50 · 박건준
   /// 함수: build
   /// 목적: 책 문서를 구독해 표지·정보, 상태 스위치, 이어서 이야기하기, 이 책과
   ///       나눈 이야기, 새 이야기 시작, 나의 예측, 그만 읽기를 그린다.
@@ -484,7 +485,7 @@ class _HubBookDetailState extends State<HubBookDetail> {
   ///       보여 주고, 다 읽은 이야기(책 카드)가 있으면 맨 위에 둔다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
-          leading: appBackButton(context), title: const Text('책장', style: TextStyle(fontSize: 16))),
+          leading: appBackButton(context), title: const Text('책장', style: AppText.appBarTitle)),
       body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: bookStream, builder: (context,snap) {
         if (snap.hasError) return const Center(child: Text('책 정보를 불러오지 못했어요.'));
         if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
