@@ -279,13 +279,15 @@ Future<void> _shot(WidgetTester tester, String folder, int n, {bool settle = tru
   final out = _config.outRoot;
   if (out == null) return;
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_shotKey));
-  await tester.runAsync(() async {
+  // 테스트는 그림자를 흐림 없는 선으로 그린다(`debugDisableShadows`). 찍는
+  // 동안만 켜서 기기처럼 흐린 그림자로 그린다(15h)
+  await _withShadows(tester, boundary, () => tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 3);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     File('$out/$folder/$n.png')
       ..createSync(recursive: true)
       ..writeAsBytesSync(bytes!.buffer.asUint8List());
-  });
+  }));
 }
 
 // ── 예시 데이터 ────────────────────────────────────────────────────────────
@@ -934,4 +936,20 @@ void registerFlowScreens(FlowConfig config) {
       await _shot(tester, '책_추천', 9);
     });
   });
+}
+
+/// 찍는 동안만 흐린 그림자를 켜고(`debugDisableShadows = false`) 다시 그린 뒤
+/// `capture`를 부르고, 끝나면 테스트 기본값으로 되돌린다(15h)
+Future<void> _withShadows(WidgetTester tester, RenderObject root, Future<void> Function() capture) async {
+  void repaint(RenderObject node) { node.markNeedsPaint(); node.visitChildren(repaint); }
+  debugDisableShadows = false;
+  try {
+    repaint(root);
+    await tester.pump();
+    await capture();
+  } finally {
+    debugDisableShadows = true;
+    repaint(root);
+    await tester.pump();
+  }
 }
