@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('검색 결과가 없으면 안내 아래에 직접 등록 링크가 있고, 누르면 직접 등록 화면으로 간다', (tester) async {
     await search(tester, []);
-    expect(find.text('검색 결과가 없어. 제목이나 저자 이름을 바꿔서 찾아봐.'), findsOneWidget);
+    expect(find.text('검색 결과가 없어요. 제목이나 저자 이름을 바꿔서 찾아보세요.'), findsOneWidget);
     expect(find.byKey(const ValueKey('shelf-manual')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('shelf-manual')));
     await tester.pumpAndSettle();
