@@ -237,10 +237,11 @@ class _AuthPageState extends State<AuthPage> {
     } finally { if (mounted) setState(() => _busy = null); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:25 · 박건준
+  /// 수정: 2026-12-15 02:05 · 박건준
   /// 함수: build
   /// 목적: 로그인 화면을 그린다. 위 '개굴책방', 제목, 아래쪽 버튼 두 개와 안내.
-  ///       화면이 작으면 세로로 스크롤된다.
+  ///       화면이 작으면 세로로 스크롤된다. 여백·간격은 피그마 배치값 표
+  ///       "간편 로그인"(좌우 36, 버튼 사이 11, 15g)을 따른다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(title: const Text('개굴책방', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600,
         color: AppColors.primary)), centerTitle: true, automaticallyImplyLeading: false,
@@ -248,17 +249,17 @@ class _AuthPageState extends State<AuthPage> {
     // 작은 화면에서도 버튼까지 내려갈 수 있게 스크롤로 감싼다
     body: SafeArea(child: LayoutBuilder(builder: (context, bounds) => SingleChildScrollView(
       child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
-        child: Padding(padding: const EdgeInsets.fromLTRB(28, 0, 28, 24), child: Column(
+        child: Padding(padding: const EdgeInsets.fromLTRB(36, 0, 36, 24), child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: 72),
+          const SizedBox(height: 100),
           const Text('간편로그인 후\n이용이\n가능합니다.', style: TextStyle(fontSize: 32, height: 1.4,
             fontWeight: FontWeight.w500, color: AppColors.charcoal)),
           // 제목과 버튼 사이를 남은 높이만큼 벌린다(작은 화면은 최소 48)
-          SizedBox(height: (bounds.maxHeight - 410).clamp(48.0, 420.0)),
+          SizedBox(height: (bounds.maxHeight - 450).clamp(48.0, 420.0)),
           SocialLoginButton(label: _busy == 'kakao' ? '로그인 중…' : '카카오 계정으로 시작하기',
             background: kakaoYellow, logo: const KakaoSymbol(),
             onPressed: _busy != null ? null : () => _login('kakao')),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           SocialLoginButton(label: _busy == 'google' ? '로그인 중…' : '구글 계정으로 시작하기',
             background: Colors.white,
             // 공식 "G" 로고(Google 로그인 브랜딩 자료 4배 그림에서 테두리만 잘라 냄)
@@ -267,7 +268,7 @@ class _AuthPageState extends State<AuthPage> {
             onPressed: _busy != null ? null : () => _login('google')),
           if (_error != null) Padding(padding: const EdgeInsets.only(top: 16),
             child: Text(_error!, style: const TextStyle(color: AppColors.dangerText))),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           const Text('처음 시작하면 약관 동의와\n닉네임·책 취향 설정을 거쳐요.',
             textAlign: TextAlign.center, style: TextStyle(fontSize: 10, height: 1.5,
               fontWeight: FontWeight.w400, color: AppColors.gray)),
@@ -405,7 +406,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:25 · 박건준
+  /// 수정: 2026-12-15 02:05 · 박건준
   /// 함수: build
   /// 목적: 시작 화면을 그린다. 위에서부터 개구리 두 얼굴, '개굴책방'(Gaegu,
   ///       주색), 소개 문구, 방 그림. 낮은 화면에서는 통째로 줄인다.
@@ -441,12 +442,12 @@ class _SplashScreenState extends State<SplashScreen> {
                       const SizedBox(height: 10),
                       const Text('책이 있는, 더 특별한 하루', style: TextStyle(fontSize: 14,
                         fontWeight: FontWeight.w500, color: AppColors.grayLight)),
-                      const SizedBox(height: 36),
-                      // 방 그림(배경을 비운 3배 그림 600×531을 200dp 폭으로)
-                      Image.asset(AppArtwork.splashIllustration, width: 200,
+                      const SizedBox(height: 40),
+                      // 방 그림(배경을 비운 3배 그림 600×531을 피그마 폭 271로)
+                      Image.asset(AppArtwork.splashIllustration, width: 271,
                         filterQuality: FilterQuality.medium,
                         errorBuilder: (context, error, stackTrace) =>
-                            const SizedBox(width: 200, height: 177)),
+                            const SizedBox(width: 271, height: 240)),
                     ],
                   ),
                 ),

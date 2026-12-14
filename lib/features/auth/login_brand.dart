@@ -102,14 +102,16 @@ class SocialLoginButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   /// 작성: 2026-12-08 23:40 · 박건준
+  /// 수정: 2026-12-15 02:05 · 박건준
   /// 함수: build
-  /// 목적: 높이 50 버튼을 그린다. 꺼지면 흐리게 보인다.
+  /// 목적: 높이 53·반경 9.5 버튼을 그린다(피그마 배치값 표 "간편 로그인",
+  ///       15g). 꺼지면 흐리게 보인다.
   @override
   Widget build(BuildContext context) => Opacity(opacity: onPressed == null ? .6 : 1,
     child: Material(color: background, shape: const RoundedRectangleBorder(
-        borderRadius: AppShapes.r10, side: BorderSide(color: AppColors.buttonBorder)),
+        borderRadius: AppShapes.loginRadius, side: BorderSide(color: AppColors.buttonBorder)),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onPressed, child: SizedBox(height: 50, child: Stack(children: [
+      child: InkWell(onTap: onPressed, child: SizedBox(height: 53, child: Stack(children: [
         Positioned(left: 18, top: 0, bottom: 0, child: Center(child: logo)),
         Center(child: Text(label, style: const TextStyle(fontSize: 14,
           fontWeight: FontWeight.w400, color: Color(0xD9000000)))),

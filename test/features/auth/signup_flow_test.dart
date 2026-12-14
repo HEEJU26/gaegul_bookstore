@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gaegulbook/core/config/policy_links.dart';
 import 'package:gaegulbook/core/design/app_text.dart';
+import 'package:gaegulbook/core/design/design_scale.dart';
 import 'package:gaegulbook/core/design/app_theme.dart';
 import 'package:gaegulbook/core/widgets/book_cover.dart';
 import 'package:gaegulbook/features/auth/signup_flow.dart';
@@ -15,7 +16,7 @@ import 'package:gaegulbook/features/library/kakao_book_api.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_api.dart';
 
 /// 작성: 2026-12-01 19:54 · 박건준
-/// 수정: 2026-12-14 03:20 · 박건준
+/// 수정: 2026-12-15 02:45 · 박건준
 /// 함수: main
 /// 목적: 가입 절차를 확인한다(필수 동의 없이 진행 불가, 약관 "보기"는 웹
 ///       문서, 연구 보관 동의 기본 꺼짐, 닉네임 다음 환영, 성별·연령대
@@ -169,7 +170,9 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(home: SignupFlow(uid: uid,
+      // 앱과 같이 반응형 틀(15g)로 감싼다. 폭 360이면 안쪽은 402 × (760 ÷ 0.896)
+      await tester.pumpWidget(MaterialApp(builder: (context, child) => DesignScaleFrame(child: child),
+        home: SignupFlow(uid: uid,
           initial: SignupState.fromMap(agreedUser(SignupStep.interests)), deps: deps(), onDone: () {})));
       await tester.pumpAndSettle();
 
@@ -183,7 +186,7 @@ void main() {
         expect(line.map((r) => r.top).toSet(), hasLength(1), reason: '${row + 1}째 줄 칸 3개가 같은 높이');
         if (row > 0) expect(line.first.top, greaterThan(rects[row * 3 - 1].top));
       }
-      expect(rects.first.width, lessThanOrEqualTo(103));
+      expect(rects.first.width, lessThanOrEqualTo(102 * DesignScale.scaleFor(size.width) + .01));
       expect(tester.takeException(), isNull); // 글씨 넘침 없음
       final button = tester.getRect(find.widgetWithText(FilledButton, '다음'));
       expect(rects.last.bottom, lessThan(button.top));
