@@ -24,10 +24,11 @@ void phone(WidgetTester tester, Size size) {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-15 01:48 · 박건준
+/// 수정: 2026-12-15 08:06 · 박건준
 /// 함수: main
 /// 목적: 이야기 카드 저장 버튼(15d: 늘 같은 글, 저장 안내 줄 없음), 이야기
-///       탭 맞춰 열기, 전체 화면 모드, 큰 글자·짧은 화면 배치를 확인한다.
+///       탭 맞춰 열기, 전체 화면 모드, 큰 글자·짧은 화면 배치, 피그마 카드
+///       값(15h: 종이 353·도구 띠 260×33·카드 아래 개굴이)을 확인한다.
 void main() {
   testWidgets('이야기 저장하기는 늘 같은 글로 누를 수 있고 저장 안내 줄·출처 줄이 없다', (tester) async {
     phone(tester, const Size(350, 770));
@@ -117,16 +118,18 @@ void main() {
         blocked: false, highlights: const [],
         onHighlightsChanged: (_) {}, onEdit: () {}, onSave: () {}))));
       await tester.pumpAndSettle();
-      final scale = width / 360;
+      final f = width / 402; // 피그마 402 단위 → 화면
       final frame = tester.getRect(find.byKey(const ValueKey('story-card-frame')));
       final paper = tester.getRect(find.byKey(const ValueKey('story-card-paper')));
       final toolbar = tester.getRect(find.byKey(const ValueKey('story-card-toolbar')));
-      expect(frame.width, closeTo(328 * scale, 1));
-      expect(paper.width, closeTo(314 * scale, 1));
+      expect(frame.width, closeTo(367.2 * f, 1));
+      expect(paper.width, closeTo(353.2 * f, 1));
       expect(frame.center.dx, closeTo(width / 2, 1));
-      // 도구 띠는 피그마 260(폭 402)에 가깝게, 카드 아래 10
-      expect(toolbar.width, closeTo(229 * scale, 1));
-      expect(toolbar.top - frame.bottom, closeTo(10 * scale, 1));
+      // 도구 띠는 피그마 260×33(15h). 틀 아래로 개굴이 자리 34.5·바깥 4·간격 6
+      expect(toolbar.width, closeTo(260 * f, 1));
+      expect(toolbar.height, closeTo(33 * f, 1));
+      expect(toolbar.top - frame.bottom, closeTo(44.5 * f, 1));
+      expect(find.byKey(const ValueKey('story-card-frog')), findsOneWidget);
       final body = tester.widget<SelectableText>(find.byKey(const ValueKey('highlight-body-0')));
       // 본문은 피그마 12(화면 폭 402 기준, 15g)를 폭에 맞춰 늘이고 줄인다
       expect(body.style!.fontSize, closeTo(12 * width / 402, .01));
@@ -145,7 +148,8 @@ void main() {
     final toggles = tester.getRect(find.byKey(const ValueKey('story-option-toggles')));
     final actions = tester.getRect(find.byKey(const ValueKey('story-action-buttons')));
     expect(paper.height, lessThan(280));
-    expect(actions.top - toggles.bottom, closeTo(44, 1));
+    // 스위치 → 버튼 피그마 32(15h)
+    expect(actions.top - toggles.bottom, closeTo(32 * 360 / 402, 1));
     expect(actions.bottom, lessThan(700));
     expect(find.byKey(const ValueKey('story-changed-thought')), findsNothing);
     final toggle = tester.widget<Switch>(find.byKey(const ValueKey('toggle-changed-thought')));

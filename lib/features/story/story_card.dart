@@ -1,5 +1,5 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_artwork.dart';
 import '../../core/widgets/book_cover.dart';
 import '../../core/design/story_card_style.dart';
 import 'story_details.dart';
@@ -57,6 +57,12 @@ double storyFigmaSize(double size, double scale) => size * scale * storyDesignWi
 ///       (피그마 글자값 표 "이야기 8").
 const _thoughtTitle = Color(0xFF444D39); // 달라진 생각 제목
 const _thoughtLabel = Color(0xFF7C7C7C); // 달라진 생각 칸 이름
+
+/// 작성: 2026-12-15 08:04 · 박건준
+/// 변수: _bubbleFill
+/// 목적: 카드 아래 개굴이 말풍선 바탕 `#EDEDED`(피그마 "이야기 8" 그림에서
+///       잰 값, 15h).
+const _bubbleFill = Color(0xFFEDEDED);
 
 /// 작성: 기존 개발팀
 /// 함수: storyBodySpans
@@ -116,90 +122,94 @@ class StoryCard extends StatelessWidget {
   final Widget? bodyWidget;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:46 · 박건준
+  /// 수정: 2026-12-15 08:04 · 박건준
   /// 함수: build
-  /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용·새싹 장식을 그린다.
-  ///       출처 줄은 `showSource`일 때만 그린다.
+  /// 목적: 너비에 맞춰 배율을 정하고 카드 틀·종이·내용을 그린다(피그마
+  ///       "이야기 8", 15h).
+  ///       - 종이 353 r14.5 흰 바탕, 테두리 `#968A78`, 그림자 2·4·8·20%
+  ///       - 개굴이 한 마디는 종이 왼쪽 아래에 걸친 큰 개굴이(100×104,
+  ///         종이 아래로 41.5)와 그 오른쪽 말풍선(`#EDEDED`, 글 8)이다
+  ///       - 출처 줄은 `showSource`일 때만 그린다. 이미지(출처 있음)에서는
+  ///         개굴이를 틀 안쪽 왼쪽에 붙여 잘리지 않게 한다
   @override Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
     final scale = bounds.hasBoundedWidth
       ? (bounds.maxWidth / storyCardDesignWidth).clamp(.85, 1.25).toDouble() : 1.0;
+    double f(double v) => storyFigmaSize(v, scale); // 피그마 402 단위 값
     final summary = details?.summary ?? storyConversationExcerpt(messages);
     final comment = details?.comment ?? legacyStoryComment(storyId);
-    final frog = details?.frogAsset ?? storyFrogAssets[legacyStoryFrogIndex(storyId)];
     final hasThought = style.showChangedThought && details?.hasChangedThought == true;
+    // 개굴이 한 마디를 그리면 true
+    final hasComment = style.showFrogComment && comment.isNotEmpty;
     // `DefaultTextStyle`이 테마 글자 모양을 바꿔 끼우므로 글꼴을 함께 적는다
     // 본문 12 regular 검정(피그마 글자값 표 "이야기 8", 화면 폭 402 기준)
-    final bodyStyle = TextStyle(fontFamily: AppText.fontFamily, fontSize: storyFigmaSize(12, scale), height: 1.5,
+    final bodyStyle = TextStyle(fontFamily: AppText.fontFamily, fontSize: f(12), height: 1.5,
       color: AppColors.black);
-    // 종이는 피그마 카드(353 r14.5 흰 바탕, 테두리 `#968A78`, 그림자 2·4·8·20%,
-    // 배치값 표 "이야기 8")다. 크림 배경은 화면 바탕과 같아 틀이 보이지 않는다
-    return Padding(padding: EdgeInsets.fromLTRB(4 * scale, 12 * scale, 4 * scale, 10 * scale),
+    // 크림 배경은 화면 바탕과 같아 틀이 보이지 않는다
+    return Padding(padding: EdgeInsets.all(f(4)),
       child: Stack(clipBehavior: Clip.none, children: [
-        Container(key: const ValueKey('story-card-frame'), width: double.infinity,
-          padding: EdgeInsets.fromLTRB(7 * scale, 21 * scale, 7 * scale, 14 * scale),
-          decoration: BoxDecoration(color: storyFrameColors[style.background],
-            borderRadius: BorderRadius.circular(23 * scale)),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            // 흰 종이: 책 정보, 내 말, 본문, 달라진 생각, 개굴이 한마디
-            Container(key: const ValueKey('story-card-paper'), width: double.infinity,
-              padding: EdgeInsets.fromLTRB(20 * scale, 18 * scale, 20 * scale, 16 * scale),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13 * scale),
-                border: Border.all(color: const Color(0xFF968A78)), boxShadow: AppShapes.storyCardShadow),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (showBook) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    BookCover(title: bookTitle, url: coverUrl, width: 36 * scale),
-                    SizedBox(width: 10 * scale),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(bookTitle, style: TextStyle(fontSize: 13.5 * scale, height: 1.4,
-                        fontWeight: FontWeight.w700, color: AppColors.inkGreen)),
-                      if (author.isNotEmpty) Padding(padding: EdgeInsets.only(top: 3 * scale),
-                        child: Text(author, style: TextStyle(fontSize: 10 * scale, height: 1.4, color: AppColors.inkGreen))),
-                      Padding(padding: EdgeInsets.only(top: 3 * scale), child: Text(cardCaption,
-                        style: TextStyle(fontSize: 9 * scale, color: AppColors.mutedGreen, height: 1.4))),
-                    ])),
-                  ]),
-                  if (showBook) Divider(height: 20 * scale, color: const Color(0xFFE8E5DD)),
-                  // 내 말(사용자가 실제로 한 말의 요약)
-                  if (summary.isNotEmpty) Container(
-                    key: const ValueKey('story-my-words'),
-                    margin: EdgeInsets.only(bottom: 10 * scale),
-                    padding: EdgeInsets.only(left: 10 * scale),
-                    decoration: BoxDecoration(border: Border(left: BorderSide(
-                      color: const Color(0xFFB8868C), width: 2 * scale))),
-                    child: Text(summary, style: TextStyle(fontSize: storyFigmaSize(12, scale), height: 1.5,
-                      fontWeight: FontWeight.w500, color: AppColors.black))),
-                  DefaultTextStyle(style: bodyStyle, child: bodyWidget ??
-                    Text.rich(TextSpan(children: storyBodySpans(body, highlights)), style: bodyStyle)),
-                  if (hasThought) Padding(padding: EdgeInsets.only(top: 12 * scale),
-                    child: _ChangedThought(details!, scale: scale)),
-                  // 종이 높이를 고정하지 않고 위 내용과의 간격만 둔다
-                  if (style.showFrogComment) Padding(
-                    padding: EdgeInsets.only(top: (hasThought ? 60 : 24) * scale),
-                    child: Row(key: const ValueKey('story-frog-comment'), children: [
-                      Container(width: 28 * scale, height: 28 * scale, padding: EdgeInsets.all(4 * scale),
-                        decoration: BoxDecoration(color: const Color(0xFFE9E6D2), shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFFDAD6C4), width: .6 * scale)),
-                        child: Image.asset(frog, fit: BoxFit.contain, filterQuality: FilterQuality.high,
-                          excludeFromSemantics: true, errorBuilder: (_, _, _) =>
-                            Icon(Icons.eco_outlined, size: 20 * scale, color: AppColors.sage))),
-                      SizedBox(width: 7 * scale), Flexible(child: Container(
-                        padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 7 * scale),
-                        decoration: BoxDecoration(color: const Color(0xFFF1F0EC),
-                          borderRadius: BorderRadius.circular(20 * scale)),
-                        child: Text(comment, style: TextStyle(fontSize: storyFigmaSize(8, scale),
-                          height: 1.5, color: AppColors.black)))),
-                    ])),
-                ])),
-            if (showSource) ...[
-              SizedBox(height: 10 * scale),
-              Text('🐸 개굴책방에서 나눈 이야기', key: const ValueKey('story-card-source'), textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 9 * scale, height: 1.4, color: AppColors.mutedGreen)),
-            ],
-          ])),
-        // 카드 위 새싹 장식
-        Positioned(top: -18 * scale, right: 26 * scale, width: 34 * scale, height: 34 * scale,
-          child: const IgnorePointer(child: CustomPaint(painter: _SproutPainter()))),
+        Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(key: const ValueKey('story-card-frame'), padding: EdgeInsets.all(f(7)),
+            decoration: BoxDecoration(color: storyFrameColors[style.background],
+              borderRadius: BorderRadius.circular(f(21))),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // 흰 종이: 책 정보, 내 말, 본문, 달라진 생각, 개굴이 말풍선
+              Container(key: const ValueKey('story-card-paper'), width: double.infinity,
+                padding: EdgeInsets.fromLTRB(f(22), f(20.5), f(22), f(hasComment ? 23.5 : 20)),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(f(14.5)),
+                  border: Border.all(color: const Color(0xFF968A78)), boxShadow: AppShapes.storyCardShadow),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (showBook) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      BookCover(title: bookTitle, url: coverUrl, width: 36 * scale),
+                      SizedBox(width: 10 * scale),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(bookTitle, style: TextStyle(fontSize: 13.5 * scale, height: 1.4,
+                          fontWeight: FontWeight.w700, color: AppColors.inkGreen)),
+                        if (author.isNotEmpty) Padding(padding: EdgeInsets.only(top: 3 * scale),
+                          child: Text(author, style: TextStyle(fontSize: 10 * scale, height: 1.4,
+                            color: AppColors.inkGreen))),
+                        Padding(padding: EdgeInsets.only(top: 3 * scale), child: Text(cardCaption,
+                          style: TextStyle(fontSize: 9 * scale, color: AppColors.mutedGreen, height: 1.4))),
+                      ])),
+                    ]),
+                    if (showBook) Divider(height: 20 * scale, color: const Color(0xFFE8E5DD)),
+                    // 내 말(사용자가 실제로 한 말의 요약): 왼쪽 선 x 51, 글 x 64
+                    if (summary.isNotEmpty) Container(
+                      key: const ValueKey('story-my-words'),
+                      margin: EdgeInsets.fromLTRB(f(3), 0, f(3), f(22)),
+                      padding: EdgeInsets.only(left: f(11)),
+                      decoration: BoxDecoration(border: Border(left: BorderSide(
+                        color: const Color(0xFFB8868C), width: f(2)))),
+                      child: Text(summary, style: TextStyle(fontSize: f(12), height: 1.5,
+                        fontWeight: FontWeight.w500, color: AppColors.black))),
+                    // 본문 글 x 52(종이 안쪽에서 3 더 들어간다)
+                    Padding(padding: EdgeInsets.symmetric(horizontal: f(3)),
+                      child: DefaultTextStyle(style: bodyStyle, child: bodyWidget ??
+                        Text.rich(TextSpan(children: storyBodySpans(body, highlights)), style: bodyStyle))),
+                    if (hasThought) Padding(padding: EdgeInsets.only(top: f(24)),
+                      child: _ChangedThought(details!, scale: scale)),
+                    // 말풍선: 개굴이 오른쪽(x 108), 글 8(피그마 x 120)
+                    if (hasComment) Padding(key: const ValueKey('story-frog-comment'),
+                      padding: EdgeInsets.only(top: f(hasThought ? 32.5 : 24), left: f(59.5)),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: f(12), vertical: f(5.5)),
+                        decoration: BoxDecoration(color: _bubbleFill, borderRadius: BorderRadius.circular(f(11.5))),
+                        child: Text(comment, style: TextStyle(fontSize: f(8), height: 1.5, color: AppColors.black)))),
+                  ])),
+              if (showSource) ...[
+                SizedBox(height: 10 * scale),
+                Text('🐸 개굴책방에서 나눈 이야기', key: const ValueKey('story-card-source'), textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 9 * scale, height: 1.4, color: AppColors.mutedGreen)),
+              ],
+            ])),
+          // 개굴이가 종이 아래로 나간 만큼(41.5) 자리를 둔다
+          if (hasComment) SizedBox(height: f(34.5)),
+        ]),
+        // 수첩 든 개굴이: 종이 왼쪽 아래 모서리에 걸친다(피그마 @(-2,751))
+        if (hasComment) Positioned(left: showSource ? 0 : f(-19.5), bottom: 0,
+          child: IgnorePointer(child: Image.asset(AppArtwork.dailyCardFrog, key: const ValueKey('story-card-frog'),
+            width: f(100), height: f(104), fit: BoxFit.contain, filterQuality: FilterQuality.high,
+            excludeFromSemantics: true, errorBuilder: (_, _, _) => SizedBox(width: f(100), height: f(104))))),
       ]));
   });
 }
@@ -218,80 +228,50 @@ class _ChangedThought extends StatelessWidget {
   final double scale;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:15 · 박건준
+  /// 수정: 2026-12-15 08:04 · 박건준
   /// 함수: _part
-  /// 목적: 이름과 생각 한 칸을 그린다.
+  /// 목적: 이름(9 medium `#7C7C7C`)과 생각(11 regular) 한 칸을 그린다.
   /// 인자: label — 칸 이름
   ///       text — 생각
   Widget _part(String label, String text) => Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: TextStyle(fontSize: storyFigmaSize(9, scale), fontWeight: FontWeight.w500,
         color: _thoughtLabel, height: 1.4)),
+      SizedBox(height: storyFigmaSize(4, scale)),
       Text(text, style: TextStyle(fontSize: storyFigmaSize(11, scale), color: AppColors.black, height: 1.4)),
     ]);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:46 · 박건준
+  /// 수정: 2026-12-15 08:04 · 박건준
   /// 함수: build
-  /// 목적: 두 칸을 가로(→)로 놓고, 좁으면 세로(↓)로 쌓는다.
-  @override Widget build(BuildContext context) => Container(
-    key: const ValueKey('story-changed-thought'), width: double.infinity,
-    // 309 r14.5 `#F3F2E8`, 테두리 `#C6C6C6`(피그마 배치값 표 "이야기 8", 15g)
-    padding: EdgeInsets.all(11 * scale), decoration: BoxDecoration(
-      color: const Color(0xFFF3F2E8), borderRadius: BorderRadius.circular(13 * scale),
-      border: Border.all(color: const Color(0xFFC6C6C6))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('대화하면서 달라진 생각', style: TextStyle(fontSize: storyFigmaSize(11, scale),
-        height: 1.5, fontWeight: FontWeight.w600, color: _thoughtTitle)),
-      SizedBox(height: 7 * scale),
-      LayoutBuilder(builder: (context, bounds) {
-        final before = _part('처음의 나', details.thoughtBefore);
-        final after = _part('지금의 나', details.thoughtAfter);
-        if (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(scale) < 150) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            before, Padding(padding: EdgeInsets.symmetric(vertical: 4 * scale),
-              child: Icon(Icons.south, size: 14 * scale, color: AppColors.sage)), after]);
-        }
-        return Row(children: [Expanded(child: before),
-          Padding(padding: EdgeInsets.symmetric(horizontal: 6 * scale),
-            child: Icon(Icons.east, size: 13 * scale, color: AppColors.sage)), Expanded(child: after)]);
-      }),
-    ]));
-}
-
-/// 작성: 기존 개발팀
-/// 클래스: _SproutPainter
-/// 목적: 카드 위 새싹 장식을 직접 그린다.
-class _SproutPainter extends CustomPainter {
-  /// 작성: 기존 개발팀
-  /// 함수: _SproutPainter
-  /// 목적: 새싹 그리개를 만든다.
-  const _SproutPainter();
-
-  /// 작성: 기존 개발팀
-  /// 함수: paint
-  /// 목적: 34×34 기준 좌표로 줄기와 잎 두 장을 그리고 크기에 맞게 늘린다.
-  /// 인자: canvas — 그릴 곳
-  ///       size — 실제 크기
-  @override void paint(Canvas canvas, Size size) {
-    canvas.save(); canvas.scale(math.min(size.width / 34, size.height / 34));
-    final line = Paint()..color = const Color(0xFF7C9155)
-      ..strokeWidth = 1.5..style = PaintingStyle.stroke;
-    canvas.drawPath(Path()..moveTo(17, 34)..lineTo(17, 14), line);
-    final left = Path()..moveTo(17, 17)..cubicTo(3, 17, 2, 4, 4, 3)
-      ..cubicTo(13, 2, 19, 10, 17, 17)..close();
-    final right = Path()..moveTo(17, 17)..cubicTo(19, 7, 30, 5, 32, 6)
-      ..cubicTo(31, 15, 23, 19, 17, 17)..close();
-    for (final path in [left, right]) {
-      canvas.drawPath(path, Paint()..color = const Color(0xFFA9BE80));
-      canvas.drawPath(path, line);
-    }
-    canvas.restore();
+  /// 목적: 309 r14.5 `#F3F2E8`, 테두리 `#C6C6C6`, 최소 높이 103 상자에 제목과
+  ///       두 칸(처음의 나 x 64 ▸ 지금의 나 x 214)을 그린다. 좁으면 세로(↓)로
+  ///       쌓는다(피그마 "이야기 8", 15h).
+  @override Widget build(BuildContext context) {
+    double f(double v) => storyFigmaSize(v, scale); // 피그마 402 단위 값
+    return Container(
+      key: const ValueKey('story-changed-thought'), width: double.infinity,
+      constraints: BoxConstraints(minHeight: f(103)),
+      padding: EdgeInsets.fromLTRB(f(14.5), f(11), f(14.5), f(12)), decoration: BoxDecoration(
+        color: const Color(0xFFF3F2E8), borderRadius: BorderRadius.circular(f(14.5)),
+        border: Border.all(color: const Color(0xFFC6C6C6))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('대화하면서 달라진 생각', style: TextStyle(fontSize: f(11),
+          height: 1.5, fontWeight: FontWeight.w600, color: _thoughtTitle)),
+        SizedBox(height: f(9)),
+        LayoutBuilder(builder: (context, bounds) {
+          final before = _part('처음의 나', details.thoughtBefore);
+          final after = _part('지금의 나', details.thoughtAfter);
+          if (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(scale) < 150) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              before, Padding(padding: EdgeInsets.symmetric(vertical: f(4)),
+                child: Icon(Icons.south, size: f(14), color: AppColors.black)), after]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: before),
+            SizedBox(width: f(21), child: Padding(padding: EdgeInsets.only(top: f(12)),
+              child: Icon(Icons.arrow_right, size: f(16), color: AppColors.black))),
+            Expanded(child: after)]);
+        }),
+      ]));
   }
-
-  /// 작성: 기존 개발팀
-  /// 함수: shouldRepaint
-  /// 목적: 모양이 바뀌지 않으므로 다시 그리지 않는다.
-  /// 인자: oldDelegate — 이전 그리개
-  @override bool shouldRepaint(covariant _SproutPainter oldDelegate) => false;
 }

@@ -10,12 +10,21 @@ import 'story_highlight.dart';
 import 'story_image_export.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/widgets/app_artwork.dart';
 export 'story_card.dart' show storyLayoutScale, storyFigmaSize;
 
 /// 작성: 2026-12-15 01:46 · 박건준
+/// 수정: 2026-12-15 08:05 · 박건준
 /// 변수: _buttonLine
 /// 목적: 아래 두 버튼 테두리 색(`#A8A8A8`, 피그마 배치값 표 "이야기 8", 15g).
 const _buttonLine = Color(0xFFA8A8A8);
+
+/// 작성: 2026-12-15 08:05 · 박건준
+/// 변수: _saveFill, _linkGray
+/// 목적: [이야기 저장하기] 바탕 `#98AB78`과 이미지 저장·공유 글 버튼 색
+///       `#787878`(피그마 "이야기 8", 15h 프롬프트 S2).
+const _saveFill = Color(0xFF98AB78); // 저장하기 바탕
+const _linkGray = Color(0xFF787878); // 이미지 저장·공유 글
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-14 03:45 · 박건준
@@ -276,7 +285,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     showSource: !interactive);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: _saveImage
   /// 목적: 카드를 이미지로 휴대폰 사진에 저장하거나(share false) 공유 시트로
   ///       넘기고(share true) 결과를 안내한다. 하는 중에는 다른 동작을 막는다.
@@ -287,7 +296,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     FocusScope.of(context).unfocus();
     setState(() { _exporting = true; _sharing = share; _selection = null; _selectionKey++; });
     widget.onExportingChanged?.call(true);
-    final frog = widget.storyDetails?.frogAsset ?? storyFrogAssets[legacyStoryFrogIndex(widget.storyId)];
+    const frog = AppArtwork.dailyCardFrog; // 카드 아래 개굴이(15h)
     try {
       if (share) {
         // → 로직 이동: StoryImageExport.share()
@@ -313,35 +322,40 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:46 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: _toolButton
-  /// 목적: 도구 단추 하나를 그린다(설명·화면 읽기 이름 포함).
+  /// 목적: 도구 단추 하나를 그린다(설명·화면 읽기 이름 포함). 칸 폭은 30
+  ///       (지우개 22), 높이 30이다(피그마 동그라미·네모 가운데 간격 30, 15h).
   /// 인자: scale — 카드 배율
   ///       label — 도구 이름
   ///       child — 단추 그림
   ///       onTap — 누르면 할 일
   ///       selected — 고른 도구면 true
   ///       key — 테스트용 열쇠
+  ///       width — 칸 폭(피그마 402 단위)
   Widget _toolButton({required double scale, required String label, required Widget child,
-      required VoidCallback? onTap, bool selected = false, Key? key}) =>
+      required VoidCallback? onTap, bool selected = false, Key? key, double width = 30}) =>
     Semantics(label: label, button: true, selected: selected, child: Tooltip(message: label,
-      child: InkWell(key: key, onTap: onTap, borderRadius: BorderRadius.circular(20 * scale),
-        child: SizedBox(width: 25 * scale, height: 30 * scale, child: Center(child: child)))));
+      child: InkWell(key: key, onTap: onTap, borderRadius: BorderRadius.circular(storyFigmaSize(15, scale)),
+        child: SizedBox(width: storyFigmaSize(width, scale), height: storyFigmaSize(30, scale),
+          child: Center(child: child)))));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:46 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: _toolbar
-  /// 목적: 도구 띠(지우개, 형광펜 네 색, 배경 세 색)를 그린다. 띠는 높이
-  ///       33 r16.5 흰 바탕, 그림자 0·2·4·20%이고 동그라미는 지름 20, 배경
-  ///       네모는 20 r3이다(피그마 배치값 표 "이야기 8", 15g).
+  /// 목적: 도구 띠(지우개, 형광펜 네 색, 배경 세 색)를 그린다. 띠는 260×33
+  ///       r16.5 흰 바탕, 그림자 0·2·4·20%이고 동그라미는 지름 20(가운데 x
+  ///       116·146·176·206), 세로 선 `#E4E4E4`(x 227.5), 배경 네모는 20 r3
+  ///       (고른 것만 테두리 `#656565`)이다(피그마 "이야기 8", 15h).
   /// 인자: scale — 카드 배율
   Widget _toolbar(double scale) => Center(child: Container(
     key: const ValueKey('story-card-toolbar'),
-    padding: EdgeInsets.symmetric(horizontal: 10 * scale),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15 * scale),
+    padding: EdgeInsets.fromLTRB(storyFigmaSize(6, scale), storyFigmaSize(1.5, scale),
+      storyFigmaSize(8, scale), storyFigmaSize(1.5, scale)),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(storyFigmaSize(16.5, scale)),
       boxShadow: AppShapes.chipShadow),
     child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      _toolButton(scale: scale, label: _tool == -1 ? '지우개 끄기' : '지우개 · 강조 지우기',
+      _toolButton(scale: scale, label: _tool == -1 ? '지우개 끄기' : '지우개 · 강조 지우기', width: 22,
         selected: _tool == -1, onTap: _blocked ? null : () => _chooseTool(-1),
         child: Icon(_tool == -1 ? Icons.auto_fix_normal : Icons.edit,
           size: 16 * scale, color: const Color(0xFFD18672))),
@@ -350,29 +364,29 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
           selected: _tool == i, onTap: _blocked ? null : () {
             if (_selection != null && !_selection!.isCollapsed) _paint(i);
             _chooseTool(i);
-          }, child: Container(width: 18 * scale, height: 18 * scale, decoration: BoxDecoration(
-            color: colors[i], shape: BoxShape.circle, border: Border.all(
-              color: _tool == i ? const Color(0xFF89585E) : AppColors.lineGreen,
-              width: (_tool == i ? 1.8 : .8) * scale)))),
-      Container(width: scale, height: 17 * scale, margin: EdgeInsets.symmetric(horizontal: 4 * scale),
+          }, child: Container(width: storyFigmaSize(20, scale), height: storyFigmaSize(20, scale),
+            decoration: BoxDecoration(color: colors[i], shape: BoxShape.circle,
+              border: _tool == i ? Border.all(color: const Color(0xFF89585E), width: 1.8 * scale) : null))),
+      Container(width: storyFigmaSize(1, scale), height: storyFigmaSize(19, scale),
+        margin: EdgeInsets.fromLTRB(storyFigmaSize(6, scale), 0, storyFigmaSize(7, scale), 0),
         color: const Color(0xFFE4E4E4)),
       for (var i = 0; i < storyFrameColors.length; i++)
         _toolButton(scale: scale, key: ValueKey('story-background-$i'), label: '${['크림', '연두', '분홍'][i]} 배경',
           selected: widget.style.background == i,
           onTap: _blocked || widget.onStyleChanged == null ? null : () =>
             widget.onStyleChanged!(widget.style.copyWith(background: i)),
-          child: Container(width: 18 * scale, height: 18 * scale, decoration: BoxDecoration(
-            color: storyFrameColors[i], borderRadius: BorderRadius.circular(3 * scale),
-            border: Border.all(color: widget.style.background == i
-              ? const Color(0xFF777668) : AppColors.lineGreen,
-              width: (widget.style.background == i ? 1.6 : .8) * scale)))),
+          child: Container(width: storyFigmaSize(20, scale), height: storyFigmaSize(20, scale),
+            decoration: BoxDecoration(color: storyFrameColors[i],
+              borderRadius: BorderRadius.circular(storyFigmaSize(3, scale)),
+              border: widget.style.background == i ? Border.all(color: const Color(0xFF656565)) : null))),
     ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:15 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: _toggle
-  /// 목적: 카드 섹션 켜고 끄기 한 줄(왼쪽 이름, 오른쪽 작은 스위치)을 그린다.
-  ///       줄 전체를 눌러도 바뀐다.
+  /// 목적: 카드 섹션 켜고 끄기 한 줄(이름 12 regular, 그 옆 x 235의 작은
+  ///       스위치, 줄 높이 35)을 그린다. 스위치는 오른쪽 끝이 아니라 글 옆에
+  ///       둔다(피그마 "이야기 8", 15h). 줄 전체를 눌러도 바뀐다.
   /// 인자: scale — 카드 배율
   ///       label — 줄 이름
   ///       selected — 켜져 있으면 true
@@ -381,11 +395,12 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   /// 근거: 기획 — 피그마 수정안 5장 "이야기 8"(토글 2개)
   Widget _toggle(double scale, String label, bool selected, VoidCallback action, String keyName) {
     final enabled = !_blocked && widget.onStyleChanged != null;
-    return InkWell(onTap: enabled ? action : null, child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: 6 * scale),
+    return InkWell(onTap: enabled ? action : null, child: SizedBox(height: storyFigmaSize(35, scale),
       child: Row(children: [
-        Expanded(child: Text(label, style: TextStyle(fontSize: storyFigmaSize(12, scale), color: AppColors.black))),
-        Transform.scale(scale: .72, child: Switch(key: ValueKey(keyName), value: selected,
+        // 글 칸 폭 210: 스위치가 피그마 x 235에서 시작한다
+        Flexible(child: ConstrainedBox(constraints: BoxConstraints(minWidth: storyFigmaSize(210, scale)),
+          child: Text(label, style: TextStyle(fontSize: storyFigmaSize(12, scale), color: AppColors.black)))),
+        Transform.scale(scale: .72, alignment: Alignment.centerLeft, child: Switch(key: ValueKey(keyName), value: selected,
           onChanged: enabled ? (_) => action() : null,
           activeThumbColor: Colors.white, activeTrackColor: AppColors.black,
           inactiveThumbColor: Colors.white, inactiveTrackColor: const Color(0xFFD9D6CA),
@@ -395,15 +410,17 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: _footer
-  /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼과 이미지 저장·공유하기
-  ///       버튼을 그린다. 저장하기는 늘 같은 글이고 처리 중에만 막는다.
+  /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼(각 158×51, 사이 18)과
+  ///       그 아래 작은 회색 글 버튼(이미지 저장·공유하기, 11 medium
+  ///       `#787878`)을 그린다. 저장하기는 늘 같은 글이고 처리 중에만 막는다.
   /// 인자: scale — 카드 배율
   /// 근거: 기획 — 피그마 수정안 D14(하루 카드 저장 → 기록 보관소), 카톡
   ///       2026-12-10 17:56
   Widget _footer(double scale) {
-    return Padding(padding: EdgeInsets.only(top: 44 * scale),
+    return Padding(padding: EdgeInsets.fromLTRB(storyFigmaSize(21.1, scale), storyFigmaSize(32, scale),
+        storyFigmaSize(21.1, scale), 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         StoryActionPair(key: const ValueKey('story-action-buttons'), scale: scale,
           leftLabel: '이야기 수정하기', rightLabel: '이야기 저장하기',
@@ -416,22 +433,24 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
             child: Text(_exporting && !_sharing ? '이미지를 저장하고 있어요…' : '📥 이미지로 내 폰에 저장',
-              style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
+              style: TextStyle(fontSize: storyFigmaSize(11, scale), fontWeight: FontWeight.w500, color: _linkGray))),
           TextButton(key: const ValueKey('story-share-image'), onPressed: _blocked ? null : () => _saveImage(share: true),
             style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
             child: Text(_exporting && _sharing ? '공유할 이미지를 만들고 있어요…' : '공유하기',
-              style: TextStyle(fontSize: 11 * scale, color: AppColors.mutedGreen, decoration: TextDecoration.underline))),
+              style: TextStyle(fontSize: storyFigmaSize(11, scale), fontWeight: FontWeight.w500, color: _linkGray))),
         ]),
       ]));
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:46 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: build
   /// 목적: 책 머리말, 카드, 도구 띠, 섹션 스위치, 도구 안내, 아래 버튼을
-  ///       가운데(최대 너비 450)에 세로로 그린다.
+  ///       가운데(최대 너비 450)에 세로로 그린다. 간격은 피그마 "이야기 8"
+  ///       (표지 x 33·y 135, 표지 → 종이 30.5, 개굴이 → 도구 띠 10, 도구 띠 →
+  ///       스위치 줄 11.5, 스위치 → 버튼 32)이다(15h).
   @override Widget build(BuildContext context) => ColoredBox(color: AppColors.background,
     child: LayoutBuilder(builder: (context, bounds) {
       final width = math.min(bounds.maxWidth, storyPageMaxWidth);
@@ -439,17 +458,18 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
       final hasThought = widget.storyDetails?.hasChangedThought == true;
       return Align(alignment: Alignment.topCenter, child: SizedBox(width: width,
         child: SingleChildScrollView(key: const PageStorageKey('story-card-scroll'),
-          padding: EdgeInsets.fromLTRB(12 * scale, 6 * scale, 12 * scale, 20 * scale),
+          padding: EdgeInsets.fromLTRB(12 * scale, storyFigmaSize(25, scale), 12 * scale, 20 * scale),
           child: Column(mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: EdgeInsets.fromLTRB(14 * scale, 8 * scale, 14 * scale, 6 * scale),
+            Padding(padding: EdgeInsets.fromLTRB(storyFigmaSize(19.6, scale), 0, 14 * scale, storyFigmaSize(19.3, scale)),
               child: StoryBookHeader(title: widget.bookTitle, author: widget.author, coverUrl: widget.coverUrl,
-                chip: widget.storyLabel, chipOnTop: true, coverWidth: 96 * scale)),
+                chip: widget.storyLabel, chipOnTop: true, coverWidth: storyFigmaSize(107, scale))),
             Center(child: SizedBox(width: storyCardDesignWidth * scale, child: _card())),
-            _toolbar(scale), SizedBox(height: 10 * scale),
+            SizedBox(height: storyFigmaSize(6, scale)),
+            _toolbar(scale), SizedBox(height: storyFigmaSize(11.5, scale)),
             // 섹션 켜고 끄기: 달라진 생각(대화에서 확인됐을 때만), 개굴이 한마디
             Padding(key: const ValueKey('story-option-toggles'),
-              padding: EdgeInsets.symmetric(horizontal: 14 * scale),
+              padding: EdgeInsets.only(left: storyFigmaSize(11.6, scale), right: 14 * scale),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
               _toggle(scale, '대화하면서 달라진 생각', widget.style.showChangedThought && hasThought, () {
                 if (!hasThought) {
@@ -559,31 +579,33 @@ class StoryActionPair extends StatelessWidget {
   final double scale;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:46 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: build
   /// 목적: 너비에 따라 버튼을 가로 또는 세로로 놓는다.
   @override Widget build(BuildContext context) {
+    double f(double v) => storyFigmaSize(v, scale); // 피그마 402 단위 값
+    // 158×51 r14.5, 테두리 `#A8A8A8`(피그마 "이야기 8", 15h)
     final outline = OutlinedButton(onPressed: left,
       style: OutlinedButton.styleFrom(foregroundColor: AppColors.chipInk, backgroundColor: Colors.white,
-        minimumSize: Size(0, 46 * scale), side: const BorderSide(color: _buttonLine),
-        padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13 * scale))),
+        minimumSize: Size(0, f(51)), side: const BorderSide(color: _buttonLine),
+        padding: EdgeInsets.symmetric(horizontal: f(10), vertical: f(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(f(14.5)))),
       child: Text(leftLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: storyFigmaSize(13, scale),
         fontWeight: FontWeight.w500)));
     final filled = FilledButton(onPressed: right,
-      style: FilledButton.styleFrom(backgroundColor: AppColors.sage, foregroundColor: Colors.white,
+      style: FilledButton.styleFrom(backgroundColor: _saveFill, foregroundColor: Colors.white,
         disabledBackgroundColor: const Color(0xFF8F9970), disabledForegroundColor: Colors.white,
-        minimumSize: Size(0, 46 * scale), padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 12 * scale),
+        minimumSize: Size(0, f(51)), padding: EdgeInsets.symmetric(horizontal: f(10), vertical: f(8)),
         side: const BorderSide(color: _buttonLine),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13 * scale))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(f(14.5)))),
       child: Text(rightLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: storyFigmaSize(13, scale),
         fontWeight: FontWeight.w600)));
     return LayoutBuilder(builder: (context, bounds) {
       if (bounds.maxWidth / MediaQuery.textScalerOf(context).scale(scale) < 260) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [outline, SizedBox(height: 8 * scale), filled]);
+          children: [outline, SizedBox(height: f(10)), filled]);
       }
-      return Row(children: [Expanded(child: outline), SizedBox(width: 8 * scale), Expanded(child: filled)]);
+      return Row(children: [Expanded(child: outline), SizedBox(width: f(18)), Expanded(child: filled)]);
     });
   }
 }

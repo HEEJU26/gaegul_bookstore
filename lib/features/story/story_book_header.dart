@@ -95,17 +95,20 @@ class StoryBookHeader extends StatelessWidget {
   final bool chipOnTop;
 
   /// 작성: 2026-12-09 11:39 · 박건준
-  /// 수정: 2026-12-15 01:39 · 박건준
+  /// 수정: 2026-12-15 08:05 · 박건준
   /// 함수: build
   /// 목적: 표지와 글(제목·저자·칩)을 가로로 그린다. 간격은 피그마 배치값 표
   ///       "이야기 3"·"이야기 8"(표지와 글 사이 25·27, 저자와 칩 사이 17, 칩과
-  ///       제목 사이 18, 칩 107×22 `#EAEAEA`, 15g)을 따른다.
+  ///       제목 사이 18, 칩 `#EAEAEA`, 15g)을 따른다. 칩이 위인 머리말(이야기
+  ///       카드·그날 이야기)은 칩·제목·저자 묶음을 표지 위쪽에 맞추고 칩은
+  ///       최소 116×22다(피그마 표지 y 135 = 칩 y 135, 15h).
   @override
   Widget build(BuildContext context) {
     final small = coverWidth < 50; // 줄인 머리말(키보드가 올라왔을 때)
     final chipWidget = chip.isEmpty ? null : StoryChip(chip, style: StoryChip.headerStyle,
-      fill: AppColors.chipGray, minWidth: small ? 0 : 107);
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      fill: AppColors.chipGray, minWidth: small ? 0 : chipOnTop ? 116 : 107);
+    return Row(crossAxisAlignment: chipOnTop && !small ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
       BookCover(title: title, url: coverUrl, width: coverWidth),
       SizedBox(width: small ? 12 : chipOnTop ? 27 : 25),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

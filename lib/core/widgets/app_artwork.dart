@@ -68,6 +68,21 @@ class AppArtwork {
   static const splashLogo = 'assets/images/figma_2026-12/splash_frog_logo@4x.png';
   // 방 그림
   static const splashIllustration = 'assets/images/figma_2026-12/splash_illustration@3x.png';
+  /// 작성: 2026-12-15 08:03 · 박건준
+  /// 변수: dailyCardFrog, signupEmotionFrog, signupResultFrog, homeRecommendFrog
+  /// 목적: 피그마 SVG "대장개구리" 그림을 프레임에 쓰인 대로 잘라낸 개굴이
+  ///       (15h, 지우거나 덮어쓰지 않는다).
+  ///       - dailyCardFrog: 하루 카드 왼쪽 아래 수첩 든 개굴이(100×104)
+  ///       - signupEmotionFrog: 감정 고르기 말풍선 옆 개굴이(68×69)
+  ///       - signupResultFrog: 취향 결과 성향 카드의 책 읽는 개굴이(92×87)
+  ///       - homeRecommendFrog: 홈 "도서 추천" 카드의 책 든 개굴이(37×39)
+  static const dailyCardFrog = 'assets/images/figma_2026-12/daily_card_frog.png';
+  // 감정 고르기
+  static const signupEmotionFrog = 'assets/images/figma_2026-12/signup_emotion_frog.png';
+  // 취향 결과
+  static const signupResultFrog = 'assets/images/figma_2026-12/signup_result_frog.png';
+  // 홈 도서 추천
+  static const homeRecommendFrog = 'assets/images/figma_2026-12/home_recommend_frog.png';
 }
 
 /// 작성: 기존 개발팀
