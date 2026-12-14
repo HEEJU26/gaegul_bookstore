@@ -143,16 +143,18 @@ const _shotKey = ValueKey('flow-shot');
 /// 화면 모음 설정(15g). size는 논리 크기, textScale은 시스템 글자 배율,
 /// outRoot가 null이면 그림을 쓰지 않고 넘침만 확인한다. only가 있으면 그
 /// 이름의 장면만 돈다. topInset·bottomInset은 상태 표시줄·제스처 막대
-/// 높이(논리)다(15h: 피그마 비교 세트는 54·34)
+/// 높이(논리)다(15h: 피그마 비교 세트는 54·34). check는 장면을 찍기 직전에
+/// 부르는 확인(15h: 피그마 값 테스트가 크기를 잰다)
 class FlowConfig {
   const FlowConfig({this.size = const Size(360, 840), this.textScale = 1,
-      this.outRoot = 'build/flow_screens', this.only, this.topInset = 24, this.bottomInset = 20});
+      this.outRoot = 'build/flow_screens', this.only, this.topInset = 24, this.bottomInset = 20, this.check});
   final Size size;
   final double textScale;
   final String? outRoot;
   final Set<String>? only;
   final double topInset;
   final double bottomInset;
+  final Future<void> Function(WidgetTester tester, String folder, int n)? check;
 }
 
 /// 지금 도는 장면의 설정(장면마다 처음에 정한다)
@@ -276,6 +278,7 @@ Future<void> _shot(WidgetTester tester, String folder, int n, {bool settle = tru
     final inner = MediaQuery.sizeOf(tester.element(find.byType(Navigator).first));
     expect(inner.width, lessThanOrEqualTo(DesignScale.contentMaxWidth), reason: '$folder $n 넓은 화면 내용 폭');
   }
+  await _config.check?.call(tester, folder, n);
   final out = _config.outRoot;
   if (out == null) return;
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_shotKey));

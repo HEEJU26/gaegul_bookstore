@@ -23,6 +23,75 @@ import 'package:gaegulbook/features/recommendation/recommendation_cards.dart';
 import 'package:gaegulbook/features/story/story_book_header.dart';
 import 'package:gaegulbook/features/story/story_card.dart';
 
+import '../../../tool/store/flow_screens_test.dart' as flow;
+
+/// 작성: 2026-12-15 08:51 · 박건준
+/// 변수: _checked
+/// 목적: 크기를 잰 장면("폴더 번호"). 장면이 바뀌어 재지 못하면 알 수 있게
+///       마지막에 확인한다(15h).
+final _checked = <String>{};
+
+/// 작성: 2026-12-15 08:51 · 박건준
+/// 함수: _button
+/// 목적: 글을 가진 버튼(`ButtonStyleButton`)을 찾는다.
+/// 인자: label — 버튼 글
+Finder _button(String label) => find.ancestor(of: find.text(label), matching: find.byWidgetPredicate(
+    (w) => w is ButtonStyleButton)).first;
+
+/// 작성: 2026-12-15 08:51 · 박건준
+/// 함수: _checkSizes
+/// 목적: 화면 모음 장면(402×874)에서 15h 피그마 크기를 잰다. 하루 카드 버튼
+///       158×51(x 34.5·210.5), 대화 "이야기 만들기" 알약 137×40·선택지 칩 높이
+///       39·입력칸 348×50, 시작 시트 칸 161×79와 처음 고른 "새 이야기",
+///       연령대 칩 84×35 한 줄 4개, 입력칸 338×52(닉네임·내 정보 수정),
+///       기록 보관소 이야기 카드 355×176.
+/// 인자: tester — 위젯 테스터
+///       folder — 장면 폴더
+///       n — 장면 번호
+Future<void> _checkSizes(WidgetTester tester, String folder, int n) async {
+  final scene = '$folder $n';
+  switch (scene) {
+    case '시작 5' || '마이페이지 3':
+      expect(tester.getSize(find.byType(InputDecorator).first), const Size(338, 52), reason: '$scene 입력칸');
+    case '시작 9':
+      final first = tester.getRect(find.widgetWithText(PickChip, '10대'));
+      expect(first.size, const Size(84, 35), reason: '연령대 칩');
+      for (final age in ['20대', '30대', '40대']) {
+        expect(tester.getRect(find.widgetWithText(PickChip, age)).top, first.top, reason: '$age 같은 줄');
+      }
+      expect(tester.getRect(find.widgetWithText(PickChip, '50대')).top, greaterThan(first.top), reason: '50대 다음 줄');
+    case '이야기 1':
+      expect(tester.getSize(find.byKey(const ValueKey('story-start-fresh'))), const Size(161, 79), reason: '시작 칸');
+      final fresh = find.ancestor(of: find.byKey(const ValueKey('story-start-fresh')), matching: find.byType(Semantics));
+      expect(tester.widget<Semantics>(fresh.first).properties.selected, isTrue, reason: '처음 고른 칸은 새 이야기');
+      expect(tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('story-start-button'))).onPressed, isNotNull,
+        reason: '시작 버튼 켜짐');
+    case '이야기 6':
+      final pill = tester.getSize(find.byKey(const ValueKey('conversation-make-story')));
+      expect(pill.width, greaterThanOrEqualTo(137), reason: '이야기 만들기 폭');
+      expect(pill.height, 40, reason: '이야기 만들기 높이');
+      expect(tester.getSize(find.byKey(const ValueKey('conversation-other-question'))).height, 39, reason: '칩 높이');
+      final input = find.descendant(of: find.byKey(const ValueKey('conversation-input-slot')),
+        matching: find.byType(Container)).first;
+      expect(tester.getSize(input), const Size(348, 50), reason: '입력칸');
+    case '이야기 11':
+      final edit = tester.getRect(_button('이야기 수정하기'));
+      final save = tester.getRect(_button('이야기 저장하기'));
+      expect(edit.size, const Size(158, 51), reason: '수정하기');
+      expect(save.size, const Size(158, 51), reason: '저장하기');
+      expect(edit.left, closeTo(34.5, .01), reason: '수정하기 x');
+      expect(save.left, closeTo(210.5, .01), reason: '저장하기 x');
+    case '기록보관소 2':
+      final card = tester.getSize(find.byWidgetPredicate((w) => w is Material && w.key is ValueKey<String> &&
+        (w.key! as ValueKey<String>).value.startsWith('archive-story-card-')).first);
+      expect(card.width, 355, reason: '이야기 카드 폭');
+      expect(card.height, greaterThanOrEqualTo(176), reason: '이야기 카드 높이');
+    default:
+      return;
+  }
+  _checked.add(scene);
+}
+
 /// 작성: 2026-12-15 00:55 · 박건준
 /// 함수: _paragraphStyle
 /// 목적: 화면에 그려진 글의 최종 글자 모양(테마·버튼 글자 모양을 합친 값)을
@@ -234,4 +303,14 @@ void main() {
     final line = tester.widget<Divider>(find.byType(Divider).first);
     expect(line.color, const Color(0xFFCABFAF));
   });
+
+  // 15h: 화면 모음 장면을 피그마 프레임(402×874, 상태 표시줄 54·제스처 막대
+  // 34)으로 띄워 크기를 잰다
+  group('15h 크기', () => flow.registerFlowScreens(flow.FlowConfig(size: const Size(402, 874), outRoot: null,
+    topInset: 54, bottomInset: 34, check: _checkSizes, only: const {
+      '5 닉네임', '9 성별·연령대', '1 오늘은 어떤 이야기를 할까요', '6 대화',
+      '11 하루 카드 아래쪽([이야기 수정하기] [이야기 저장하기])', '2 이야기', '3 내 정보 수정',
+    })));
+  test('15h 크기를 잰 장면이 7개다', () => expect(_checked,
+    {'시작 5', '시작 9', '이야기 1', '이야기 6', '이야기 11', '기록보관소 2', '마이페이지 3'}));
 }

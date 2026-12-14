@@ -231,7 +231,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:43 · 박건준
+  /// 수정: 2026-12-15 08:52 · 박건준
   /// 함수: build
   /// 목적: 사진 미리보기, 사진 고르기 버튼과 설명, 닉네임 입력(2~12자, 가입과
   ///       같은 규칙), 아래쪽 저장하기·취소 버튼을 그린다. 처리 중에는 뒤로
@@ -276,7 +276,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               decoration: InputDecoration(hintText: '변경할 닉네임을 입력해 주세요.', counterText: '',
                 hintStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
                 filled: true, fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17.5),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17),
                 suffixText: '${_name.text.characters.length}/12',
                 suffixStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
                 enabledBorder: const OutlineInputBorder(borderRadius: _inputRadius,

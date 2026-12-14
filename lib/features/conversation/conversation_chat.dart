@@ -300,7 +300,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:12 · 박건준
+  /// 수정: 2026-12-15 08:52 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -411,7 +411,8 @@ class _ConversationChatState extends State<ConversationChat> {
         if (!widget.locked) Padding(key: const ValueKey('conversation-input-slot'),
           padding: const EdgeInsets.fromLTRB(27.5, 0, 26.5, 16), child: Container(
           constraints: const BoxConstraints(minHeight: 50),
-          padding: const EdgeInsets.fromLTRB(26.5, 3, 3, 3),
+          // 높이 50 = 테두리 1 + 2 + 보내기 44 + 2 + 1(보내기 가운데 x 350)
+          padding: const EdgeInsets.fromLTRB(26.5, 2, 2, 2),
           decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _inputLine),
             borderRadius: AppShapes.panelRadius),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -428,6 +429,7 @@ class _ConversationChatState extends State<ConversationChat> {
               final enabled = !widget.blocked && _openingReady && value.text.trim().isNotEmpty;
               return IconButton(tooltip: '답변 보내기', onPressed: enabled ? _send : null,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44), padding: const EdgeInsets.all(11),
+                style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 icon: Container(width: 22, height: 22,
                   decoration: BoxDecoration(shape: BoxShape.circle, color: enabled ? AppColors.primary : _inputLine),
                   child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 15)));

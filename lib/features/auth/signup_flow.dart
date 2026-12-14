@@ -509,7 +509,7 @@ class _SignupFlowState extends State<SignupFlow> {
     child: const Text('보기'));
 
   /// 작성: 2026-12-01 19:54 · 박건준
-  /// 수정: 2026-12-15 08:26 · 박건준
+  /// 수정: 2026-12-15 08:52 · 박건준
   /// 함수: _content
   /// 목적: 단계별 내용(피그마 수정안 3장 표와 캡처 02~08).
   List<Widget> _content() {
@@ -566,7 +566,7 @@ class _SignupFlowState extends State<SignupFlow> {
               hintStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grayLight),
               filled: true, fillColor: Colors.white,
               constraints: const BoxConstraints(minHeight: 52),
-              contentPadding: const EdgeInsets.fromLTRB(25, 18, 23.5, 18),
+              contentPadding: const EdgeInsets.fromLTRB(25, 17, 23.5, 17),
               suffixText: '$length/12', suffixStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500,
                 color: AppColors.grayLight),
               enabledBorder: const OutlineInputBorder(borderRadius: AppShapes.radiusPill,

@@ -410,7 +410,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:05 · 박건준
+  /// 수정: 2026-12-15 08:52 · 박건준
   /// 함수: _footer
   /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼(각 158×51, 사이 18)과
   ///       그 아래 작은 회색 글 버튼(이미지 저장·공유하기, 11 medium
@@ -419,8 +419,9 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   /// 근거: 기획 — 피그마 수정안 D14(하루 카드 저장 → 기록 보관소), 카톡
   ///       2026-12-10 17:56
   Widget _footer(double scale) {
+    // 버튼 x 34.5·210.5(오른쪽 여백 33.5, 피그마 "이야기 8")
     return Padding(padding: EdgeInsets.fromLTRB(storyFigmaSize(21.1, scale), storyFigmaSize(32, scale),
-        storyFigmaSize(21.1, scale), 0),
+        storyFigmaSize(20.1, scale), 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         StoryActionPair(key: const ValueKey('story-action-buttons'), scale: scale,
           leftLabel: '이야기 수정하기', rightLabel: '이야기 저장하기',
