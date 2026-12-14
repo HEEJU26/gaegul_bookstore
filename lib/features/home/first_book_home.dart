@@ -30,7 +30,7 @@ class FirstBookHome extends StatelessWidget {
   final VoidCallback onRegister, onRecommend;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:40 · 박건준
+  /// 수정: 2026-12-15 03:05 · 박건준
   /// 함수: build
   /// 목적: 로고·인사말, 빈 책장, 첫 책 카드, 추천 링크를 그린다. 가로 폭은
   ///       400까지만 쓴다.
@@ -41,55 +41,59 @@ class FirstBookHome extends StatelessWidget {
     final nickname = name.trim().isEmpty ? '독서 친구' : name.trim();
     return ColoredBox(color: AppColors.background, child: LayoutBuilder(
       builder: (context, bounds) {
-        final row = ((bounds.maxHeight - 460) / 3 - 18).clamp(34.0, 62.0);
+        final row = ((bounds.maxHeight - 540) / 3 - 18).clamp(34.0, 62.0);
         return SingleChildScrollView(
           key: const ValueKey('first-book-scroll'),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          padding: const EdgeInsets.fromLTRB(15, 12, 15, 14),
           child: Center(child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('개굴책방', style: TextStyle(fontSize: 20, height: 1.4,
-                fontWeight: FontWeight.w600, color: AppColors.primary)),
-              const SizedBox(height: 14),
+              // 글은 화면 왼쪽 21(카드는 15)에서 시작한다(피그마 배치값 표 "첫 책 꽂기")
+              const Padding(padding: EdgeInsets.only(left: 6), child: Text('개굴책방', style: TextStyle(fontSize: 20,
+                height: 1.4, fontWeight: FontWeight.w600, color: AppColors.primary))),
+              const SizedBox(height: 30),
               // 닉네임만 20 굵게, 나머지는 18 medium(피그마 글자값 표 "첫 책 꽂기")
-              Text.rich(TextSpan(children: [
+              Padding(padding: const EdgeInsets.only(left: 6), child: Text.rich(TextSpan(children: [
                 TextSpan(text: nickname, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                 const TextSpan(text: '님,\n첫 책을 등록해 주세요!'),
               ]), style: const TextStyle(fontSize: 18, height: 1.45,
-                  fontWeight: FontWeight.w500, color: AppColors.black)),
-              const SizedBox(height: 10),
+                  fontWeight: FontWeight.w500, color: AppColors.black))),
+              const SizedBox(height: 40),
               // 빈 나무 책장(기록 보관소와 같은 틀)
               Center(child: Semantics(label: '첫 책을 기다리는 빈 책장', image: true,
                 child: ExcludeSemantics(child: SizedBox(
-                  width: math.min(200.0, row * 3.3 + 20),
+                  width: math.min(204.0, row * 3.3 + 20),
                   child: WoodShelf(frogWidth: row * 1.45, child: Column(mainAxisSize: MainAxisSize.min,
                     children: [for (var i = 0; i < 3; i++) _compartment(row, first: i == 0, last: i == 2)])))))),
-              const SizedBox(height: 14),
-              // 첫 책 카드
+              const SizedBox(height: 30),
+              // 첫 책 카드(373×185, 반경 30, 그림자 3·3·5·15%)
               Container(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-                decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppShapes.r20,
-                  boxShadow: const [BoxShadow(color: Color(0x22566B3F), blurRadius: 16, offset: Offset(0, 8))]),
+                padding: const EdgeInsets.fromLTRB(30, 30, 30, 18),
+                decoration: const BoxDecoration(color: AppColors.primary,
+                  borderRadius: BorderRadius.all(Radius.circular(30)), boxShadow: AppShapes.readingCardShadow),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('첫 칸에 꽂을 책은 뭔가요?',
                     style: TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
                   const SizedBox(height: 6),
                   const Text('읽다 만 책이어도 괜찮아요!\n읽은 데까지만 이야기해요.',
                     style: TextStyle(fontSize: 11, height: 1.5, color: Colors.white)),
-                  const SizedBox(height: 14),
-                  SizedBox(width: double.infinity, child: FilledButton(
+                  const SizedBox(height: 20),
+                  // 책 등록 버튼(312×49, 반경 24.5, 바탕 #FAF6EF, 그림자 0·4·5·25%)
+                  DecoratedBox(decoration: const BoxDecoration(borderRadius: AppShapes.radiusPill,
+                    boxShadow: AppShapes.talkButtonShadow),
+                  child: SizedBox(width: double.infinity, child: FilledButton(
                     key: const ValueKey('first-book-register'), onPressed: onRegister,
                     style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white, foregroundColor: AppColors.black,
-                      minimumSize: const Size(0, 44), elevation: 0,
+                      backgroundColor: AppColors.background, foregroundColor: AppColors.black,
+                      minimumSize: const Size(0, 49), elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       shape: const StadiumBorder()),
                     child: const Text('+ 책 등록하기', textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  )),
+                  ))),
                 ]),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
               // 아래 링크: 도서 추천 시트
               Center(child: TextButton(
                 key: const ValueKey('first-book-recommend'), onPressed: onRecommend,

@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gaegulbook/app/app_bottom_bar.dart';
 import 'package:gaegulbook/app/app_tab.dart';
+import 'package:gaegulbook/core/design/design_scale.dart';
 import 'package:gaegulbook/features/archive/archive_records.dart';
 import 'package:gaegulbook/features/home/first_book_home.dart';
 import 'package:gaegulbook/features/home/home_dashboard.dart';
 import 'package:gaegulbook/features/home/home_recommendation_cards.dart';
 
 /// 작성: 2026-12-02 01:16 · 박건준
-/// 수정: 2026-12-08 23:50 · 박건준
+/// 수정: 2026-12-15 03:10 · 박건준
 /// 함수: main
 /// 목적: 홈(로고·인사말·지금 읽는 책과 이야기 수·내 책장 표지 3권·도서 추천
 ///       시트), 책이 없을 때의 홈, "최근 읽은 책" 기준을 확인한다. 기준 화면은
@@ -91,7 +92,9 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 72);
     addTearDown(tester.view.reset);
     final opened = <String>[];
-    await tester.pumpWidget(MaterialApp(home: Scaffold(
+    // 앱과 같이 반응형 틀(15g)로 감싼다
+    await tester.pumpWidget(MaterialApp(builder: (context, child) => DesignScaleFrame(child: child),
+      home: Scaffold(
       bottomNavigationBar: AppBottomBar(selected: AppTab.home, onSelected: (_) {}),
       body: SafeArea(bottom: false, child: Builder(builder: (context) => FirstBookHome(name: '테스터',
         onRegister: () => opened.add('register'),

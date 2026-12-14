@@ -8,7 +8,6 @@ import '../conversation/reading_pages.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
-import '../../core/design/app_text.dart';
 import '../../core/widgets/app_back_button.dart';
 
 /// 작성: 기존 개발팀
@@ -28,12 +27,12 @@ Widget _art(String name, {BoxFit fit = BoxFit.contain}) => Image.asset('assets/i
     ? const Icon(Icons.pets_outlined, size: 72, color: AppColors.sage) : const SizedBox.shrink());
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-11-29 15:02 · 박건준
+/// 수정: 2026-12-15 03:00 · 박건준
 /// 함수: _cover
 /// 목적: 책 표지를 그린다. 주소가 없거나 읽지 못하면 책 아이콘으로 대신한다.
 /// 인자: url — 표지 주소
-///       width — 너비(논리 픽셀). 높이는 너비의 1.42배
-Widget _cover(String url, {double width = 74}) => SizedBox(width: width, height: width * 1.42,
+///       width — 너비(논리 픽셀). 높이는 너비의 1.5배(피그마 검색 결과 표지 66×99, 15g)
+Widget _cover(String url, {double width = 74}) => SizedBox(width: width, height: width * 1.5,
   child: url.isEmpty ? const ColoredBox(color: Color(0xFFE4E8D5), child: Icon(Icons.menu_book, color: AppColors.sage))
     : Image.network(url.replaceFirst('http://', 'https://'), fit: BoxFit.contain,
       errorBuilder: (_, _, _) => const Icon(Icons.menu_book, color: AppColors.sage)));
@@ -240,7 +239,7 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   Widget _beforeSearch() => const SizedBox.expand();
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:40 · 박건준
+  /// 수정: 2026-12-15 03:00 · 박건준
   /// 함수: _results
   /// 목적: 검색 결과 목록을 그린다(글씨는 검정 12). 결과가 더 있으면 끝에 더 보기 버튼을 둔다.
   ///       결과가 없으면 안내 아래에 "직접 등록하기" 링크를 둔다.
@@ -272,64 +271,65 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
         final details = [book.author, book.publisher].where((s) => s.isNotEmpty).join(' · ');
         // 책 한 권: 표지, 제목, 저자·출판사. 누르면 등록할 책으로 고른다.
         // 고른 칸은 공통 선택 모양(연두 7% 바탕, 주색 1px 테두리, 그림자 없음)
-        return Padding(padding: const EdgeInsets.only(bottom: 12), child: Material(
+        // 줄 간격 129 = 표지 99 + 위아래 15(피그마 배치값 표 "책 검색 선택 화면")
+        return Material(
           color: selected ? AppColors.selectedFill : AppColors.background,
           shape: RoundedRectangleBorder(borderRadius: AppShapes.radiusMedium,
             side: BorderSide(color: selected ? AppColors.primary : Colors.transparent)),
           child: InkWell(borderRadius: AppShapes.radiusMedium,
             onTap: _busy ? null : () => setState(() => _selected = book),
-            child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-              _cover(book.cover, width: 46), const SizedBox(width: 16),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15), child: Row(children: [
+              _cover(book.cover, width: 66), const SizedBox(width: 28),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(book.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
                   color: AppColors.black)),
-                const SizedBox(height: 5),
+                const SizedBox(height: 10),
                 Text(details, style: const TextStyle(fontSize: 11, color: AppColors.grayAuthor)),
               ])),
             ]))),
-        ));
+        );
       });
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:40 · 박건준
+  /// 수정: 2026-12-15 03:00 · 박건준
   /// 함수: build
-  /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 출처, 등록하기 버튼을
-  ///       그린다.
+  /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 등록하기 버튼, 출처를
+  ///       그린다. 크기·간격은 피그마 배치값 표 "책 검색"·"책 검색 선택 화면"
+  ///       (검색칸 364×38 반경 19 `#ECECEC`, 버튼 349×56, 15g)을 따른다.
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
         color: AppColors.primary)),
       centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
       leading: appBackButton(context)),
-    body: SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(22), child: Column(children: [
+    body: SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(19, 40, 19, 16), child: Column(children: [
       // 검색창
       TextField(controller: _input, maxLength: 100, enabled: !_busy,
         onSubmitted: (_) => _search(), textInputAction: TextInputAction.search,
         style: const TextStyle(fontSize: 12, color: AppColors.black),
         decoration: InputDecoration(hintText: '도서명 또는 저자를 입력해 주세요', counterText: '',
           hintStyle: const TextStyle(fontSize: 11, color: AppColors.grayLight),
-          filled: true, fillColor: const Color(0xFFF0EFEB),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          border: OutlineInputBorder(borderRadius: AppShapes.radiusLarge, borderSide: BorderSide.none),
-          suffixIcon: IconButton(onPressed: _busy ? null : () => _search(),
+          filled: true, fillColor: AppColors.searchFill, isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(26, 12, 8, 12),
+          border: const OutlineInputBorder(borderRadius: AppShapes.radiusPill, borderSide: BorderSide.none),
+          suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 38),
+          suffixIcon: IconButton(onPressed: _busy ? null : () => _search(), visualDensity: VisualDensity.compact,
             tooltip: '책 검색', icon: const Icon(Icons.search, size: 20)))),
-      const SizedBox(height: 16),
+      const SizedBox(height: 15),
       if (_busy) const LinearProgressIndicator(color: AppColors.sage),
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
       if (_books.isNotEmpty) Align(alignment: Alignment.centerLeft,
-        child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
+        child: Padding(padding: const EdgeInsets.fromLTRB(14, 0, 0, 15), child: Text(
           '검색 결과 $_total권', style: const TextStyle(fontSize: 11, color: AppColors.black)))),
       Expanded(child: _results()),
-      // 카카오 책 검색 출처 표시
-      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 9, color: AppColors.grayLight)),
-      const SizedBox(height: 8),
-      if (_searched) SizedBox(width: double.infinity, child: FilledButton(
+      if (_searched) Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 11), child: SizedBox(width: double.infinity,
+        child: FilledButton(
         onPressed: _selected == null || _busy ? null : () => _confirmBook(_selected!),
-        style: FilledButton.styleFrom(backgroundColor: AppColors.softButton, minimumSize: const Size.fromHeight(48),
-          textStyle: const TextStyle(fontFamily: AppText.fontFamily, fontSize: 16, fontWeight: FontWeight.w500),
-          shape: RoundedRectangleBorder(borderRadius: AppShapes.radiusSmall)), child: const Text('등록하기'))),
+        style: AppShapes.softButton(), child: const Text('등록하기')))),
+      // 카카오 책 검색 출처 표시(피그마는 등록하기 버튼 아래)
+      const Text('도서 정보 제공: Daum 검색 · Kakao', style: TextStyle(fontSize: 9, color: AppColors.grayLight)),
     ]))),
   );
 }
