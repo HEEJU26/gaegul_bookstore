@@ -1,6 +1,6 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-15 15:36 · 박건준
-// 목적: 1.0.0+14 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
+// 수정: 2026-12-15 16:17 · 박건준
+// 목적: 1.0.0+15 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
 //       - 크기: 360×840 논리 × 3배 = 1080×2520(예전 폰 캡처와 같은 크기),
@@ -27,6 +27,8 @@
 //       - 15i: 마이페이지에 "약관 및 정책" 화면(4)을 더했다
 //       - 15j: 이야기에 키보드가 올라온 대화(13)를 더했다. 키보드 자리는
 //         회색 판 그림으로 얹는다
+//       - 15k: 대화 화면 앱 바는 앱의 `conversationAppBar`를, 책 카드 제목은
+//         `AppBarTitle`을 그대로 쓴다(제목이 검정·굵게 나오던 것)
 // 실행: flutter test tool/store/flow_screens_test.dart
 //       (다른 폭: --dart-define=FLOW_WIDTH=430 --dart-define=FLOW_OUT=build/w430)
 //       (피그마 비교: --dart-define=FLOW_SET=figma)
@@ -54,6 +56,7 @@ import 'package:gaegulbook/core/design/app_colors.dart';
 import 'package:gaegulbook/core/design/app_theme.dart';
 import 'package:gaegulbook/core/design/design_scale.dart';
 import 'package:gaegulbook/core/widgets/app_artwork.dart';
+import 'package:gaegulbook/core/widgets/app_bar_title.dart';
 import 'package:gaegulbook/core/widgets/loading_progress_scene.dart';
 import 'package:gaegulbook/features/archive/archive_dashboard.dart';
 import 'package:gaegulbook/features/calendar/calendar_page.dart';
@@ -62,6 +65,7 @@ import 'package:gaegulbook/features/conversation/conversation_turn.dart';
 import 'package:gaegulbook/features/conversation/frog_pose_controller.dart';
 import 'package:gaegulbook/features/conversation/gaegul_tone.dart';
 import 'package:gaegulbook/features/conversation/previous_conversation.dart';
+import 'package:gaegulbook/features/conversation/reading_pages.dart';
 import 'package:gaegulbook/features/conversation/reply_reveal.dart';
 import 'package:gaegulbook/features/conversation/tone_picker_sheet.dart';
 import 'package:gaegulbook/features/home/home_recommendation_cards.dart';
@@ -634,10 +638,8 @@ void registerFlowScreens(FlowConfig config) {
     addTearDown(() { input.dispose(); reveal.dispose(); });
     reveal.show(id: 'last', text: messages.last['content'] as String, animate: false);
     await tester.pumpWidget(_app(_shell(AppTab.home, Scaffold(backgroundColor: AppColors.background,
-      appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
-        scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown, toolbarHeight: 54,
-        leading: IconButton(onPressed: () {}, icon: const Icon(Icons.chevron_left)),
-        title: const Text('이야기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black))),
+      // 앱과 같은 대화 앱 바(제목 `AppText.appBarTitle`, 15k)
+      appBar: conversationAppBar(title: '이야기', onBack: () {}),
       body: SafeArea(top: false, child: Column(children: [
         Material(color: tone.bg, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(children: [
@@ -690,10 +692,7 @@ void registerFlowScreens(FlowConfig config) {
     testWidgets('4 대화 준비 중', (tester) async {
       _phone(tester);
       await _pushed(tester, Scaffold(backgroundColor: AppColors.background,
-        appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
-          scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown, toolbarHeight: 54,
-          leading: IconButton(onPressed: () {}, icon: const Icon(Icons.chevron_left)),
-          title: const Text('이야기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.black))),
+        appBar: conversationAppBar(title: '이야기', onBack: () {}),
         body: const Center(child: Padding(padding: EdgeInsets.only(bottom: 80),
           child: LoadingProgressScene.waiting(title: '개굴이와 이야기를\n준비하고 있어요',
             message: '책 정보를 살펴보는 중 · · ·', done: false)))), settle: false);
@@ -792,7 +791,7 @@ void registerFlowScreens(FlowConfig config) {
         appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
           centerTitle: true, elevation: 0,
           leading: IconButton(onPressed: () {}, tooltip: '뒤로', icon: const Icon(Icons.chevron_left)),
-          title: const Text('다 읽은 이야기', style: TextStyle(fontSize: 15, color: Color(0xFF87925F))),
+          title: const AppBarTitle('다 읽은 이야기'), // 앱 책 카드 화면과 같은 제목(15k)
           actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert))]),
         body: SafeArea(top: false, child: Column(children: [
           const Expanded(child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(18, 8, 18, 16),

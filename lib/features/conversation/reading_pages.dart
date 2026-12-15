@@ -24,7 +24,20 @@ import 'tone_picker_sheet.dart';
 import '../story/story_book_header.dart';
 import '../home/story_start_sheet.dart' show kstToday, storyDayLabel;
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_text.dart';
+import '../../core/widgets/app_bar_title.dart';
+
+/// 작성: 2026-12-15 16:17 · 박건준
+/// 함수: conversationAppBar
+/// 목적: 대화 화면 앱 바(< 와 가운데 제목, 높이 54). 화면 모음 도구도 같은
+///       앱 바를 써서 제목 모양이 앱과 같다(15k).
+/// 인자: title — 제목("이야기"·"다 읽은 이야기")
+///       onBack — < 를 누르면 할 일. null이면 눌리지 않는다
+/// 반환: `Scaffold.appBar`에 넣을 앱 바
+PreferredSizeWidget conversationAppBar({required String title, VoidCallback? onBack}) => AppBar(
+  backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
+  elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown,
+  leading: IconButton(onPressed: onBack, icon: const Icon(Icons.chevron_left)),
+  toolbarHeight: 54, title: AppBarTitle(title, toolbarHeight: 54));
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-09 11:44 · 박건준
@@ -479,7 +492,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:10 · 박건준
+  /// 수정: 2026-12-15 16:17 · 박건준
   /// 함수: build
   /// 목적: 앱 바(뒤로, 제목 "이야기")와 대화 화면을 그린다. ⋮ 메뉴는 없다
   ///       (D9). 뒤로 가기는 `_leave`로 확인한다. 세션을 읽는 동안은 막대형
@@ -492,11 +505,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
         onPopInvokedWithResult: (didPop, result) { if (!didPop) _leave(); },
         child: Scaffold(backgroundColor: AppColors.background,
           resizeToAvoidBottomInset: true,
-          appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
-              elevation: 0, scrolledUnderElevation: 0, centerTitle: true, foregroundColor: AppColors.inkBrown,
-              leading: IconButton(onPressed: _busy ? null : _leave, icon: const Icon(Icons.chevron_left)),
-              toolbarHeight: 54,
-              title: Text(_completion ? '다 읽은 이야기' : '이야기', style: AppText.appBarTitle)),
+          appBar: conversationAppBar(title: _completion ? '다 읽은 이야기' : '이야기', onBack: _busy ? null : _leave),
           // 세션을 읽기 전: 준비 중(막대형) 또는 다시 불러오기
           body: _doc == null || !_prepared
               ? Center(child: _doc != null || _error == null ? Padding(padding: const EdgeInsets.only(bottom: 80),
