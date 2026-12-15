@@ -20,11 +20,6 @@ import '../../core/design/app_text.dart';
 const _levelEmphasis = TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary);
 const _withdrawRed = Color(0xFFFF0000); // 회원탈퇴
 
-/// 작성: 2026-12-15 01:54 · 박건준
-/// 변수: _settingLine
-/// 목적: 설정 메뉴 줄 사이 선 색(`#E0E0E0`, 피그마 배치값 표 "마이페이지-1").
-const _settingLine = Color(0xFFE0E0E0);
-
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-09 19:14 · 박건준
 /// 클래스: MyPage
@@ -349,9 +344,10 @@ class _MyPageState extends State<MyPage> {
     }));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:35 · 박건준
+  /// 수정: 2026-12-15 09:46 · 박건준
   /// 함수: _setting
-  /// 목적: 설정 메뉴 한 줄을 그린다.
+  /// 목적: 설정 메뉴 한 줄을 그린다. 줄 높이는 정책 메뉴 줄과 같은
+  ///       `settingRowHeight`(구분선과 합쳐 피그마 줄 간격 58).
   /// 인자: title — 메뉴 이름
   ///       icon — 앞 아이콘
   ///       action — 누르면 할 일. null이면 눌리지 않는다
@@ -359,13 +355,14 @@ class _MyPageState extends State<MyPage> {
   ///       arrow — 다른 화면으로 가면 true(뒤에 화살표)
   Widget _setting(String title, IconData icon, VoidCallback? action, {bool danger = false, bool arrow = false}) =>
     ListTile(contentPadding: EdgeInsets.zero, minLeadingWidth: 18, horizontalTitleGap: 10,
+      minTileHeight: settingRowHeight,
       leading: Icon(icon, size: 19, color: danger ? AppColors.danger : AppColors.black),
       title: Text(title, style: TextStyle(fontSize: 12, color: danger ? _withdrawRed : AppColors.black)),
       trailing: arrow ? const Icon(Icons.chevron_right, size: 16, color: AppColors.muted) : null,
       onTap: action);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 02:00 · 박건준
+  /// 수정: 2026-12-15 09:46 · 박건준
   /// 함수: build
   /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
   ///       정책 메뉴(`PolicyMenu`)는 로그인하지 않아도 보인다. 바탕은
@@ -390,16 +387,16 @@ class _MyPageState extends State<MyPage> {
               // 설정 메뉴: 로그아웃 상태면 로그인, 로그인 상태면 수정·정책·로그아웃·탈퇴
               if (user == null) ...[
                 _setting('로그인', Icons.login, widget.onLogin),
-                const Divider(height: 1, color: _settingLine),
+                const Divider(height: 1, color: AppColors.settingLine),
                 const PolicyMenu(uid: null),
               ] else ...[
                 _setting('내 정보 수정', Icons.edit_outlined, _busy ? null : () => _editName(user), arrow: true),
-                const Divider(height: 1, color: _settingLine),
+                const Divider(height: 1, color: AppColors.settingLine),
                 // → 로직 이동: PolicyMenu()
                 PolicyMenu(key: ValueKey('policy-${user.uid}'), uid: user.uid),
-                const Divider(height: 1, color: _settingLine),
+                const Divider(height: 1, color: AppColors.settingLine),
                 _setting('로그아웃', Icons.logout, _busy ? null : () => _accountAction(delete: false)),
-                const Divider(height: 1, color: _settingLine),
+                const Divider(height: 1, color: AppColors.settingLine),
                 _setting('회원탈퇴', Icons.person_remove_outlined, _busy ? null : () => _accountAction(delete: true), danger: true),
               ],
               if (_busy) const Padding(padding: EdgeInsets.only(top: 12),

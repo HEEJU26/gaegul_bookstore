@@ -4,9 +4,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/config/policy_links.dart';
 import '../../core/data/user_repository.dart';
 import '../../core/design/app_colors.dart';
-import '../../core/widgets/app_artwork.dart';
 import '../auth/signup_store.dart';
 import 'contact_mail.dart';
+import 'policy_page.dart';
 
 /// 작성: 2026-12-09 19:14 · 박건준
 /// 함수: researchAgreed
@@ -32,23 +32,47 @@ Future<String> appVersionLabel() async {
   }
 }
 
+/// 작성: 2026-12-15 09:46 · 박건준
+/// 함수: policyRow
+/// 목적: 설정 메뉴 한 줄을 그린다(마이페이지 설정 줄과 같은 모양). 줄 높이
+///       57에 구분선 1을 더해 줄 간격이 피그마 58이다.
+/// 인자: title — 메뉴 이름
+///       icon — 앞 아이콘
+///       onTap — 누를 때
+///       trailing — 오른쪽 위젯. 없으면 화살표
+///       key — 줄 열쇠(테스트가 찾는다)
+/// 근거: 기획 — 피그마 배치값 표 "마이페이지-1"(선 y 641.5·699.5 `#E0E0E0`)
+Widget policyRow(String title, IconData icon, VoidCallback? onTap, {Widget? trailing, Key? key}) => ListTile(
+  key: key, contentPadding: EdgeInsets.zero, minLeadingWidth: 18, horizontalTitleGap: 10,
+  minTileHeight: settingRowHeight,
+  leading: Icon(icon, size: 19, color: AppColors.black),
+  title: Text(title, style: const TextStyle(fontSize: 12, color: AppColors.black)),
+  trailing: trailing ?? const Icon(Icons.chevron_right, size: 16, color: AppColors.muted),
+  onTap: onTap);
+
+/// 작성: 2026-12-15 09:46 · 박건준
+/// 변수: settingRowHeight
+/// 목적: 설정 줄 높이(구분선 1을 더해 피그마 줄 간격 58).
+const settingRowHeight = 57.0;
+
 /// 작성: 2026-12-09 19:14 · 박건준
-/// 수정: 2026-12-09 19:34 · 박건준
+/// 수정: 2026-12-15 09:46 · 박건준
 /// 클래스: PolicyMenu
-/// 목적: 마이페이지 설정의 정책 메뉴. 개인정보처리방침·이용약관(웹 문서),
-///       연구 보관 동의 켜고 끄기(로그인했을 때만), 오픈소스 라이선스(앱 이름·
-///       버전·westone), 자료 출처(웹 문서), 문의하기(메일, 13단계).
-/// 근거: 기획 — 14단계 지시 "마이페이지 설정", 13단계 "문의하기"
+/// 목적: 마이페이지 설정의 정책 메뉴. "약관 및 정책"(개인정보처리방침·
+///       이용약관·오픈소스 라이선스·자료 출처를 고르는 `PolicyPage`), 연구
+///       보관 동의 켜고 끄기(로그인했을 때만), 문의하기(메일, 13단계).
+/// 근거: 기획 — 14단계 지시 "마이페이지 설정", 13단계 "문의하기", 15i 대표
+///       결정(정책 네 줄을 "약관 및 정책" 한 줄로)
 class PolicyMenu extends StatefulWidget {
   /// 작성: 2026-12-09 19:14 · 박건준
   /// 수정: 2026-12-09 19:34 · 박건준
   /// 함수: PolicyMenu
   /// 목적: 정책 메뉴를 만든다.
   /// 인자: uid — 로그인 사용자 id. null이면 연구 보관 줄을 숨긴다
-  ///       openUrl — 웹 문서를 여는 함수
+  ///       openUrl — 웹 문서를 여는 함수(약관 및 정책 화면에 넘긴다)
   ///       watchUser — 사용자 문서 구독(연구 보관 동의 상태)
   ///       saveResearch — 연구 보관 동의 저장
-  ///       version — 앱 버전 문구 읽기
+  ///       version — 앱 버전 문구 읽기(문의 메일·약관 및 정책 화면)
   ///       sendMail — 메일 앱 열기(문의하기)
   ///       device — 기기 모델·OS 읽기(문의하기)
   const PolicyMenu({super.key, required this.uid, this.openUrl = PolicyLinks.open, this.watchUser,
@@ -94,13 +118,14 @@ class _PolicyMenuState extends State<PolicyMenu> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  /// 작성: 2026-12-09 19:14 · 박건준
-  /// 함수: _open
-  /// 목적: 웹 문서를 연다. 열지 못하면 주소를 안내한다.
-  /// 인자: uri — 문서 주소
-  Future<void> _open(Uri uri) async {
-    // → 로직 이동: PolicyLinks.open()
-    if (!await widget.openUrl(uri)) _message('문서를 열지 못했어요. $uri 에서 볼 수 있어요.');
+  /// 작성: 2026-12-15 09:46 · 박건준
+  /// 함수: _openPolicyPage
+  /// 목적: "약관 및 정책" 화면을 연다. 마이페이지 탭 안 Navigator에 쌓여
+  ///       하단 탭이 그대로 보인다(15h S1).
+  void _openPolicyPage() {
+    // → 로직 이동: PolicyPage()
+    Navigator.push(context, MaterialPageRoute<void>(
+      builder: (_) => PolicyPage(openUrl: widget.openUrl, version: widget.version)));
   }
 
   /// 작성: 2026-12-09 19:14 · 박건준
@@ -140,52 +165,21 @@ class _PolicyMenuState extends State<PolicyMenu> {
   }
 
   /// 작성: 2026-12-09 19:14 · 박건준
-  /// 함수: _licenses
-  /// 목적: 오픈소스 라이선스 화면(앱 이름·버전·westone)을 연다. 글꼴 OFL은
-  ///       `main.dart`가 등록해 이 목록에 함께 나온다.
-  Future<void> _licenses() async {
-    final version = await widget.version();
-    if (!mounted) return;
-    showLicensePage(context: context, applicationName: '개굴책방', applicationVersion: version,
-      applicationIcon: Padding(padding: const EdgeInsets.all(12), child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Image.asset(AppArtwork.appIcon, width: 56, height: 56, excludeFromSemantics: true))),
-      applicationLegalese: '© 2026 westone(웨스톤) · 대표 박건준');
-  }
-
-  /// 작성: 2026-12-09 19:14 · 박건준
-  /// 수정: 2026-12-15 00:35 · 박건준
-  /// 함수: _row
-  /// 목적: 메뉴 한 줄을 그린다(마이페이지 설정 줄과 같은 모양).
-  /// 인자: title — 메뉴 이름
-  ///       icon — 앞 아이콘
-  ///       onTap — 누를 때
-  ///       trailing — 오른쪽 위젯. 없으면 화살표
-  Widget _row(String title, IconData icon, VoidCallback? onTap, {Widget? trailing, Key? key}) => ListTile(
-    key: key, contentPadding: EdgeInsets.zero, minLeadingWidth: 18, horizontalTitleGap: 10,
-    leading: Icon(icon, size: 19, color: AppColors.black),
-    title: Text(title, style: const TextStyle(fontSize: 12, color: AppColors.black)),
-    trailing: trailing ?? const Icon(Icons.chevron_right, size: 16, color: AppColors.muted),
-    onTap: onTap);
-
-  /// 작성: 2026-12-09 19:14 · 박건준
-  /// 수정: 2026-12-09 19:34 · 박건준
+  /// 수정: 2026-12-15 09:46 · 박건준
   /// 함수: build
-  /// 목적: 정책 메뉴 줄들을 그린다.
+  /// 목적: 정책 메뉴 줄들(약관 및 정책·연구 보관 동의·문의하기)을 그린다.
+  ///       구분선은 마이페이지 설정 줄과 같은 `#E0E0E0`이다.
   @override
   Widget build(BuildContext context) {
-    const divider = Divider(height: 1, color: Color(0xFFF0EBE1));
+    const divider = Divider(height: 1, color: AppColors.settingLine);
     return Column(children: [
-      _row('개인정보처리방침', Icons.privacy_tip_outlined, () => _open(PolicyLinks.privacy),
-        key: const ValueKey('policy-privacy')),
-      divider,
-      _row('이용약관', Icons.description_outlined, () => _open(PolicyLinks.terms), key: const ValueKey('policy-terms')),
+      policyRow('약관 및 정책', Icons.description_outlined, _openPolicyPage, key: const ValueKey('policy-page')),
       if (_user != null) ...[
         divider,
         StreamBuilder<Map<String, dynamic>?>(stream: _user, builder: (context, snapshot) {
           final on = researchAgreed(snapshot.data);
           final ready = snapshot.hasData || snapshot.connectionState == ConnectionState.active;
-          return _row('연구 보관 동의', Icons.science_outlined,
+          return policyRow('연구 보관 동의', Icons.science_outlined,
             !ready || _saving ? null : () => _toggleResearch(!on),
             key: const ValueKey('policy-research'),
             trailing: Switch(key: const ValueKey('policy-research-switch'), value: on,
@@ -194,12 +188,8 @@ class _PolicyMenuState extends State<PolicyMenu> {
         }),
       ],
       divider,
-      _row('오픈소스 라이선스', Icons.article_outlined, _licenses, key: const ValueKey('policy-licenses')),
-      divider,
-      _row('자료 출처', Icons.menu_book_outlined, () => _open(PolicyLinks.licenses), key: const ValueKey('policy-sources')),
-      divider,
       // → 로직 이동: openContactMail()
-      _row('문의하기', Icons.mail_outline, () => openContactMail(context, version: widget.version,
+      policyRow('문의하기', Icons.mail_outline, () => openContactMail(context, version: widget.version,
         device: widget.device, send: widget.sendMail), key: const ValueKey('policy-contact')),
     ]);
   }

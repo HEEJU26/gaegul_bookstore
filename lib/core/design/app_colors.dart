@@ -128,4 +128,10 @@ abstract final class AppColors {
   static const avatarLine = Color(0xFF7E6B64); // 개굴이 동그라미 테두리
   static const chipGray = Color(0xFFEAEAEA); // "N번째 이야기" 칩 바탕
   static const searchFill = Color(0xFFECECEC); // 책 검색칸 바탕
+
+  /// 작성: 2026-12-15 09:46 · 박건준
+  /// 변수: settingLine
+  /// 목적: 마이페이지 설정 줄·약관 및 정책 줄 사이 선 색(15i).
+  /// 근거: 기획 — 피그마 배치값 표 "마이페이지-1"(선 `#E0E0E0`)
+  static const settingLine = Color(0xFFE0E0E0);
 }
