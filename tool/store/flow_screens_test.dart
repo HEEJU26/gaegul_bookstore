@@ -1,6 +1,6 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-15 09:48 · 박건준
-// 목적: 1.0.0+13 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
+// 수정: 2026-12-15 15:36 · 박건준
+// 목적: 1.0.0+14 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
 //       - 크기: 360×840 논리 × 3배 = 1080×2520(예전 폰 캡처와 같은 크기),
@@ -25,6 +25,8 @@
 //         1206×2622)로 `build/flow_screens_402/`에 그린다(피그마 비교 세트).
 //         상태 표시줄 54·아래 34는 피그마 프레임(iPhone 402×874) 값이다
 //       - 15i: 마이페이지에 "약관 및 정책" 화면(4)을 더했다
+//       - 15j: 이야기에 키보드가 올라온 대화(13)를 더했다. 키보드 자리는
+//         회색 판 그림으로 얹는다
 // 실행: flutter test tool/store/flow_screens_test.dart
 //       (다른 폭: --dart-define=FLOW_WIDTH=430 --dart-define=FLOW_OUT=build/w430)
 //       (피그마 비교: --dart-define=FLOW_SET=figma)
@@ -142,6 +144,10 @@ class _Auth implements FirebaseAuth {
 
 const _shotKey = ValueKey('flow-shot');
 
+/// 그림으로 얹을 키보드 높이(논리 값, 0이면 없음). 장면마다 `_phone`이
+/// 0으로 되돌린다(15j)
+var _keyboard = 0.0;
+
 /// 화면 모음 설정(15g). size는 논리 크기, textScale은 시스템 글자 배율,
 /// outRoot가 null이면 그림을 쓰지 않고 넘침만 확인한다. only가 있으면 그
 /// 이름의 장면만 돈다. topInset·bottomInset은 상태 표시줄·제스처 막대
@@ -192,6 +198,7 @@ void _phone(WidgetTester tester) {
   tester.view.padding = inset;
   tester.view.viewPadding = inset;
   tester.platformDispatcher.textScaleFactorTestValue = _config.textScale;
+  _keyboard = 0;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
@@ -218,6 +225,11 @@ Widget _app(Widget home, {List<NavigatorObserver> observers = const []}) => Repa
     // 상태 표시줄 그림: 피그마 비교 세트(위 54)는 피그마처럼 가운데가 23
     Positioned(top: 0, left: 0, right: 0, height: math.min(_config.topInset, 46),
         child: IgnorePointer(child: _statusBar())),
+    // 키보드 자리(15j): 실제 키보드 대신 회색 판
+    if (_keyboard > 0) Positioned(bottom: 0, left: 0, right: 0, height: _keyboard, child: IgnorePointer(
+        child: ColoredBox(color: const Color(0xFFD1D3D9), child: Center(child: Text('키보드',
+            style: TextStyle(fontFamily: 'Pretendard', fontSize: 14, color: AppColors.black.withValues(alpha: .4),
+                decoration: TextDecoration.none)))))),
     Positioned(bottom: 7, left: 0, right: 0, child: IgnorePointer(child: Center(child: Container(width: 108,
         height: 4, decoration: BoxDecoration(color: AppColors.black.withValues(alpha: .55),
             borderRadius: BorderRadius.circular(2)))))),
@@ -607,11 +619,17 @@ void registerFlowScreens(FlowConfig config) {
   ];
 
   /// 대화 화면(앱 막대 "이야기" + 성격 띠 + 대화). 앱의 대화 화면 틀은
-  /// 세션을 Firestore에서 읽어 같은 조각으로 짜 맞춘다
+  /// 세션을 Firestore에서 읽어 같은 조각으로 짜 맞춘다. keyboard가 0보다
+  /// 크면 그 높이의 키보드가 올라온 상태로 띄우고 입력칸에 typed를 쓴다
+  /// (15j)
   Future<void> chat(WidgetTester tester, List<Map> messages, {Widget? earlier, String story = '세 번째 이야기',
-      GaegulTone tone = GaegulTone.soft}) async {
+      GaegulTone tone = GaegulTone.soft, double keyboard = 0, String typed = ''}) async {
     _phone(tester);
-    final input = TextEditingController();
+    if (keyboard > 0) {
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard * 3);
+      _keyboard = keyboard;
+    }
+    final input = TextEditingController(text: typed);
     final reveal = ReplyRevealController();
     addTearDown(() { input.dispose(); reveal.dispose(); });
     reveal.show(id: 'last', text: messages.last['content'] as String, animate: false);
@@ -793,6 +811,26 @@ void registerFlowScreens(FlowConfig config) {
         ]))))));
       await tester.pumpAndSettle();
       await _shot(tester, '이야기', 12);
+    });
+
+    testWidgets('13 키보드 올라옴', (tester) async {
+      await chat(tester, talk, keyboard: 300, typed: '나도 그런 친구가 있었으면');
+      // 키보드 바로 위에 입력칸이 있고, 마지막 개굴이 말과 선택지가 보인다(15j)
+      final screen = _config.size.height;
+      final field = tester.getRect(find.byKey(const ValueKey('conversation-input')));
+      expect(field.bottom, lessThanOrEqualTo(screen - 300 + 0.5), reason: '입력칸이 키보드에 가리지 않는다');
+      final top = tester.getRect(find.byType(AppBar)).bottom;
+      final choice = tester.getRect(find.text('조금 무서웠어'));
+      expect(choice.top, greaterThanOrEqualTo(top), reason: '선택지가 보인다');
+      expect(choice.bottom, lessThanOrEqualTo(field.top), reason: '선택지가 입력칸 위에 있다');
+      // 낮은 화면(640)에 큰 글자(1.3)면 키보드를 빼고 대화 칸이 170쯤이라
+      // 선택지까지만 보인다. 그 밖에는 마지막 개굴이 말 끝도 보인다
+      if (_config.textScale == 1 || screen >= 800) {
+        final last = tester.getRect(find.textContaining('어떤 기분이었는지', findRichText: true).last);
+        expect(last.bottom, greaterThan(top), reason: '마지막 개굴이 말 끝이 보인다');
+      }
+      expect(find.byType(AppBottomBar), findsNothing, reason: '키보드가 올라오면 하단 탭을 숨긴다');
+      await _shot(tester, '이야기', 13);
     });
   });
 

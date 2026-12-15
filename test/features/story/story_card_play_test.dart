@@ -26,12 +26,12 @@ Widget frame(Widget child, {double scale = 1}) => MaterialApp(
   home: Scaffold(body: child));
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-14 04:05 · 박건준
+/// 수정: 2026-12-15 10:32 · 박건준
 /// 함수: main
-/// 목적: 이야기 카드 보기·편집·이미지 내보내기(저장·공유) 동작과 출처 줄
-///       (이미지에만)을 확인한다.
+/// 목적: 이야기 카드 보기·편집·이미지 공유 동작과 출처 줄(이미지에만)을
+///       확인한다. 15j부터 이미지로 폰에 저장하기는 없다.
 void main() {
-  testWidgets('이미지 저장 옆에 공유하기가 있고, 휴대폰 앱이 아니면 안내만 보인다', (tester) async {
+  testWidgets('공유하기만 있고(폰에 저장하기 없음), 휴대폰 앱이 아니면 안내만 보인다', (tester) async {
     tester.view.physicalSize = const Size(380, 820);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -44,7 +44,8 @@ void main() {
       style: const StoryCardStyle(), onStyleChanged: (_) {}, onSave: () {},
       onExportingChanged: exporting.add)));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('story-save-image')), findsOneWidget);
+    // 15j: 공유하기만
+    expect(find.byKey(const ValueKey('story-save-image')), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('story-share-image')));
     await tester.tap(find.byKey(const ValueKey('story-share-image')));
     await tester.pumpAndSettle();

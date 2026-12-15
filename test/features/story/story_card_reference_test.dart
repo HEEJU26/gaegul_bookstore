@@ -24,7 +24,7 @@ void phone(WidgetTester tester, Size size) {
 }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-15 08:06 · 박건준
+/// 수정: 2026-12-15 10:36 · 박건준
 /// 함수: main
 /// 목적: 이야기 카드 저장 버튼(15d: 늘 같은 글, 저장 안내 줄 없음), 이야기
 ///       탭 맞춰 열기, 전체 화면 모드, 큰 글자·짧은 화면 배치, 피그마 카드
@@ -53,7 +53,7 @@ void main() {
     expect(find.textContaining('저장되었어'), findsNothing);
     expect(find.textContaining('이야기 저장됨'), findsNothing);
     expect(find.textContaining('기록 보관소에 꽂았어'), findsNothing);
-    expect(find.text('📥 이미지로 내 폰에 저장'), findsOneWidget);
+    expect(find.text('📥 이미지로 내 폰에 저장'), findsNothing); // 15j: 공유하기만
     expect(find.text('공유하기'), findsOneWidget);
     update(() => blocked = true); await tester.pump();
     await tester.tap(find.text('이야기 저장하기')); await tester.pump();
