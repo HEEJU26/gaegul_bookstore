@@ -368,7 +368,7 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 16:35 · 박건준
+  /// 수정: 2026-12-15 16:38 · 박건준
   /// 함수: _toggle
   /// 목적: 카드 섹션 켜고 끄기 한 줄(이름 12 regular, 줄 높이 35)과 작은
   ///       스위치(`StoryToggle` 23×14)를 그린다. 스위치는 두 줄 모두 x 159에
