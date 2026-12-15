@@ -5,22 +5,21 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/design/app_colors.dart';
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-09 19:25 · 박건준
+/// 수정: 2026-12-15 10:32 · 박건준
 /// 클래스: StoryImageExport
-/// 목적: 이야기 카드를 PNG로 그려 휴대폰 사진에 저장하거나(“개굴책방” 앨범)
-///       공유한다. 두 동작은 같은 그림(`render`)을 쓴다.
+/// 목적: 이야기 카드를 PNG로 그려(`render`) 공유한다. 휴대폰 사진에 바로
+///       저장하는 기능(`gal`)은 15j에서 뺐다(대표 요청: 공유하기만).
 class StoryImageExport {
   /// 작성: 2026-12-09 19:25 · 박건준
   /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: _checkPlatform
   /// 목적: 안드로이드·아이폰 앱이 아니면 안내 문구를 담은 `StateError`를 던진다.
-  /// 인자: action — 동작 이름과 조사("저장은"·"공유는")
+  /// 인자: action — 동작 이름과 조사(예: "공유는")
   static void _checkPlatform(String action) {
     if (kIsWeb || (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS)) {
@@ -31,7 +30,7 @@ class StoryImageExport {
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: render
-  /// 목적: 카드를 PNG 바이트로 그린다(저장·공유 공통).
+  /// 목적: 카드를 PNG 바이트로 그린다(공유에 쓴다).
   ///       1. 개굴이 그림과 표지를 한꺼번에 미리 읽는다(각 8초, 실패하면 대체
   ///          그림)
   ///       2. 화면 위에 너비 320의 카드를 따로 그려 전체 높이를 담는다
@@ -100,48 +99,10 @@ class StoryImageExport {
     }
   }
 
-  /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
-  /// 함수: save
-  /// 목적: 카드를 이미지로 저장한다. 사진 저장 권한("개굴책방" 앨범 포함)을
-  ///       확인하고 없으면 요청한 뒤 `render`로 그려 앨범에 넣는다.
-  /// 인자: context — 화면 위치
-  ///       card — 저장할 카드 위젯
-  ///       coverUrl — 표지 주소
-  ///       frogAsset — 개굴이 그림 경로
-  /// 반환: 없음. 권한·공간·형식·플러그인 문제는 안내 문구를 담은 `StateError`
-  static Future<void> save(BuildContext context, {required Widget card,
-      String coverUrl = '', required String frogAsset}) async {
-    _checkPlatform('저장은');
-    try {
-      // → 외부 API: 기기 사진 저장소(gal). "개굴책방" 앨범에 넣으므로 앨범 권한을 본다
-      if (!await Gal.hasAccess(toAlbum: true)) {
-        await Gal.requestAccess(toAlbum: true);
-        if (!await Gal.hasAccess(toAlbum: true)) {
-          throw StateError('사진 저장 권한이 필요해요. 휴대폰 설정에서 허용해 주세요.');
-        }
-      }
-      if (!context.mounted) return;
-      final bytes = await render(context, card: card, coverUrl: coverUrl, frogAsset: frogAsset);
-      if (bytes == null) return;
-      // → 외부 API: 기기 사진 저장소(gal)
-      await Gal.putImageBytes(bytes, name: 'gaegul_story_${DateTime.now().microsecondsSinceEpoch}', album: '개굴책방');
-    } on GalException catch (error) {
-      throw StateError(switch (error.type) {
-        GalExceptionType.accessDenied => '사진 저장 권한이 필요해요. 휴대폰 설정에서 허용해 주세요.',
-        GalExceptionType.notEnoughSpace => '휴대폰 저장 공간이 부족해요. 공간을 비운 뒤에 다시 저장해 주세요.',
-        GalExceptionType.notSupportedFormat => '이미지 형식을 저장하지 못했어요. 다시 해 주세요.',
-        GalExceptionType.unexpected => '사진을 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',
-      });
-    } on MissingPluginException {
-      throw StateError('이미지 저장 기능을 불러오지 못했어요. 앱을 완전히 껐다가 다시 켜 주세요.');
-    }
-  }
-
   /// 작성: 2026-12-09 19:25 · 박건준
   /// 수정: 2026-12-14 20:20 · 박건준
   /// 함수: share
-  /// 목적: 카드를 저장과 같은 그림으로 만들어 공유 시트(카카오톡·메시지 등)로
+  /// 목적: 카드를 `render` 그림으로 만들어 공유 시트(카카오톡·메시지 등)로
   ///       넘긴다. 그림은 앱 캐시 폴더 `share/`에 임시 파일로 두고, 하루 지난
   ///       임시 파일은 다음 공유 때 지운다. 사진 권한은 필요 없다.
   /// 인자: context — 화면 위치

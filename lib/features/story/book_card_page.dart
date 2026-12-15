@@ -190,7 +190,7 @@ class BookCardView extends StatelessWidget {
 /// 목적: 다 읽은 이야기(책 카드) 화면. 책 카드 문서를 구독해 상태에 따라
 ///       쓰는 중·감상 부족·실패·카드를 보여 준다.
 ///       - 카드: 섹션 표시 켜고 끄기, "다시 쓰기"(새 판), "책장에 저장"(표시
-///         필드), 이전 판 보기, 글 고치기(서버가 새 판으로), 이미지 저장·공유, 지우기
+///         필드), 이전 판 보기, 글 고치기(서버가 새 판으로), 공유하기, 지우기
 ///       [책장에 저장]은 하루 카드와 같은 규칙이다(15d): 늘 같은 글이고,
 ///       저장한 뒤(바뀐 것이 없으면 저장 없이) 기록 보관소 '책장' 탭으로
 ///       간다. 기록 보관소에서 연 카드면 앞 화면으로 돌아간다
@@ -442,24 +442,17 @@ class _BookCardPageState extends State<BookCardPage> {
         }))));
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-09 19:25 · 박건준
-  /// 함수: _export
-  /// 목적: 카드를 이미지로 갤러리 "개굴책방" 앨범에 저장하거나(share false)
-  ///       공유 시트로 넘긴다(share true). 숨긴 섹션은 빼고 같은 그림을 쓴다.
+  /// 수정: 2026-12-15 10:32 · 박건준
+  /// 함수: _share
+  /// 목적: 카드를 이미지로 그려 공유 시트로 넘긴다. 숨긴 섹션은 뺀다. 폰에
+  ///       바로 저장하는 메뉴는 15j에서 뺐다(대표 요청: 공유하기만).
   /// 인자: data — 책 카드 문서
-  ///       share — 공유면 true
-  Future<void> _export(Map<String, dynamic> data, {bool share = false}) async {
+  Future<void> _share(Map<String, dynamic> data) async {
     final card = Padding(padding: const EdgeInsets.all(12),
         child: BookCardView(data: data, coverUrl: widget.coverUrl, visibility: _visibility));
     try {
-      if (share) {
-        // → 외부 API: 기기 공유 시트(StoryImageExport.share)
-        await StoryImageExport.share(context, card: card, coverUrl: widget.coverUrl, frogAsset: storyFrogAssets.first);
-        return;
-      }
-      // → 외부 API: 기기 사진 저장소(StoryImageExport)
-      await StoryImageExport.save(context, card: card, coverUrl: widget.coverUrl, frogAsset: storyFrogAssets.first);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('사진첩에 저장했어요.')));
+      // → 외부 API: 기기 공유 시트(StoryImageExport.share)
+      await StoryImageExport.share(context, card: card, coverUrl: widget.coverUrl, frogAsset: storyFrogAssets.first);
     } catch (e) {
       if (!mounted) return;
       if (e is StateError) {
@@ -494,7 +487,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-15 04:04 · 박건준
+  /// 수정: 2026-12-15 10:32 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다. 만드는
   ///       중으로 멈춘 카드는 실패로 본다(전 판이 있었으면 그 판). 하단 탭은
@@ -520,12 +513,11 @@ class _BookCardPageState extends State<BookCardPage> {
             if (data != null && status == 'ready') PopupMenuButton<String>(tooltip: '다 읽은 이야기 메뉴',
               enabled: !_requesting && !_saving,
               onSelected: (v) => switch (v) {
-                'versions' => _versions(), 'edit' => _editText(data), 'export' => _export(data),
-                'share' => _export(data, share: true), _ => _delete() },
+                'versions' => _versions(), 'edit' => _editText(data),
+                'share' => _share(data), _ => _delete() },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'versions', child: Text('이전 판 보기')),
                 PopupMenuItem(value: 'edit', child: Text('글 고치기')),
-                PopupMenuItem(value: 'export', child: Text('이미지로 저장')),
                 PopupMenuItem(value: 'share', child: Text('공유하기')),
                 PopupMenuItem(value: 'delete', child: Text('지우기', style: TextStyle(color: AppColors.dangerText))),
               ]),

@@ -21,19 +21,20 @@ const _buttonLine = Color(0xFFA8A8A8);
 
 /// 작성: 2026-12-15 08:05 · 박건준
 /// 변수: _saveFill, _linkGray
-/// 목적: [이야기 저장하기] 바탕 `#98AB78`과 이미지 저장·공유 글 버튼 색
+/// 목적: [이야기 저장하기] 바탕 `#98AB78`과 공유하기 글 버튼 색
 ///       `#787878`(피그마 "이야기 8", 15h 프롬프트 S2).
 const _saveFill = Color(0xFF98AB78); // 저장하기 바탕
-const _linkGray = Color(0xFF787878); // 이미지 저장·공유 글
+const _linkGray = Color(0xFF787878); // 공유하기 글
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-14 03:45 · 박건준
 /// 클래스: ReviewStoryView
 /// 목적: 이야기 카드 보기 화면(피그마 이야기 8). 위에서부터 책 머리말(표지·
 ///       "N번째 이야기"·제목·저자), 카드, 형광펜·배경 도구, 섹션 켜고 끄기
-///       스위치 두 줄, [이야기 수정하기] [이야기 저장하기], 이미지 저장·
-///       공유를 그린다. 15d부터 "저장됨" 표시와 보관소 안내 줄이 없다
+///       스위치 두 줄, [이야기 수정하기] [이야기 저장하기], 공유하기를
+///       그린다. 15d부터 "저장됨" 표시와 보관소 안내 줄이 없다
 ///       ([이야기 저장하기]를 누르면 화면이 저장한 뒤 기록 보관소로 간다).
+///       15j부터 이미지로 폰에 저장하기는 없고 공유하기만 있다.
 class ReviewStoryView extends StatefulWidget {
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-14 03:45 · 박건준
@@ -49,7 +50,7 @@ class ReviewStoryView extends StatefulWidget {
   ///       onHighlightsChanged — 형광펜이 바뀌면 부른다
   ///       style — 보기 설정
   ///       onStyleChanged — 보기 설정이 바뀌면 부른다
-  ///       onExportingChanged — 이미지 저장 시작·끝에 부른다
+  ///       onExportingChanged — 공유할 이미지 만들기 시작·끝에 부른다
   ///       `storyId`, `storyDetails`, `messages` — 카드 정보
   ///       storyLabel — 책 머리말 칩("두 번째 이야기"). 비면 칩 없음
   const ReviewStoryView({super.key, required this.bookTitle, required this.author,
@@ -78,17 +79,14 @@ class ReviewStoryView extends StatefulWidget {
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-14 03:45 · 박건준
 /// 클래스: _ReviewStoryViewState
-/// 목적: 형광펜 도구·선택·드래그, 이미지 저장 중 여부를 관리한다.
+/// 목적: 형광펜 도구·선택·드래그, 공유할 이미지를 만드는 중인지를 관리한다.
 class _ReviewStoryViewState extends State<ReviewStoryView> {
-  /// 이미지 저장·공유 중이면 true
+  /// 공유할 이미지를 만드는 중이면 true
   bool _exporting = false;
-
-  /// 이미지 공유 중이면 true(저장 중이면 false). 버튼 문구에 쓴다
-  bool _sharing = false;
 
   /// 작성: 기존 개발팀
   /// 함수: _blocked
-  /// 목적: 요청 처리 중이거나 이미지 저장 중인지 알려 준다.
+  /// 목적: 요청 처리 중이거나 공유할 이미지를 만드는 중인지 알려 준다.
   bool get _blocked => widget.blocked || _exporting;
 
   /// 작성: 기존 개발팀
@@ -285,36 +283,24 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     showSource: !interactive);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:05 · 박건준
-  /// 함수: _saveImage
-  /// 목적: 카드를 이미지로 휴대폰 사진에 저장하거나(share false) 공유 시트로
-  ///       넘기고(share true) 결과를 안내한다. 하는 중에는 다른 동작을 막는다.
-  ///       두 동작은 같은 그림을 쓴다.
-  /// 인자: share — 공유면 true
-  Future<void> _saveImage({bool share = false}) async {
+  /// 수정: 2026-12-15 10:32 · 박건준
+  /// 함수: _share
+  /// 목적: 카드를 이미지로 그려 공유 시트로 넘기고, 실패하면 안내한다. 하는
+  ///       중에는 다른 동작을 막는다. 폰에 바로 저장하는 기능은 15j에서 뺐다.
+  Future<void> _share() async {
     if (_blocked) return;
     FocusScope.of(context).unfocus();
-    setState(() { _exporting = true; _sharing = share; _selection = null; _selectionKey++; });
+    setState(() { _exporting = true; _selection = null; _selectionKey++; });
     widget.onExportingChanged?.call(true);
     const frog = AppArtwork.dailyCardFrog; // 카드 아래 개굴이(15h)
     try {
-      if (share) {
-        // → 로직 이동: StoryImageExport.share()
-        await StoryImageExport.share(context, card: _card(interactive: false),
-          coverUrl: widget.coverUrl, frogAsset: frog);
-      } else {
-        // → 로직 이동: StoryImageExport.save()
-        await StoryImageExport.save(context, card: _card(interactive: false),
-          coverUrl: widget.coverUrl, frogAsset: frog);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('이야기 이미지를 휴대폰 사진에 저장했어요.')));
-        }
-      }
+      // → 로직 이동: StoryImageExport.share()
+      await StoryImageExport.share(context, card: _card(interactive: false),
+        coverUrl: widget.coverUrl, frogAsset: frog);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error is StateError
-          ? error.message.toString() : share ? '공유하지 못했어요. 다시 해 주세요.' : '이미지를 저장하지 못했어요. 다시 해 주세요.')));
+          ? error.message.toString() : '공유하지 못했어요. 다시 해 주세요.')));
       }
     } finally {
       if (mounted) { setState(() => _exporting = false); widget.onExportingChanged?.call(false); }
@@ -410,11 +396,12 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:52 · 박건준
+  /// 수정: 2026-12-15 10:32 · 박건준
   /// 함수: _footer
   /// 목적: [이야기 수정하기] [이야기 저장하기] 버튼(각 158×51, 사이 18)과
-  ///       그 아래 작은 회색 글 버튼(이미지 저장·공유하기, 11 medium
-  ///       `#787878`)을 그린다. 저장하기는 늘 같은 글이고 처리 중에만 막는다.
+  ///       그 아래 가운데 작은 회색 글 버튼 "공유하기"(11 medium `#787878`)를
+  ///       그린다. 저장하기는 늘 같은 글이고 처리 중에만 막는다. 이미지로 폰에
+  ///       저장하기는 15j에서 뺐다(대표 요청: 공유하기만).
   /// 인자: scale — 카드 배율
   /// 근거: 기획 — 피그마 수정안 D14(하루 카드 저장 → 기록 보관소), 카톡
   ///       2026-12-10 17:56
@@ -427,21 +414,13 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
           leftLabel: '이야기 수정하기', rightLabel: '이야기 저장하기',
           left: _blocked ? null : widget.onEdit, right: _blocked ? null : widget.onSave),
         SizedBox(height: 10 * scale),
-        // 이미지 저장·공유: 좁거나 글자가 크면 줄을 바꾼다
-        Wrap(alignment: WrapAlignment.center, spacing: 8 * scale, children: [
-          TextButton(key: const ValueKey('story-save-image'), onPressed: _blocked ? null : () => _saveImage(),
-            style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
-            child: Text(_exporting && !_sharing ? '이미지를 저장하고 있어요…' : '📥 이미지로 내 폰에 저장',
-              style: TextStyle(fontSize: storyFigmaSize(11, scale), fontWeight: FontWeight.w500, color: _linkGray))),
-          TextButton(key: const ValueKey('story-share-image'), onPressed: _blocked ? null : () => _saveImage(share: true),
-            style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
-            child: Text(_exporting && _sharing ? '공유할 이미지를 만들고 있어요…' : '공유하기',
-              style: TextStyle(fontSize: storyFigmaSize(11, scale), fontWeight: FontWeight.w500, color: _linkGray))),
-        ]),
+        // 공유하기(가운데)
+        Center(child: TextButton(key: const ValueKey('story-share-image'), onPressed: _blocked ? null : _share,
+          style: TextButton.styleFrom(minimumSize: Size(0, 28 * scale),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 4 * scale)),
+          child: Text(_exporting ? '공유할 이미지를 만들고 있어요…' : '공유하기',
+            style: TextStyle(fontSize: storyFigmaSize(11, scale), fontWeight: FontWeight.w500, color: _linkGray)))),
       ]));
   }
 

@@ -1,15 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- 이야기 카드 이미지 저장(gal): Android 10(API 29) 이하에서만 필요 -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
+    <!-- 15j: 이야기 카드를 폰에 바로 저장하는 기능(gal)을 빼서 저장소 쓰기 권한도
+         뺐다. 카드는 공유하기(share_plus, 앱 캐시 폴더)로만 내보낸다 -->
     <!-- 광고 ID 권한 빼기(15c). Firebase Analytics(play-services-measurement)가
          넣지만 앱은 광고가 없고 광고 ID를 쓰지 않는다(Play "광고 ID 선언": 아니요) -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
     <application
-        android:requestLegacyExternalStorage="true"
         android:label="개굴책방"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
