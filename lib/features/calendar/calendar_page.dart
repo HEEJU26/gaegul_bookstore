@@ -15,6 +15,7 @@ import '../story/story_card.dart';
 import '../story/story_details.dart';
 import '../story/story_highlight.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 2026-12-01 14:35 · 박건준
 /// 수정: 2026-12-09 11:54 · 박건준
@@ -239,7 +240,7 @@ class _CalendarPageState extends State<CalendarPage> {
   );
 
   /// 작성: 2026-12-01 14:35 · 박건준
-  /// 수정: 2026-12-15 08:39 · 박건준
+  /// 수정: 2026-12-15 16:11 · 박건준
   /// 함수: _body
   /// 목적: 제목·달 이동·월 보기와, 기록이 없으면 빈 상태 안내를 그린다.
   ///       제목 "독서 일지"는 가운데 작은 글씨다(캡처 13).
@@ -249,7 +250,8 @@ class _CalendarPageState extends State<CalendarPage> {
     // 달력 칸은 좌우 10 안쪽 일곱 칸(피그마 배치값 표 "독서일지", 15g)
     padding: const EdgeInsets.fromLTRB(10, 16, 10, 24),
     children: [
-      const CalendarHeading(),
+      // 목록 안 머리말은 피그마보다 3 아래라 글자만 3 올린다(15k)
+      const CalendarHeading(lift: 3),
       const SizedBox(height: 14),
       // 달 이동: 화살표 가운데 x 43·359(피그마 독서일지)
       Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: Row(children: [
@@ -282,24 +284,30 @@ class _CalendarPageState extends State<CalendarPage> {
 }
 
 /// 작성: 2026-12-09 11:54 · 박건준
-/// 수정: 2026-12-15 00:25 · 박건준
+/// 수정: 2026-12-15 16:11 · 박건준
 /// 클래스: CalendarHeading
 /// 목적: 독서일지 탭과 날짜 화면의 머리말 "독서 일지"(가운데, 15 medium 주색.
-///       피그마 글자값 표 "독서일지", 15g).
+///       피그마 글자값 표 "독서일지", 15g). 글자는 피그마 높이(y 71.0)로
+///       올린다(`AppBarTitle`, 15k).
 /// 근거: 기획 — 피그마 수정안 캡처 13 "상단 '독서 일지' 글씨 위치와 디자인"
 class CalendarHeading extends StatelessWidget {
   /// 작성: 2026-12-09 11:54 · 박건준
+  /// 수정: 2026-12-15 16:11 · 박건준
   /// 함수: CalendarHeading
   /// 목적: 머리말을 만든다.
-  const CalendarHeading({super.key});
+  /// 인자: lift — 올릴 거리. 앱 바가 아닌 탭 첫 화면 목록에서 준다(3).
+  ///       null이면 앱 바 높이(56)로 계산한다
+  const CalendarHeading({super.key, this.lift});
+
+  final double? lift;
 
   /// 작성: 2026-12-09 11:54 · 박건준
-  /// 수정: 2026-12-15 00:25 · 박건준
+  /// 수정: 2026-12-15 16:11 · 박건준
   /// 함수: build
   /// 목적: 가운데 제목 글을 그린다.
   @override
-  Widget build(BuildContext context) => Center(child: Semantics(header: true, child: const Text('독서 일지',
-      style: AppText.appBarTitle)));
+  Widget build(BuildContext context) => Center(child: Semantics(header: true,
+      child: AppBarTitle('독서 일지', lift: lift)));
 }
 
 /// 작성: 2026-12-01 14:35 · 박건준

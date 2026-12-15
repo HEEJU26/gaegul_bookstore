@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_text.dart';
 import '../../core/design/story_card_style.dart';
 import '../../core/data/draft_store.dart';
 import '../../core/server/server_api.dart';
@@ -17,6 +16,7 @@ import 'story_details.dart';
 import 'story_drafting_scene.dart';
 import 'story_image_export.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 2026-12-01 02:24 · 박건준
 /// 변수: bookCardSections
@@ -487,7 +487,7 @@ class _BookCardPageState extends State<BookCardPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-15 10:32 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 카드 문서 상태에 따라 쓰는 중·감상 부족·실패·카드를 그린다. 만드는
   ///       중으로 멈춘 카드는 실패로 본다(전 판이 있었으면 그 판). 하단 탭은
@@ -508,7 +508,7 @@ class _BookCardPageState extends State<BookCardPage> {
       return Scaffold(backgroundColor: AppColors.background,
         appBar: building ? null : AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
           centerTitle: true, elevation: 0, leading: appBackButton(context),
-          title: const Text('다 읽은 이야기', style: AppText.appBarTitle),
+          title: const AppBarTitle('다 읽은 이야기'),
           actions: [
             if (data != null && status == 'ready') PopupMenuButton<String>(tooltip: '다 읽은 이야기 메뉴',
               enabled: !_requesting && !_saving,

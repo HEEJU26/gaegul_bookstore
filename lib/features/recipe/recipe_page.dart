@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/data/reading_history.dart';
 import '../../core/data/user_repository.dart';
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/server/server_api.dart';
 import '../../core/widgets/loading_progress_scene.dart';
@@ -15,6 +14,7 @@ import '../library/shelf_repository.dart';
 import '../recommendation/book_recommendation_page.dart';
 import '../recommendation/recommendation_api.dart';
 import '../recommendation/recommendation_cards.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-12-01 15:40 · 박건준
@@ -303,14 +303,14 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   /// 작성: 2026-12-01 15:40 · 박건준
-  /// 수정: 2026-12-15 00:45 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 단계에 맞는 화면을 그린다.
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
-      centerTitle: true, title: const Text('오늘의 메뉴', style: AppText.appBarTitle),
+      centerTitle: true, title: const AppBarTitle('오늘의 메뉴'),
       leading: IconButton(tooltip: '뒤로', icon: const Icon(Icons.chevron_left),
         onPressed: _phase == _RecipePhase.cooking ? null : () => Navigator.maybePop(context))),
     body: SafeArea(child: switch (_phase) {

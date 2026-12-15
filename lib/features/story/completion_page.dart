@@ -3,13 +3,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 import '../conversation/reading_pages.dart';
 import 'book_card_page.dart';
 import 'book_card_repository.dart';
 import 'daily_entry_repository.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 2026-12-01 02:24 · 박건준
 /// 클래스: CompletionStats
@@ -130,14 +130,14 @@ class _CompletionPageState extends State<CompletionPage> {
   }
 
   /// 작성: 2026-12-01 02:24 · 박건준
-  /// 수정: 2026-12-15 04:04 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 개굴이 그림, 완독 문구, 수치, 처음의 나·지금의 나, 버튼을 그린다.
   ///       피그마에 탭이 없는 화면이라 하단 탭을 숨긴다(15h, D20).
   @override
   Widget build(BuildContext context) => StoryPageMode(active: true, child: Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, centerTitle: true,
-        leading: appBackButton(context), title: const Text('책 읽기', style: AppText.appBarTitle)),
+        leading: appBackButton(context), title: const AppBarTitle('책 읽기')),
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _entries, builder: (context, snap) {
       if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
       final stats = CompletionStats.fromEntries(snap.data!.docs.map((d) => d.data()));

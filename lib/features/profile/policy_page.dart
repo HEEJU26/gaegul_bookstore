@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/config/policy_links.dart';
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_text.dart';
 import '../../core/widgets/app_artwork.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_bar_title.dart';
 import 'policy_menu.dart';
 
 /// 작성: 2026-12-15 09:46 · 박건준
@@ -63,6 +63,7 @@ class _PolicyPageState extends State<PolicyPage> {
   }
 
   /// 작성: 2026-12-15 09:46 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 앱 바(<·제목), 네 줄(마이페이지 설정 줄과 같은 모양·간격), 맨 아래
   ///       버전·저작권 글(11 `#898989`)을 그린다.
@@ -73,7 +74,7 @@ class _PolicyPageState extends State<PolicyPage> {
     return Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
         centerTitle: true, leading: appBackButton(context),
-        title: const Text('약관 및 정책', style: AppText.appBarTitle)),
+        title: const AppBarTitle('약관 및 정책')),
       body: Column(children: [
         Expanded(child: ListView(primary: false, padding: const EdgeInsets.fromLTRB(26.5, 8, 26.5, 28), children: [
           policyRow('개인정보처리방침', Icons.privacy_tip_outlined, () => _open(PolicyLinks.privacy),

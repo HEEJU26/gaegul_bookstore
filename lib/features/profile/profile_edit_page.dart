@@ -7,10 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_photo.dart';
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
 import '../auth/signup_store.dart';
 import '../../core/data/user_repository.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 2026-12-15 01:55 · 박건준
 /// 변수: _inputRadius
@@ -231,7 +231,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:52 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 사진 미리보기, 사진 고르기 버튼과 설명, 닉네임 입력(2~12자, 가입과
   ///       같은 규칙), 아래쪽 저장하기·취소 버튼을 그린다. 처리 중에는 뒤로
@@ -243,7 +243,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     child: Scaffold(backgroundColor: AppColors.background,
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: const Text('내 정보 수정', style: AppText.appBarTitle),
+        title: const AppBarTitle('내 정보 수정'),
         leading: IconButton(onPressed: _busy ? null : () => Navigator.pop(context),
           tooltip: '뒤로', icon: const Icon(Icons.chevron_left, color: AppColors.black))),
       body: SafeArea(child: Form(key: _form, child: CustomScrollView(slivers: [

@@ -20,6 +20,7 @@ import 'core/widgets/app_artwork.dart';
 import 'core/config/remote_settings.dart';
 import 'core/data/draft_store.dart';
 import 'core/server/server_api.dart';
+import 'core/widgets/app_bar_title.dart';
 
 /// 작성: 2026-12-02 00:18 · 박건준
 /// 변수: appCheckDebug
@@ -237,14 +238,15 @@ class _AuthPageState extends State<AuthPage> {
     } finally { if (mounted) setState(() => _busy = null); }
   }
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:22 · 박건준
+  /// 수정: 2026-12-15 16:18 · 박건준
   /// 함수: build
   /// 목적: 로그인 화면을 그린다. 위 '개굴책방', 제목, 아래쪽 버튼 두 개와 안내.
   ///       화면이 작으면 세로로 스크롤된다. 여백·간격은 피그마 배치값 표
   ///       "간편 로그인"(좌우 36, 버튼 사이 11, 15g)을 따른다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: const Text('개굴책방', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600,
-        color: AppColors.primary)), centerTitle: true, automaticallyImplyLeading: false,
+    // 로고 글자는 가입 단계와 같이 피그마(y 71.4~88.9)보다 1.9 아래라 2만 올린다(15k)
+    appBar: AppBar(title: const AppBarTitle('개굴책방', lift: 2, style: TextStyle(fontSize: 20,
+        fontWeight: FontWeight.w600, color: AppColors.primary)), centerTitle: true, automaticallyImplyLeading: false,
       backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent),
     // 작은 화면에서도 버튼까지 내려갈 수 있게 스크롤로 감싼다
     body: SafeArea(child: LayoutBuilder(builder: (context, bounds) => SingleChildScrollView(

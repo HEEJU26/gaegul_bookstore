@@ -9,6 +9,7 @@ import '../../app/app_navigation.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 기존 개발팀
 /// 변수: _repository
@@ -292,14 +293,14 @@ class _ShelfSearchPageState extends State<ShelfSearchPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:31 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 검색창, 진행 표시·오류, 결과 수, 결과 목록, 등록하기 버튼, 출처를
   ///       그린다. 크기·간격은 피그마 배치값 표 "책 검색"·"책 검색 선택 화면"
   ///       (검색칸 364×38 반경 19 `#ECECEC`, 버튼 349×56, 15g)을 따른다.
   @override
   Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
+    appBar: AppBar(title: const AppBarTitle('책 등록', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
         color: AppColors.primary)),
       centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
       leading: appBackButton(context)),
@@ -412,14 +413,14 @@ class _ShelfConfirmPageState extends State<ShelfConfirmPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 23:40 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 개굴이 말풍선(진행·결과), 책 표지·정보, 다시 고르기·서재로 가기
   ///       버튼을 그린다. 등록 중에는 뒤로 가기를 막는다.
   @override Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: Scaffold(backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('책 등록', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
+      appBar: AppBar(title: const AppBarTitle('책 등록', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500,
           color: AppColors.primary)),
         centerTitle: true, backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent,
         automaticallyImplyLeading: !_busy, leading: _busy ? null : appBackButton(context)),
@@ -496,12 +497,12 @@ class _ManualBookPageState extends State<_ManualBookPage> {
   @override void dispose() { _title.dispose(); _author.dispose(); super.dispose(); }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 20:20 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 제목·저자 입력칸과 선택 버튼을 그린다. 선택하면 `manual:제목|저자`
   ///       id를 가진 책을 돌려준다.
   @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
-    appBar: AppBar(title: const Text('책 직접 등록'), backgroundColor: AppColors.background,
+    appBar: AppBar(title: const AppBarTitle('책 직접 등록'), backgroundColor: AppColors.background,
       leading: appBackButton(context)),
     body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(24), children: [
       const Text('검색에 없는 책도 내 서재에 담을 수 있어요.'), const SizedBox(height: 24),

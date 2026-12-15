@@ -15,6 +15,7 @@ import '../story/book_card_repository.dart';
 import '../story/daily_card_page.dart';
 import '../story/daily_entry_repository.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 기존 개발팀
 /// 클래스: ArchiveReaderAction
@@ -68,14 +69,14 @@ class _ArchiveStoryReaderState extends State<ArchiveStoryReader> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-10 15:02 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: _message
   /// 목적: 안내만 있는 화면(로그인 필요·오류·삭제됨)을 그린다.
   /// 인자: text — 안내 문구
   ///       retry — 다시 불러오기 버튼을 두면 true
   Widget _message(String text, {bool retry = false}) => Scaffold(backgroundColor: AppColors.background,
     appBar: AppBar(backgroundColor: AppColors.background, leading: appBackButton(context),
-      title: const Text('나의 이야기')),
+      title: const AppBarTitle('나의 이야기')),
     body: Center(child: Padding(padding: const EdgeInsets.all(24),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink, height: 1.7)),

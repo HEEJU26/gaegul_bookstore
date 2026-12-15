@@ -54,6 +54,15 @@ abstract final class AppShapes {
     BoxShadow(color: Color(0x33000000), offset: Offset(0, 7), blurRadius: 5),
   ];
 
+  /// 작성: 2026-12-15 16:09 · 박건준
+  /// 변수: appBarTitleCenter
+  /// 목적: 앱 바 제목 글줄의 세로 가운데가 상태 표시줄 아래에서 떨어진 거리.
+  ///       피그마 제목 글자는 모든 화면에서 y 71.0~83.7(상태 표시줄 54)이라
+  ///       글줄 가운데가 54 + 23.7이다. `AppBarTitle`이 앱 바 높이에 따라
+  ///       제목을 이 높이로 올린다(15k).
+  /// 근거: 기획 — 15k 프롬프트 2장 "앱 바 제목 위치"
+  static const appBarTitleCenter = 23.7;
+
   /// 작성: 2026-12-15 01:21 · 박건준
   /// 변수: mainButtonHeight
   /// 목적: 피그마 주 버튼(349×56, 반경 15, `#98AB78`) 높이. 가입·책 등록·

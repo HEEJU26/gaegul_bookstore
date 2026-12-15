@@ -16,6 +16,7 @@ import '../../core/widgets/loading_progress_scene.dart';
 import '../../core/widgets/pick_chip.dart';
 import '../recommendation/book_recommendation_page.dart';
 import '../recommendation/recommendation_api.dart';
+import '../../core/widgets/app_bar_title.dart';
 import 'signup_store.dart';
 import 'signup_taste.dart';
 
@@ -903,7 +904,7 @@ class _SignupFlowState extends State<SignupFlow> {
     ]));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:27 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 위 막대(뒤로·'개굴책방'·건너뛰기·닫기), 진행선, 단계 내용, 아래 주
   ///       버튼(반경 15, `#98AB78`)을 그린다. 뒤로 가기는 앞 단계로 돌아간다.
@@ -922,7 +923,8 @@ class _SignupFlowState extends State<SignupFlow> {
           automaticallyImplyLeading: false,
           leading: canGoBack ? IconButton(onPressed: _busy ? null : _back, tooltip: '뒤로',
               icon: const Icon(Icons.chevron_left, color: AppColors.black)) : null,
-          title: const Text('개굴책방', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600,
+          // 로고 글자는 피그마(y 71.4~88.9)보다 1.9 아래라 2만 올린다(15k)
+          title: const AppBarTitle('개굴책방', lift: 2, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600,
             color: AppColors.primary)),
           actions: [
             if (canSkip) TextButton(onPressed: _busy ? null : _skip,

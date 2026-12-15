@@ -14,8 +14,8 @@ import 'recommendation_cards.dart';
 import 'reference_recommendation_data.dart';
 import '../library/shelf_repository.dart';
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_text.dart';
 import '../../core/design/app_shapes.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 기존 개발팀
 /// 수정: 2026-11-29 15:02 · 박건준
@@ -402,7 +402,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
     RecommendationGrid(items: items, onOpen: _openBook, registered: _registered);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:45 · 박건준
+  /// 수정: 2026-12-15 16:10 · 박건준
   /// 함수: build
   /// 목적: 대표 추천, 이름·다른 책 추천받기, 기준 책 줄, 방식 탭, 진행·오류,
   ///       추천 목록, 더 보기, 빈 안내, "다른 책 추천받기", 카카오 출처를
@@ -419,7 +419,7 @@ class _BookRecommendationPageState extends State<BookRecommendationPage> {
       appBar: AppBar(backgroundColor: AppColors.background, surfaceTintColor: Colors.transparent, elevation: 0,
         scrolledUnderElevation: 0, toolbarHeight: 54, centerTitle: true, foregroundColor: AppColors.inkDeep,
         leading: IconButton(tooltip: '뒤로', icon: const Icon(Icons.chevron_left, size: 23), onPressed: () => Navigator.maybePop(context)),
-        title: const Text('도서 추천', style: AppText.appBarTitle)),
+        title: const AppBarTitle('도서 추천', toolbarHeight: 54)),
       body: SafeArea(top: false, bottom: false, child: Align(alignment: Alignment.topCenter,
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: ListView(
           controller: _scroll, padding: const EdgeInsets.fromLTRB(18, 7, 18, 26), children: [
