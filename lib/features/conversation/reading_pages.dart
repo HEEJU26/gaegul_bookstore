@@ -43,18 +43,23 @@ import '../../core/design/app_text.dart';
 ///       저장 뒤 서버의 세션을 다시 읽어 화면을 맞춘다.
 class ConversationWorkspace extends StatefulWidget {
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-15 10:30 · 박건준
   /// 함수: ConversationWorkspace
   /// 목적: 대화 화면을 만든다.
   /// 인자: uid — 사용자 id
   ///       sessionId — 대화 세션 id
   ///       initialCoverUrl — 처음 보일 표지 주소
   ///       bookId — 서재 책 문서 id. 모르면 null(세션 값을 쓴다)
+  ///       loadConversation — 세션 읽기(테스트용, 기본 `ReadingApi`)
+  ///       sendTurn — 대화 한 턴 보내기(테스트용, 기본 `ReadingApi.chat`)
   const ConversationWorkspace({super.key, required this.uid, required this.sessionId, this.initialCoverUrl = '',
-    this.bookId});
+    this.bookId, this.loadConversation = ReadingApi.loadConversation, this.sendTurn = ReadingApi.chat});
   final String uid, sessionId;
   final String initialCoverUrl;
   final String? bookId;
+  final Future<Map<String, dynamic>?> Function(String uid, String sessionId) loadConversation;
+  final Future<void> Function({required String sessionId, required String message, int? choiceIndex,
+    required String requestId, bool locked}) sendTurn;
 
   /// 작성: 기존 개발팀
   /// 함수: createState
@@ -90,8 +95,13 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   /// 서버에서 마지막으로 읽은 세션(메시지 포함). 읽기 전이면 null
   Map<String, dynamic>? _doc;
 
-  /// 보냈지만 결과를 확인하지 못한 대화 요청. 다시 보낼 때 같은 요청 id를 쓴다
+  /// 보냈지만 결과를 확인하지 못한 대화 요청. 다시 보낼 때 같은 요청 id를 쓴다.
+  /// 입력칸 글을 보낸 요청이면 `typed`가 true다(15j)
   Map<String, dynamic>? _pending;
+
+  /// 다시 보낼 수 없는 오류로 버린, 입력칸에서 보낸 글. "저장된 대화 다시
+  /// 불러오기"에서 서버에 실제로 저장됐는지 볼 때 쓴다(15j)
+  String? _unsent;
 
   /// 서재 책 정보를 한 번만 읽는 작업
   Future<Map<String, dynamic>>? _bookInfoFuture;
@@ -242,7 +252,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-09 11:44 · 박건준
+  /// 수정: 2026-12-15 10:30 · 박건준
   /// 함수: _load
   /// 목적: 서버에서 세션과 메시지를 읽어 화면을 맞춘다
   ///       (`ReadingApi.loadConversation`).
@@ -252,7 +262,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
     try {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       // → 로직 이동: ReadingApi.loadConversation()
-      final loaded = await ReadingApi.loadConversation(widget.uid, widget.sessionId);
+      final loaded = await widget.loadConversation(widget.uid, widget.sessionId);
       if (loaded == null) throw StateError('missing');
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       if (!mounted) return;
@@ -264,37 +274,71 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
     finally { if (mounted) setState(() => _busy = false); }
   }
 
+  /// 작성: 2026-12-15 10:30 · 박건준
+  /// 함수: _sendAnswer
+  /// 목적: 입력칸 글을 보낸다. 요청을 시작하는 순간 입력칸과 쓰던 글 임시
+  ///       저장을 비우고, 보낸 글은 흐린 사용자 말풍선으로 보인다(15j).
+  void _sendAnswer() {
+    final text = _answer.text.trim();
+    if (_busy || _pending != null || _doc == null || text.isEmpty) return;
+    _answer.clear();
+    _draftTimer?.cancel();
+    _saveDraft(); // 빈 글을 저장하면 임시 글을 지운다
+    _send({'message': text, 'typed': true});
+  }
+
+  /// 작성: 2026-12-15 10:30 · 박건준
+  /// 함수: _restoreTyped
+  /// 목적: 보내지 못한 글을 입력칸에 되돌리고 임시 저장한다. 그새 입력칸에
+  ///       새 글을 쓰고 있으면 덮지 않는다(15j).
+  /// 인자: text — 보냈던 글
+  void _restoreTyped(String text) {
+    if (text.trim().isEmpty || _answer.text.trim().isNotEmpty) return;
+    _answer.text = text;
+    _draftTimer?.cancel();
+    _saveDraft();
+  }
+
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-15 10:30 · 박건준
   /// 함수: _send
   /// 목적: 대화 요청 하나를 보내고 결과를 서버에서 다시 읽어 화면을 맞춘다.
-  ///       다시 시도하면 처음 만든 요청 id를 쓴다.
-  /// 인자: fields — 보낼 말(`message`)과 선택지 순번(`choiceIndex`)
-  /// 반환: 없음. 실패하면 `_error`에 문구를 채우고, 다시 보내도 안 되는
-  ///       오류면 요청을 버린다
+  ///       다시 시도하면 처음 만든 요청 id를 쓴다. 입력칸은 건드리지 않는다
+  ///       (입력칸 글은 `_sendAnswer`가 보내기 전에 비운다, 15j).
+  /// 인자: fields — 보낼 말(`message`), 선택지 순번(`choiceIndex`), 입력칸
+  ///       글이면 `typed: true`
+  /// 반환: 없음. 실패하면 `_error`에 문구를 채운다. 다시 보내도 안 되는
+  ///       오류면 요청을 버리고, 입력칸 글이었으면 입력칸에 되돌린다
   Future<void> _send([Map<String, dynamic> fields = const {}]) async {
     if (_busy || _doc == null) return;
     _reveal.finish();
     // 서버 중복 요청 처리에 쓰는 UUID. 다시 보낼 때는 `_pending`의 같은 값을 쓴다
     _pending ??= {'requestId': ServerApi.newRequestId(), ...fields};
-    setState(() { _busy = true; _error = null; });
+    setState(() { _busy = true; _error = null; _unsent = null; });
     try {
       if (FirebaseAuth.instance.currentUser?.uid != widget.uid) throw StateError('signed out');
       // → 로직 이동: ReadingApi.chat()
-      await ReadingApi.chat(sessionId: widget.sessionId, message: _pending!['message'] as String,
+      await widget.sendTurn(sessionId: widget.sessionId, message: _pending!['message'] as String,
         choiceIndex: _pending!['choiceIndex'] as int?, requestId: _pending!['requestId'] as String,
         locked: _doc!['crisisLocked'] == true);
-      final loaded = await ReadingApi.loadConversation(widget.uid, widget.sessionId);
+      // → 로직 이동: ReadingApi.loadConversation()
+      final loaded = await widget.loadConversation(widget.uid, widget.sessionId);
       if (loaded == null) throw StateError('missing');
       if (!mounted) return;
       _showReply(loaded, animate: true);
-      setState(() { _doc = loaded; _answer.clear(); _pending = null; });
+      setState(() { _doc = loaded; _pending = null; });
     } catch (e) {
       if (mounted) {
+        // 다시 보낼 수 없어 버리는 요청
+        final dropped = ReadingApi.canRetry(e) ? null : _pending;
         setState(() {
           _error = ReadingApi.conversationError(e);
-          if (!ReadingApi.canRetry(e)) _pending = null;
+          if (dropped != null) _pending = null;
         });
+        if (dropped?['typed'] == true) {
+          _unsent = dropped!['message'] as String;
+          _restoreTyped(_unsent!);
+        }
       }
     } finally { if (mounted) setState(() => _busy = false); }
   }
@@ -311,19 +355,30 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
       ])) ?? false;
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-01 02:24 · 박건준
+  /// 수정: 2026-12-15 10:30 · 박건준
   /// 함수: _recoverAfterFailure
-  /// 목적: 실패 뒤 서버에 저장된 대화를 다시 읽는다. 요청이 실제로는 저장됐으면
-  ///       입력칸을 비운다.
+  /// 목적: 실패 뒤 서버에 저장된 대화를 다시 읽는다. 입력칸에서 보낸 글이
+  ///       - 실제로는 저장됐으면 입력칸에 되돌려 둔 그 글을 지운다(입력칸 비움)
+  ///       - 저장되지 않았으면 입력칸에 되돌린다(새로 쓴 글이 있으면 덮지 않는다)
   Future<void> _recoverAfterFailure() async {
     if (_busy) return;
     final pending = _pending;
+    // 보낸 입력칸 글
+    final typed = _unsent ?? (pending?['typed'] == true ? pending!['message'] as String : null);
     await _load();
     if (!mounted || _error != null) return;
     setState(() {
-      if (pending != null && _lastUserSaid(pending['message'])) _answer.clear();
       _pending = null;
+      _unsent = null;
     });
+    if (typed == null) return;
+    if (!_lastUserSaid(typed)) {
+      _restoreTyped(typed);
+    } else if (_answer.text.trim() == typed.trim()) {
+      _answer.clear();
+      _draftTimer?.cancel();
+      _saveDraft();
+    }
   }
 
   /// 작성: 2026-11-30 19:23 · 박건준
@@ -467,7 +522,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-10 15:00 · 박건준
+  /// 수정: 2026-12-15 10:30 · 박건준
   /// 함수: _chat
   /// 목적: 성격 띠와 대화 화면을 그리고 대화 화면의 버튼을 요청으로 잇는다
   ///       (개굴이 말 신고는 `ReadingApi.reportReply`).
@@ -510,7 +565,7 @@ class _ConversationWorkspaceState extends State<ConversationWorkspace> {
                 // 처음부터 보기는 읽기만 해서 답을 기다리는 중에도 연다. 버튼이
                 // 사라지면 이어보기가 대신 나타나 깜박이므로 늘 넘긴다(15b)
                 todayLabel: _todayLabel(), onHistory: _history,
-                onSend: () => _send({'message': _answer.text.trim()}),
+                onSend: _sendAnswer,
                 onTopic: _differentQuestion, onDraft: _draft,
                 // → 로직 이동: ReadingApi.reportReply()
                 onReport: (order, reason, note) => ReadingApi.reportReply(sessionId: widget.sessionId,
