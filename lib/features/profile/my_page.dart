@@ -9,7 +9,7 @@ import 'profile_edit_page.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/design/app_shapes.dart';
 import '../../core/widgets/app_artwork.dart';
-import '../../core/design/app_text.dart';
+import '../../core/widgets/app_bar_title.dart';
 
 /// 작성: 2026-12-15 00:35 · 박건준
 /// 변수: _levelEmphasis, _withdrawRed
@@ -168,10 +168,13 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:54 · 박건준
+  /// 수정: 2026-12-15 16:14 · 박건준
   /// 함수: _relationshipCard
   /// 목적: 친밀도 카드(프로필 사진, 단계 이름, 닉네임 수정 단추, 단계 막대,
-  ///       다음 단계까지 남은 권수 안내)를 그린다.
+  ///       다음 단계까지 남은 권수 안내)를 그린다. 세로 값은 피그마
+  ///       마이페이지-1(카드 위 125.5 기준): 사진 가운데 60, 점 줄 가운데
+  ///       132.5, 단계 이름 기준선 162.3, 안내 상자 187.5~252.5(첫 줄 기준선
+  ///       상자 위에서 29), 카드 높이 269(15k).
   /// 인자: user — 로그인 사용자. null이면 로그인 안내
   ///       name — 보여 줄 닉네임
   Widget _relationshipCard(User? user, String name) {
@@ -184,7 +187,7 @@ class _MyPageState extends State<MyPage> {
     // 카드 349×269 r19.5, 테두리 `#BAB1A2`, 사진 동그라미 지름 61 `#E8DFCC`·
     // 테두리 `#7E6B64`, 안내 상자 309×65 r20 `#EBEFDE`(피그마 배치값 표
     // "마이페이지-1", 15g)
-    return Container(padding: const EdgeInsets.fromLTRB(19.5, 29.5, 19.5, 16.5),
+    return Container(padding: const EdgeInsets.fromLTRB(19.5, 22.5, 19.5, 15.5),
       decoration: BoxDecoration(color: AppColors.surface,
         borderRadius: AppShapes.panelRadius, border: Border.all(color: AppColors.shelfLine)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -202,12 +205,12 @@ class _MyPageState extends State<MyPage> {
             Semantics(liveRegion: true, child: Text(label, key: const ValueKey('friendship-label'),
               style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600,
                 color: AppColors.primary))),
-            const SizedBox(height: 3),
-            // 닉네임을 누르면 내 정보 수정으로 간다
+            // 닉네임을 누르면 내 정보 수정으로 간다. 기준선이 단계 이름 아래
+            // 25(피그마)라 누르는 자리는 위 7.2·아래 9.8로 둔다(15k)
             Semantics(button: user != null, label: user == null ? name : '닉네임 수정',
               child: InkWell(onTap: user == null || _busy ? null : () => _editName(user),
                 borderRadius: BorderRadius.circular(6),
-                child: Padding(padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Padding(padding: const EdgeInsets.only(top: 7.2, bottom: 9.8),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.black))),
@@ -217,13 +220,14 @@ class _MyPageState extends State<MyPage> {
                   ])))),
           ])),
         ]),
-        const SizedBox(height: 27),
+        const SizedBox(height: 22),
         _relationshipTrack(level, ready: ready || user == null),
-        const SizedBox(height: 13),
+        const SizedBox(height: 21.7),
         // 아래: 다음 단계 안내 말풍선
         Container(width: double.infinity, constraints: const BoxConstraints(minHeight: 65),
-          margin: const EdgeInsets.symmetric(horizontal: 1),
-          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+          // 309×65, 첫 줄 기준선이 상자 위에서 29(피그마 y 313·342)
+          margin: const EdgeInsets.symmetric(horizontal: .5),
+          padding: const EdgeInsets.fromLTRB(25.5, 16.6, 25.5, 11.4),
           decoration: BoxDecoration(color: AppColors.resultCard, borderRadius: BorderRadius.circular(20)),
           child: Text.rich(TextSpan(children: user == null
             ? const [TextSpan(text: '로그인하고 개굴이와 첫 독서를 시작해 봐!')]
@@ -231,19 +235,20 @@ class _MyPageState extends State<MyPage> {
                 ? '책 기록을 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.'
                 : '개굴이와 함께 읽은 책을 확인하고 있어.')]
             : level.nextThreshold == null
-              ? const [TextSpan(text: '우리는 이제 베프! ', style: _levelEmphasis),
+              ? const [TextSpan(text: '우리는 이제 베프!\n', style: _levelEmphasis),
                   TextSpan(text: '앞으로도 개굴이와 많은 이야기를 나눠 줘.')]
               : [const TextSpan(text: '책 '),
                   TextSpan(text: '${level.nextThreshold! - level.count}권', style: _levelEmphasis),
                   const TextSpan(text: ' 더 읽으면 '),
                   TextSpan(text: level.nextLabel!, style: _levelEmphasis),
-                  TextSpan(text: '${level.nextLabel == '절친' ? '이' : '가'} 돼! 개굴이가 너를 더 잘 알게 될 거야.')]),
+                  // 첫 문장 뒤에서 줄을 바꾼다(피그마, 15k)
+                  TextSpan(text: '${level.nextLabel == '절친' ? '이' : '가'} 돼!\n개굴이가 너를 더 잘 알게 될 거야.')]),
             style: const TextStyle(fontSize: 11, height: 1.55, color: AppColors.black))),
       ]));
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:43 · 박건준
+  /// 수정: 2026-12-15 16:14 · 박건준
   /// 함수: _relationshipTrack
   /// 목적: 다섯 단계를 점과 막대로 그리고 지금 단계를 크게 표시한다. 글자가
   ///       커서 좁으면 가로로 스크롤한다. 점은 지름 18 `#E6E0D0`, 지금 단계는
@@ -277,7 +282,8 @@ class _MyPageState extends State<MyPage> {
                     decoration: BoxDecoration(shape: BoxShape.circle,
                       color: index == i ? AppColors.primary : index > i ? AppColors.sage : AppColors.sand))))),
           ])),
-          const SizedBox(height: 12),
+          // 단계 이름 기준선이 점 가운데 아래 29.8(피그마 258·287.8, 15k)
+          const SizedBox(height: 5.3),
           // 아래: 단계 이름. 길게 누르면 필요한 권수를 보여 준다
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (var i = 0; i < labels.length; i++) Expanded(child: Tooltip(
@@ -293,7 +299,7 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 00:35 · 박건준
+  /// 수정: 2026-12-15 16:14 · 박건준
   /// 함수: _stat
   /// 목적: 통계 한 칸(숫자·단위·이름)을 그린다.
   /// 인자: value — 숫자. 모르면 "—"
@@ -307,7 +313,8 @@ class _MyPageState extends State<MyPage> {
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
           if (value != null) TextSpan(text: unit, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))]),
           textAlign: TextAlign.center, style: const TextStyle(color: AppColors.black)),
-        const SizedBox(height: 4),
+        // 숫자·이름 기준선 사이 27.3(피그마 468.3·495.6, 15k)
+        const SizedBox(height: 9),
         Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: AppColors.black)),
       ]));
     return onTap == null ? content : InkWell(onTap: onTap,
@@ -315,14 +322,16 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 01:54 · 박건준
+  /// 수정: 2026-12-15 16:14 · 박건준
   /// 함수: _stats
   /// 목적: 통계 세 칸을 가로로 그린다. 좁거나 글자가 크면 세로로 쌓는다.
   ///       349×102 r19.5, 테두리 `#BAB1A2`, 칸 사이 선 `#D8C8AF`(피그마 배치값
-  ///       표 "마이페이지-1", 15g).
+  ///       표 "마이페이지-1", 15g). 숫자 기준선은 카드 위에서 51.8, 이름
+  ///       기준선 79.1, 칸 사이 선 31.5~71.5(15k).
   /// 인자: user — 로그인 사용자. null이면 숫자를 비운다
   Widget _stats(User? user) => Container(constraints: const BoxConstraints(minHeight: 102),
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 28),
+    // 테두리 1이 안쪽 여백에 더해진다(위 28.4·아래 17.6)
+    padding: const EdgeInsets.fromLTRB(6, 27.4, 6, 16.6),
     decoration: BoxDecoration(color: AppColors.surface,
       borderRadius: AppShapes.panelRadius, border: Border.all(color: AppColors.shelfLine)),
     child: LayoutBuilder(builder: (context, bounds) {
@@ -338,7 +347,9 @@ class _MyPageState extends State<MyPage> {
         ]]);
       }
       return Row(children: [for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) Container(width: 1, height: 40, color: const Color(0xFFD8C8AF)),
+        // 선 가운데를 숫자 줄 높이(카드 위 51.5)에 두려고 아래 여백으로 4.9 올린다
+        if (i > 0) Container(width: 1, height: 40, margin: const EdgeInsets.only(bottom: 9.8),
+          color: const Color(0xFFD8C8AF)),
         Expanded(child: items[i]),
       ]]);
     }));
@@ -362,7 +373,7 @@ class _MyPageState extends State<MyPage> {
       onTap: action);
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 09:46 · 박건준
+  /// 수정: 2026-12-15 16:14 · 박건준
   /// 함수: build
   /// 목적: 사용자 정보를 구독해 제목, 친밀도 카드, 통계, 설정 메뉴를 그린다.
   ///       정책 메뉴(`PolicyMenu`)는 로그인하지 않아도 보인다. 바탕은
@@ -375,15 +386,18 @@ class _MyPageState extends State<MyPage> {
         final storedName = user?.displayName?.trim() ?? '';
         final name = user == null ? '방문자' : storedName.isEmpty ? '독서 친구' : storedName;
         return Column(children: [
-          const SizedBox(height: 64, child: Center(child: Text('마이페이지', style: AppText.appBarTitle))),
+          // 제목 칸 64는 그대로 두고 글자만 피그마 높이로 올린다(15k)
+          const SizedBox(height: 64, child: Center(child: AppBarTitle('마이페이지', toolbarHeight: 64))),
           Expanded(child: ListView(primary: false,
             padding: const EdgeInsets.fromLTRB(26.5, 8, 26.5, 28), children: [
               _relationshipCard(user, name),
               const SizedBox(height: 22),
               _stats(user),
-              const SizedBox(height: 40),
+              // "설정" 기준선은 통계 카드 아래 53.1, 첫 구분선은 그 아래 69.9
+              // (피그마 518.5·571.6·641.5, 15k)
+              const SizedBox(height: 42.4),
               const Text('설정', style: TextStyle(fontSize: 10, color: AppColors.black)),
-              const SizedBox(height: 4),
+              const SizedBox(height: 9.6),
               // 설정 메뉴: 로그아웃 상태면 로그인, 로그인 상태면 수정·정책·로그아웃·탈퇴
               if (user == null) ...[
                 _setting('로그인', Icons.login, widget.onLogin),
