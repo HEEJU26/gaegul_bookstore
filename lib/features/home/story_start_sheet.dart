@@ -400,7 +400,7 @@ class _StoryBookPageState extends State<StoryBookPage> {
   }
 
   /// 작성: 2026-12-09 11:41 · 박건준
-  /// 수정: 2026-12-15 08:46 · 박건준
+  /// 수정: 2026-12-15 09:46 · 박건준
   /// 함수: build
   /// 목적: 앱 바("이야기"), 가운데 표지·제목·저자·칩, 아래 오류 문구와
   ///       버튼을 그린다. 바깥 스크롤 하나로 두고 버튼은 아래에 붙인다.
@@ -430,9 +430,9 @@ class _StoryBookPageState extends State<StoryBookPage> {
           Text(_text('author'), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 15, color: AppColors.grayAuthor)),
           const SizedBox(height: 28.5),
-          // 칩은 그림자 없이 #EAEAEA 바탕만(15h)
+          // 칩은 그림자 없이 연두 #EBEFDE 바탕만(피그마 배치값 표 "이야기 2", 15i)
           StoryChip(HomeCurrentBook.status(widget.book, widget.stories), icon: null,
-              fill: AppColors.chipGray, shadow: const [], minWidth: 120, key: const ValueKey('story-book-count')),
+              fill: AppColors.resultCard, shadow: const [], minWidth: 120, key: const ValueKey('story-book-count')),
           ])),
           const SizedBox(height: 24),
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12),
