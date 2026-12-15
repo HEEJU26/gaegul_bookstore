@@ -20,6 +20,7 @@ import 'package:gaegulbook/features/home/first_book_home.dart';
 import 'package:gaegulbook/features/home/home_dashboard.dart';
 import 'package:gaegulbook/features/home/home_recommendation_cards.dart';
 import 'package:gaegulbook/features/recommendation/recommendation_cards.dart';
+import 'package:gaegulbook/features/profile/policy_menu.dart';
 import 'package:gaegulbook/features/story/story_book_header.dart';
 import 'package:gaegulbook/features/story/story_card.dart';
 
@@ -39,12 +40,15 @@ Finder _button(String label) => find.ancestor(of: find.text(label), matching: fi
     (w) => w is ButtonStyleButton)).first;
 
 /// 작성: 2026-12-15 08:51 · 박건준
+/// 수정: 2026-12-15 09:48 · 박건준
 /// 함수: _checkSizes
 /// 목적: 화면 모음 장면(402×874)에서 15h 피그마 크기를 잰다. 하루 카드 버튼
 ///       158×51(x 34.5·210.5), 대화 "이야기 만들기" 알약 137×40·선택지 칩 높이
 ///       39·입력칸 348×50, 시작 시트 칸 161×79와 처음 고른 "새 이야기",
 ///       연령대 칩 84×35 한 줄 4개, 입력칸 338×52(닉네임·내 정보 수정),
-///       기록 보관소 이야기 카드 355×176.
+///       기록 보관소 이야기 카드 355×176. 15i: 책 화면 칩 120×22 연두
+///       `#EBEFDE`·그림자 없음, 마이페이지·약관 및 정책 설정 줄 간격 58과 선
+///       `#E0E0E0`.
 /// 인자: tester — 위젯 테스터
 ///       folder — 장면 폴더
 ///       n — 장면 번호
@@ -81,6 +85,19 @@ Future<void> _checkSizes(WidgetTester tester, String folder, int n) async {
       expect(save.size, const Size(158, 51), reason: '저장하기');
       expect(edit.left, closeTo(34.5, .01), reason: '수정하기 x');
       expect(save.left, closeTo(210.5, .01), reason: '저장하기 x');
+    case '이야기 2':
+      final chip = find.byKey(const ValueKey('story-book-count'));
+      expect(tester.getSize(chip), const Size(120, 22), reason: '책 화면 칩');
+      expect(tester.widget<StoryChip>(chip).fill, AppColors.resultCard, reason: '책 화면 칩 #EBEFDE(15i)');
+      expect(tester.widget<StoryChip>(chip).shadow, isEmpty, reason: '책 화면 칩 그림자 없음');
+    case '마이페이지 2' || '마이페이지 4':
+      final lines = tester.widgetList<Divider>(find.byType(Divider)).toList();
+      final ys = [for (var i = 0; i < lines.length; i++) tester.getTopLeft(find.byType(Divider).at(i)).dy]..sort();
+      expect(lines.every((d) => d.color == AppColors.settingLine), isTrue, reason: '$scene 선 #E0E0E0');
+      expect(ys.length, greaterThanOrEqualTo(scene == '마이페이지 2' ? 4 : 3), reason: '$scene 선 개수');
+      for (var i = 1; i < ys.length; i++) {
+        expect(ys[i] - ys[i - 1], closeTo(settingRowHeight + 1, .01), reason: '$scene 줄 간격 58');
+      }
     case '기록보관소 2':
       final card = tester.getSize(find.byWidgetPredicate((w) => w is Material && w.key is ValueKey<String> &&
         (w.key! as ValueKey<String>).value.startsWith('archive-story-card-')).first);
@@ -310,7 +327,9 @@ void main() {
     topInset: 54, bottomInset: 34, check: _checkSizes, only: const {
       '5 닉네임', '9 성별·연령대', '1 오늘은 어떤 이야기를 할까요', '6 대화',
       '11 하루 카드 아래쪽([이야기 수정하기] [이야기 저장하기])', '2 이야기', '3 내 정보 수정',
+      '2 책 화면', '1·2 마이페이지', '4 약관 및 정책',
     })));
-  test('15h 크기를 잰 장면이 7개다', () => expect(_checked,
-    {'시작 5', '시작 9', '이야기 1', '이야기 6', '이야기 11', '기록보관소 2', '마이페이지 3'}));
+  test('15h·15i 크기를 잰 장면이 10개다', () => expect(_checked,
+    {'시작 5', '시작 9', '이야기 1', '이야기 6', '이야기 11', '기록보관소 2', '마이페이지 3',
+      '이야기 2', '마이페이지 2', '마이페이지 4'}));
 }

@@ -7,14 +7,15 @@ import 'package:gaegulbook/core/data/user_repository.dart';
 import 'package:gaegulbook/features/auth/signup_store.dart';
 import 'package:gaegulbook/features/profile/contact_mail.dart';
 import 'package:gaegulbook/features/profile/policy_menu.dart';
+import 'package:gaegulbook/features/profile/policy_page.dart';
 
 /// 작성: 2026-12-09 19:16 · 박건준
-/// 수정: 2026-12-14 00:45 · 박건준
+/// 수정: 2026-12-15 09:47 · 박건준
 /// 함수: main
-/// 목적: 마이페이지 정책 메뉴를 확인한다(개인정보처리방침·이용약관·자료
-///       출처는 웹 문서, 연구 보관 동의 켜기·철회와 확인 창, 옛 버전 동의는
-///       꺼짐, 로그인 전에는 연구 보관 줄 없음, 오픈소스 라이선스 화면,
-///       문의하기 메일과 메일 앱이 없을 때 주소 복사).
+/// 목적: 마이페이지 정책 메뉴를 확인한다("약관 및 정책" 한 줄과 그 화면 열기,
+///       정책 네 줄은 메뉴에 없음, 연구 보관 동의 켜기·철회와 확인 창, 옛
+///       버전 동의는 꺼짐, 로그인 전에는 연구 보관 줄 없음, 문의하기 메일과
+///       메일 앱이 없을 때 주소 복사). 네 줄은 `policy_page_test.dart`가 본다.
 void main() {
   late List<Uri> opened;
   late List<bool> saves;
@@ -37,27 +38,30 @@ void main() {
   Map<String, dynamic> consent(bool agreed, String version) =>
     {'consents': {'research': {'agreed': agreed, 'version': version}}};
 
-  testWidgets('개인정보처리방침·이용약관·자료 출처는 정책 사이트를 연다', (tester) async {
+  testWidgets('메뉴는 약관 및 정책·연구 보관 동의·문의하기 세 줄이고 정책 네 줄은 없다', (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('policy-privacy')));
-    await tester.tap(find.byKey(const ValueKey('policy-terms')));
-    await tester.tap(find.byKey(const ValueKey('policy-sources')));
-    await tester.pumpAndSettle();
-    expect(opened, [PolicyLinks.privacy, PolicyLinks.terms, PolicyLinks.licenses]);
+    final rows = tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.key! as ValueKey<String>).value);
+    expect(rows, ['policy-page', 'policy-research', 'policy-contact']);
+    expect(find.text('약관 및 정책'), findsOneWidget);
+    for (final key in ['policy-privacy', 'policy-terms', 'policy-licenses', 'policy-sources']) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+    }
   });
 
-  testWidgets('문서를 열지 못하면 주소를 안내한다', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PolicyMenu(uid: null,
-      openUrl: (_) async => false))));
+  testWidgets('약관 및 정책을 누르면 그 화면이 열리고 주소 여는 함수를 넘긴다', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('policy-page')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PolicyPage), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('policy-terms')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('gaegulbook-app.web.app/terms'), findsOneWidget);
+    expect(opened, [PolicyLinks.terms]);
   });
 
   testWidgets('로그인하지 않았으면 연구 보관 줄이 없다', (tester) async {
     await pump(tester, uid: null);
     expect(find.byKey(const ValueKey('policy-research')), findsNothing);
-    expect(find.byKey(const ValueKey('policy-privacy')), findsOneWidget);
+    expect(find.byKey(const ValueKey('policy-page')), findsOneWidget);
   });
 
   testWidgets('연구 보관을 켜면 확인 창 뒤 동의를 저장한다', (tester) async {
@@ -103,15 +107,6 @@ void main() {
     expect(data['nickname'], '개굴');
     expect((data['consents'] as Map)['research'], containsPair('agreed', false));
     expect(((data['consents'] as Map)['research'] as Map).keys, unorderedEquals(['agreed', 'version', 'at']));
-  });
-
-  testWidgets('오픈소스 라이선스는 앱 이름·버전·westone을 보인다', (tester) async {
-    await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('policy-licenses')));
-    await tester.pumpAndSettle();
-    expect(find.text('개굴책방'), findsWidgets);
-    expect(find.text('1.0.0 (5)'), findsOneWidget);
-    expect(find.textContaining('westone'), findsOneWidget);
   });
 
   test('문의 메일은 제목 "[개굴책방 문의]"와 앱 버전·기기·OS만 담는다(uid·대화 없음)', () {

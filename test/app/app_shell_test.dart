@@ -9,6 +9,8 @@ import 'package:gaegulbook/app/app_bottom_bar.dart';
 import 'package:gaegulbook/app/app_shell.dart';
 import 'package:gaegulbook/app/app_tab.dart';
 import 'package:gaegulbook/core/design/design_scale.dart';
+import 'package:gaegulbook/features/profile/policy_menu.dart';
+import 'package:gaegulbook/features/profile/policy_page.dart';
 
 // 플랫폼 인터페이스는 firebase_auth·firebase_core가 함께 가져온다(가짜 로그인용)
 // ignore_for_file: depend_on_referenced_packages
@@ -128,6 +130,7 @@ class _FakeConversationState extends State<_FakeConversation> {
 }
 
 /// 작성: 2026-12-15 08:00 · 박건준
+/// 수정: 2026-12-15 09:47 · 박건준
 /// 함수: main
 /// 목적: 앱 셸 하단 탭 동작을 확인한다(15h, D20). 탭 첫 화면은
 ///       `rootBuilder`로 가짜 화면을 넣어 Firestore 없이 띄운다.
@@ -136,6 +139,7 @@ class _FakeConversationState extends State<_FakeConversation> {
 ///       - 대화 중 다른 탭을 누르면 대화가 닫히며 세션 종료가 한 번 불린다
 ///       - 같은 탭을 다시 누르면 첫 화면으로 돌아간다
 ///       - Android 뒤로 가기는 안쪽 화면부터 닫는다
+///       - 마이페이지 "약관 및 정책"을 누르면 탭이 보인 채 그 화면이 열린다(15i)
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -226,5 +230,27 @@ void main() {
     expect(find.text('가짜 대화'), findsNothing);
     expect(find.text('첫 화면 home'), findsOneWidget);
     expect(find.byType(AppBottomBar), findsOneWidget);
+  });
+
+  testWidgets('마이페이지 "약관 및 정책"은 탭 안에서 열려 하단 탭이 보인다', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => DesignScaleFrame(child: child),
+      home: AppShell(onLogin: () async {}, onLogout: () async {},
+        rootBuilder: (context, tab) => Scaffold(body: tab == AppTab.myPage
+          ? PolicyMenu(uid: null, version: () async => '1.0.0 (13)')
+          : Text('첫 화면 ${tab.name}')))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('main-tab-${AppTab.myPage.name}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('policy-page')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PolicyPage), findsOneWidget);
+    expect(find.text('약관 및 정책'), findsWidgets);
+    expect(tester.widget<AppBottomBar>(find.byType(AppBottomBar)).selected, AppTab.myPage);
+    expect(find.byType(AppBottomBar).hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('뒤로'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PolicyPage), findsNothing);
+    expect(find.byKey(const ValueKey('policy-page')), findsOneWidget);
   });
 }

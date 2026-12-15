@@ -1,6 +1,6 @@
 // 작성: 2026-12-10 13:57 · 박건준
-// 수정: 2026-12-15 04:01 · 박건준
-// 목적: 1.0.0+12 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
+// 수정: 2026-12-15 09:48 · 박건준
+// 목적: 1.0.0+13 사용 흐름 화면 모음을 그린다(대표 확인·발표용). 연결된 기기가
 //       없고 로그인을 대신할 수 없어, 앱 위젯을 예시 데이터로 띄워 PNG로
 //       그린다. 앱 테스트(`flutter test`)에는 들어가지 않고 따로 돌린다.
 //       - 크기: 360×840 논리 × 3배 = 1080×2520(예전 폰 캡처와 같은 크기),
@@ -24,6 +24,7 @@
 //       - 15h: `FLOW_SET=figma`면 피그마 프레임과 같은 논리 402×874(배율 1,
 //         1206×2622)로 `build/flow_screens_402/`에 그린다(피그마 비교 세트).
 //         상태 표시줄 54·아래 34는 피그마 프레임(iPhone 402×874) 값이다
+//       - 15i: 마이페이지에 "약관 및 정책" 화면(4)을 더했다
 // 실행: flutter test tool/store/flow_screens_test.dart
 //       (다른 폭: --dart-define=FLOW_WIDTH=430 --dart-define=FLOW_OUT=build/w430)
 //       (피그마 비교: --dart-define=FLOW_SET=figma)
@@ -65,6 +66,7 @@ import 'package:gaegulbook/features/home/home_recommendation_cards.dart';
 import 'package:gaegulbook/features/home/story_start_sheet.dart';
 import 'package:gaegulbook/features/library/shelf_repository.dart';
 import 'package:gaegulbook/features/profile/my_page.dart';
+import 'package:gaegulbook/features/profile/policy_page.dart';
 import 'package:gaegulbook/features/profile/profile_edit_page.dart';
 import 'package:gaegulbook/features/recipe/recipe_page.dart';
 import 'package:gaegulbook/features/recommendation/book_recommendation_page.dart';
@@ -852,6 +854,13 @@ void registerFlowScreens(FlowConfig config) {
           avatarAsset: AppArtwork.profileFrog), tab: AppTab.myPage, settle: false);
       await tester.pump(const Duration(seconds: 1));
       await _shot(tester, '마이페이지', 3, settle: false);
+    });
+
+    testWidgets('4 약관 및 정책', (tester) async {
+      _phone(tester);
+      await _pushed(tester, PolicyPage(openUrl: (_) async => true, version: () async => '1.0.0 (13)'),
+          tab: AppTab.myPage);
+      await _shot(tester, '마이페이지', 4);
     });
   });
 
