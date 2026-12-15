@@ -29,7 +29,7 @@ lib/
   core/
     analytics/          Analytics 핵심 이벤트(app_events)
     config/             앱 전체 설정(remote_settings: Remote Config 연결. 11단계부터 AI 모델 키 없음,
-                        policy_links: 정책 사이트 주소·문의 메일·문서 열기)
+                        policy_links: 정책 사이트 주소·문의 메일·문서 열기, 14세 조항 termsAge 15h)
     data/               Firestore 경로(firestore_paths), 사용자·책 노트 저장소(user_repository,
                         book_notes_repository), 독서 기록 모델·구독(reading_history), 대화 세션
                         읽기·책별 이야기 수(session_repository: storyCount), 쓰다 만 글 임시
@@ -121,7 +121,9 @@ firestore_rules_test/   규칙 테스트(에뮬레이터, Node)
 hosting/public/         westone·개굴책방 정책 사이트(정적 HTML·CSS, 빌드 도구 없음. Firebase Hosting)
 remoteconfig.template.json  Remote Config 기본값(11단계부터 파라미터 없음. 연결만 남김)
 assets/images/          이미지 에셋(쓰지 않는 것도 지우지 않는다). 고해상도로 바꾼 그림의 예전 파일은
-                        `_lowres_backup/`(pubspec에 넣지 않는다)
+                        `_lowres_backup/`(pubspec에 넣지 않는다). 15h 개굴이 그림: daily_card_frog(하루 카드),
+                        signup_emotion_frog·signup_result_frog(가입 감정·취향 결과), home_recommend_frog(홈
+                        도서 추천). 지우거나 덮어쓰지 않는다
 assets/fonts/           Pretendard(400·500·600·700)·Gaegu(400·700) TTF와 각 OFL.txt(main.dart가 앱
                         라이선스 목록에 등록한다)
 ```
@@ -131,7 +133,10 @@ assets/fonts/           Pretendard(400·500·600·700)·Gaegu(400·700) TTF와 �
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
 - Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`, `RecommendationRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다. 회원탈퇴는 서버 `deleteAccount`만 한다(앱은 `users/{uid}` 문서·세션·추천 이력을 지우지 못한다).
 - `lib/` 안에서는 상대 경로 import를 쓴다.
-- 반응형 기준(15g, D19): 화면은 피그마 폭 402 값 그대로 쓴다. `MaterialApp.builder`의 `DesignScaleFrame` 하나가 배율 s = (폭 ÷ 402, 0.88~1.10)로 화면 전체를 줄이고 늘린다(폰 폭 354~442는 안쪽 폭이 늘 402). 시스템 글자 배율은 1.3까지, 폭 600 이상은 내용 폭 480을 가운데 둔다. 화면마다 따로 배율을 계산하지 않는다. 자기 `MaterialApp`으로 화면을 띄우는 테스트는 `builder: (context, child) => DesignScaleFrame(child: child)`를 붙여 앱과 같게 한다. 값은 `AppColors`·`AppShapes` 이름으로 쓴다(15g 이름: 색 `tileBorder`·`inputBorder`·`shelfLine`·`bubbleLine`·`sheetHandle`·`sand`·`avatarFill`·`avatarLine`·`chipGray`·`searchFill`·`tabText`·`grayAuthor` 등, 반경 `coverRadius` 3·`shelfCoverRadius` 5·`loginRadius` 9.5·`tileRadius` 14.5·`panelRadius` 19.5, 주 버튼 높이 `mainButtonHeight` 56, 그림자 `chipShadow`·`liftShadow`·`coverShadow`·`shelfCoverShadow`·`readingCardShadow`·`talkButtonShadow`·`toneCardShadow`·`storyCardShadow`). 이야기 카드 글자는 `storyFigmaSize`(폭 402에서 피그마 값). 확인은 `test/design/responsive_test.dart`(주요 13장면 × 폭 360·393·402·412·430 × 높이 640·874 + 폭 800, 글자 1.0·1.3)와 `test/core/design/figma_values_test.dart`
+- 반응형 기준(15g, D19): 화면은 피그마 폭 402 값 그대로 쓴다. `MaterialApp.builder`의 `DesignScaleFrame` 하나가 배율 s = (폭 ÷ 402, 0.88~1.10)로 화면 전체를 줄이고 늘린다(폰 폭 354~442는 안쪽 폭이 늘 402). 시스템 글자 배율은 1.3까지, 폭 600 이상은 내용 폭 480을 가운데 둔다. 화면마다 따로 배율을 계산하지 않는다. 자기 `MaterialApp`으로 화면을 띄우는 테스트는 `builder: (context, child) => DesignScaleFrame(child: child)`를 붙여 앱과 같게 한다. 값은 `AppColors`·`AppShapes` 이름으로 쓴다(15g 이름: 색 `tileBorder`·`inputBorder`·`shelfLine`·`bubbleLine`·`sheetHandle`·`sand`·`avatarFill`·`avatarLine`·`chipGray`·`searchFill`·`tabText`·`grayAuthor` 등, 반경 `coverRadius` 3·`shelfCoverRadius` 5·`loginRadius` 9.5·`tileRadius` 14.5·`panelRadius` 19.5, 주 버튼 높이 `mainButtonHeight` 56, 그림자 `chipShadow`·`liftShadow`·`coverShadow`·`shelfCoverShadow`·`readingCardShadow`·`talkButtonShadow`·`toneCardShadow`·`storyCardShadow`). 이야기 카드 글자는 `storyFigmaSize`(폭 402에서 피그마 값). 확인은 `test/design/responsive_test.dart`(주요 18장면 × 폭 360·393·402·412·430 × 높이 640·874 + 폭 800, 글자 1.0·1.3)와 `test/core/design/figma_values_test.dart`(15h부터 화면 모음 장면을 402×874로 띄워 버튼·입력칸·칩·카드 크기를 잰다: `FlowConfig.check`)
+- 피그마 비교 기준(15h, D21): 피그마와 견주는 크기는 402×874(상태 표시줄 54·제스처 막대 34)다. 반응형 때문에 생기는 세로 차이(높이에 따라 늘어나는 간격)는 고치지 않는다. 비교 모음은 `flutter test tool/store/flow_screens_test.dart --dart-define=FLOW_SET=figma` → `build/flow_screens_402/`(바탕화면 `개굴책방_출시준비/screenshot_402/`, zip의 `피그마비교_402/`). 피그마·앱·겹침 그림은 `docs/dev/reports/15h_비교/`
+- 하단 탭(15h, D20): 가입·로그인·스플래시·완독 화면을 뺀 모든 화면에 보인다. 안쪽 화면은 `AppShell`의 안쪽 Navigator에 쌓는다(루트 Navigator로 `push`하면 탭이 가려진다). 완독 화면만 셸에 전체 화면을 요청해 탭을 숨긴다. 키보드가 올라오면 탭을 숨기고, 시트는 탭 위에 뜬다. 대화 중 다른 탭을 누르면 대화를 닫고 `endSession`을 부른다. 같은 탭을 다시 누르면 그 탭 첫 화면, Android 뒤로 가기는 안쪽 화면부터 닫는다(`test/app/app_shell_test.dart`)
+- 화면이 낮을 때 줄일 위 간격은 `Flexible(child: ConstrainedBox(maxHeight: …, child: SizedBox.expand()))`로 둔다(고유 높이 0). `Flexible(child: SizedBox(height: …))`는 고유 높이가 있어 바깥 스크롤(`SliverFillRemaining(hasScrollBody: false)`)이 아래 버튼을 화면 밖으로 민다(15h)
 - 화면 높이(키보드)에 따라 감싸는 위젯을 바꾸지 않는다(`maxHeight >= minimum ? content : SingleChildScrollView(...)` 꼴 금지). 바뀌면 입력칸이 새로 만들어져 키보드가 닫힌다(12c). 스크롤은 바깥 하나로 두고 높이에 따라 내용만 줄인다.
 - 한 파일에 여러 기능이 섞인 경우(예: `reading_pages.dart`에 대화 화면과 마이페이지 래퍼)는 가장 많이 쓰는 기능 폴더에 두었다. 자세한 이유는 `docs/dev/reports/01_결과.md` 3장에 있다.
 
@@ -146,7 +151,7 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+11`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+12`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
@@ -163,7 +168,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 - gradle을 직접 돌릴 때는 JDK 21(`C:\Users\User\.jdks\jbr-21.0.11`)을 `JAVA_HOME`으로 쓴다(Android Studio jbr 25는 Gradle 8.14에서 실패)
 - AAB 빌드 끝에 "failed to strip debug symbols"가 나오는 것은 SDK cmdline-tools가 없어서다. AAB 안의 라이브러리는 줄어 있고 디버그 기호는 `BUNDLE-METADATA`에 들어 있다(15 보고서)
 - 결과는 바탕화면 `개굴책방_출시준비/`에 `개굴책방_{버전}.aab`, `개굴책방_{버전}_테스트.apk`로 복사한다. 기기 확인 목록은 `docs/dev/1차_기기테스트_목록.md`(Word 사본도 같은 폴더)
-- 스토어 자료: `docs/store/`(등록정보·데이터 보안·콘텐츠 등급·AI 정책 점검, 그래픽·스크린샷). 그림은 `flutter test tool/store/store_images_test.dart`로 다시 그린다(예시 데이터, 1080×1920). 사용 흐름 화면 모음(시작·책_선택·이야기·독서일지·기록보관소·마이페이지·책_추천, 1080×2520)은 `flutter test tool/store/flow_screens_test.dart` → `build/flow_screens/`, 바탕화면 `개굴책방_출시준비/screenshot/`에 복사한다(완독·책 상세·보관소 이야기 읽기는 Firestore를 직접 읽어 빠진다). 다른 폭은 `--dart-define=FLOW_WIDTH=430 --dart-define=FLOW_HEIGHT=932 --dart-define=FLOW_OUT=build/responsive/w430`(15g zip의 `반응형/` 폴더: 홈·대화·하루 카드·기록 보관소·취향 저격 × 폭 360·430·800). 장면 등록은 `registerFlowScreens(FlowConfig)`라 반응형 테스트가 같이 쓴다. 프로필 사진·정책 메뉴는 테스트 전용 `UserRepository.testFirestore`로 가짜 Firestore를 쓴다
+- 스토어 자료: `docs/store/`(등록정보·데이터 보안·콘텐츠 등급·AI 정책 점검, 그래픽·스크린샷). 그림은 `flutter test tool/store/store_images_test.dart`로 다시 그린다(예시 데이터, 1080×1920). 사용 흐름 화면 모음(시작·책_선택·이야기·독서일지·기록보관소·마이페이지·책_추천, 1080×2520)은 `flutter test tool/store/flow_screens_test.dart` → `build/flow_screens/`, 바탕화면 `개굴책방_출시준비/screenshot/`에 복사한다(완독·책 상세·보관소 이야기 읽기는 Firestore를 직접 읽어 빠진다). 다른 폭은 `--dart-define=FLOW_WIDTH=430 --dart-define=FLOW_HEIGHT=932 --dart-define=FLOW_OUT=build/responsive/w430`(15g zip의 `반응형/` 폴더: 홈·대화·하루 카드·기록 보관소·취향 저격 × 폭 360·430·800). 장면 등록은 `registerFlowScreens(FlowConfig)`라 반응형 테스트·피그마 값 테스트가 같이 쓴다. flutter_test는 그림자를 흐림 없이 그리므로(`debugDisableShadows`) 두 도구는 찍는 동안만 흐린 그림자를 켠다(15h). 프로필 사진·정책 메뉴는 테스트 전용 `UserRepository.testFirestore`로 가짜 Firestore를 쓴다
 
 ## Firebase
 
@@ -208,7 +213,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
 
 - 흐름(12f): 홈·책 상세의 '개굴이랑 이야기하기' → "오늘은 어떤 이야기를 할까요?" 시트 → 책 화면(`StoryBookPage`: 큰 표지·칩·[이야기 시작하기]) → 처음 한 번만 개굴이 고르기(`pickToneIfFirst`, 전체 화면) → `startSession`(`mode` daily·completion, 첫 인사 저장, 지난번에 남긴 질문이 있으면 꺼내고 없으면 "오늘 읽은 부분 어땠어?") → 말할 때마다 `chatTurn` → 화면을 떠나거나 이야기를 만들 때 `endSession`(여운 질문·요약. 여운 질문은 `bookNotes/{bookId}.lingeringQuestion`에도 남긴다. daily 세션이면 하루 카드를 자동으로 만들고, 실패해도 세션 종료는 성공)
 - `chatTurn` 한 턴: 세션·메시지 읽기 → 위기 판정 → 책 맥락(dossier·다 읽기 전·후·로어북) → 메모리북(최근 10턴 + 롤링 요약) → 진행 계획(질문 유형·반대편·이야기 제안) → 생성 → 답 검사(틀리면 이유를 붙여 한 번 다시. 직전 두 답의 구절 8자 이상 되풀이도 다시 요청) → 사용자 말·답·세션(홈 "이어서 이야기하기"용 `preview` 포함)을 한 배치로 저장
-- 시작 시트 칸(12f): 기본 두 칸 [새 이야기] [완독]. 이 책 지난 날 대화가 있으면 "어제 이야기 이어서", 오늘 대화가 있으면 "오늘 기록 이어서 하기"를 더한다(3~4칸). 다 읽은 책이면 [완독]이 없다. X 없음, 책은 상자 없이 칩 "읽는 중 · 이야기 N"
+- 시작 시트 칸(12f): 기본 두 칸 [새 이야기] [완독]. 열면 늘 [새 이야기]가 골라져 있다(15h, 오늘·어제 대화가 있어도). 이 책 지난 날 대화가 있으면 "어제 이야기 이어서", 오늘 대화가 있으면 "오늘 기록 이어서 하기"를 더한다(3~4칸). 다 읽은 책이면 [완독]이 없다. X 없음, 책은 상자 없이 칩 "읽는 중 · 이야기 N"
 - 시작 시트 선택별 서버 동작(`startSession`)
   - 새 이야기: 새 세션 + 여운 질문. 다 읽은 책을 daily로 열면 다 읽은 책에 맞는 첫 인사("다 읽은 책이지…")
   - 어제 이야기 이어서(`continueFrom`: 이 책의 지난 대화 중 오늘보다 앞 날짜의 가장 최근, 감상 있는 것): 오늘 날짜 새 세션(오늘 하루 카드)에 `carryOver`(이전 세션 id·날짜·요약·여운 질문·마지막 감상)를 담는다. 첫 인사는 "지난번에 "…"까지 이야기했지", 메모리북(지난 대화 메모) 앞에 이전 요약·여운 질문을 넣는다(원문은 넣지 않는다). 다른 책·마무리 대화·위기 세션은 이어 가지 않는다
@@ -217,7 +222,7 @@ flutter build apk --release -P testSigning=true --dart-define-from-file=config/d
   - 세션은 책 화면의 [이야기 시작하기]를 누를 때 만든다(책 화면에서 뒤로 가면 세션이 생기지 않는다)
 - 대화 턴 실패(15f): 보낸 말 아래에 오류 안내와 [다시 보내기]. 안내는 서버 문구 그대로, 앱 쪽은 "답이 늦어서 잠깐 멈췄어요."·"대화를 저장하지 못했어요."·"연결이 잠깐 끊겼어요." 뒤에 "잠시 뒤에 다시 보내 주세요."(옛 "네 말은 이 화면에 그대로 있어" 덧붙임은 뺐다. 쓴 말이 남는 동작은 그대로)
 - 대화 준비(15e): 세션을 읽는 동안 막대형 "개굴이와 이야기를 / 준비하고 있어요"("책 정보를 살펴보는 중 · · ·")를 보이고, 읽으면 막대를 끝까지 채운 뒤 대화로 넘긴다. 처음 읽기에 실패하면 다시 불러오기
-- 대화 화면(12f): 오른쪽 위 메뉴(⋮) 없음. 머리에 큰 표지·제목·저자와 칩 "N번째 이야기"(그 세션 날짜까지 센 이야기 수, 첫 번째 … 열 번째, 11부터 "11번째", 마무리 대화는 "다 읽은 이야기"), 그 아래 "이전 대화 처음부터 보기"(이 책의 지난 대화를 날짜별로 시트에, `carryOver` 없어도 된다). 키보드가 올라오면 머리는 접힌다(12c). 대화 위 띠 "○ 개굴이와 이야기 중 · 바꾸기 ›"로 성격을 바꾼다. `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다)
+- 대화 화면(12f): 오른쪽 위 메뉴(⋮) 없음. 머리에 큰 표지·제목·저자와 칩 "N번째 이야기"(그 세션 날짜까지 센 이야기 수, 첫 번째 … 열 번째, 11부터 "11번째", 마무리 대화는 "다 읽은 이야기"), 그 아래 "이전 대화 처음부터 보기"(이 책의 지난 대화를 날짜별로 시트에, `carryOver` 없어도 된다). 키보드가 올라오면 머리는 접힌다(12c). 대화 위 띠 "○ 개굴이와 이야기 중 · 바꾸기 ›"로 성격을 바꾼다. `carryOver`가 있으면 대화 위에 이전 대화(접힘, "이전 대화 이어보기")와 날짜 구분선을 둔다(앱이 이전 세션 메시지를 읽기만 한다). 대화 아래(15h): 오른쪽 작은 알약 "이야기 만들기 · 재료 n/5"(권할 때 초록 "📝 한 장으로 남기기"), 그 아래 선택지 칩과 "다른 질문 받기"가 한 줄, 입력칸 안내 "답변을 입력해 주세요."
 - 성격 이름(12f): 개굴이(basic) · F 개굴이(soft, 옛 말랑개굴) · T 개굴이(fact, 옛 팩트개굴). 저장 값(`tone`)은 그대로이고 화면·서버 이름표(`prompts/chat.ts`)만 바꿨다
 - 세션 `users/{uid}/sessions/{sessionId}`: `bookId`, `bookTitle`, `author`, `isbn`, `mode`(daily·completion), `date`(한국 날짜), `entryId`(하루 카드 id, 마무리 대화는 null), `bookKey`(책 카드 키), `preview`, `carryOver`, `resumedAt`, `tone`, `status`(active·ended), `turnCount`, `nextOrder`, `summary`, `summarizedUpTo`, `usedQuestionTypes`, `counterpointUsed`, `crisisLevelMax`, `crisisNotifiedLevel`, `crisisFlagged`, `lingeringQuestion`, `materialCount`·`lastContinueAt`(센 감상 수), `connectionUsed`·`connectionChunkId`, `memorySearches`. 메시지는 `.../messages/{순서 6자리}`(연결 질문이면 `connection`에 청크 id). 서버만 쓰고 지운다. 앱은 읽기만 한다(규칙)
 - `chatTurn`은 요약 지점 뒤와 최근 10턴만 읽는다(감상 수는 세션이 센 값)
