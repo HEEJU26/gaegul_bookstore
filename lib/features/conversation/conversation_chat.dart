@@ -323,7 +323,7 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 10:29 · 박건준
+  /// 수정: 2026-12-15 16:15 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
@@ -370,12 +370,18 @@ class _ConversationChatState extends State<ConversationChat> {
                 // 위 묶음: 책 머리말 → 날짜 구분선 → 대화
                 Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 KeyedSubtree(key: const ValueKey('conversation-heading'), child: _bookHeading()),
-                Padding(padding: const EdgeInsets.fromLTRB(23, 14, 27, 0), child: Column(mainAxisSize: MainAxisSize.min,
+                // "이전 대화 처음부터 보기"가 있으면 버튼 아래 끝에서 날짜 선까지
+                // 34(피그마 356.6 → 390.5): 누르는 자리 아래 9.25 + 머리말 4 +
+                // 0.75 + 구분선 위 12 + 선 가운데 8(15k)
+                Padding(padding: EdgeInsets.fromLTRB(23, widget.onHistory != null ? .75 : 14, 27, 0),
+                  child: Column(mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 // 이전 대화 버튼은 하나만: 처음부터 보기가 있으면 이어보기는 없다
                 if (widget.onHistory == null) ?widget.earlier,
+                // 날짜 선에서 첫 말풍선 위까지 24(피그마 390.5 → 414.7, 15k)
                 if ((widget.earlier == null || widget.onHistory != null) && widget.todayLabel.isNotEmpty)
-                  ConversationDateDivider(label: widget.todayLabel),
+                  Padding(padding: const EdgeInsets.only(bottom: 4),
+                    child: ConversationDateDivider(label: widget.todayLabel)),
                 for (var i = 0; i < widget.messages.length; i++) ...[
                   if (widget.messages[i]['greeting'] is String)
                     _assistant(i, transcript.maxWidth - 32,
