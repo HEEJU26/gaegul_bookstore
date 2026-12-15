@@ -9,6 +9,7 @@ import 'package:gaegulbook/core/design/app_shapes.dart';
 import 'package:gaegulbook/core/design/design_scale.dart';
 import 'package:gaegulbook/core/design/app_text.dart';
 import 'package:gaegulbook/core/design/app_theme.dart';
+import 'package:gaegulbook/core/widgets/app_bar_title.dart';
 import 'package:gaegulbook/core/widgets/loading_progress_scene.dart';
 import 'package:gaegulbook/core/widgets/pick_chip.dart';
 import 'package:gaegulbook/features/calendar/calendar_page.dart';
@@ -32,6 +33,26 @@ import '../../../tool/store/flow_screens_test.dart' as flow;
 ///       마지막에 확인한다(15h).
 final _checked = <String>{};
 
+/// 작성: 2026-12-15 16:19 · 박건준
+/// 변수: _titled
+/// 목적: 앱 바 제목 높이를 잰 장면(15k).
+final _titled = <String>{};
+
+/// 작성: 2026-12-15 16:19 · 박건준
+/// 함수: _checkTitle
+/// 목적: 장면의 앱 바 제목(`AppBarTitle`, 15 글자)이 피그마 높이인지 잰다.
+///       글줄 가운데가 상태 표시줄 아래 23.7(54 + 23.7 = 77.7, ±1)이면 글자
+///       윤곽은 y 71.0~83.7이다(402 화면 모음 그림에서 확인, 15k).
+/// 인자: tester — 위젯 테스터
+///       scene — 장면 이름
+void _checkTitle(WidgetTester tester, String scene) {
+  final titles = find.byWidgetPredicate((w) => w is AppBarTitle && w.style.fontSize == 15);
+  if (titles.evaluate().isEmpty) return;
+  final text = find.descendant(of: titles.first, matching: find.byType(Text));
+  expect(tester.getRect(text).center.dy, closeTo(54 + AppShapes.appBarTitleCenter, 1), reason: '$scene 제목 높이');
+  _titled.add(scene);
+}
+
 /// 작성: 2026-12-15 08:51 · 박건준
 /// 함수: _button
 /// 목적: 글을 가진 버튼(`ButtonStyleButton`)을 찾는다.
@@ -40,7 +61,7 @@ Finder _button(String label) => find.ancestor(of: find.text(label), matching: fi
     (w) => w is ButtonStyleButton)).first;
 
 /// 작성: 2026-12-15 08:51 · 박건준
-/// 수정: 2026-12-15 09:48 · 박건준
+/// 수정: 2026-12-15 16:19 · 박건준
 /// 함수: _checkSizes
 /// 목적: 화면 모음 장면(402×874)에서 15h 피그마 크기를 잰다. 하루 카드 버튼
 ///       158×51(x 34.5·210.5), 대화 "이야기 만들기" 알약 137×40·선택지 칩 높이
@@ -48,12 +69,15 @@ Finder _button(String label) => find.ancestor(of: find.text(label), matching: fi
 ///       연령대 칩 84×35 한 줄 4개, 입력칸 338×52(닉네임·내 정보 수정),
 ///       기록 보관소 이야기 카드 355×176. 15i: 책 화면 칩 120×22 연두
 ///       `#EBEFDE`·그림자 없음, 마이페이지·약관 및 정책 설정 줄 간격 58과 선
-///       `#E0E0E0`.
+///       `#E0E0E0`. 15k: 마이페이지 프로필 카드 높이 269·통계 카드 102·점 줄
+///       가운데가 카드 위에서 132.5, 대화 날짜 선이 "이전 대화" 버튼 아래
+///       끝에서 34, 모든 장면의 앱 바 제목 높이(`_checkTitle`).
 /// 인자: tester — 위젯 테스터
 ///       folder — 장면 폴더
 ///       n — 장면 번호
 Future<void> _checkSizes(WidgetTester tester, String folder, int n) async {
   final scene = '$folder $n';
+  _checkTitle(tester, scene);
   switch (scene) {
     case '시작 5' || '마이페이지 3':
       expect(tester.getSize(find.byType(InputDecorator).first), const Size(338, 52), reason: '$scene 입력칸');
@@ -78,6 +102,11 @@ Future<void> _checkSizes(WidgetTester tester, String folder, int n) async {
       final input = find.descendant(of: find.byKey(const ValueKey('conversation-input-slot')),
         matching: find.byType(Container)).first;
       expect(tester.getSize(input), const Size(348, 50), reason: '입력칸');
+      // 15k: 보이는 버튼(높이 29.5)은 누르는 자리 48 가운데에 있다
+      final history = tester.getRect(find.byKey(const ValueKey('conversation-history')));
+      final line = tester.getRect(find.descendant(of: find.byType(ConversationDateDivider),
+        matching: find.byType(Divider)).first).center.dy;
+      expect(line - (history.center.dy + 29.5 / 2), closeTo(34, .5), reason: '버튼 아래 → 날짜 선 34');
     case '이야기 11':
       final edit = tester.getRect(_button('이야기 수정하기'));
       final save = tester.getRect(_button('이야기 저장하기'));
@@ -90,6 +119,16 @@ Future<void> _checkSizes(WidgetTester tester, String folder, int n) async {
       expect(tester.getSize(chip), const Size(120, 22), reason: '책 화면 칩');
       expect(tester.widget<StoryChip>(chip).fill, AppColors.resultCard, reason: '책 화면 칩 #EBEFDE(15i)');
       expect(tester.widget<StoryChip>(chip).shadow, isEmpty, reason: '책 화면 칩 그림자 없음');
+    case '마이페이지 1':
+      Rect panel(Finder inside) => tester.getRect(find.ancestor(of: inside, matching: find.byWidgetPredicate((w) =>
+        w is Container && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).border != null)).first);
+      final card = panel(find.byKey(const ValueKey('friendship-label')));
+      final stats = panel(find.text('함께한 날'));
+      expect(card.height, closeTo(269, .01), reason: '프로필 카드 높이');
+      expect(stats.height, closeTo(102, .01), reason: '통계 카드 높이');
+      expect(stats.top - card.bottom, closeTo(22, .01), reason: '카드 사이');
+      final dot = tester.getRect(find.byType(AnimatedContainer).at(1)).center.dy;
+      expect(dot - card.top, closeTo(132.5, .5), reason: '점 줄 가운데');
     case '마이페이지 2' || '마이페이지 4':
       final lines = tester.widgetList<Divider>(find.byType(Divider)).toList();
       final ys = [for (var i = 0; i < lines.length; i++) tester.getTopLeft(find.byType(Divider).at(i)).dy]..sort();
@@ -329,7 +368,9 @@ void main() {
       '11 하루 카드 아래쪽([이야기 수정하기] [이야기 저장하기])', '2 이야기', '3 내 정보 수정',
       '2 책 화면', '1·2 마이페이지', '4 약관 및 정책',
     })));
-  test('15h·15i 크기를 잰 장면이 10개다', () => expect(_checked,
+  test('15h·15i·15k 크기를 잰 장면이 11개다', () => expect(_checked,
     {'시작 5', '시작 9', '이야기 1', '이야기 6', '이야기 11', '기록보관소 2', '마이페이지 3',
-      '이야기 2', '마이페이지 2', '마이페이지 4'}));
+      '이야기 2', '마이페이지 2', '마이페이지 4', '마이페이지 1'}));
+  test('15k 앱 바 제목 높이를 잰 장면(탭 첫 화면·밀려 들어오는 화면·대화)', () => expect(_titled,
+    containsAll(['이야기 2', '이야기 6', '이야기 11', '마이페이지 1', '마이페이지 2', '마이페이지 3', '마이페이지 4'])));
 }
