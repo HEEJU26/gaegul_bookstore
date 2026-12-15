@@ -19,7 +19,7 @@
 | 4 | 04 보고서 6-3 | 시뮬레이터·기기에서 Google 로그인 확인(`Info.plist`의 URL 스킴은 넣어 둠) | [ ] |
 | 5 | 04 보고서 6-2 | iOS 디버그 실행 → Xcode 콘솔의 App Check 디버그 토큰을 Firebase 콘솔에 등록 | [ ] |
 | 6 | 04 보고서 6-2 | Firebase App Check에 iOS App Attest·DeviceCheck 등록(Apple 팀 ID 필요) | [ ] |
-| 7 | 09 보고서 6-1 | 이야기 카드 "이미지로 저장" → 사진 권한 창 문구(`Info.plist`의 `NSPhotoLibraryAddUsageDescription`·`NSPhotoLibraryUsageDescription`, 넣어 둠) 확인, 사진첩 "개굴책방" 앨범에 저장되는지 확인 | [ ] |
+| 7 | 09 보고서 6-1 | (15j에서 이미지 저장을 빼 볼 일 없음. 사진 권한 문구는 프로필 사진 고르기 때문에 남김) 이야기 카드 "이미지로 저장" → 사진 권한 창 문구(`Info.plist`의 `NSPhotoLibraryAddUsageDescription`·`NSPhotoLibraryUsageDescription`, 넣어 둠) 확인, 사진첩 "개굴책방" 앨범에 저장되는지 확인 | [ ] |
 | 8 | 12 보고서 5-3 | 카카오 로그인 iOS 확인: `ios/Flutter/Kakao.xcconfig`(저장소 밖, gitignore)에 `KAKAO_NATIVE_APP_KEY=<네이티브 앱 키>` 작성 → `Info.plist`의 URL 스킴 `kakao$(KAKAO_NATIVE_APP_KEY)`와 `LSApplicationQueriesSchemes`(kakaokompassauth·kakaolink·kakaoplus, 넣어 둠) 확인 → 기기에서 카카오톡·카카오계정 로그인, 탈퇴 재확인(카카오 다시 로그인) | [ ] |
 
 ## 나중 단계에서 추가될 예정
