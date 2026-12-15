@@ -39,7 +39,9 @@ lib/
                         라이선스 경로, 앱 바 제목 appBarTitle), 반경·그림자·주 버튼(app_shapes), 테마
                         (app_theme), 이야기 카드 보기 설정·배경 색(story_card_style), 반응형 틀
                         (design_scale: DesignScale·DesignScaleFrame, 15g)
-    widgets/            공용 위젯(app_artwork, book_cover, 앱 바 뒤로 가기 < app_back_button: 밀려 들어오는
+    widgets/            공용 위젯(app_artwork, book_cover, 앱 바 제목 app_bar_title: AppBarTitle은 글자만
+                        피그마 높이 y 71.0~83.7로 올린다(자리는 그대로, 앱 바 높이를 넘기고 앱 바가 아니면
+                        lift, 기준 AppShapes.appBarTitleCenter 23.7, 15k), 앱 바 뒤로 가기 < app_back_button: 밀려 들어오는
                         화면의 AppBar `leading`에 쓴다. 테마 기본 뒤로 가기 그림도 <, 막대형 로딩 화면
                         loading_progress_scene: 두 줄 제목·진행 막대·회색 안내, 15d. 결과를 기다리는 꼴
                         `.waiting`(60초에 90%, 결과가 오면 끝까지 채우고 `onFinished`)·제목 없는 작은 꼴
@@ -134,7 +136,7 @@ assets/fonts/           Pretendard(400·500·600·700)·Gaegu(400·700) TTF와 �
 - 모든 서버 호출은 `lib/core/server/server_api.dart`(`ServerApi.call`)를 거친다. 서버의 모든 callable 함수는 `functions/src/core/guarded_call.ts`의 `guardedCall`로 감싼다(로그인·App Check·입력·kill switch·호출 제한·중복 요청·사용량).
 - Firestore 경로는 `lib/core/data/firestore_paths.dart`에서만 정한다. 화면·서비스 코드는 `collection(...)`을 직접 부르지 않고 저장소(`ShelfRepository`, `DailyEntryRepository`, `BookCardRepository`, `BookNotesRepository`, `UserRepository`, `SessionRepository`, `RecommendationRepository`)나 `FirestorePaths`를 쓴다. 사용자 데이터는 모두 `users/{uid}` 아래에 둔다. 대화 세션(`sessions`)은 서버만 쓰고 앱은 읽는다. 이야기 카드(`dailyEntries`·`bookCards`)는 서버가 만들고 앱은 정해진 편집 필드만 고친다(아래 "이야기 카드"). 개인 기억(`memoryChunks`·`memoryBlocks`)은 서버 전용이라 앱이 읽지도 지우지도 못한다. 회원탈퇴는 서버 `deleteAccount`만 한다(앱은 `users/{uid}` 문서·세션·추천 이력을 지우지 못한다).
 - `lib/` 안에서는 상대 경로 import를 쓴다.
-- 반응형 기준(15g, D19): 화면은 피그마 폭 402 값 그대로 쓴다. `MaterialApp.builder`의 `DesignScaleFrame` 하나가 배율 s = (폭 ÷ 402, 0.88~1.10)로 화면 전체를 줄이고 늘린다(폰 폭 354~442는 안쪽 폭이 늘 402). 시스템 글자 배율은 1.3까지, 폭 600 이상은 내용 폭 480을 가운데 둔다. 화면마다 따로 배율을 계산하지 않는다. 자기 `MaterialApp`으로 화면을 띄우는 테스트는 `builder: (context, child) => DesignScaleFrame(child: child)`를 붙여 앱과 같게 한다. 값은 `AppColors`·`AppShapes` 이름으로 쓴다(15g 이름: 색 `tileBorder`·`inputBorder`·`shelfLine`·`bubbleLine`·`sheetHandle`·`sand`·`avatarFill`·`avatarLine`·`chipGray`·`searchFill`·`tabText`·`grayAuthor` 등, 반경 `coverRadius` 3·`shelfCoverRadius` 5·`loginRadius` 9.5·`tileRadius` 14.5·`panelRadius` 19.5, 주 버튼 높이 `mainButtonHeight` 56, 그림자 `chipShadow`·`liftShadow`·`coverShadow`·`shelfCoverShadow`·`readingCardShadow`·`talkButtonShadow`·`toneCardShadow`·`storyCardShadow`). 이야기 카드 글자는 `storyFigmaSize`(폭 402에서 피그마 값). 확인은 `test/design/responsive_test.dart`(주요 20장면(15j부터 키보드 300이 올라온 대화 포함) × 폭 360·393·402·412·430 × 높이 640·874 + 폭 800, 글자 1.0·1.3)와 `test/core/design/figma_values_test.dart`(15h부터 화면 모음 장면을 402×874로 띄워 버튼·입력칸·칩·카드 크기를 잰다: `FlowConfig.check`)
+- 반응형 기준(15g, D19): 화면은 피그마 폭 402 값 그대로 쓴다. `MaterialApp.builder`의 `DesignScaleFrame` 하나가 배율 s = (폭 ÷ 402, 0.88~1.10)로 화면 전체를 줄이고 늘린다(폰 폭 354~442는 안쪽 폭이 늘 402). 시스템 글자 배율은 1.3까지, 폭 600 이상은 내용 폭 480을 가운데 둔다. 화면마다 따로 배율을 계산하지 않는다. 자기 `MaterialApp`으로 화면을 띄우는 테스트는 `builder: (context, child) => DesignScaleFrame(child: child)`를 붙여 앱과 같게 한다. 값은 `AppColors`·`AppShapes` 이름으로 쓴다(15g 이름: 색 `tileBorder`·`inputBorder`·`shelfLine`·`bubbleLine`·`sheetHandle`·`sand`·`avatarFill`·`avatarLine`·`chipGray`·`searchFill`·`tabText`·`grayAuthor` 등, 반경 `coverRadius` 3·`shelfCoverRadius` 5·`loginRadius` 9.5·`tileRadius` 14.5·`panelRadius` 19.5, 주 버튼 높이 `mainButtonHeight` 56, 그림자 `chipShadow`·`liftShadow`·`coverShadow`·`shelfCoverShadow`·`readingCardShadow`·`talkButtonShadow`·`toneCardShadow`·`storyCardShadow`). 이야기 카드 글자는 `storyFigmaSize`(폭 402에서 피그마 값). 확인은 `test/design/responsive_test.dart`(주요 20장면(15j부터 키보드 300이 올라온 대화 포함) × 폭 360·393·402·412·430 × 높이 640·874 + 폭 800, 글자 1.0·1.3)와 `test/core/design/figma_values_test.dart`(15h부터 화면 모음 장면을 402×874로 띄워 버튼·입력칸·칩·카드 크기를 잰다: `FlowConfig.check`. 15k부터 장면마다 앱 바 제목 높이, 마이페이지 카드 269·102, 대화 날짜 선 간격도). 화면 제목은 `Text(…, style: AppText.appBarTitle)` 대신 `AppBarTitle`을 쓴다(15k). 대화 앱 바는 `conversationAppBar`(`reading_pages.dart`)이고 화면 모음 도구도 같은 것을 쓴다
 - 피그마 비교 기준(15h, D21): 피그마와 견주는 크기는 402×874(상태 표시줄 54·제스처 막대 34)다. 반응형 때문에 생기는 세로 차이(높이에 따라 늘어나는 간격)는 고치지 않는다. 비교 모음은 `flutter test tool/store/flow_screens_test.dart --dart-define=FLOW_SET=figma` → `build/flow_screens_402/`(바탕화면 `개굴책방_출시준비/screenshot_402/`, zip의 `피그마비교_402/`). 피그마·앱·겹침 그림은 `docs/dev/reports/15h_비교/`
 - 하단 탭(15h, D20): 가입·로그인·스플래시·완독 화면을 뺀 모든 화면에 보인다. 안쪽 화면은 `AppShell`의 안쪽 Navigator에 쌓는다(루트 Navigator로 `push`하면 탭이 가려진다). 완독 화면만 셸에 전체 화면을 요청해 탭을 숨긴다. 키보드가 올라오면 탭을 숨기고, 시트는 탭 위에 뜬다. 대화 중 다른 탭을 누르면 대화를 닫고 `endSession`을 부른다. 같은 탭을 다시 누르면 그 탭 첫 화면, Android 뒤로 가기는 안쪽 화면부터 닫는다(`test/app/app_shell_test.dart`)
 - 화면이 낮을 때 줄일 위 간격은 `Flexible(child: ConstrainedBox(maxHeight: …, child: SizedBox.expand()))`로 둔다(고유 높이 0). `Flexible(child: SizedBox(height: …))`는 고유 높이가 있어 바깥 스크롤(`SliverFillRemaining(hasScrollBody: false)`)이 아래 버튼을 화면 밖으로 민다(15h)
@@ -152,7 +154,7 @@ flutter test
 
 `config/dev.json`이 없으면 `config/dev.example.json`을 복사해 실제 값을 채운다(`GOOGLE_WEB_CLIENT_ID`, `KAKAO_NATIVE_APP_KEY`). Android 카카오 리다이렉트 스킴은 gradle이 이 실행 값에서 넣는다. iOS는 저장소 밖 `ios/Flutter/Kakao.xcconfig`(`KAKAO_NATIVE_APP_KEY=…`)를 쓴다.
 
-출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+14`):
+출시 빌드(15, 버전은 `pubspec.yaml`, 지금 `1.0.0+15`):
 
 ```sh
 # Play에 올리는 AAB(업로드 키, App Check는 Play Integrity)
