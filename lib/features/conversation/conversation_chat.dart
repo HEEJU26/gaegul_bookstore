@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../app/app_navigation.dart';
 import '../../core/widgets/app_artwork.dart';
 import '../story/story_book_header.dart';
 import 'reply_reveal.dart';
@@ -135,19 +136,26 @@ class _ConversationChatState extends State<ConversationChat> {
   /// `_slower`: 답이 아주 늦다(25초, 생각 모델의 긴 설명 답)
   bool _follow = true, _scrollScheduled = false, _openingReady = true, _slow = false, _slower = false;
 
+  /// 지난번에 읽은 키보드 높이(앱 셸이 내려 준다, 15j). 0에서 커지면 키보드가
+  /// 올라온 것이다
+  double _keyboard = 0;
+
   /// 작성: 기존 개발팀
   /// 함수: _opening
   /// 목적: 아직 개굴이 첫 메시지만 있는 처음 상태인지 알려 준다.
   bool get _opening => widget.messages.length == 1 && widget.messages.first['kind'] == 'opening';
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-15 10:29 · 박건준
   /// 함수: initState
   /// 목적: 제어기를 듣기 시작하고, 개굴이 그림 목록을 읽고, 처음 상태면 첫
-  ///       프레임 뒤 첫 인사 연출을 시작한다.
+  ///       프레임 뒤 첫 인사 연출을 시작한다. 입력칸을 누르면(포커스) 최근
+  ///       대화로 내린다(따라가기 중일 때만, 15j).
   @override void initState() {
     super.initState();
     widget.reveal.addListener(_revealChanged);
     _greeting.addListener(_greetingChanged);
+    _focus.addListener(_focusChanged);
     _openingReady = !_opening;
     _assets();
     _syncThinking();
@@ -156,11 +164,25 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
+  /// 수정: 2026-12-15 10:29 · 박건준
   /// 함수: didChangeDependencies
-  /// 목적: 움직임 줄이기 설정을 첫 인사 연출에 반영한다.
+  /// 목적: 움직임 줄이기 설정을 첫 인사 연출에 반영한다. 키보드가 올라오면
+  ///       최근 대화와 선택지가 보이게 맨 아래로 내린다(따라가기 중일 때만).
+  ///       키보드 높이는 앱 셸이 바깥 값으로 내려 준다. 안쪽 Navigator의
+  ///       본문은 키보드 높이가 늘 0이라서다(15j).
   @override void didChangeDependencies() {
     super.didChangeDependencies();
     _greeting.setReducedMotion(MediaQuery.disableAnimationsOf(context));
+    final keyboard = AppNavigationScope.keyboardInsetOf(context);
+    if (keyboard > _keyboard && _follow) _bottom();
+    _keyboard = keyboard;
+  }
+
+  /// 작성: 2026-12-15 10:29 · 박건준
+  /// 함수: _focusChanged
+  /// 목적: 입력칸을 누르면 최근 대화로 내린다(따라가기 중일 때만, 15j).
+  void _focusChanged() {
+    if (_focus.hasFocus && _follow) _bottom();
   }
 
   /// 작성: 기존 개발팀
@@ -261,10 +283,11 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-02 08:46 · 박건준
+  /// 수정: 2026-12-15 10:29 · 박건준
   /// 함수: dispose
   /// 목적: 시계·제어기·스크롤·초점을 정리한다.
   @override void dispose() {
+    _focus.removeListener(_focusChanged);
     _openingTimer?.cancel(); _thinkingTimer?.cancel(); _slowerTimer?.cancel();
     widget.reveal.removeListener(_revealChanged);
     _greeting.removeListener(_greetingChanged); _greeting.dispose();
@@ -300,15 +323,21 @@ class _ConversationChatState extends State<ConversationChat> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:52 · 박건준
+  /// 수정: 2026-12-15 10:29 · 박건준
   /// 함수: build
   /// 목적: 대화 화면 전체를 그린다. 위젯 트리 모양은 높이와 상관없이 늘 같다
   ///       (높이에 따라 스크롤로 감싸면 입력칸이 새로 만들어져 키보드가 닫힌다).
-  ///       키보드가 올라왔거나 화면이 낮으면 책 머리말만 접고, 대화 기록은
-  ///       `Expanded` 안의 스크롤 하나로 줄어든다. 입력칸은 늘 키보드 바로 위다.
+  ///       - 책 머리말은 대화 기록 스크롤의 맨 위 항목이라 대화와 함께
+  ///         밀려 올라간다(15j). 위로 스크롤하면 다시 보인다
+  ///       - 스크롤 안은 위 묶음(머리말·날짜·대화)과 아래 묶음("이야기
+  ///         만들기" 알약·선택지 칩)이다. 대화가 짧으면 아래 묶음이 입력칸
+  ///         바로 위에 붙고, 머리말과 첫 대화 사이는 비지 않는다
+  ///       - 입력칸은 스크롤 밖 아래에 있어 늘 키보드 바로 위다. 답을 기다리는
+  ///         동안에도 쓸 수 있고 보내기만 막는다
   ///       아래쪽은 피그마 이야기 3·10: 오른쪽 "이야기 만들기" 알약, 선택지 칩과
   ///       "다른 질문 받기" 한 줄, 348×50 입력칸(15h S3).
-  /// 근거: 기획 — 12c 대표 기기 테스트 "입력칸을 누르면 키보드가 바로 닫힌다"
+  /// 근거: 기획 — 12c 대표 기기 테스트 "입력칸을 누르면 키보드가 바로 닫힌다",
+  ///       15j 대표 기기 확인 "키보드를 올리면 머리말이 대화를 가린다"
   @override Widget build(BuildContext context) {
     final lastAi = widget.messages.lastIndexWhere((m) => m['role'] == 'assistant');
     final last = lastAi < 0 ? const <String, dynamic>{} : widget.messages[lastAi];
@@ -319,15 +348,9 @@ class _ConversationChatState extends State<ConversationChat> {
     final chipsReady = !widget.blocked && !widget.locked && _openingReady && !widget.reveal.isRevealing;
     return ColoredBox(color: AppColors.background, child: LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxHeight < 340;
-      // 키보드가 올라왔거나 화면이 낮으면(글자 배율 반영) 책 머리말을 접는다
-      final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.8);
-      final tight = MediaQuery.viewInsetsOf(context).bottom > 0 || bounds.maxHeight < 390.0 * scale;
-      // 자식마다 열쇠를 둬 머리말을 접고 펴도 입력칸 위치가 바뀌지 않게 한다
+      // 자식마다 열쇠를 둬 화면 높이가 바뀌어도 입력칸 위치가 바뀌지 않게 한다
       return Column(children: [
-        // 책 머리말(접히면 빈 칸)
-        KeyedSubtree(key: const ValueKey('conversation-heading-slot'),
-          child: tight ? const SizedBox(width: double.infinity) : _bookHeading()),
-        // 대화 기록: 사용자가 위로 스크롤하면 맨 아래 따라가기를 멈춘다
+        // 책 머리말과 대화 기록: 사용자가 위로 스크롤하면 맨 아래 따라가기를 멈춘다
         Expanded(key: const ValueKey('conversation-transcript-slot'), child: NotificationListener<ScrollMetricsNotification>(
           onNotification: (_) { if (_follow) _bottom(); return false; },
           child: NotificationListener<ScrollNotification>(onNotification: (notification) {
@@ -336,13 +359,19 @@ class _ConversationChatState extends State<ConversationChat> {
           }, child: LayoutBuilder(builder: (context, transcript) => SingleChildScrollView(
             key: const ValueKey('conversation-transcript-scroll'),
             controller: _scroll, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(23, 14, 27, 23),
+            padding: const EdgeInsets.only(bottom: 23),
             // 최소 높이만 정한다. 줄바꿈된 칩과 SelectableText는 실제 높이로 그려야
-            // 하며 sliver의 높이 추정에 맡기지 않는다.
+            // 하며 sliver의 높이 추정에 맡기지 않는다. 남는 높이는 위 묶음과 아래
+            // 묶음 사이에 둔다(spaceBetween)
             child: ConstrainedBox(constraints: BoxConstraints(
-              minHeight: math.max(0.0, transcript.maxHeight - 37)),
-              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end,
+              minHeight: math.max(0.0, transcript.maxHeight - 23)),
+              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // 위 묶음: 책 머리말 → 날짜 구분선 → 대화
+                Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                KeyedSubtree(key: const ValueKey('conversation-heading'), child: _bookHeading()),
+                Padding(padding: const EdgeInsets.fromLTRB(23, 14, 27, 0), child: Column(mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 // 이전 대화 버튼은 하나만: 처음부터 보기가 있으면 이어보기는 없다
                 if (widget.onHistory == null) ?widget.earlier,
                 if ((widget.earlier == null || widget.onHistory != null) && widget.todayLabel.isNotEmpty)
@@ -374,6 +403,11 @@ class _ConversationChatState extends State<ConversationChat> {
                   child: Semantics(liveRegion: true, child: Text(_slower ? '자세히 생각하느라 조금 오래 걸려. 곧 답할게…'
                     : _slow ? '조금만 기다려 줘. 네 말을 천천히 읽고 있어…' : '개굴이가 생각 중이야…',
                     style: const TextStyle(fontSize: 12, color: AppColors.accentGreen, height: 1.5)))),
+                ])),
+                ]),
+                // 아래 묶음: 이야기 만들기 알약과 선택지(짧은 대화면 입력칸 바로 위)
+                Padding(padding: const EdgeInsets.fromLTRB(23, 0, 27, 0), child: Column(mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 // 이야기를 권할 때의 표시
                 if (recommend && !widget.thinking && !widget.failed && !widget.locked)
                   const Align(key: ValueKey('conversation-recommend-slot'), alignment: Alignment.centerRight,
@@ -399,6 +433,7 @@ class _ConversationChatState extends State<ConversationChat> {
                           if (recommend && widget.onContinue != null) { widget.onContinue!(); } else { widget.onTopic(); }
                         }),
                     ])),
+                ])),
               ]))))),
         )),
         // 위기 안내로 멈춘 대화: 입력 대신 마치기만 남긴다
@@ -416,8 +451,9 @@ class _ConversationChatState extends State<ConversationChat> {
           decoration: BoxDecoration(color: Colors.white, border: Border.all(color: _inputLine),
             borderRadius: AppShapes.panelRadius),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            // 답을 기다리는 동안에도 다음 글은 쓸 수 있다(보내기만 막는다, 15j)
             Expanded(child: TextField(key: const ValueKey('conversation-input'), controller: widget.controller, focusNode: _focus,
-              enabled: !widget.blocked, minLines: 1, maxLines: compact ? 2 : 4, maxLength: 1500,
+              minLines: 1, maxLines: compact ? 2 : 4, maxLength: 1500,
               keyboardType: TextInputType.multiline, textInputAction: TextInputAction.newline,
               style: const TextStyle(fontSize: 11, height: 1.5, color: AppColors.black),
               decoration: InputDecoration(hintText: '답변을 입력해 주세요.',
@@ -497,8 +533,9 @@ class _ConversationChatState extends State<ConversationChat> {
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-15 08:38 · 박건준
   /// 함수: _bookHeading
-  /// 목적: 대화 위 책 머리말. 카드 칸 없이 큰 표지 + 제목·저자 + "N번째
+  /// 목적: 대화 기록 맨 위 책 머리말. 카드 칸 없이 큰 표지 + 제목·저자 + "N번째
   ///       이야기" 칩, 그 아래 "이전 대화 처음부터 보기" 버튼(피그마 이야기 3).
+  ///       대화와 함께 스크롤된다(15j).
   /// 근거: 기획 — 피그마 수정안 D8·D9
   Widget _bookHeading() => Padding(padding: const EdgeInsets.fromLTRB(29, 30, 20, 4),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
