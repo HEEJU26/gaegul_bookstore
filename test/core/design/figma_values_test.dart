@@ -61,7 +61,7 @@ Finder _button(String label) => find.ancestor(of: find.text(label), matching: fi
     (w) => w is ButtonStyleButton)).first;
 
 /// 작성: 2026-12-15 08:51 · 박건준
-/// 수정: 2026-12-15 16:19 · 박건준
+/// 수정: 2026-12-15 16:38 · 박건준
 /// 함수: _checkSizes
 /// 목적: 화면 모음 장면(402×874)에서 15h 피그마 크기를 잰다. 하루 카드 버튼
 ///       158×51(x 34.5·210.5), 대화 "이야기 만들기" 알약 137×40·선택지 칩 높이
@@ -71,7 +71,8 @@ Finder _button(String label) => find.ancestor(of: find.text(label), matching: fi
 ///       `#EBEFDE`·그림자 없음, 마이페이지·약관 및 정책 설정 줄 간격 58과 선
 ///       `#E0E0E0`. 15k: 마이페이지 프로필 카드 높이 269·통계 카드 102·점 줄
 ///       가운데가 카드 위에서 132.5, 대화 날짜 선이 "이전 대화" 버튼 아래
-///       끝에서 34, 모든 장면의 앱 바 제목 높이(`_checkTitle`).
+///       끝에서 34, 모든 장면의 앱 바 제목 높이(`_checkTitle`), 통계 칸
+///       사이 선 x 147.5·259.5, 하루 카드 스위치 23×14·x 159.
 /// 인자: tester — 위젯 테스터
 ///       folder — 장면 폴더
 ///       n — 장면 번호
@@ -114,6 +115,13 @@ Future<void> _checkSizes(WidgetTester tester, String folder, int n) async {
       expect(save.size, const Size(158, 51), reason: '저장하기');
       expect(edit.left, closeTo(34.5, .01), reason: '수정하기 x');
       expect(save.left, closeTo(210.5, .01), reason: '저장하기 x');
+      // 15k: 카드 섹션 스위치는 23×14 작은 알약이고 두 줄 모두 x 159
+      for (final key in ['toggle-changed-thought', 'toggle-frog-comment']) {
+        final toggle = tester.getRect(find.byKey(ValueKey(key)));
+        expect(toggle.size.width, closeTo(23, .5), reason: '$key 폭');
+        expect(toggle.size.height, closeTo(14, .5), reason: '$key 높이');
+        expect(toggle.left, closeTo(159, 1), reason: '$key x');
+      }
     case '이야기 2':
       final chip = find.byKey(const ValueKey('story-book-count'));
       expect(tester.getSize(chip), const Size(120, 22), reason: '책 화면 칩');
@@ -129,6 +137,11 @@ Future<void> _checkSizes(WidgetTester tester, String folder, int n) async {
       expect(stats.top - card.bottom, closeTo(22, .01), reason: '카드 사이');
       final dot = tester.getRect(find.byType(AnimatedContainer).at(1)).center.dy;
       expect(dot - card.top, closeTo(132.5, .5), reason: '점 줄 가운데');
+      final lines = find.byWidgetPredicate((w) => w is Container && w.color == const Color(0xFFD8C8AF));
+      expect(lines, findsNWidgets(2), reason: '통계 칸 사이 선');
+      expect(tester.getRect(lines.at(0)).left, closeTo(147.5, .5), reason: '첫 선 x');
+      expect(tester.getRect(lines.at(1)).left, closeTo(259.5, .5), reason: '둘째 선 x');
+      expect(tester.getRect(lines.at(0)).center.dy - stats.top, closeTo(51.5, .5), reason: '선 가운데 높이');
     case '마이페이지 2' || '마이페이지 4':
       final lines = tester.widgetList<Divider>(find.byType(Divider)).toList();
       final ys = [for (var i = 0; i < lines.length; i++) tester.getTopLeft(find.byType(Divider).at(i)).dy]..sort();

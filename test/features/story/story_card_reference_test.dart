@@ -152,8 +152,11 @@ void main() {
     expect(actions.top - toggles.bottom, closeTo(32 * 360 / 402, 1));
     expect(actions.bottom, lessThan(700));
     expect(find.byKey(const ValueKey('story-changed-thought')), findsNothing);
-    final toggle = tester.widget<Switch>(find.byKey(const ValueKey('toggle-changed-thought')));
-    expect(toggle.value, isFalse);
+    final toggle = find.byKey(const ValueKey('toggle-changed-thought'));
+    expect(tester.widget<StoryToggle>(toggle).value, isFalse);
+    // 두 스위치는 같은 x에 세로로 맞춘다(크기·x는 피그마 값 테스트, 15k)
+    final frog = find.byKey(const ValueKey('toggle-frog-comment'));
+    expect(tester.getTopLeft(frog).dx, tester.getTopLeft(toggle).dx);
     expect(tester.takeException(), isNull);
   });
 }

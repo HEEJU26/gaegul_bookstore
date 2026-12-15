@@ -368,11 +368,11 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
     ])));
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 08:05 · 박건준
+  /// 수정: 2026-12-15 16:35 · 박건준
   /// 함수: _toggle
-  /// 목적: 카드 섹션 켜고 끄기 한 줄(이름 12 regular, 그 옆 x 235의 작은
-  ///       스위치, 줄 높이 35)을 그린다. 스위치는 오른쪽 끝이 아니라 글 옆에
-  ///       둔다(피그마 "이야기 8", 15h). 줄 전체를 눌러도 바뀐다.
+  /// 목적: 카드 섹션 켜고 끄기 한 줄(이름 12 regular, 줄 높이 35)과 작은
+  ///       스위치(`StoryToggle` 23×14)를 그린다. 스위치는 두 줄 모두 x 159에
+  ///       세로로 맞춘다(피그마 "이야기 8" 캡처, 15k). 줄 전체를 눌러도 바뀐다.
   /// 인자: scale — 카드 배율
   ///       label — 줄 이름
   ///       selected — 켜져 있으면 true
@@ -381,18 +381,14 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
   /// 근거: 기획 — 피그마 수정안 5장 "이야기 8"(토글 2개)
   Widget _toggle(double scale, String label, bool selected, VoidCallback action, String keyName) {
     final enabled = !_blocked && widget.onStyleChanged != null;
-    return InkWell(onTap: enabled ? action : null, child: SizedBox(height: storyFigmaSize(35, scale),
-      child: Row(children: [
-        // 글 칸 폭 210: 스위치가 피그마 x 235에서 시작한다
-        Flexible(child: ConstrainedBox(constraints: BoxConstraints(minWidth: storyFigmaSize(210, scale)),
-          child: Text(label, style: TextStyle(fontSize: storyFigmaSize(12, scale), color: AppColors.black)))),
-        Transform.scale(scale: .72, alignment: Alignment.centerLeft, child: Switch(key: ValueKey(keyName), value: selected,
-          onChanged: enabled ? (_) => action() : null,
-          activeThumbColor: Colors.white, activeTrackColor: AppColors.black,
-          inactiveThumbColor: Colors.white, inactiveTrackColor: const Color(0xFFD9D6CA),
-          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap)),
-      ])));
+    return MergeSemantics(child: Semantics(toggled: selected, enabled: enabled,
+      child: InkWell(onTap: enabled ? action : null, child: SizedBox(height: storyFigmaSize(35, scale),
+        child: Row(children: [
+          // 글 칸 폭 134: 글은 x 25, 스위치는 피그마 x 159에서 시작한다
+          Flexible(child: ConstrainedBox(constraints: BoxConstraints(minWidth: storyFigmaSize(134, scale)),
+            child: Text(label, style: TextStyle(fontSize: storyFigmaSize(12, scale), color: AppColors.black)))),
+          StoryToggle(key: ValueKey(keyName), value: selected, scale: scale),
+        ])))));
   }
 
   /// 작성: 기존 개발팀
@@ -470,6 +466,43 @@ class _ReviewStoryViewState extends State<ReviewStoryView> {
             _footer(scale),
           ]))));
     }));
+}
+
+/// 작성: 2026-12-15 16:35 · 박건준
+/// 클래스: StoryToggle
+/// 목적: 이야기 카드 섹션 켜고 끄기의 작은 스위치(피그마 "이야기 8" 캡처
+///       23×14). 꺼지면 검정 테두리 2와 왼쪽 검정 점, 켜지면 검정 채움과
+///       오른쪽 흰 점(지름 7). 누르기는 감싼 줄(`InkWell`)이 맡는다(15k).
+class StoryToggle extends StatelessWidget {
+  /// 작성: 2026-12-15 16:35 · 박건준
+  /// 함수: StoryToggle
+  /// 목적: 스위치를 만든다.
+  /// 인자: value — 켜져 있으면 true
+  ///       scale — 카드 배율(피그마 폭 402 값에 곱한다)
+  const StoryToggle({super.key, required this.value, this.scale = 1});
+
+  final bool value;
+  final double scale;
+
+  /// 작성: 2026-12-15 16:35 · 박건준
+  /// 함수: build
+  /// 목적: 알약 모양 틀과 점을 그린다. 켜고 끌 때 점이 미끄러진다.
+  @override
+  Widget build(BuildContext context) {
+    final width = storyFigmaSize(23, scale);
+    final height = storyFigmaSize(14, scale);
+    final dot = storyFigmaSize(7, scale);
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(duration: still ? Duration.zero : const Duration(milliseconds: 150),
+      width: width, height: height, padding: EdgeInsets.symmetric(horizontal: storyFigmaSize(1.6, scale)),
+      decoration: BoxDecoration(color: value ? AppColors.black : Colors.transparent,
+        borderRadius: BorderRadius.circular(height / 2),
+        border: Border.all(color: AppColors.black, width: storyFigmaSize(2, scale))),
+      child: AnimatedAlign(duration: still ? Duration.zero : const Duration(milliseconds: 150),
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(width: dot, height: dot, decoration: BoxDecoration(shape: BoxShape.circle,
+          color: value ? Colors.white : AppColors.black))));
+  }
 }
 
 /// 작성: 기존 개발팀

@@ -322,12 +322,12 @@ class _MyPageState extends State<MyPage> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 16:14 · 박건준
+  /// 수정: 2026-12-15 16:35 · 박건준
   /// 함수: _stats
   /// 목적: 통계 세 칸을 가로로 그린다. 좁거나 글자가 크면 세로로 쌓는다.
   ///       349×102 r19.5, 테두리 `#BAB1A2`, 칸 사이 선 `#D8C8AF`(피그마 배치값
   ///       표 "마이페이지-1", 15g). 숫자 기준선은 카드 위에서 51.8, 이름
-  ///       기준선 79.1, 칸 사이 선 31.5~71.5(15k).
+  ///       기준선 79.1, 칸 사이 선 31.5~71.5·x 147.5·259.5(15k).
   /// 인자: user — 로그인 사용자. null이면 숫자를 비운다
   Widget _stats(User? user) => Container(constraints: const BoxConstraints(minHeight: 102),
     // 테두리 1이 안쪽 여백에 더해진다(위 28.4·아래 17.6)
@@ -347,9 +347,10 @@ class _MyPageState extends State<MyPage> {
         ]]);
       }
       return Row(children: [for (var i = 0; i < items.length; i++) ...[
-        // 선 가운데를 숫자 줄 높이(카드 위 51.5)에 두려고 아래 여백으로 4.9 올린다
-        if (i > 0) Container(width: 1, height: 40, margin: const EdgeInsets.only(bottom: 9.8),
-          color: const Color(0xFFD8C8AF)),
+        // 선은 숫자 줄 높이(카드 위 51.5)로 4.9 올리고, 피그마 x 147.5·259.5에
+        // 맞게 3 오른쪽으로 옮긴다(칸 글 위치는 그대로, 15k)
+        if (i > 0) Transform.translate(offset: const Offset(3, -4.9),
+          child: Container(width: 1, height: 40, color: const Color(0xFFD8C8AF))),
         Expanded(child: items[i]),
       ]]);
     }));
