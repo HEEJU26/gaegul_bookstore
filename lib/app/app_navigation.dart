@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// 작성: 기존 개발팀
@@ -8,12 +9,15 @@ import 'package:flutter/material.dart';
 enum AppDestination { home, records, stories }
 
 /// 작성: 기존 개발팀
-/// 수정: 2026-12-14 03:50 · 박건준
+/// 수정: 2026-12-15 10:29 · 박건준
 /// 클래스: AppNavigationScope
 /// 목적: 중첩 Navigator 안의 화면에서도 실제 하단 탭을 바꿀 수 있게 하는
 ///       연결점. 앱 셸(`AppShell`)이 위에 두고, 안쪽 화면은 `maybeOf`로
 ///       찾아 쓴다. 전체 화면 모드 제어기도 함께 넘긴다. 이야기 탭은 책
 ///       하나를 맨 위에 두고 잠깐 강조해 열 수 있다(`openStoriesFor`, 15d).
+///       키보드 높이도 내려 준다(`keyboardInsetOf`, 15j): 앱 셸의
+///       `Scaffold`가 본문을 키보드만큼 줄이며 본문의 키보드 높이를 0으로
+///       지우기 때문이다.
 class AppNavigationScope extends InheritedWidget {
   /// 작성: 기존 개발팀
   /// 수정: 2026-12-14 03:50 · 박건준
@@ -26,13 +30,15 @@ class AppNavigationScope extends InheritedWidget {
   ///       onStoriesFor — 이야기 탭을 열며 책 id의 묶음을 맨 위에 두고 잠깐
   ///       강조한다. null이면 `onStories`
   ///       storyPresentation — 이야기 화면의 전체 화면(하단 탭 숨김) 제어기
+  ///       keyboardInset — 앱 셸 바깥에서 읽은 키보드 높이(15j). 기본 0
   const AppNavigationScope({super.key, required this.onHome,
     required this.onRecords, required super.child, this.onStories, this.onStoriesFor,
-    this.storyPresentation});
+    this.storyPresentation, this.keyboardInset = 0});
   final VoidCallback onHome, onRecords;
   final VoidCallback? onStories;
   final ValueChanged<String>? onStoriesFor;
   final StoryPresentationController? storyPresentation;
+  final double keyboardInset;
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-29 15:07 · 박건준
@@ -42,6 +48,18 @@ class AppNavigationScope extends InheritedWidget {
   /// 반환: 연결점. 앱 셸 밖(테스트 등)이면 null
   static AppNavigationScope? maybeOf(BuildContext context) =>
     context.getInheritedWidgetOfExactType<AppNavigationScope>();
+
+  /// 작성: 2026-12-15 10:29 · 박건준
+  /// 함수: keyboardInsetOf
+  /// 목적: 키보드 높이를 읽는다. 앱 셸 안이면 셸이 내려 준 바깥 값과 이
+  ///       위치의 값 중 큰 것, 셸 밖(테스트 등)이면 이 위치의 값이다. 값이
+  ///       바뀌면 부른 화면을 다시 그린다(15j).
+  /// 인자: context — 읽을 위치
+  /// 반환: 키보드 높이(논리 픽셀). 키보드가 없으면 0
+  static double keyboardInsetOf(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppNavigationScope>();
+    return math.max(scope?.keyboardInset ?? 0, MediaQuery.viewInsetsOf(context).bottom);
+  }
 
   /// 작성: 기존 개발팀
   /// 수정: 2026-11-29 15:07 · 박건준
@@ -79,16 +97,17 @@ class AppNavigationScope extends InheritedWidget {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-14 03:50 · 박건준
+  /// 수정: 2026-12-15 10:29 · 박건준
   /// 함수: updateShouldNotify
-  /// 목적: 넘기는 함수·제어기 중 하나라도 바뀌면 아래 화면에 알린다.
+  /// 목적: 넘기는 함수·제어기·키보드 높이 중 하나라도 바뀌면 아래 화면에
+  ///       알린다.
   /// 인자: oldWidget — 이전 연결점
   /// 반환: 바뀐 것이 있으면 true
   @override
   bool updateShouldNotify(covariant AppNavigationScope oldWidget) =>
     oldWidget.onHome != onHome || oldWidget.onRecords != onRecords ||
     oldWidget.onStories != onStories || oldWidget.onStoriesFor != onStoriesFor ||
-    oldWidget.storyPresentation != storyPresentation;
+    oldWidget.storyPresentation != storyPresentation || oldWidget.keyboardInset != keyboardInset;
 }
 
 /// 작성: 기존 개발팀

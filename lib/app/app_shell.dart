@@ -109,9 +109,11 @@ class _AppShellState extends State<AppShell> {
   }
 
   /// 작성: 기존 개발팀
-  /// 수정: 2026-12-15 04:04 · 박건준
+  /// 수정: 2026-12-15 10:29 · 박건준
   /// 함수: build
   /// 목적: 탭 전환 연결점 아래 안쪽 Navigator를 두고 하단 탭을 그린다.
+  ///       - 바깥에서 읽은 키보드 높이를 연결점으로 내려 준다. 안쪽 화면의
+  ///         본문은 `Scaffold`가 키보드 높이를 0으로 지운다(15j)
   ///       - 밀려 들어오는 화면·시트도 안쪽 Navigator에 쌓여 탭이 그대로
   ///         보이고, 시트의 어두운 막은 탭 위까지만 덮는다(15h, D20)
   ///       - 완독 화면(전체 화면 요청)이거나 키보드가 올라와 있으면 탭을
@@ -121,20 +123,23 @@ class _AppShellState extends State<AppShell> {
   ///         닫힐 때 세션을 마친다(`endSession`)
   /// 근거: 탭마다 Navigator를 따로 두지 않는다. 다른 탭을 누르면 지금 탭
   ///       화면을 떠나야 해서(15h 프롬프트 S1) 쌓아 둘 화면이 없다
-  @override Widget build(BuildContext context) => Scaffold(backgroundColor: AppColors.background,
+  @override Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom; // 바깥(실제) 키보드 높이
+    return Scaffold(backgroundColor: AppColors.background,
     body: AppNavigationScope(onHome: () => _select(AppTab.home), onRecords: () => _select(AppTab.records),
       onStories: () => _select(AppTab.records, stories: true),
       onStoriesFor: (bookId) => _select(AppTab.records, stories: true, focusBookId: bookId),
-      storyPresentation: _storyPresentation,
+      storyPresentation: _storyPresentation, keyboardInset: keyboard,
       child: NavigatorPopHandler<Object?>(
       onPopWithResult: (_) { _nav.currentState?.maybePop(); },
       child: Navigator(key: _nav, observers: [_routeObserver], onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) =>
         AnimatedBuilder(animation: Listenable.merge([_rebuild]), builder: (context, _) => _root(context)))))),
     // 완독 화면이 전체 화면을 원하거나 키보드가 올라오면 하단 탭을 숨긴다
     bottomNavigationBar: ValueListenableBuilder<bool>(valueListenable: _storyPresentation,
-      builder: (context, fullPage, _) => fullPage || MediaQuery.viewInsetsOf(context).bottom > 0
+      builder: (context, fullPage, _) => fullPage || keyboard > 0
         ? const SizedBox.shrink() : AppBottomBar(selected: _tab, onSelected: _select)),
   );
+  }
 
   /// 바꿀 때마다 안쪽 첫 화면(`_root`)을 다시 그리는 신호
   final _rebuild = ValueNotifier<int>(0);
